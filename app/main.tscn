@@ -1,6 +1,16 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://app/Main.cs" id="1_main"]
+[ext_resource type="PackedScene" path="res://features/arenas/test_floor.tscn" id="2_floor"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="3_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="4_camera"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
+
+[node name="TestFloor" parent="." instance=ExtResource("2_floor")]
+
+[node name="Hero" parent="." instance=ExtResource("3_hero")]
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_camera")]
+_target = NodePath("../Hero")
