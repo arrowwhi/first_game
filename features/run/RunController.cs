@@ -25,9 +25,9 @@ namespace Game.Run;
 /// и босс волны 10 (шаг 7) — просто группы этих волн.
 /// </para>
 /// <para>
-/// Временная реализация контракта: на старте волны все враги всех групп создаются сразу,
-/// StartDelay, SpawnInterval и SpawnWarningTime не учитываются. Менеджер волн заменит её на WaveSpawner
-/// с задержками и подсветкой места. Открытые члены при этом не меняются.
+/// Врагов создаёт WaveSpawner: по расписанию групп (StartDelay, SpawnInterval), с подсветкой места
+/// за SpawnWarningTime. Контроллер запускает его на старте волны, считает появившихся по EnemySpawned
+/// и останавливает при поражении.
 /// </para>
 /// </remarks>
 public partial class RunController : Node
@@ -82,6 +82,12 @@ public partial class RunController : Node
     /// <summary>Узел, чьи дочерние Node3D — точки появления врагов (в arena_01.tscn это SpawnPoints).</summary>
     [Export] private Node3D _spawnPoints = null!;
 
+    /// <summary>
+    /// Менеджер волн. В run.tscn это дочерний узел WaveSpawner. Если не задан, контроллер создаёт его сам
+    /// дочерним узлом с маркером по умолчанию: голый RunController в тестовой сцене тоже работает.
+    /// </summary>
+    [Export] private WaveSpawner _spawner = null!;
+
     // List<T> — динамический массив, как std::vector в C++.
     private readonly List<Node3D> _alive = new();
     // Обёртка только для чтения над тем же списком, без копии: как отдать наружу const std::vector<Node3D*>&.
@@ -126,9 +132,21 @@ public partial class RunController : Node
     /// </summary>
     public IReadOnlyList<Node3D> AliveEnemies => _aliveView;
 
-    public override void _Ready()
+    // Подписки на чужие узлы — в _EnterTree, отписки — в _ExitTree: если контроллер вынуть из дерева
+    // и вернуть, подписки восстановятся (в C++ — пара «подключить в конструкторе, отключить в деструкторе»,
+    // только привязанная ко входу в дерево, а не к жизни объекта).
+    public override void _EnterTree()
     {
-        // Герой не дочерний узел: он может уйти из дерева раньше контроллера или позже. Отписка — в _ExitTree.
+        if (_spawner == null)
+        {
+            // Добавлять детей себе в собственном _EnterTree можно: занят только родитель контроллера.
+            _spawner = new WaveSpawner { Name = "WaveSpawner" };
+            AddChild(_spawner);
+        }
+
+        _spawner.EnemySpawned += OnEnemySpawned;
+
+        // Герой не дочерний узел: он может уйти из дерева раньше контроллера или позже.
         // Пустое поле не роняет игру здесь: о нём сообщит проверка в StartRun.
         if (_hero != null)
             _hero.Died += OnHeroDied;
@@ -136,6 +154,9 @@ public partial class RunController : Node
 
     public override void _ExitTree()
     {
+        if (_spawner != null && IsInstanceValid(_spawner))
+            _spawner.EnemySpawned -= OnEnemySpawned;
+
         if (_hero != null && IsInstanceValid(_hero))
             _hero.Died -= OnHeroDied;
     }
@@ -155,6 +176,7 @@ public partial class RunController : Node
         if (!ValidateSetup())
             return;
 
+        _spawner.Setup(_hero, _enemiesRoot, _spawnPoints);
         BeginWave(1);
     }
 
@@ -181,8 +203,6 @@ public partial class RunController : Node
         EnemiesRemaining = EnemiesTotal;
         _alive.Clear();
 
-        SpawnAll(waveDef);
-
         EmitSignalWaveStarted(wave, TotalWaves);
         // Обработчик мог изменить заход (например, герой погиб): тогда устаревший сигнал не шлём.
         if (State != RunState.WaveInProgress || CurrentWave != wave)
@@ -192,8 +212,16 @@ public partial class RunController : Node
 
         // Волна без врагов пройдена сразу. Рекурсии нет: дальше только перерыв или победа,
         // следующая волна начнётся, лишь когда кто-то вызовет StartNextWave.
-        if (EnemiesRemaining == 0 && State == RunState.WaveInProgress && CurrentWave == wave)
-            CompleteWave();
+        if (EnemiesRemaining == 0)
+        {
+            if (State == RunState.WaveInProgress && CurrentWave == wave)
+                CompleteWave();
+            return;
+        }
+
+        // Враги появятся позже, в кадрах физики: спаунер только строит расписание.
+        if (State == RunState.WaveInProgress && CurrentWave == wave)
+            _spawner.StartWave(waveDef, _level.SpawnWarningTime);
     }
 
     private void CompleteWave()
@@ -216,38 +244,21 @@ public partial class RunController : Node
             EmitSignalIntermissionStarted(wave + 1, TotalWaves);
     }
 
-    // Временная реализация: все враги волны появляются сразу.
-    private void SpawnAll(WaveDef waveDef)
+    private void OnEnemySpawned(Enemy enemy)
     {
-        List<Node3D> points = CollectSpawnPoints();
-        int total = EnemiesTotal;
-        int index = 0;
-
-        foreach (WaveGroupDef? group in waveDef.Groups)
+        // Спаунер работает только во время волны: StartWave зовётся из BeginWave, Stop — при поражении.
+        // Если враг всё же пришёл вне волны, он не входит ни в один счётчик: убираем его, чтобы не висел на арене.
+        if (State != RunState.WaveInProgress)
         {
-            if (group == null)
-                continue;
-
-            for (int i = 0; i < group.Count; i++)
-            {
-                // Точки берутся равномерно по списку, как в Main: 4 врага из 12 точек встают в углы арены.
-                Node3D point = points[index * points.Count / total];
-                index++;
-
-                // Тип корня проверен в ValidateSetup, поэтому приведение не упадёт.
-                // Instantiate<T> создаёт копию сцены и приводит корень к типу, как static_cast после new в C++.
-                var enemy = group.EnemyScene!.Instantiate<Enemy>();
-                enemy.Position = _enemiesRoot.ToLocal(point.GlobalPosition);
-                enemy.Setup(_hero);
-
-                // Лямбда захватывает врага (в C++ — [enemy]). Отписка не нужна: источник сигнала — сам враг,
-                // подписка удаляется вместе с ним, а Died приходит один раз, до удаления.
-                enemy.Died += () => OnEnemyDied(enemy);
-
-                _enemiesRoot.AddChild(enemy, forceReadableName: true);
-                _alive.Add(enemy);
-            }
+            GD.PushWarning($"{Name}: враг {enemy.Name} появился в состоянии {State}, удалён.");
+            enemy.QueueFree();
+            return;
         }
+
+        // Лямбда захватывает врага (в C++ — [enemy]). Отписка не нужна: источник сигнала — сам враг,
+        // подписка удаляется вместе с ним, а Died приходит один раз, до удаления.
+        enemy.Died += () => OnEnemyDied(enemy);
+        _alive.Add(enemy);
     }
 
     private void OnEnemyDied(Node3D enemy)
@@ -272,6 +283,9 @@ public partial class RunController : Node
             return;
 
         State = RunState.Lost;
+        // До сигнала: обработчик RunLost уже видит арену без маркеров, и новые враги больше не появятся.
+        // Живые остаются, EnemiesRemaining не меняется.
+        _spawner.Stop();
         EmitSignalRunLost();
     }
 
@@ -299,6 +313,10 @@ public partial class RunController : Node
             errors.Add("не задан узел точек появления (_spawnPoints)");
         else if (CollectSpawnPoints().Count == 0)
             errors.Add($"у {_spawnPoints.Name} нет дочерних точек появления");
+
+        string? markerError = _spawner.CheckMarkerScene();
+        if (markerError != null)
+            errors.Add(markerError);
 
         if (_level == null)
         {
@@ -332,6 +350,10 @@ public partial class RunController : Node
                     string where = $"волна {w + 1} ({wave.Id}), группа {g + 1}";
                     if (group.Count < 0)
                         errors.Add($"{where}: Count = {group.Count}, должно быть не меньше 0");
+                    if (group.StartDelay < 0f)
+                        errors.Add($"{where}: StartDelay = {group.StartDelay}, должно быть не меньше 0");
+                    if (group.SpawnInterval < 0f)
+                        errors.Add($"{where}: SpawnInterval = {group.SpawnInterval}, должно быть не меньше 0");
 
                     if (group.EnemyScene == null)
                     {
@@ -342,12 +364,18 @@ public partial class RunController : Node
                         Node root = group.EnemyScene.Instantiate();
                         if (root is not Enemy)
                             errors.Add($"{where}: корень сцены {group.EnemyScene.ResourcePath} не Enemy");
+                        // TODO: проверить, что у врага задан EnemyDef. С пустым _def Enemy._Ready выходит раньше
+                        // времени, Died не придёт, и волна не закончится. Нужно открытое свойство только для чтения
+                        // у Enemy (делается в features/enemies/ отдельно); после его слияния добавить проверку здесь.
                         // Копия ни разу не была в дереве: удаляем сразу, без очереди QueueFree (в C++ — delete).
                         root.Free();
                     }
                 }
             }
         }
+
+        if (_level != null && _level.SpawnWarningTime < 0f)
+            errors.Add($"уровень {_level.Id}: SpawnWarningTime = {_level.SpawnWarningTime}, должно быть не меньше 0");
 
         if (errors.Count == 0)
             return true;
