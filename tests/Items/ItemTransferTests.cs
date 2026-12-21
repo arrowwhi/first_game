@@ -189,4 +189,29 @@ public class ItemTransferTests
 
         AssertSameState(before, State(backpack));
     }
+
+    [Fact]
+    public void UnequipToBackpack_SubscriberFillsBackpack_Throws()
+    {
+        // Обработчик снятия занимает последнюю ячейку: второй шаг невозможен, это нарушение инварианта.
+        var backpack = new Backpack(1);
+        _equipment.TryEquip(Make(Amulet), EquipSlot.Amulet, out _);
+        _equipment.SlotChanged += (_, _) => backpack.TryAdd(Make(Bow));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            ItemTransfer.UnequipToBackpack(_equipment, backpack, EquipSlot.Amulet));
+    }
+
+    [Fact]
+    public void EquipFromBackpack_SubscriberShiftsBackpack_Throws()
+    {
+        var backpack = new Backpack();
+        ItemInstance first = Make(Bow);
+        backpack.TryAdd(first);
+        backpack.TryAdd(Make(Helmet));
+        _equipment.SlotChanged += (_, _) => backpack.Remove(first);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            ItemTransfer.EquipFromBackpack(_equipment, backpack, 1, EquipSlot.Helmet));
+    }
 }

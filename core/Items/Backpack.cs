@@ -52,6 +52,7 @@ public sealed class Backpack
     /// <returns><c>true</c> — положен, <c>false</c> — отказ.</returns>
     public bool TryAdd(ItemInstance item)
     {
+        ArgumentNullException.ThrowIfNull(item);
         if (IsFull || Contains(item))
             return false;
 

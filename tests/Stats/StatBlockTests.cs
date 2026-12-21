@@ -218,4 +218,98 @@ public class StatBlockTests
 
         Assert.Empty(changed);
     }
+
+    [Fact]
+    public void Batch_OneEventPerStat_AfterWholeBatch_WithFinalValues()
+    {
+        var block = new StatBlock(Rules);
+        var seen = new List<(StatId, float)>();
+        block.Changed += id => seen.Add((id, block.Get(id)));
+        var other = new object();
+
+        block.Batch(() =>
+        {
+            block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Percent, 0.5f, Item));
+            Assert.Empty(seen); // внутри пакета событий нет
+            block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Flat, 10f, other));
+            block.SetBase(StatId.Endurance, 1f);
+        });
+
+        // Здоровье: (100 + 10 за выносливость + 10) × 1,5 = 180, одним событием.
+        Assert.Equal([(StatId.MaxHealth, 180f), (StatId.Endurance, 1f)], seen);
+    }
+
+    [Fact]
+    public void Batch_ReplacingModifiers_HidesIntermediateValues()
+    {
+        var block = new StatBlock(Rules);
+        block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Percent, 0.5f, Item));
+        var values = new List<float>();
+        block.Changed += id => values.Add(block.Get(id));
+        var replacement = new object();
+
+        block.Batch(() =>
+        {
+            block.RemoveBySource(Item);
+            block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Percent, 0.5f, replacement));
+            block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Flat, 10f, replacement));
+        });
+
+        Assert.Equal([165f], values);
+    }
+
+    [Fact]
+    public void Batch_ValueReturnedToStart_NoEvent()
+    {
+        var block = new StatBlock(Rules);
+        var events = new List<StatId>();
+        block.Changed += events.Add;
+
+        block.Batch(() =>
+        {
+            block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Flat, 10f, Item));
+            block.RemoveBySource(Item);
+        });
+
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public void Batch_Nested_EventsOnlyAfterOuter()
+    {
+        var block = new StatBlock(Rules);
+        var events = new List<StatId>();
+        block.Changed += events.Add;
+
+        block.Batch(() =>
+        {
+            block.Batch(() => block.SetBase(StatId.Strength, 2f));
+            Assert.Empty(events);
+        });
+
+        Assert.Equal([StatId.MeleePower, StatId.ShieldDurability, StatId.Strength], events);
+    }
+
+    [Fact]
+    public void Batch_Throws_AppliedChangesStayAndAreReported()
+    {
+        var block = new StatBlock(Rules);
+        var events = new List<StatId>();
+        block.Changed += events.Add;
+
+        Assert.Throws<InvalidOperationException>(() => block.Batch(() =>
+        {
+            block.SetBase(StatId.Endurance, 1f);
+            throw new InvalidOperationException();
+        }));
+
+        Assert.Equal(1f, block.Get(StatId.Endurance));
+        Assert.Equal([StatId.MaxHealth, StatId.Endurance], events);
+    }
+
+    [Fact]
+    public void Batch_Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => new StatBlock(Rules).Batch(null!));
+    }
 }

@@ -146,7 +146,9 @@ public sealed class Equipment
     // Приводит модификаторы на _stats к состоянию мест: висят модификаторы всех надетых предметов,
     // кроме щита, когда в руках не оружие ближнего боя. Снимаются те, что не должны висеть, затем
     // вешаются недостающие. Так одно место описывает правило для всех переходов.
-    private void SyncModifiers()
+    // Всё идёт одной пакетной правкой StatBlock: подписчики видят только итог до и после,
+    // без промежуточных значений между снятием старых модификаторов и навешиванием новых.
+    private void SyncModifiers() => _stats.Batch(() =>
     {
         var wanted = new HashSet<ItemInstance>(ReferenceEqualityComparer.Instance);
         foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
@@ -171,7 +173,7 @@ public sealed class Equipment
             foreach (Modifier modifier in item.Modifiers())
                 _stats.AddModifier(modifier);
         }
-    }
+    });
 
     private bool ShieldAllowed() => ActiveWeaponItem?.WeaponType == WeaponType.Melee;
 

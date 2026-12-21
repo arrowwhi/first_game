@@ -129,6 +129,18 @@ public class BackpackTests
     }
 
     [Fact]
+    public void NullItem_Throws_EvenWhenFull()
+    {
+        var backpack = new Backpack(1);
+        backpack.TryAdd(Make(Sword));
+
+        Assert.Throws<ArgumentNullException>(() => backpack.TryAdd(null!));
+        Assert.Throws<ArgumentNullException>(() => backpack.Remove(null!));
+        Assert.Throws<ArgumentNullException>(() => backpack.Contains(null!));
+        Assert.Throws<ArgumentNullException>(() => new Backpack().TryAdd(null!));
+    }
+
+    [Fact]
     public void Capacity_BelowOne_Throws()
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new Backpack(0));

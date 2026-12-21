@@ -4,6 +4,12 @@ namespace Game.Core.Items;
 /// Переносы между рюкзаком и экипировкой. Каждая операция атомарна: сначала проверяется всё,
 /// и при отказе не меняются ни экипировка, ни рюкзак, ни характеристики.
 /// При успехе сначала меняется экипировка (и рассылает свои события), затем рюкзак.
+/// <para>
+/// Ограничение: атомарность держится, только пока подписчики событий экипировки, рюкзака и
+/// <c>StatBlock</c> не меняют рюкзак и экипировку во время переноса. Проверки делаются до первого изменения,
+/// и обработчик, который между двумя шагами переноса что-то надел, снял или положил, может сделать
+/// второй шаг невозможным. Тогда метод бросает <see cref="InvalidOperationException"/>, а первый шаг остаётся сделанным.
+/// </para>
 /// </summary>
 public static class ItemTransfer
 {
@@ -14,6 +20,7 @@ public static class ItemTransfer
     /// </summary>
     /// <returns><c>true</c> — надет, <c>false</c> — отказ без изменений.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Номер ячейки вне [0, Count) или место вне перечисления.</exception>
+    /// <exception cref="InvalidOperationException">Подписчик изменил состояние во время переноса (см. описание класса).</exception>
     public static bool EquipFromBackpack(Equipment equipment, Backpack backpack, int index, EquipSlot slot)
     {
         ArgumentNullException.ThrowIfNull(equipment);
@@ -28,8 +35,12 @@ public static class ItemTransfer
         if (equipment.Get(slot) is { } current && backpack.Contains(current))
             return false;
 
-        // Все проверки пройдены: дальше обе операции гарантированно успешны.
-        equipment.TryEquip(item, slot, out ItemInstance? previous);
+        // Все проверки пройдены: дальше обе операции успешны, если подписчики не вмешались (см. описание класса).
+        if (!equipment.TryEquip(item, slot, out ItemInstance? previous))
+            throw new InvalidOperationException("Предмет не наделся после успешной проверки: состояние изменили во время переноса.");
+        // Подписчик события экипировки мог сдвинуть рюкзак: тогда в ячейке index уже другой предмет.
+        if (index >= backpack.Count || !ReferenceEquals(backpack.Items[index], item))
+            throw new InvalidOperationException("Рюкзак изменили во время переноса: ячейка с надетым предметом сдвинулась.");
         if (previous is not null)
             backpack.ReplaceAt(index, previous);
         else
@@ -43,6 +54,7 @@ public static class ItemTransfer
     /// </summary>
     /// <returns><c>true</c> — снят, <c>false</c> — отказ без изменений.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Место вне перечисления.</exception>
+    /// <exception cref="InvalidOperationException">Подписчик изменил рюкзак во время переноса (см. описание класса).</exception>
     public static bool UnequipToBackpack(Equipment equipment, Backpack backpack, EquipSlot slot)
     {
         ArgumentNullException.ThrowIfNull(equipment);
@@ -54,7 +66,9 @@ public static class ItemTransfer
             return false;
 
         equipment.Unequip(slot);
-        backpack.TryAdd(item);
+        // Проверка выше гарантирует место в рюкзаке; false значит, что подписчик события снятия изменил рюкзак.
+        if (!backpack.TryAdd(item))
+            throw new InvalidOperationException("Предмет не лёг в рюкзак после успешной проверки: состояние изменили во время переноса.");
         return true;
     }
 }

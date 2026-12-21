@@ -228,6 +228,44 @@ public class EquipmentTests
     }
 
     [Fact]
+    public void Replace_OneChangedPerStat_NoIntermediateValues()
+    {
+        var stats = new StatBlock(new StatRules(new Dictionary<StatId, DerivedStatRule>
+        {
+            [StatId.MaxHealth] = new(100f),
+        }));
+        var equipment = new Equipment(stats);
+        var oldAmulet = new ItemInstance(Amulet, 1, Rarity.Common,
+            [new AffixRoll("health_pct", StatId.MaxHealth, ModifierKind.Percent, 0.5f)]);
+        var newAmulet = new ItemInstance(Amulet, 1, Rarity.Common,
+        [
+            new AffixRoll("health_pct", StatId.MaxHealth, ModifierKind.Percent, 0.5f),
+            new AffixRoll("health", StatId.MaxHealth, ModifierKind.Flat, 10f),
+        ]);
+        Assert.True(equipment.TryEquip(oldAmulet, EquipSlot.Amulet, out _));
+        Assert.Equal(150f, stats.Get(StatId.MaxHealth));
+        var seen = new List<(StatId, float)>();
+        stats.Changed += id => seen.Add((id, stats.Get(id)));
+
+        Assert.True(equipment.TryEquip(newAmulet, EquipSlot.Amulet, out _));
+
+        // Без пакетной правки было бы 100, 150, 165.
+        Assert.Equal([(StatId.MaxHealth, 165f)], seen);
+    }
+
+    [Fact]
+    public void Replace_WithEqualBonuses_NoChangedAtAll()
+    {
+        Equip(Make(Helmet, strength: 2f), EquipSlot.Helmet);
+        var events = new List<StatId>();
+        _stats.Changed += events.Add;
+
+        Equip(Make(Helmet, strength: 2f), EquipSlot.Helmet);
+
+        Assert.Empty(events);
+    }
+
+    [Fact]
     public void Unequip_EmptySlot_ReturnsNull_NoEvents()
     {
         int events = 0;
@@ -243,6 +281,14 @@ public class EquipmentTests
         Assert.Throws<ArgumentOutOfRangeException>(() => _equipment.Get((EquipSlot)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => _equipment.TryEquip(Make(Sword), (EquipSlot)99, out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => _equipment.Unequip((EquipSlot)99));
+    }
+
+    [Fact]
+    public void NullItem_Throws_EvenForWrongSlot()
+    {
+        Assert.Throws<ArgumentNullException>(() => _equipment.TryEquip(null!, EquipSlot.Helmet, out _));
+        Assert.Throws<ArgumentNullException>(() => _equipment.CanEquip(null!, EquipSlot.Helmet));
+        Assert.Throws<ArgumentNullException>(() => _equipment.SlotOf(null!));
     }
 
     [Fact]

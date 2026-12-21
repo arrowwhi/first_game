@@ -59,7 +59,7 @@ public sealed class Equipment
 - `ActiveWeaponChanged(slot)` — активным стало другое место. Повторный выбор того же места события не даёт.
 - `ShieldActiveChanged(active)` — модификаторы щита включились или выключились.
 
-Порядок внутри одной операции: сперва события [[StatBlock]] (по ходу правки), затем `SlotChanged` или `ActiveWeaponChanged`, затем `ShieldActiveChanged`.
+Порядок внутри одной операции: сперва события [[StatBlock]] (одна пакетная правка, по событию на изменившуюся характеристику), затем `SlotChanged` или `ActiveWeaponChanged`, затем `ShieldActiveChanged`.
 
 ## Что изменится
 
