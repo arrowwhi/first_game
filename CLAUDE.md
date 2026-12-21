@@ -35,6 +35,14 @@ godot-mono --headless --path . --import       # переимпортироват
 - `Viewport.GetMousePosition()` читает системный курсор, в `--headless` он бесполезен. Прицел проверяется прямым вызовом `Hero.AimAtScreenPoint(...)`.
 - Действия ввода, созданные скриптом через `ProjectSettings.save()`, получают `device = 16`; чтобы событие было «для всех устройств», как в редакторе, нужно явно ставить `device = -1`.
 
+Проверено на шаге 2:
+
+- Навигационная сетка арены запекается в редакторе (кнопка Bake NavigationMesh у `NavigationRegion3D`) и хранится в `arena_01.tscn` подресурсом `NavigationMesh`, в игре она заново не запекается. Вершины сетки лежат на 0,5 м над полом, поэтому расстояния до цели враг сравнивает по горизонтали.
+- Карта навигации готова не сразу. Первые физические кадры `NavigationServer3D.MapGetIterationId` равен 0, а запрос к карте пишет ошибку «before first map synchronization». На первой итерации регион арены в карту ещё не попал и путь пуст, со второй путь есть. `NavigationAgent3D` сам перезапрашивает путь после изменения карты, поэтому врагу достаточно ждать итерации больше 0.
+- В `Skeleton_Minion.glb` девять мешей тела прямо под `Skeleton3D`, мешей оружия нет: кости `handslot.l` и `handslot.r` есть, но на них ничего не висит. Высота модели около 2,2 м (2,17 м по мешам в позе покоя).
+- Базис `Transform3D` в `.tscn` записан по строкам: первые три числа — x-компоненты осей X, Y, Z, а не вектор оси X. Поворот на +90° вокруг Y (ось X смотрит в −Z) записывается как `Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, …)`, с точностью до `-4.37e-08` вместо нулей.
+- Проверка без окна: `godot-mono --headless --path . --fixed-fps 60 -s /абсолютный/путь/check.gd`. Ключ `-s` принимает GDScript вне проекта, поэтому временные проверки не попадают в репозиторий. Из GDScript видны открытые методы и свойства узлов на C# (`hero.TryAttack()`, `hero.Health.Current`), сигналы C# подключаются по имени (`connect("Died", ...)`). Снимок из окна: тот же скрипт без `--headless`, `await RenderingServer.frame_post_draw`, затем `root.get_texture().get_image().save_png(...)`.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -60,26 +68,27 @@ game/
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [9] LootDropComponent
 │  └─ ui/           [10] общие виджеты (ячейка предмета, подсказка), тема
 ├─ features/
-│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [6] shield/
-│  ├─ arenas/       [1] test_floor.tscn; [3] arena_01.tscn (геометрия, навигация, точки появления)
-│  ├─ weapons/      [2] удар мечом; [5] WeaponDef.cs, melee/, ranged/, magic/, projectiles/
-│  ├─ enemies/      [2] enemy.tscn, EnemyDef.cs, skeleton_minion/; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
+│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [6] shield/
+│  ├─ arenas/       [1] test_floor.tscn; [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
+│  ├─ weapons/      [2] melee_weapon.tscn, MeleeWeapon.cs (удар мечом); [5] WeaponDef.cs, melee/, ranged/, magic/, projectiles/
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController, WaveSpawner, WaveDef.cs, LevelDef.cs, spawn_marker
-│  ├─ hud/          [2] полоска HP; [3] счётчик, стрелки, победа/поражение; [6] щит; [8] выбор способности, мана
+│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки, победа/поражение; [6] щит; [8] выбор способности, мана
 │  ├─ dev_tools/    [4] отладочная панель; [6] тестовая турель; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
-│  ├─ enemies/  levels/level_01/        [3] level_01.tres + wave_01…wave_10.tres
+│  ├─ enemies/                          [2] skeleton_minion.tres
+│  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
 │  ├─ weapons/                          [5]
 │  ├─ abilities/                        [8]
 │  ├─ items/bases/  items/affixes/  loot/   [9]
 │  └─ items/named/  difficulty/         [11]
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
-   └─ own/          [2+] materials/, vfx/, ui/
+   └─ own/          [2] materials/hit_flash.tres; [2+] vfx/, ui/
 ```
 
 ### Слои и сборки
@@ -102,7 +111,7 @@ game/
 
 ### Имена
 
-1. Папки и все файлы, кроме `.cs`, пишутся в snake_case: `skeleton_minion.tscn`, `iron_sword.tres`. Файл `.cs` называется по классу в PascalCase (`SkeletonMinion.cs`). Сцена и скрипт её корня лежат рядом и совпадают с точностью до регистра.
+1. Папки и все файлы, кроме `.cs`, пишутся в snake_case: `skeleton_minion.tscn`, `iron_sword.tres`. Файл `.cs` называется по классу в PascalCase (`SkeletonMinion.cs`). Сцена и скрипт её корня лежат рядом и совпадают с точностью до регистра. Исключение: наследуемой сцене без своего поведения отдельный скрипт корня не нужен, она работает на скрипте базовой сцены (`skeleton_minion/skeleton_minion.tscn` наследует `enemy.tscn` и использует `Enemy.cs`).
 2. Внутри `core/` и `tests/` действуют обычные правила .NET: папки в PascalCase, они же сегменты пространства имён.
 3. Пространства имён: `Game.<Папка>` для слоя Godot (`Game.Player`, `Game.Enemies`, `Game.Shared`, `Game.App`), `Game.Core.<Папка>` для логики. Только file-scoped (`namespace Game.Enemies;`). Подпапки внутри фичи и внутри `shared/` своего сегмента в пространство имён не добавляют (`shared/components/` → `Game.Shared`).
 4. Класс не называется так же, как последний сегмент любого пространства имён, иначе будет ошибка CS0118. Поэтому папка героя называется `player/` (класс `Hero`), корень HUD называется `HudRoot`, а классов `Run`, `Camp`, `Menu`, `App`, `Player` нет.
