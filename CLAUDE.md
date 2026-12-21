@@ -43,6 +43,13 @@ godot-mono --headless --path . --import       # переимпортироват
 - Базис `Transform3D` в `.tscn` записан по строкам: первые три числа — x-компоненты осей X, Y, Z, а не вектор оси X. Поворот на +90° вокруг Y (ось X смотрит в −Z) записывается как `Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, …)`, с точностью до `-4.37e-08` вместо нулей.
 - Проверка без окна: `godot-mono --headless --path . --fixed-fps 60 -s /абсолютный/путь/check.gd`. Ключ `-s` принимает GDScript вне проекта, поэтому временные проверки не попадают в репозиторий. Из GDScript видны открытые методы и свойства узлов на C# (`hero.TryAttack()`, `hero.Health.Current`), сигналы C# подключаются по имени (`connect("Died", ...)`). Снимок из окна: тот же скрипт без `--headless`, `await RenderingServer.frame_post_draw`, затем `root.get_texture().get_image().save_png(...)`.
 
+Проверено на шаге 3:
+
+- Типизированный массив ресурсов (`[Export] Array<WaveDef>`) записывается в `.tres` как `Waves = Array[ExtResource("<id скрипта WaveDef>")]([ExtResource("..."), ...])`, вложенные подресурсы в нём — как `SubResource("...")`. Файлы, написанные так вручную, Godot грузит без ошибок. Сохраняя ресурс сам, Godot не пишет поля со значением по умолчанию и даёт `ext_resource` случайные `id`.
+- Открытые свойства C# с типами, которые помещаются в `Variant` (`int`, `enum`, `Node`), читаются из GDScript (`rc.State`, `rc.CurrentWave`), хотя в `get_property_list()` их нет. Свойство типа `IReadOnlyList<Node3D>` (`RunController.AliveEnemies`) из GDScript даёт `null`: проверять его приходится из C#.
+- `RunController.StartRun()` вызывается после подключения подписчиков: первые сигналы волны 1 приходят прямо внутри этого вызова.
+- Проверка контракта без окна: дерево собирается в скрипте `-s` (`arena_01.tscn`, `hero.tscn`, узел `Enemies`, `RunController.cs` через `load(...).new()`), закрытые `[Export]`-поля присваиваются из GDScript по именам (`rc._level = ...`) до `add_child`. Враг убивается вызовом `enemy.get_node("HealthComponent").TakeDamage(1000.0)`.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -72,7 +79,7 @@ game/
 │  ├─ arenas/       [1] test_floor.tscn; [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [2] melee_weapon.tscn, MeleeWeapon.cs (удар мечом); [5] WeaponDef.cs, melee/, ranged/, magic/, projectiles/
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
-│  ├─ run/          [3] run.tscn, RunController, WaveSpawner, WaveDef.cs, LevelDef.cs, spawn_marker
+│  ├─ run/          [3] run.tscn, RunController, RunState, WaveSpawner, WaveDef, WaveGroupDef, LevelDef, spawn_marker
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки, победа/поражение; [6] щит; [8] выбор способности, мана
 │  ├─ dev_tools/    [4] отладочная панель; [6] тестовая турель; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
@@ -139,7 +146,7 @@ game/
 1. Определение класса ресурса (`[GlobalClass] public partial class WeaponDef : Resource`) лежит в папке своей фичи. Экземпляры `.tres` лежат в `data/<вид>/`.
 2. Всё, что может поменяться при настройке баланса, хранится в `.tres`. В скриптах нет игровых чисел, кроме значений `[Export]` по умолчанию.
 3. Загруженный ресурс общий для всех, кто его загрузил. Во время игры `*Def` только читается, изменяемое состояние живёт в объектах Core и в узлах.
-4. У каждого `*Def` есть строковый `Id`, равный имени файла без расширения. После появления сохранений он не меняется: сохранение ссылается на `Id`, а не на путь `res://`.
+4. У каждого `*Def` есть строковый `Id`, равный имени файла без расширения. После появления сохранений он не меняется: сохранение ссылается на `Id`, а не на путь `res://`. Исключение: вложенный подресурс без своего файла (например `WaveGroupDef` внутри `wave_01.tres`) своего `Id` не имеет.
 5. Наборы (пул способностей, базы предметов, пулы бонусов по слотам) задаются явным ресурсом-списком, а не сканированием папки.
 6. Переименование `[Export]`-свойства молча теряет значения в `.tres` и `.tscn`. Переименовывать нужно вместе с заменой по тексту этих файлов.
 7. Экземпляры предметов (с выпавшими бонусами) и прогресс героя являются объектами Core и сохраняются в JSON, а не как ресурсы.
