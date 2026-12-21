@@ -34,4 +34,5 @@ public sealed record Modifier(StatId Stat, ModifierKind Kind, float Value, objec
 
 - `Source` нужен, чтобы снять все модификаторы предмета или способности разом: `RemoveBySource(source)` у [[Stat]] и [[StatBlock]].
 - Источник сравнивается **по ссылке** (`ReferenceEquals`): два разных предмета с одинаковыми полями — разные источники.
+- Так снимает модификаторы предмета [[Equipment]]: источник — экземпляр [[ItemInstance]], поэтому это класс, а не `record`.
 - `RemoveModifier(modifier)` тоже снимает именно этот экземпляр, а не любую запись с теми же полями. Сравнение записей по значению здесь сняло бы чужой модификатор.
