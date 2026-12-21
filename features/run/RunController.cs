@@ -362,11 +362,12 @@ public partial class RunController : Node
                     else if (checkedScenes.Add(group.EnemyScene))
                     {
                         Node root = group.EnemyScene.Instantiate();
-                        if (root is not Enemy)
+                        if (root is not Enemy enemy)
                             errors.Add($"{where}: корень сцены {group.EnemyScene.ResourcePath} не Enemy");
-                        // TODO: проверить, что у врага задан EnemyDef. С пустым _def Enemy._Ready выходит раньше
-                        // времени, Died не придёт, и волна не закончится. Нужно открытое свойство только для чтения
-                        // у Enemy (делается в features/enemies/ отдельно); после его слияния добавить проверку здесь.
+                        // Без EnemyDef враг стоит на месте и не шлёт Died: волна не закончилась бы никогда.
+                        // Def заполнен уже после Instantiate, до добавления в дерево.
+                        else if (enemy.Def == null)
+                            errors.Add($"{where}: у сцены {group.EnemyScene.ResourcePath} не задан EnemyDef (_def)");
                         // Копия ни разу не была в дереве: удаляем сразу, без очереди QueueFree (в C++ — delete).
                         root.Free();
                     }
