@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/enemies/enemy.tscn" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/skeleton_minion.tres" id="2_def"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/characters/Skeleton_Minion.glb" id="3_model"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.45
+height = 2.2
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.5
+height = 2.2
+
+[node name="SkeletonMinion" node_paths=PackedStringArray("_model", "_animationPlayer") instance=ExtResource("1_enemy")]
+_def = ExtResource("2_def")
+_model = NodePath("Model")
+_animationPlayer = NodePath("Model/AnimationPlayer")
+
+[node name="CollisionShape3D" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="CollisionShape3D" parent="HurtboxComponent" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="NavigationAgent3D" parent="." index="4"]
+height = 2.2
+radius = 0.45
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
