@@ -151,8 +151,19 @@ public class RunAbilitiesTests
         run.Take(Fireball);
         run.Take(Heal);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => run.Take(IceWave, (ActiveSlot)3));
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => run.Take(IceWave, (ActiveSlot)3));
+        // Имя параметра — как у публичного Take, а не у внутреннего помощника.
+        Assert.Equal("replace", error.ParamName);
         Assert.Equal(0, run.TimesTaken(IceWave.Id));
+    }
+
+    [Fact]
+    public void GetSlot_UnknownSlot_ThrowsWithSlotParamName()
+    {
+        var run = new RunAbilities();
+
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => run.GetSlot((ActiveSlot)3));
+        Assert.Equal("slot", error.ParamName);
     }
 
     [Fact]

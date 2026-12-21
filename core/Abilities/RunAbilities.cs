@@ -57,9 +57,12 @@ public sealed class RunAbilities
     /// <exception cref="ArgumentException">
     /// <paramref name="replace"/> задан, когда выбирать нечего, или не задан, когда оба слота заняты.
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="replace"/> — число вне <see cref="ActiveSlot"/>.</exception>
     public void Take(AbilitySpec spec, ActiveSlot? replace = null)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        if (replace is { } requested && !Enum.IsDefined(requested))
+            throw new ArgumentOutOfRangeException(nameof(replace), replace, "Неизвестный слот.");
         if (!CanTake(spec))
             throw new InvalidOperationException($"Способность {spec.Id} уже взята {spec.MaxTakes} раз, это предел.");
 
@@ -94,10 +97,8 @@ public sealed class RunAbilities
             return free;
         }
 
-        if (replace is not { } target)
-            throw new ArgumentException("Оба слота заняты: укажите, какой заменить.", nameof(replace));
-        Index(target); // проверка, что такой слот существует
-        return target;
+        // Что такой слот существует, Take уже проверил.
+        return replace ?? throw new ArgumentException("Оба слота заняты: укажите, какой заменить.", nameof(replace));
     }
 
     private ActiveSlot? FreeSlot()
