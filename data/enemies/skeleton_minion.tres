@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://features/enemies/EnemyDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "skeleton_minion"
+MaxHealth = 30.0
+MoveSpeed = 5.0
+TurnSpeed = 720.0
+AttackDamage = 10.0
+AttackRange = 1.4
+AttackWindup = 0.45
+AttackActiveTime = 0.2
+AttackCooldown = 1.0
+KnockbackSpeed = 6.0
+HitStunDuration = 0.25

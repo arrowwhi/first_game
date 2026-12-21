@@ -22,4 +22,5 @@ tags: [архитектура]
 
 - `kaykit_adventurers/characters/Knight.glb`: рыцарь, 76 анимаций, рост около 2,3 м.
 - `kaykit_skeletons/characters/`: четыре скелета, по 95 анимаций. Пока не используются.
+- `Skeleton_Minion.glb` используется в сцене мелкого скелета ([[Enemy]]). Рост около 2,2 м, оружия на модели нет. В `Skeleton_Minion.glb.import` зациклены `Idle` и `Running_A`.
 - `kaykit_dungeon/models/`: 203 модели окружения. Пока не используются.
