@@ -31,6 +31,9 @@ public partial class Main : Node3D
     /// <summary>Сколько врагов создаётся при старте. Волны появятся на шаге 3.</summary>
     [Export] private int _enemyCount = 4;
 
+    // Перезагрузка уже стоит в очереди: второе нажатие в том же кадре не ставит вторую.
+    private bool _restartQueued;
+
     public override void _Ready()
     {
         // Дети уже прошли _Ready (сначала дети, потом родитель): герой, арена и HUD готовы.
@@ -73,7 +76,9 @@ public partial class Main : Node3D
 
             // Instantiate<T> создаёт копию сцены и приводит корень к типу, как static_cast после new в C++.
             var enemy = _enemyScene.Instantiate<Enemy>();
-            enemy.Position = point.GlobalPosition;
+            // Position — координата относительно родителя, а точка дана в мировых: переводим в систему _enemiesRoot.
+            // До AddChild GlobalPosition у врага не задать: он ещё не в дереве.
+            enemy.Position = _enemiesRoot.ToLocal(point.GlobalPosition);
             // Цель — герой как Node3D: в features/enemies класс Hero не упоминается.
             enemy.Setup(_hero);
             // forceReadableName: имена SkeletonMinion2, SkeletonMinion3 вместо служебных @CharacterBody3D@N.
@@ -83,6 +88,11 @@ public partial class Main : Node3D
 
     private void OnRestartRequested()
     {
+        // Две отложенные перезагрузки подряд: вторая застала бы дерево без текущей сцены и дала бы ошибку движка.
+        if (_restartQueued)
+            return;
+        _restartQueued = true;
+
         // Всё состояние боя живёт в сцене, автозагрузок нет: перезапуск — это перезагрузка сцены.
         // ReloadCurrentScene сразу вынимает текущую сцену из дерева, а сигнал пришёл посреди обработки
         // нажатия кнопки HUD. CallDeferred откладывает вызов до конца кадра (в C++ — лямбда в очереди главного цикла).
