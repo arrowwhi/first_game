@@ -1,16 +1,28 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://app/Main.cs" id="1_main"]
-[ext_resource type="PackedScene" path="res://features/arenas/test_floor.tscn" id="2_floor"]
+[ext_resource type="PackedScene" path="res://features/arenas/arena_01.tscn" id="2_arena"]
 [ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="3_hero"]
 [ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="4_camera"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="6_minion"]
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_enemiesRoot", "_heroStart", "_spawnPoints")]
 script = ExtResource("1_main")
+_hero = NodePath("Hero")
+_hud = NodePath("HudRoot")
+_enemyScene = ExtResource("6_minion")
+_enemiesRoot = NodePath("Enemies")
+_heroStart = NodePath("Arena01/HeroStart")
+_spawnPoints = NodePath("Arena01/SpawnPoints")
 
-[node name="TestFloor" parent="." instance=ExtResource("2_floor")]
+[node name="Arena01" parent="." instance=ExtResource("2_arena")]
 
 [node name="Hero" parent="." instance=ExtResource("3_hero")]
 
+[node name="Enemies" type="Node3D" parent="."]
+
 [node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_camera")]
 _target = NodePath("../Hero")
+
+[node name="HudRoot" parent="." instance=ExtResource("5_hud")]
