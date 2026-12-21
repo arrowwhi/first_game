@@ -60,6 +60,7 @@ public partial class Hero : CharacterBody3D
         // += на событии C# — подписка, как добавить обработчик в список (в C++ — std::vector<std::function>).
         _weapon.SwingStarted += OnSwingStarted;
         _health.Died += OnHealthDied;
+        _health.HealthChanged += OnHealthChanged;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -153,6 +154,17 @@ public partial class Hero : CharacterBody3D
     {
         // Перечисление пишется в параметр дерева числом: Variant хранит его как int.
         _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+    }
+
+    // HealthComponent.Restore() по контракту значит «снова жив»: положительное здоровье у мёртвого героя — оживление.
+    private void OnHealthChanged(float current, float max)
+    {
+        if (!_isDead || current <= 0f)
+            return;
+
+        _isDead = false;
+        _weapon.Enabled = true;
+        _animationTree.Set(LifeRequestParam, LifeAliveState);
     }
 
     private void OnHealthDied()
