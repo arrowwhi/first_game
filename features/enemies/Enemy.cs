@@ -306,7 +306,7 @@ public partial class Enemy : CharacterBody3D
         // Труп не участвует в обходе соседей: живые проходят сквозь место, где он лежит.
         _agent.AvoidanceEnabled = false;
 
-        // В группе enemies только живые: по ней ищут живых врагов сцены. Счётчик волны идёт не по группе, а по Died.
+        // В группе enemies только живые: по ней пока никто не ищет. Счётчик волны идёт не по группе, а по Died.
         RemoveFromGroup(Groups.Enemies);
 
         if (_animationPlayer != null && _animationPlayer.HasAnimation(_deathAnimation))

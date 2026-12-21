@@ -81,6 +81,10 @@ public sealed class HeroLevel
     /// <param name="allocated">Разложенные очки; не указанная основная — 0.</param>
     /// <exception cref="ArgumentOutOfRangeException">Число вне допустимого диапазона.</exception>
     /// <exception cref="ArgumentException">Ключ не основная характеристика.</exception>
+    /// <exception cref="OverflowException">
+    /// Лишний опыт поднимает уровень, а сумма свободных очков или стоимость уровня не помещается в <c>int</c>
+    /// (огромные <paramref name="unspentPoints"/> или <paramref name="level"/>).
+    /// </exception>
     // Статический метод-фабрика: в C++ это static-функция класса, которая возвращает готовый объект.
     public static HeroLevel FromState(
         LevelRules rules,
