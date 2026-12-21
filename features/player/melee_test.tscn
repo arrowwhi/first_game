@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://features/player/MeleeTestTarget.cs" id="3_target"]
 [ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="4_health"]
 [ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="5_hurtbox"]
+[ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="6_stats"]
+[ext_resource type="Resource" path="res://data/stats/enemy_stat_rules.tres" id="7_rules"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -62,11 +64,13 @@ shape = SubResource("BoxShape3D_floor")
 
 [node name="Hero" parent="." instance=ExtResource("1_hero")]
 
-[node name="TargetFront" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+[node name="TargetFront" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_stats", "_label")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.2)
 script = ExtResource("3_target")
 _health = NodePath("HealthComponent")
+_stats = NodePath("StatsComponent")
 _label = NodePath("Label3D")
+_statRules = ExtResource("7_rules")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TargetFront"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -76,12 +80,16 @@ mesh = SubResource("CylinderMesh_target")
 script = ExtResource("4_health")
 MaxHealth = 1000.0
 
-[node name="HurtboxComponent" type="Area3D" parent="TargetFront" node_paths=PackedStringArray("_health")]
+[node name="StatsComponent" type="Node" parent="TargetFront"]
+script = ExtResource("6_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetFront" node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_hurtbox")
 _health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TargetFront/HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -93,11 +101,13 @@ billboard = 1
 font_size = 48
 outline_size = 12
 
-[node name="TargetBack" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+[node name="TargetBack" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_stats", "_label")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)
 script = ExtResource("3_target")
 _health = NodePath("HealthComponent")
+_stats = NodePath("StatsComponent")
 _label = NodePath("Label3D")
+_statRules = ExtResource("7_rules")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TargetBack"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -107,12 +117,16 @@ mesh = SubResource("CylinderMesh_target")
 script = ExtResource("4_health")
 MaxHealth = 1000.0
 
-[node name="HurtboxComponent" type="Area3D" parent="TargetBack" node_paths=PackedStringArray("_health")]
+[node name="StatsComponent" type="Node" parent="TargetBack"]
+script = ExtResource("6_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetBack" node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_hurtbox")
 _health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TargetBack/HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -124,11 +138,14 @@ billboard = 1
 font_size = 48
 outline_size = 12
 
-[node name="TargetSide" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+[node name="TargetSide" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_stats", "_label")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0, 0.6)
 script = ExtResource("3_target")
 _health = NodePath("HealthComponent")
+_stats = NodePath("StatsComponent")
 _label = NodePath("Label3D")
+_statRules = ExtResource("7_rules")
+_extraArmor = 95.0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TargetSide"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -138,12 +155,16 @@ mesh = SubResource("CylinderMesh_target")
 script = ExtResource("4_health")
 MaxHealth = 1000.0
 
-[node name="HurtboxComponent" type="Area3D" parent="TargetSide" node_paths=PackedStringArray("_health")]
+[node name="StatsComponent" type="Node" parent="TargetSide"]
+script = ExtResource("6_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetSide" node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_hurtbox")
 _health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TargetSide/HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -155,11 +176,13 @@ billboard = 1
 font_size = 48
 outline_size = 12
 
-[node name="TargetFar" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+[node name="TargetFar" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_stats", "_label")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4)
 script = ExtResource("3_target")
 _health = NodePath("HealthComponent")
+_stats = NodePath("StatsComponent")
 _label = NodePath("Label3D")
+_statRules = ExtResource("7_rules")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TargetFar"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -169,12 +192,16 @@ mesh = SubResource("CylinderMesh_target")
 script = ExtResource("4_health")
 MaxHealth = 1000.0
 
-[node name="HurtboxComponent" type="Area3D" parent="TargetFar" node_paths=PackedStringArray("_health")]
+[node name="StatsComponent" type="Node" parent="TargetFar"]
+script = ExtResource("6_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetFar" node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_hurtbox")
 _health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TargetFar/HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)

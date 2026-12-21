@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="3_hurtbox"]
 [ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="4_hitbox"]
 [ext_resource type="Material" path="res://assets/own/materials/hit_flash.tres" id="5_flash"]
+[ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="6_stats"]
+[ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="7_rules"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.5
@@ -17,11 +19,12 @@ height = 2.0
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(1, 1.2, 1.1)
 
-[node name="Enemy" type="CharacterBody3D" groups=["enemies"] node_paths=PackedStringArray("_health", "_hurtbox", "_hitbox", "_agent", "_bodyShape")]
+[node name="Enemy" type="CharacterBody3D" groups=["enemies"] node_paths=PackedStringArray("_health", "_stats", "_hurtbox", "_hitbox", "_agent", "_bodyShape")]
 collision_layer = 4
 collision_mask = 7
 script = ExtResource("1_enemy")
 _health = NodePath("HealthComponent")
+_stats = NodePath("StatsComponent")
 _hurtbox = NodePath("HurtboxComponent")
 _hitbox = NodePath("HitboxComponent")
 _agent = NodePath("NavigationAgent3D")
@@ -35,24 +38,28 @@ shape = SubResource("CapsuleShape3D_body")
 [node name="HealthComponent" type="Node" parent="."]
 script = ExtResource("2_health")
 
-[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_health")]
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("3_hurtbox")
 _health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("CapsuleShape3D_hurtbox")
 
-[node name="HitboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_origin")]
+[node name="HitboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("AttackerStats", "_origin")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.95)
 collision_layer = 0
 collision_mask = 8
 monitoring = false
 monitorable = false
 script = ExtResource("4_hitbox")
+WeaponType = 1
+CombatRules = ExtResource("7_rules")
+AttackerStats = NodePath("../StatsComponent")
 _origin = NodePath("..")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxComponent"]
@@ -67,3 +74,7 @@ neighbor_distance = 4.0
 max_neighbors = 8
 time_horizon_agents = 0.5
 avoidance_enabled = true
+
+[node name="StatsComponent" type="Node" parent="." node_paths=PackedStringArray("_health")]
+script = ExtResource("6_stats")
+_health = NodePath("../HealthComponent")

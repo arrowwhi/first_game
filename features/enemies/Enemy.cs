@@ -1,3 +1,4 @@
+using Game.Core.Stats;
 using Game.Shared;
 using Godot;
 using Godot.Collections;
@@ -7,7 +8,8 @@ namespace Game.Enemies;
 /// <summary>
 /// Враг ближнего боя: идёт к цели по навигационной сетке, бьёт вблизи с замахом,
 /// отлетает и вспыхивает от попадания, умирает с анимацией и удаляет себя.
-/// Числа берёт из EnemyDef, цель получает через Setup. Классов героя не знает: цель — любой Node3D.
+/// Числа берёт из EnemyDef, характеристики (здоровье, броня, скорость бега и атаки) — из своего StatsComponent.
+/// Цель получает через Setup. Классов героя не знает: цель — любой Node3D.
 /// </summary>
 public partial class Enemy : CharacterBody3D
 {
@@ -30,6 +32,7 @@ public partial class Enemy : CharacterBody3D
 
     [ExportGroup("Узлы")]
     [Export] private HealthComponent _health = null!;
+    [Export] private StatsComponent _stats = null!;
     [Export] private HurtboxComponent _hurtbox = null!;
     [Export] private HitboxComponent _hitbox = null!;
     [Export] private NavigationAgent3D _agent = null!;
@@ -83,6 +86,12 @@ public partial class Enemy : CharacterBody3D
     // Свойство только для чтения через `=>`: как const-геттер в C++, `const EnemyDef* Def() const { return _def; }`.
     public EnemyDef? Def => _def;
 
+    /// <summary>Здоровье врага: для отладочных команд и всего, что слушает HealthChanged.</summary>
+    public HealthComponent Health => _health;
+
+    /// <summary>Характеристики врага. Рабочий блок появляется в _Ready (до него — нейтральный, все нули).</summary>
+    public StatsComponent Stats => _stats;
+
     /// <summary>
     /// Задаёт цель. Можно вызывать до и после добавления в дерево.
     /// Если цель удалена из игры, враг стоит на месте.
@@ -101,14 +110,21 @@ public partial class Enemy : CharacterBody3D
             return;
         }
 
-        // Дети уже прошли _Ready (порядок: сначала дети, потом родитель), поэтому HealthComponent
-        // уже записал в текущее здоровье свой MaxHealth по умолчанию. Restore переписывает его новым максимумом.
-        _health.MaxHealth = _def.MaxHealth;
-        _health.Restore();
+        if (_def.StatRules == null)
+        {
+            GD.PushError($"{Name}: у EnemyDef {_def.Id} не задан StatRules. Враг стоит на месте.");
+            SetPhysicsProcess(false);
+            return;
+        }
+
+        // Дети уже прошли _Ready (порядок: сначала дети, потом родитель). Setup создаёт блок характеристик
+        // и ставит HealthComponent полное здоровье по характеристике MaxHealth.
+        _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
         _hitbox.Damage = _def.AttackDamage;
-        _agent.MaxSpeed = _def.MoveSpeed;
+        _agent.MaxSpeed = MoveSpeed;
 
         // Подписки на сигналы собственных детей: живут столько же, сколько враг, отписка не нужна.
+        _stats.Block.Changed += OnStatChanged;
         _health.Died += OnHealthDied;
         _hurtbox.HitTaken += OnHitTaken;
         _agent.VelocityComputed += OnVelocityComputed;
@@ -219,7 +235,7 @@ public partial class Enemy : CharacterBody3D
         if (toNext.LengthSquared() < 1e-4f)
             return Vector3.Zero;
 
-        return toNext.Normalized() * _def.MoveSpeed;
+        return toNext.Normalized() * MoveSpeed;
     }
 
     private void EnterAttack()
@@ -227,7 +243,7 @@ public partial class Enemy : CharacterBody3D
         _state = State.Attack;
         _attackPhase = AttackPhase.Windup;
         _stateTime = 0f;
-        PlayAnimation(_attackAnimation, restart: true);
+        PlayAnimation(_attackAnimation, restart: true, speed: AttackSpeed);
     }
 
     private Vector3 ProcessAttack(float dt)
@@ -241,16 +257,18 @@ public partial class Enemy : CharacterBody3D
                 TurnTowards(toTarget.Normalized(), dt);
         }
 
+        // Тайминги из EnemyDef заданы для скорости атаки 1: быстрее атака — короче замах, окно и пауза.
+        float attackSpeed = AttackSpeed;
         switch (_attackPhase)
         {
-            case AttackPhase.Windup when _stateTime >= _def.AttackWindup:
+            case AttackPhase.Windup when _stateTime >= _def.AttackWindup / attackSpeed:
                 _hitbox.Activate();
                 _attackPhase = AttackPhase.Active;
                 _stateTime = 0f;
-                _attackCooldownLeft = _def.AttackActiveTime + _def.AttackCooldown;
+                _attackCooldownLeft = (_def.AttackActiveTime + _def.AttackCooldown) / attackSpeed;
                 break;
 
-            case AttackPhase.Active when _stateTime >= _def.AttackActiveTime:
+            case AttackPhase.Active when _stateTime >= _def.AttackActiveTime / attackSpeed:
                 _hitbox.Deactivate();
                 _attackPhase = AttackPhase.Recovery;
                 _stateTime = 0f;
@@ -321,6 +339,12 @@ public partial class Enemy : CharacterBody3D
 
     private void OnHealthDied() => EnterDead();
 
+    private void OnStatChanged(StatId id)
+    {
+        if (id == StatId.MoveSpeed)
+            _agent.MaxSpeed = MoveSpeed;
+    }
+
     private void OnHitTaken(float damage, Vector3 sourcePosition)
     {
         StartFlash();
@@ -343,6 +367,19 @@ public partial class Enemy : CharacterBody3D
     }
 
     // ---------- Вспомогательное ----------
+
+    // Скорость бега из характеристик, м/с. Отрицательная считается нулём.
+    private float MoveSpeed => Mathf.Max(_stats.Block.Get(StatId.MoveSpeed), 0f);
+
+    // Скорость атаки из характеристик. Не положительная считается за 1, как у MeleeWeapon.
+    private float AttackSpeed
+    {
+        get
+        {
+            float value = _stats.Block.Get(StatId.AttackSpeed);
+            return value > 0f ? value : 1f;
+        }
+    }
 
     private bool HasTarget()
     {
@@ -372,14 +409,14 @@ public partial class Enemy : CharacterBody3D
         Rotation = new Vector3(0f, yaw, 0f);
     }
 
-    private void PlayAnimation(StringName animationName, bool restart = false)
+    private void PlayAnimation(StringName animationName, bool restart = false, float speed = 1f)
     {
         if (_animationPlayer == null || !_animationPlayer.HasAnimation(animationName))
             return;
 
         // CurrentAnimation — обычная строка, а animationName — StringName движка: сравниваем строки.
         bool same = _animationPlayer.IsPlaying() && _animationPlayer.CurrentAnimation == animationName.ToString();
-        _animationPlayer.Play(animationName, _animationBlend);
+        _animationPlayer.Play(animationName, _animationBlend, speed);
         // Play того же клипа, который уже идёт, ничего не делает: удар и попадание начинаем с начала вручную.
         if (same && restart)
             _animationPlayer.Seek(0, update: true);

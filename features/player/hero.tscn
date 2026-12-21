@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" path="res://features/weapons/melee_weapon.tscn" id="3_weapon"]
 [ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="4_health"]
 [ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="5_hurtbox"]
+[ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="6_stats"]
+[ext_resource type="Resource" path="res://data/heroes/hero.tres" id="7_def"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 height = 2.4
@@ -83,13 +85,15 @@ node_connections = [&"output", 0, &"Life", &"AttackSpeed", 0, &"AttackClip", &"A
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
 height = 2.4
 
-[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weapon", "_health")]
+[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weapon", "_health", "_stats")]
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("1_hero")
+_def = ExtResource("7_def")
 _animationTree = NodePath("AnimationTree")
 _weapon = NodePath("MeleeWeapon")
 _health = NodePath("HealthComponent")
+_stats = NodePath("StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -122,12 +126,17 @@ parameters/Move/blend_position = Vector2(0, 0)
 [node name="HealthComponent" type="Node" parent="."]
 script = ExtResource("4_health")
 
-[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_health")]
+[node name="StatsComponent" type="Node" parent="." node_paths=PackedStringArray("_health")]
+script = ExtResource("6_stats")
+_health = NodePath("../HealthComponent")
+
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_hurtbox")
 _health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
