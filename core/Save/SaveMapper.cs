@@ -1,0 +1,346 @@
+using Game.Core.Items;
+using Game.Core.Progression;
+using Game.Core.Stats;
+
+namespace Game.Core.Save;
+
+/// <summary>
+/// Перевод профиля героя (<see cref="HeroProfile"/>) в простые данные сохранения (<see cref="SaveData"/>) и обратно.
+/// <para>
+/// Восстановление терпимо к устаревшим данным: предмет с исчезнувшей базой, бонус с исчезнувшим Id, неизвестное
+/// число перечисления или лишняя ступень не роняют загрузку, а дают предупреждение (<see cref="SaveWarning"/>).
+/// Ошибкой (<see cref="SaveError"/>) загрузка заканчивается только без обязательных полей, с неподдерживаемой версией
+/// или с заведомо неверными значениями героя: уровень меньше 1, отрицательные опыт, очки или золото.
+/// </para>
+/// </summary>
+public static class SaveMapper
+{
+    /// <summary>Снимок профиля. Порядок записей устойчивый: места и характеристики по числу, уровни по Id.</summary>
+    /// <exception cref="ArgumentNullException">Профиль равен <c>null</c>.</exception>
+    public static SaveData Capture(HeroProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        HeroLevel hero = profile.HeroLevel;
+        Equipment equipment = profile.Equipment;
+
+        // Инициализатор объекта: свойства присваиваются сразу после конструктора, как designated initializers в C++20.
+        return new SaveData
+        {
+            Version = SaveData.CurrentVersion,
+            Hero = new HeroSave
+            {
+                Level = hero.Level,
+                Experience = hero.Experience,
+                UnspentPoints = hero.UnspentPoints,
+                Allocated = hero.Allocated
+                    .OrderBy(pair => pair.Key)
+                    .Select(pair => new AllocatedSave { Stat = (int)pair.Key, Points = pair.Value })
+                    .ToList(),
+            },
+            Gold = profile.Wallet.Amount,
+            // Ключи по порядку, чтобы одинаковый профиль давал одинаковый файл.
+            Tiers = profile.Tiers.HighestByLevel
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .ToDictionary(pair => pair.Key, pair => pair.Value),
+            Equipment = new EquipmentSave
+            {
+                Slots = Enum.GetValues<EquipSlot>()
+                    .Where(slot => equipment.Get(slot) is not null)
+                    .Select(slot => new EquippedSave { Slot = (int)slot, Item = CaptureItem(equipment.Get(slot)!) })
+                    .ToList(),
+                ActiveWeapon = (int)equipment.ActiveWeapon,
+            },
+            Backpack = profile.Backpack.Items.Select(CaptureItem).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Собирает профиль из сохранения. Что пропущено или поправлено, перечислено в <see cref="SaveResult{T}.Warnings"/>.
+    /// <list type="bullet">
+    /// <item>Нет базы предмета, неизвестная редкость, нет уровня или он меньше 1 — предмет пропущен.</item>
+    /// <item>Нет бонуса в данных или он неверен — пропущен только бонус, предмет остаётся.</item>
+    /// <item>Место экипировки неизвестно, не принимает предмет или уже занято — предмет идёт в конец рюкзака;
+    /// если там нет места, он пропущен.</item>
+    /// <item>Разложенные очки в неизвестную или неосновную характеристику — запись пропущена.</item>
+    /// <item>Ступень выше последней в правилах — снижена до последней; ступень меньше 1 или пустой Id уровня — пропущены.</item>
+    /// </list>
+    /// Опыт сверх стоимости уровня не ошибка: он поднимает уровень так же, как начисление в игре.
+    /// Сначала раскладывается рюкзак, затем экипировка: предметы, не вставшие на место, оказываются после рюкзачных.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Один из аргументов равен <c>null</c>.</exception>
+    public static SaveResult<HeroProfile> Restore(SaveData data, ProfileRules rules, IItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        if (data.FindMissingRequired() is { } missing)
+            return SaveResult<HeroProfile>.Failure(SaveError.MissingField, $"Нет обязательного поля {missing}.");
+
+        // После FindMissingRequired обязательные поля не null; ! и .Value снимают предупреждения компилятора.
+        int version = data.Version!.Value;
+        if (version > SaveData.CurrentVersion)
+            return SaveResult<HeroProfile>.Failure(
+                SaveError.UnsupportedVersion,
+                $"Версия сохранения {version} новее поддерживаемой {SaveData.CurrentVersion}.");
+        if (version < 1)
+            return SaveResult<HeroProfile>.Failure(SaveError.Corrupted, $"Версия {version} меньше 1.");
+
+        HeroSave heroSave = data.Hero!;
+        int level = heroSave.Level!.Value;
+        int experience = heroSave.Experience!.Value;
+        int unspent = heroSave.UnspentPoints!.Value;
+        int gold = data.Gold!.Value;
+        if (level < 1)
+            return Corrupted($"Уровень героя {level} меньше 1.");
+        if (experience < 0)
+            return Corrupted($"Опыт героя {experience} отрицательный.");
+        if (unspent < 0)
+            return Corrupted($"Свободных очков {unspent}, меньше нуля.");
+        if (gold < 0)
+            return Corrupted($"Золота {gold}, меньше нуля.");
+
+        var warnings = new List<SaveWarning>();
+
+        Dictionary<StatId, int>? allocated = RestoreAllocated(heroSave.Allocated, warnings, out string? allocatedError);
+        if (allocated is null)
+            return Corrupted(allocatedError!);
+
+        HeroLevel heroLevel;
+        try
+        {
+            // Лишний опыт (например, после удешевления уровней) FromState сам проводит через повышение уровня.
+            // Неверные значения отсеяны выше, поэтому ArgumentException отсюда не приходит.
+            heroLevel = HeroLevel.FromState(rules.Levels, level, experience, unspent, allocated);
+        }
+        catch (OverflowException)
+        {
+            // Стоимость уровня или сумма очков не помещается в int: такие числа игра дать не могла.
+            return Corrupted($"Уровень {level}, опыт {experience} или очки {unspent} не помещаются в допустимые числа.");
+        }
+
+        DifficultyTiers tiers = new(rules.Difficulty, RestoreTiers(data.Tiers, rules.Difficulty, warnings));
+        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers);
+
+        // IReadOnlyList<T> ковариантен: список ItemSave читается как список ItemSave?, элемент в JSON может быть null.
+        IReadOnlyList<ItemSave?> backpack = data.Backpack ?? [];
+        for (int i = 0; i < backpack.Count; i++)
+        {
+            string where = $"рюкзак, ячейка {i}";
+            if (RestoreItem(backpack[i], where, catalog, warnings) is { } item)
+                AddToBackpack(profile.Backpack, item, where, warnings);
+        }
+
+        RestoreEquipment(data.Equipment, profile, catalog, warnings);
+
+        return SaveResult<HeroProfile>.Success(profile, warnings);
+    }
+
+    private static SaveResult<HeroProfile> Corrupted(string message) =>
+        SaveResult<HeroProfile>.Failure(SaveError.Corrupted, message);
+
+    private static ItemSave CaptureItem(ItemInstance item) => new()
+    {
+        BaseId = item.Base.Id,
+        Level = item.Level,
+        Rarity = (int)item.Rarity,
+        Affixes = item.Affixes
+            .Select(affix => new AffixSave { AffixId = affix.AffixId, Value = affix.Value })
+            .ToList(),
+    };
+
+    // null — значения повреждены (отрицательные очки), текст в error. Неизвестные записи пропускаются с предупреждением.
+    private static Dictionary<StatId, int>? RestoreAllocated(
+        IReadOnlyList<AllocatedSave?>? entries,
+        List<SaveWarning> warnings,
+        out string? error)
+    {
+        error = null;
+        var allocated = new Dictionary<StatId, int>();
+        foreach (AllocatedSave? entry in entries ?? [])
+        {
+            if (entry?.Stat is not { } number || entry.Points is not { } points)
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.StatUnknown, "Запись разложенных очков без характеристики или без очков: пропущена."));
+                continue;
+            }
+
+            // Число приводится к перечислению без проверки, как static_cast в C++; поэтому IsDefined.
+            var stat = (StatId)number;
+            if (!Enum.IsDefined(stat) || !stat.IsPrimary())
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.StatUnknown, $"Очки в характеристику {number}: это не основная характеристика, запись пропущена."));
+                continue;
+            }
+
+            if (points < 0)
+            {
+                error = $"Очков в {stat} {points}, меньше нуля.";
+                return null;
+            }
+
+            if (!allocated.TryAdd(stat, points))
+                warnings.Add(new SaveWarning(SaveWarningKind.StatUnknown, $"Очки в {stat} записаны повторно: взята первая запись."));
+        }
+
+        return allocated;
+    }
+
+    private static Dictionary<string, int> RestoreTiers(
+        Dictionary<string, int>? saved,
+        DifficultyRules rules,
+        List<SaveWarning> warnings)
+    {
+        var tiers = new Dictionary<string, int>();
+        foreach ((string levelId, int tier) in saved ?? new Dictionary<string, int>())
+        {
+            if (string.IsNullOrWhiteSpace(levelId))
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.TierInvalid, $"Ступень {tier} без Id уровня: пропущена."));
+                continue;
+            }
+
+            if (tier < 1)
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.TierInvalid, $"Ступень {tier} уровня {levelId} меньше 1: пропущена."));
+                continue;
+            }
+
+            // Конструктор DifficultyTiers обрезал бы ступень и сам, но молча; здесь обрезаем, чтобы записать предупреждение.
+            if (tier > rules.MaxTier)
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.TierClamped,
+                    $"Ступень {tier} уровня {levelId} выше последней {rules.MaxTier}: снижена до {rules.MaxTier}."));
+                tiers[levelId] = rules.MaxTier;
+                continue;
+            }
+
+            tiers[levelId] = tier;
+        }
+
+        return tiers;
+    }
+
+    private static void RestoreEquipment(
+        EquipmentSave? saved,
+        HeroProfile profile,
+        IItemCatalog catalog,
+        List<SaveWarning> warnings)
+    {
+        Equipment equipment = profile.Equipment;
+        IReadOnlyList<EquippedSave?> slots = saved?.Slots ?? [];
+        for (int i = 0; i < slots.Count; i++)
+        {
+            EquippedSave? entry = slots[i];
+            string where = entry?.Slot is { } number ? $"экипировка, место {number}" : $"экипировка, запись {i}";
+            if (RestoreItem(entry?.Item, where, catalog, warnings) is not { } item)
+                continue;
+
+            var slot = (EquipSlot)(entry!.Slot ?? 0);
+            if (!Enum.IsDefined(slot))
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.EquipSlotUnknown,
+                    $"Предмет {item.Base.Id} ({where}): неизвестное место, предмет отправлен в рюкзак."));
+                AddToBackpack(profile.Backpack, item, where, warnings);
+                continue;
+            }
+
+            // TryEquip заменил бы прежний предмет, поэтому занятость проверяется отдельно.
+            if (equipment.Get(slot) is not null || !equipment.TryEquip(item, slot, out _))
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.EquipSlotRejected,
+                    $"Предмет {item.Base.Id} ({where}): место {slot} занято или не принимает {item.Slot}, предмет отправлен в рюкзак."));
+                AddToBackpack(profile.Backpack, item, where, warnings);
+            }
+        }
+
+        if (saved?.ActiveWeapon is not { } activeNumber)
+            return;
+
+        var active = (EquipSlot)activeNumber;
+        if (Enum.IsDefined(active) && active.IsWeapon())
+        {
+            equipment.SetActiveWeapon(active);
+            return;
+        }
+
+        warnings.Add(new SaveWarning(
+            SaveWarningKind.ActiveWeaponInvalid,
+            $"Активное оружие {activeNumber} — не место для оружия: взято {EquipSlot.Weapon1}."));
+    }
+
+    private static void AddToBackpack(Backpack backpack, ItemInstance item, string where, List<SaveWarning> warnings)
+    {
+        if (!backpack.TryAdd(item))
+        {
+            warnings.Add(new SaveWarning(
+                SaveWarningKind.BackpackFull,
+                $"Предмет {item.Base.Id} ({where}) не поместился в рюкзак: пропущен."));
+        }
+    }
+
+    // null — предмет пропущен, причина записана в warnings.
+    private static ItemInstance? RestoreItem(
+        ItemSave? saved,
+        string where,
+        IItemCatalog catalog,
+        List<SaveWarning> warnings)
+    {
+        if (saved is null || string.IsNullOrWhiteSpace(saved.BaseId) || saved.Level is not { } level || saved.Rarity is not { } rarityNumber)
+        {
+            warnings.Add(new SaveWarning(SaveWarningKind.ItemInvalid, $"Предмет ({where}) без базы, уровня или редкости: пропущен."));
+            return null;
+        }
+
+        string baseId = saved.BaseId;
+        if (level < 1)
+        {
+            warnings.Add(new SaveWarning(SaveWarningKind.ItemInvalid, $"Предмет {baseId} ({where}) уровня {level}, меньше 1: пропущен."));
+            return null;
+        }
+
+        var rarity = (Rarity)rarityNumber;
+        if (!Enum.IsDefined(rarity))
+        {
+            warnings.Add(new SaveWarning(SaveWarningKind.RarityUnknown, $"Предмет {baseId} ({where}): неизвестная редкость {rarityNumber}, пропущен."));
+            return null;
+        }
+
+        if (!catalog.TryGetBase(baseId, out ItemBaseSpec? itemBase))
+        {
+            warnings.Add(new SaveWarning(SaveWarningKind.ItemBaseMissing, $"Предмет {baseId} ({where}): такой базы нет в данных, пропущен."));
+            return null;
+        }
+
+        var affixes = new List<AffixRoll>();
+        var seen = new HashSet<string>();
+        foreach (AffixSave? affix in saved.Affixes ?? [])
+        {
+            if (affix is null || string.IsNullOrWhiteSpace(affix.AffixId) || affix.Value is not { } value || !float.IsFinite(value))
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.AffixInvalid, $"Бонус предмета {baseId} ({where}) без Id или без конечного значения: пропущен."));
+                continue;
+            }
+
+            string affixId = affix.AffixId;
+            if (!seen.Add(affixId))
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.AffixInvalid, $"Бонус {affixId} предмета {baseId} ({where}) повторяется: пропущен."));
+                continue;
+            }
+
+            if (!catalog.TryGetAffix(affixId, out AffixSpec? spec))
+            {
+                warnings.Add(new SaveWarning(SaveWarningKind.AffixMissing, $"Бонус {affixId} предмета {baseId} ({where}): такого бонуса нет в данных, пропущен."));
+                continue;
+            }
+
+            affixes.Add(new AffixRoll(affixId, spec.Stat, spec.Kind, value));
+        }
+
+        return new ItemInstance(itemBase, level, rarity, affixes);
+    }
+}
