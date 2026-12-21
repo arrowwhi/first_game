@@ -57,9 +57,9 @@ game/
 ├─ core/            [0] Game.Core.csproj: чистый C#, без Godot. В папке лежит .gdignore
 │  ├─ Stats/        [4] Stat, Modifier, StatBlock, производные характеристики
 │  ├─ Combat/       [4] формула урона, крит, броня
-│  ├─ Abilities/    [8] правила выбора 1 из 3, лимиты повторного взятия
-│  ├─ Items/        [9] ItemInstance, ItemGenerator, Rarity, Equipment, Backpack, цены
-│  ├─ Progression/  [10–11] опыт, уровень, очки, магазин, ступени сложности
+│  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
+│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer
+│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
@@ -75,7 +75,7 @@ game/
 │  ├─ run/          [3] run.tscn, RunController, WaveSpawner, WaveDef.cs, LevelDef.cs, spawn_marker
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки, победа/поражение; [6] щит; [8] выбор способности, мана
 │  ├─ dev_tools/    [4] отладочная панель; [6] тестовая турель; [9] отладочные команды
-│  ├─ abilities/    [8] AbilityDef.cs, passive/, active/
+│  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
@@ -97,7 +97,7 @@ game/
 2. В `core/` живёт всё, что считается без сцены: характеристики, урон, генерация предметов, правила выбора способностей, опыт, цены, модель сохранения. `using Godot` там не компилируется, это и есть проверка правила.
 3. Godot компилирует все `*.cs` под корнем, поэтому в `Game.csproj` вложенные проекты исключены через `DefaultItemExcludes` (`core/**;tests/**`), а Core подключён через `ProjectReference`.
 4. Граница данных: класс ресурса `XxxDef : Resource` (слой Godot) отдаёт в Core неизменяемую запись через `ToSpec()` (`WeaponDef → WeaponSpec`). Core не видит ресурсов, узлы не дублируют формулы.
-5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `StatId`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать.
+5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать.
 6. Случайность в Core только через переданный `System.Random` с зерном, не через `GD.Randf()`. Числа характеристик имеют тип `float`.
 
 ### Правила зависимостей (проверяются по `using` и именам классов)
