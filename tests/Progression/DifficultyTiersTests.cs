@@ -124,9 +124,22 @@ public class DifficultyTiersTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new DifficultyTiers(Rules, new Dictionary<string, int> { [Level1] = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new DifficultyTiers(Rules, new Dictionary<string, int> { [Level1] = 4 }));
+            new DifficultyTiers(Rules, new Dictionary<string, int> { [Level1] = -1 }));
         Assert.Throws<ArgumentException>(() =>
             new DifficultyTiers(Rules, new Dictionary<string, int> { [""] = 1 }));
+    }
+
+    [Fact]
+    public void Restore_TierAboveMax_ClampedToMax()
+    {
+        // Сохранение со старого баланса, где ступеней было больше трёх. Обрезается каждая запись отдельно.
+        var tiers = new DifficultyTiers(Rules, new Dictionary<string, int> { [Level1] = 5, [Level2] = 2 });
+
+        Assert.Equal(3, tiers.HighestUnlocked(Level1));
+        Assert.Equal(2, tiers.HighestUnlocked(Level2));
+        Assert.Equal(3, tiers.HighestByLevel[Level1]);
+        Assert.Equal(3, tiers.HighestOverall);
+        Assert.False(tiers.MarkCleared(Level1, 3));
     }
 
     [Fact]

@@ -301,13 +301,43 @@ public class HeroLevelTests
     }
 
     [Fact]
+    public void FromState_ExperienceAboveCost_LevelsUpWithoutEvents()
+    {
+        // Сохранение со старого баланса: 120 опыта на уровне 1, а переход 1→2 теперь стоит 100.
+        var hero = HeroLevel.FromState(Rules, 1, 120, 1, new Dictionary<StatId, int>());
+        // FromState — фабрика: подписаться до её возврата нельзя, поэтому события, если бы они были,
+        // ушли бы в пустоту. Проверяем, что и после подписки ничего не приходит задним числом.
+        int events = 0;
+        hero.LeveledUp += _ => events++;
+        hero.ExperienceChanged += () => events++;
+        hero.PointsChanged += () => events++;
+
+        Assert.Equal(2, hero.Level);
+        Assert.Equal(20, hero.Experience);
+        Assert.Equal(150, hero.ExperienceToNext);
+        Assert.Equal(4, hero.UnspentPoints);
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
+    public void FromState_ExperienceForSeveralLevels_AllApplied()
+    {
+        // 380 = 150 (2→3) + 200 (3→4) + 30 остатка.
+        var hero = HeroLevel.FromState(Rules, 2, 380, 0, new Dictionary<StatId, int> { [StatId.Strength] = 3 });
+
+        Assert.Equal(4, hero.Level);
+        Assert.Equal(30, hero.Experience);
+        Assert.Equal(6, hero.UnspentPoints);
+        Assert.Equal(3, hero.AllocatedTo(StatId.Strength));
+    }
+
+    [Fact]
     public void FromState_BadValues_Throw()
     {
         var none = new Dictionary<StatId, int>();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => HeroLevel.FromState(Rules, 0, 0, 0, none));
         Assert.Throws<ArgumentOutOfRangeException>(() => HeroLevel.FromState(Rules, 1, -1, 0, none));
-        Assert.Throws<ArgumentOutOfRangeException>(() => HeroLevel.FromState(Rules, 1, 100, 0, none));
         Assert.Throws<ArgumentOutOfRangeException>(() => HeroLevel.FromState(Rules, 1, 0, -1, none));
         Assert.Throws<ArgumentException>(() =>
             HeroLevel.FromState(Rules, 1, 0, 0, new Dictionary<StatId, int> { [StatId.Armor] = 1 }));
