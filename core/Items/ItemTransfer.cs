@@ -41,6 +41,9 @@ public static class ItemTransfer
         // Подписчик события экипировки мог сдвинуть рюкзак: тогда в ячейке index уже другой предмет.
         if (index >= backpack.Count || !ReferenceEquals(backpack.Items[index], item))
             throw new InvalidOperationException("Рюкзак изменили во время переноса: ячейка с надетым предметом сдвинулась.");
+        // Подписчик мог положить снятый предмет в рюкзак: тогда ReplaceAt дал бы два одинаковых экземпляра.
+        if (previous is not null && backpack.Contains(previous))
+            throw new InvalidOperationException("Рюкзак изменили во время переноса: снятый предмет уже лежит в рюкзаке.");
         if (previous is not null)
             backpack.ReplaceAt(index, previous);
         else

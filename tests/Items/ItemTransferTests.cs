@@ -214,4 +214,21 @@ public class ItemTransferTests
         Assert.Throws<InvalidOperationException>(() =>
             ItemTransfer.EquipFromBackpack(_equipment, backpack, 1, EquipSlot.Helmet));
     }
+
+    [Fact]
+    public void EquipFromBackpack_SubscriberPutsPreviousIntoBackpack_Throws()
+    {
+        var backpack = new Backpack();
+        ItemInstance oldHelmet = Make(Helmet);
+        ItemInstance newHelmet = Make(Helmet);
+        _equipment.TryEquip(oldHelmet, EquipSlot.Helmet, out _);
+        backpack.TryAdd(newHelmet);
+        _equipment.SlotChanged += (_, _) => backpack.TryAdd(oldHelmet);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            ItemTransfer.EquipFromBackpack(_equipment, backpack, 0, EquipSlot.Helmet));
+
+        // Два одинаковых экземпляра в рюкзаке не появились.
+        Assert.Equal(1, backpack.Items.Count(i => ReferenceEquals(i, oldHelmet)));
+    }
 }
