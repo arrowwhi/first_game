@@ -18,7 +18,7 @@ public partial class LevelDef : Resource
 
     /// <summary>
     /// За сколько секунд до появления врага подсвечивается место (DESIGN.md, раздел 7), с.
-    /// Пока не используется: временный RunController создаёт врагов сразу, подсветку сделает менеджер волн.
+    /// Столько маркер WaveSpawner стоит в точке, прежде чем в ней появится враг. Не меньше 0.
     /// </summary>
     [Export] public float SpawnWarningTime { get; set; } = 1f;
 }
