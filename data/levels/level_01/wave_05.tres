@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WaveDef" format=3]
+
+[ext_resource type="Script" uid="uid://ba8bi4x83o33m" path="res://features/run/WaveDef.cs" id="1_wave"]
+[ext_resource type="Script" uid="uid://c1yjlac7ao5gb" path="res://features/run/WaveGroupDef.cs" id="2_group"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="3_minion"]
+
+[sub_resource type="Resource" id="Resource_minions"]
+script = ExtResource("2_group")
+EnemyScene = ExtResource("3_minion")
+Count = 8
+StartDelay = 0.0
+SpawnInterval = 0.5
+
+[resource]
+script = ExtResource("1_wave")
+Id = "wave_05"
+Groups = Array[ExtResource("2_group")]([SubResource("Resource_minions")])
