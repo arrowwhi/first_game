@@ -17,17 +17,22 @@ public partial class HurtboxComponent : Area3D
     {
         // Зона только «видна» другим и сама никого не ищет, поэтому маска пустая.
         CollisionMask = 0;
-        Monitoring = false;
-        Monitorable = true;
+        // Флаги через SetDeferred: узел может появиться из обработчика сигнала физики, а там прямая запись запрещена.
+        SetDeferred(Area3D.PropertyName.Monitoring, false);
+        SetDeferred(Area3D.PropertyName.Monitorable, true);
     }
 
-    /// <summary>Передаёт урон в здоровье и шлёт HitTaken. Если владелец уже мёртв, ничего не делает.</summary>
-    public void TakeHit(float damage, Vector3 sourcePosition)
+    /// <summary>
+    /// Передаёт урон в здоровье и шлёт HitTaken. Возвращает true, если урон нанесён;
+    /// false — если владелец уже мёртв или урон не положительный (тогда HitTaken не шлётся).
+    /// </summary>
+    public bool TakeHit(float damage, Vector3 sourcePosition)
     {
-        if (_health.IsDead)
-            return;
+        if (damage <= 0f || _health.IsDead)
+            return false;
 
         _health.TakeDamage(damage);
         EmitSignalHitTaken(damage, sourcePosition);
+        return true;
     }
 }

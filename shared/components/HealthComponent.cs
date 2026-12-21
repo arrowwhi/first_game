@@ -17,15 +17,20 @@ public partial class HealthComponent : Node
     // Свойство с { get; set; } — пара геттер/сеттер, которую компилятор пишет сам (в C++ — поле плюс два метода).
     [Export] public float MaxHealth { get; set; } = 100f;
 
-    /// <summary>Текущее здоровье. Задаётся в _Ready, до него равно 0.</summary>
-    public float Current { get; private set; }
+    // float? — float, который может быть «пустым», как std::optional<float> в C++.
+    // Пусто до первого изменения: тогда здоровье считается полным, даже если _Ready ещё не вызван.
+    private float? _current;
 
+    /// <summary>Текущее здоровье. До _Ready и первого урона равно MaxHealth.</summary>
     // Свойство только с геттером, записанное через =>: вычисляется при каждом чтении, как inline-метод в C++.
+    // ?? берёт правую часть, если левая пуста: как optional::value_or.
+    public float Current => _current ?? MaxHealth;
+
     public bool IsDead => Current <= 0f;
 
     public override void _Ready()
     {
-        Current = MaxHealth;
+        _current = MaxHealth;
     }
 
     /// <summary>Снимает здоровье не ниже нуля. На нуле один раз шлёт Died. Мёртвого и неположительный урон игнорирует.</summary>
@@ -34,7 +39,7 @@ public partial class HealthComponent : Node
         if (amount <= 0f || IsDead)
             return;
 
-        Current = Mathf.Max(Current - amount, 0f);
+        _current = Mathf.Max(Current - amount, 0f);
         EmitSignalHealthChanged(Current, MaxHealth);
 
         // Сюда попадаем только живым, поэтому переход в ноль случается один раз.
@@ -52,14 +57,14 @@ public partial class HealthComponent : Node
         if (healed == Current)
             return;
 
-        Current = healed;
+        _current = healed;
         EmitSignalHealthChanged(Current, MaxHealth);
     }
 
     /// <summary>Полное здоровье и снова жив: воскрешение и перезапуск.</summary>
     public void Restore()
     {
-        Current = MaxHealth;
+        _current = MaxHealth;
         EmitSignalHealthChanged(Current, MaxHealth);
     }
 }
