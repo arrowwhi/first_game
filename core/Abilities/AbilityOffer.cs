@@ -3,30 +3,57 @@ using Game.Core.Combat;
 namespace Game.Core.Abilities;
 
 /// <summary>
-/// Предложение способностей после волны: несколько разных вариантов, из которых игрок берёт один.
-/// Отбор: общие и привязанные к надетому оружию, ещё не взятые до предела. Выбор среди них — по весу.
+/// Предложения способностей: несколько разных вариантов, из которых игрок берёт один.
+/// Два вида выбора: обычный после волны (<see cref="RollRegular"/>: пассивные и усиления)
+/// и выбор применяемой (<see cref="RollActive"/>). Когда какой вызывать — решают данные захода, не этот класс.
+/// Отбор в обоих: подходит к надетому оружию и <see cref="RunAbilities.CanTake"/>. Выбор среди кандидатов — по весу.
 /// </summary>
 // static class — только статические методы, экземпляров нет; в C++ это функции в namespace.
 public static class AbilityOffer
 {
-    /// <summary>Сколько вариантов предлагается обычно (DESIGN.md, 6.5: одна из трёх).</summary>
+    /// <summary>Сколько вариантов предлагается обычно: одна из трёх.</summary>
     public const int DefaultSize = 3;
 
     /// <summary>
-    /// Выбирает до <paramref name="size"/> разных способностей. Взвешенная выборка без возвращения:
-    /// каждая выпадает с вероятностью, пропорциональной весу среди ещё не выбранных кандидатов.
-    /// Кандидатов меньше <paramref name="size"/> — вариантов столько, сколько кандидатов (может быть 0).
-    /// При одном наборе, состоянии захода и зерне <paramref name="rng"/> результат один и тот же.
+    /// Обычный выбор после волны: до <paramref name="size"/> разных пассивных способностей и усилений.
+    /// Применяемых среди вариантов нет; усиления — только для применяемых, которые уже взяты.
     /// </summary>
     /// <param name="equippedWeapons">Типы надетого оружия: от 0 до 2, могут совпадать.</param>
-    /// <returns>Способности в порядке выбора, без повторов.</returns>
+    /// <returns>Способности в порядке выбора, без повторов; кандидатов меньше — вариантов меньше, может быть 0.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> меньше нуля.</exception>
-    public static IReadOnlyList<AbilitySpec> Roll(
+    public static IReadOnlyList<AbilitySpec> RollRegular(
         AbilityPool pool,
         RunAbilities run,
         IEnumerable<WeaponType> equippedWeapons,
         Random rng,
-        int size = DefaultSize)
+        int size = DefaultSize) =>
+        Roll(pool, run, equippedWeapons, rng, size, kind => kind is AbilityKind.Passive or AbilityKind.Upgrade);
+
+    /// <summary>
+    /// Выбор применяемой: до <paramref name="size"/> разных применяемых способностей, ещё не взятых.
+    /// Оба слота заняты — пустой список.
+    /// </summary>
+    /// <param name="equippedWeapons">Типы надетого оружия: от 0 до 2, могут совпадать.</param>
+    /// <returns>Способности в порядке выбора, без повторов; кандидатов меньше — вариантов меньше, может быть 0.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> меньше нуля.</exception>
+    public static IReadOnlyList<AbilitySpec> RollActive(
+        AbilityPool pool,
+        RunAbilities run,
+        IEnumerable<WeaponType> equippedWeapons,
+        Random rng,
+        int size = DefaultSize) =>
+        Roll(pool, run, equippedWeapons, rng, size, kind => kind == AbilityKind.Active);
+
+    // Взвешенная выборка без возвращения: каждая способность выпадает с вероятностью, пропорциональной
+    // весу среди ещё не выбранных кандидатов. При одном наборе, состоянии захода и зерне результат один и тот же.
+    // Func<AbilityKind, bool> — ссылка на функцию-предикат, как std::function<bool(AbilityKind)>.
+    private static IReadOnlyList<AbilitySpec> Roll(
+        AbilityPool pool,
+        RunAbilities run,
+        IEnumerable<WeaponType> equippedWeapons,
+        Random rng,
+        int size,
+        Func<AbilityKind, bool> kindFits)
     {
         ArgumentNullException.ThrowIfNull(pool);
         ArgumentNullException.ThrowIfNull(run);
@@ -40,7 +67,9 @@ public static class AbilityOffer
         // Where/ToList — LINQ: ленивый фильтр по последовательности, как std::views::filter, и сбор в список.
         // Порядок кандидатов — порядок набора: от него зависит воспроизводимость при одном зерне.
         List<AbilitySpec> candidates = pool.All
-            .Where(spec => (spec.Weapon is null || weapons.Contains(spec.Weapon.Value)) && run.CanTake(spec))
+            .Where(spec => kindFits(spec.Kind)
+                && (spec.Weapon is null || weapons.Contains(spec.Weapon.Value))
+                && run.CanTake(spec))
             .ToList();
 
         var offer = new List<AbilitySpec>(Math.Min(size, candidates.Count));
