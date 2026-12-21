@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/hud/HudRoot.cs" id="1_hud"]
+[ext_resource type="Script" path="res://features/hud/OffscreenArrows.cs" id="2_arrows"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -20,6 +21,22 @@ corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 24.0
+content_margin_top = 16.0
+content_margin_right = 24.0
+content_margin_bottom = 16.0
+bg_color = Color(0.1, 0.08, 0.08, 0.85)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 0.9)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [node name="HudRoot" type="CanvasLayer"]
 process_mode = 3
@@ -53,7 +70,89 @@ text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="DeathPanel" type="Control" parent="."]
+[node name="WaveCounter" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 14.0
+offset_right = 200.0
+offset_bottom = 80.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="WaveLabel" type="Label" parent="WaveCounter"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "Волна {0} / {1}"
+horizontal_alignment = 1
+
+[node name="EnemiesLabel" type="Label" parent="WaveCounter"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+text = "Осталось: {0} / {1}"
+horizontal_alignment = 1
+
+[node name="OffscreenArrows" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_arrows")
+
+[node name="IntermissionPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -190.0
+offset_right = 190.0
+offset_bottom = -80.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Content" type="VBoxContainer" parent="IntermissionPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="IntermissionLabel" type="Label" parent="IntermissionPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 24
+text = "Следующая волна: {0} из {1}"
+horizontal_alignment = 1
+
+[node name="NextWaveButton" type="Button" parent="IntermissionPanel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 20
+text = "Дальше (Enter)"
+
+[node name="OutcomePanel" type="Control" parent="."]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -63,7 +162,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Dim" type="ColorRect" parent="DeathPanel"]
+[node name="Dim" type="ColorRect" parent="OutcomePanel"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -72,7 +171,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.6)
 
-[node name="Center" type="CenterContainer" parent="DeathPanel"]
+[node name="Center" type="CenterContainer" parent="OutcomePanel"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -80,11 +179,11 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Content" type="VBoxContainer" parent="DeathPanel/Center"]
+[node name="Content" type="VBoxContainer" parent="OutcomePanel/Center"]
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="DeathLabel" type="Label" parent="DeathPanel/Center/Content"]
+[node name="DeathTitle" type="Label" parent="OutcomePanel/Center/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.2, 0.2, 1)
@@ -94,7 +193,39 @@ theme_override_font_sizes/font_size = 56
 text = "Вы погибли"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="DeathPanel/Center/Content"]
+[node name="DefeatTitle" type="Label" parent="OutcomePanel/Center/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.2, 0.2, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 56
+text = "Поражение"
+horizontal_alignment = 1
+
+[node name="VictoryTitle" type="Label" parent="OutcomePanel/Center/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 56
+text = "Победа"
+horizontal_alignment = 1
+
+[node name="OutcomeWaveLabel" type="Label" parent="OutcomePanel/Center/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 24
+text = "Волна {0} из {1}"
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="OutcomePanel/Center/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 56)
 layout_mode = 2
