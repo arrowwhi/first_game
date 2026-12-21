@@ -42,7 +42,7 @@ public readonly record struct DamageResult(float Amount, bool IsCritical);
 
 ## Связи
 
-Пока ни один узел Godot его не вызывает: удар мечом и враги переходят на эту формулу в оставшейся части шага 4 (план).
+Вызывает [[HitboxComponent]] на каждое попадание: и меч героя, и удар врага ([[Урон через зоны]]). `IsCritical` уходит в сигнал `HitLanded`.
 
 ## Тесты
 
