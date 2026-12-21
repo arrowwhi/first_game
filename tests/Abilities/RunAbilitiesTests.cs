@@ -177,6 +177,15 @@ public class RunAbilitiesTests
     }
 
     [Fact]
+    public void SlotOf_Null_Throws()
+    {
+        // Пустой слот не должен совпасть с null.
+        var run = new RunAbilities();
+
+        Assert.Throws<ArgumentNullException>(() => run.SlotOf(null!));
+    }
+
+    [Fact]
     public void CanTakeAndTake_Null_Throw()
     {
         var run = new RunAbilities();

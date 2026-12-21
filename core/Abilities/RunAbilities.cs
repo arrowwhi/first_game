@@ -40,8 +40,12 @@ public sealed class RunAbilities
     public AbilitySpec? GetSlot(ActiveSlot slot) => _slots[Index(slot)];
 
     /// <summary>В каком слоте стоит применяемая с этим Id; <c>null</c> — её нет ни в одном.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> равен <c>null</c>.</exception>
     public ActiveSlot? SlotOf(string id)
     {
+        // Без проверки null совпал бы с пустым слотом: `?.` у пустого слота тоже даёт null.
+        ArgumentNullException.ThrowIfNull(id);
+
         foreach (ActiveSlot slot in Enum.GetValues<ActiveSlot>())
         {
             if (_slots[Index(slot)]?.Id == id)
