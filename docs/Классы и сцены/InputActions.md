@@ -14,6 +14,7 @@ tags: [класс]
 | `MoveRight` | `move_right` |
 | `MoveUp` | `move_up` |
 | `MoveDown` | `move_down` |
+| `Attack` | `attack` |
 
 ## Почему `static readonly`, а не `const`
 
@@ -28,4 +29,4 @@ tags: [класс]
 
 ## Что добавится
 
-Действия `attack`, `block`, `swap_weapon`, `ability_1`, `ability_2`, `pause` появятся вместе с механиками, которым они нужны.
+Действия `block`, `swap_weapon`, `ability_1`, `ability_2`, `pause` появятся вместе с механиками, которым они нужны.
