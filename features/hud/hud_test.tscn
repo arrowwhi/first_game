@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/HudTest.cs" id="1_test"]
+[ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="2_health"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="3_hud"]
+
+[node name="HudTest" type="Node" node_paths=PackedStringArray("_health", "_hud")]
+script = ExtResource("1_test")
+_health = NodePath("HealthComponent")
+_hud = NodePath("HudRoot")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+MaxHealth = 100.0
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -48.0
+offset_right = 420.0
+offset_bottom = -20.0
+grow_vertical = 0
+text = "D — урон, H — лечение"
+
+[node name="HudRoot" parent="." node_paths=PackedStringArray("_health") instance=ExtResource("3_hud")]
+_health = NodePath("../HealthComponent")
