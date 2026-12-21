@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/arenas/arena_01.tscn" id="1_arena"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
+
+[node name="Arena01Test" type="Node3D"]
+
+[node name="Arena01" parent="." instance=ExtResource("1_arena")]
+
+[node name="Hero" parent="." instance=ExtResource("2_hero")]
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("3_camera")]
+_target = NodePath("../Hero")
