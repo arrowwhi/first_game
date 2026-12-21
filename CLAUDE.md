@@ -104,7 +104,7 @@ game/
 
 1. Папки и все файлы, кроме `.cs`, пишутся в snake_case: `skeleton_minion.tscn`, `iron_sword.tres`. Файл `.cs` называется по классу в PascalCase (`SkeletonMinion.cs`). Сцена и скрипт её корня лежат рядом и совпадают с точностью до регистра.
 2. Внутри `core/` и `tests/` действуют обычные правила .NET: папки в PascalCase, они же сегменты пространства имён.
-3. Пространства имён: `Game.<Папка>` для слоя Godot (`Game.Player`, `Game.Enemies`, `Game.Shared`, `Game.App`), `Game.Core.<Папка>` для логики. Только file-scoped (`namespace Game.Enemies;`).
+3. Пространства имён: `Game.<Папка>` для слоя Godot (`Game.Player`, `Game.Enemies`, `Game.Shared`, `Game.App`), `Game.Core.<Папка>` для логики. Только file-scoped (`namespace Game.Enemies;`). Подпапки внутри фичи и внутри `shared/` своего сегмента в пространство имён не добавляют (`shared/components/` → `Game.Shared`).
 4. Класс не называется так же, как последний сегмент любого пространства имён, иначе будет ошибка CS0118. Поэтому папка героя называется `player/` (класс `Hero`), корень HUD называется `HudRoot`, а классов `Run`, `Camp`, `Menu`, `App`, `Player` нет.
 5. Суффиксы: `*Def` для класса ресурса, `*Spec` для его записи в Core, `*Component` для узла-компонента, `*Controller` для узла-оркестратора, `*Screen` для полноэкранного интерфейса.
 6. Узлы в сцене пишутся в PascalCase. Корень называется как сцена (`SkeletonMinion`), компонент как его класс.
