@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="LevelDef" format=3]
+
+[ext_resource type="Script" uid="uid://bbldx8wx2ceyv" path="res://features/run/LevelDef.cs" id="1_level"]
+[ext_resource type="Script" uid="uid://ba8bi4x83o33m" path="res://features/run/WaveDef.cs" id="2_wave"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_01.tres" id="3_wave_01"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_02.tres" id="4_wave_02"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_03.tres" id="5_wave_03"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_04.tres" id="6_wave_04"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_05.tres" id="7_wave_05"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_06.tres" id="8_wave_06"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_07.tres" id="9_wave_07"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_08.tres" id="10_wave_08"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_09.tres" id="11_wave_09"]
+[ext_resource type="Resource" path="res://data/levels/level_01/wave_10.tres" id="12_wave_10"]
+
+[resource]
+script = ExtResource("1_level")
+Id = "level_01"
+Waves = Array[ExtResource("2_wave")]([ExtResource("3_wave_01"), ExtResource("4_wave_02"), ExtResource("5_wave_03"), ExtResource("6_wave_04"), ExtResource("7_wave_05"), ExtResource("8_wave_06"), ExtResource("9_wave_07"), ExtResource("10_wave_08"), ExtResource("11_wave_09"), ExtResource("12_wave_10")])
+SpawnWarningTime = 1.0
