@@ -138,4 +138,21 @@ public class DamageCalculatorTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new CombatRules(armorConstant: 0f, critMultiplier: 2f));
     }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    [InlineData(0.999f)]
+    public void CombatRules_RejectsCritMultiplierBelowOne(float critMultiplier)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CombatRules(armorConstant: 100f, critMultiplier));
+    }
+
+    [Fact]
+    public void CombatRules_AcceptsCritMultiplierOfOne()
+    {
+        var rules = new CombatRules(armorConstant: 100f, critMultiplier: 1f);
+
+        Assert.Equal(1f, rules.CritMultiplier);
+    }
 }
