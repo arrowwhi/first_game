@@ -24,9 +24,15 @@ public partial class WaveGroupDef : Resource
     /// <summary>Сколько врагов в группе.</summary>
     [Export] public int Count { get; set; } = 1;
 
-    /// <summary>Задержка от начала волны до появления первого врага группы, с.</summary>
+    /// <summary>
+    /// Задержка от начала волны до показа маркера первого врага группы, с.
+    /// Сам враг появляется позже на LevelDef.SpawnWarningTime: в момент StartDelay + SpawnWarningTime.
+    /// </summary>
     [Export] public float StartDelay { get; set; } = 0f;
 
-    /// <summary>Пауза между появлениями врагов этой группы, с.</summary>
+    /// <summary>
+    /// Шаг между маркерами соседних врагов группы, с: маркер i-го врага (с 0) — в StartDelay + i * SpawnInterval.
+    /// Если свободных точек хватает, с тем же шагом появляются и враги. 0 — все враги группы разом.
+    /// </summary>
     [Export] public float SpawnInterval { get; set; } = 0.5f;
 }

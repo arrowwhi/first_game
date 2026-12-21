@@ -314,9 +314,20 @@ public partial class RunController : Node
         else if (CollectSpawnPoints().Count == 0)
             errors.Add($"у {_spawnPoints.Name} нет дочерних точек появления");
 
-        string? markerError = _spawner.CheckMarkerScene();
-        if (markerError != null)
-            errors.Add(markerError);
+        // Спаунер голого контроллера создаётся в _EnterTree, а враги появляются в кадрах физики:
+        // до добавления в дерево заход начинать нельзя.
+        if (!IsInsideTree())
+            errors.Add("контроллер не в дереве сцены: StartRun вызывается после добавления в дерево");
+        if (_spawner == null)
+        {
+            errors.Add("нет спаунера (_spawner)");
+        }
+        else
+        {
+            string? markerError = _spawner.CheckMarkerScene();
+            if (markerError != null)
+                errors.Add(markerError);
+        }
 
         if (_level == null)
         {
