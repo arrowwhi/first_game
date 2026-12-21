@@ -20,6 +20,11 @@ godot-mono --headless --path . --quit-after 20   # запустить без о�
 godot-mono --headless --path . --import       # переимпортировать ресурсы после добавления файлов вне редактора
 ```
 
+**Godot из терминала C# не собирает.** `godot-mono --path .` запускает последнюю собранную сборку из `.godot/mono/temp/bin/Debug/` (проверено с `--headless`, с путём к сцене и без него). `--import` и открытие редактора (`--editor`) её тоже не пересобирают. Поэтому после `git pull`, переключения ветки или правки `.cs` вне редактора сначала `dotnet build Game.csproj`, потом запуск. Признаки устаревшей сборки:
+
+- `Cannot instantiate C# script because the associated class could not be found` у скрипта, класс которого в сборку ещё не попал;
+- `NullReferenceException` в коде, которого в исходниках уже нет: номер строки в стеке указывает на текущий файл, а код там другой.
+
 Проверено на шаге 0:
 
 - `Game.csproj` и `core/` собираются под `net10.0`, тесты под `net11.0` (на машине стоит только рантайм 11, игра под ним запускается).
@@ -49,6 +54,11 @@ godot-mono --headless --path . --import       # переимпортироват
 - Открытые свойства C# с типами, которые помещаются в `Variant` (`int`, `enum`, `Node`), читаются из GDScript (`rc.State`, `rc.CurrentWave`), хотя в `get_property_list()` их нет. Свойство типа `IReadOnlyList<Node3D>` (`RunController.AliveEnemies`) из GDScript даёт `null`: проверять его приходится из C#.
 - `RunController.StartRun()` вызывается после подключения подписчиков: первые сигналы волны 1 приходят прямо внутри этого вызова.
 - Проверка контракта без окна: дерево собирается в скрипте `-s` (`arena_01.tscn`, `hero.tscn`, узел `Enemies`, `RunController.cs` через `load(...).new()`), закрытые `[Export]`-поля присваиваются из GDScript по именам (`rc._level = ...`) до `add_child`. Враг убивается вызовом `enemy.get_node("HealthComponent").TakeDamage(1000.0)`.
+- Перегрузки метода C# для GDScript и `Call` не различаются: Godot регистрирует только одну перегрузку с данным именем. Поэтому у подключения захода к HUD своё имя `SetupRun`, а не вторая перегрузка `Setup`.
+- При повторном входе узла в дерево его `_EnterTree` вызывается раньше, чем в дерево входят дети. `GrabFocus` на дочернем `Control` в этот момент не сработает, его нужно отложить через `CallDeferred`.
+- Чтобы в скрипте `-s` работала `ReloadCurrentScene()`, сцену нужно загружать через `change_scene_to_file`. Сцена, добавленная через `root.add_child(...)`, текущей не становится, и перезагрузка падает с ошибкой `Parameter "current_scene" is null`.
+- `Input.parse_input_event` с `InputEventAction` `ui_accept` (нажатие, затем отпускание) нажимает кнопку в фокусе, и без окна тоже. Так проверяются «Дальше» и «Начать заново».
+- `Camera3D.UnprojectPosition` для точки позади камеры отражает её через центр экрана. Перед проекцией нужна проверка `IsPositionBehind`.
 
 ## Архитектура
 
@@ -66,8 +76,8 @@ game/
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
 │  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer
-│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности
-│  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version
+│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules
+│  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
 ├─ app/             [0] main.tscn, Main.cs; [9–10] автозагрузки Session, SceneRouter
@@ -76,11 +86,11 @@ game/
 │  └─ ui/           [10] общие виджеты (ячейка предмета, подсказка), тема
 ├─ features/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [6] shield/
-│  ├─ arenas/       [1] test_floor.tscn; [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
+│  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [2] melee_weapon.tscn, MeleeWeapon.cs (удар мечом); [5] WeaponDef.cs, melee/, ranged/, magic/, projectiles/
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
-│  ├─ run/          [3] run.tscn, RunController, RunState, WaveSpawner, WaveDef, WaveGroupDef, LevelDef, spawn_marker
-│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки, победа/поражение; [6] щит; [8] выбор способности, мана
+│  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
+│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] щит; [8] выбор способности, мана
 │  ├─ dev_tools/    [4] отладочная панель; [6] тестовая турель; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
