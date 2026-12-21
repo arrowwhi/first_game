@@ -68,6 +68,8 @@ public partial class Enemy : CharacterBody3D
     private float _flashLeft;
     private Vector3 _knockbackVelocity;
     private Vector3 _safeVelocity;
+    // Точка, на которую последний раз запрошен путь. Пусто, пока путь не запрашивался (как std::optional в C++).
+    private Vector3? _pathTarget;
 
     // Меши модели, на которые ставится вспышка. Обычный массив C#: как std::vector, только длина фиксирована.
     private MeshInstance3D[] _meshes = System.Array.Empty<MeshInstance3D>();
@@ -195,8 +197,13 @@ public partial class Enemy : CharacterBody3D
             return Vector3.Zero;
         }
 
-        if (_agent.TargetPosition.DistanceTo(targetPosition) > _repathDistance)
+        // Своя последняя точка, а не _agent.TargetPosition: у агента она по умолчанию (0, 0, 0),
+        // и цель рядом с началом координат никогда не получила бы путь.
+        if (_pathTarget is not Vector3 last || last.DistanceTo(targetPosition) > _repathDistance)
+        {
             _agent.TargetPosition = targetPosition;
+            _pathTarget = targetPosition;
+        }
 
         Vector3 toNext = _agent.GetNextPathPosition() - GlobalPosition;
         toNext.Y = 0f;
