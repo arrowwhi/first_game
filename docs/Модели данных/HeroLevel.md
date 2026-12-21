@@ -1,0 +1,75 @@
+---
+tags: [модель]
+---
+
+# HeroLevel
+
+Постоянный уровень героя: опыт, уровень, свободные и разложенные очки основных характеристик. Класс `Game.Core.Progression.HeroLevel`, файл `core/Progression/HeroLevel.cs`.
+
+```csharp
+public sealed class HeroLevel
+{
+    public HeroLevel(LevelRules rules);
+    public static HeroLevel FromState(LevelRules rules, int level, int experience,
+        int unspentPoints, IReadOnlyDictionary<StatId, int> allocated);
+
+    public LevelRules Rules { get; }
+    public int Level { get; }
+    public int Experience { get; }
+    public int ExperienceToNext { get; }
+    public int UnspentPoints { get; }
+    public IReadOnlyDictionary<StatId, int> Allocated { get; }
+
+    public void AddExperience(int amount);
+    public int AllocatedTo(StatId primary);
+    public bool TryAllocate(StatId primary, int points);
+    public int ResetAllocation();
+    public void ApplyTo(StatBlock stats);
+
+    public event Action<int>? LeveledUp;
+    public event Action? ExperienceChanged;
+    public event Action? PointsChanged;
+}
+```
+
+| Член | Смысл |
+|---|---|
+| `Level` | уровень, с 1 |
+| `Experience` | опыт **внутри текущего уровня**: от 0 до `ExperienceToNext`, не включая |
+| `ExperienceToNext` | `Rules.CostToNext(Level)` |
+| `UnspentPoints` | свободные очки |
+| `Allocated` | разложенные очки по четырём основным; обёртка только для чтения |
+| `AddExperience(n)` | начислить опыт, см. [[Уровень героя и очки характеристик]] |
+| `TryAllocate(p, n)` | разложить `n` очков в основную `p`; `false`, если свободных меньше |
+| `ResetAllocation()` | вернуть все разложенные очки в свободные; возвращает их число |
+| `ApplyTo(stats)` | записать базы основных в [[StatBlock]] |
+
+## Ошибки и отказы
+
+- Отказ — только у `TryAllocate`: свободных очков меньше `n`. Возвращает `false`, ничего не меняется, событий нет.
+- Исключения — на ошибки вызова: отрицательный опыт, `n < 1`, производная характеристика вместо основной (`ArgumentException` с `ParamName == "primary"`), `null`.
+
+## События
+
+Обычные `event Action<...>` сборки логики, после того как изменение применено целиком.
+
+- `ExperienceChanged` — при каждом начислении больше нуля.
+- `LeveledUp(новый уровень)` — один раз на начисление, даже если уровней несколько.
+- `PointsChanged` — изменились свободные или разложенные очки (уровень с ненулевыми очками за уровень, раскладка, сброс).
+
+Порядок при начислении: `ExperienceChanged`, `LeveledUp`, `PointsChanged`.
+
+## Связь с характеристиками
+
+`ApplyTo(stats)` одной пакетной правкой (`StatBlock.Batch`) вызывает `SetBase` для четырёх основных: `база = LevelRules.StartingPrimary(p) + разложенные очки`. Повторный вызов ничего не меняет: `SetBase` перезаписывает базу. Модификаторы предметов и способностей висят отдельно и не трогаются. Подписки на события сам `HeroLevel` не делает: экран характеристик или `Session` вызывает `ApplyTo` после `PointsChanged`.
+
+## Восстановление
+
+`FromState(...)` собирает объект из простых значений сохранения. Проверяется: уровень ≥ 1, опыт в `[0, CostToNext(level))`, очки ≥ 0, ключи `allocated` — основные. Сумма очков с уровнем **не** сверяется: при смене `PointsPerLevel` старое сохранение должно открываться.
+
+> [!warning] Черновик
+> `ResetAllocation` в `DESIGN.md` не описан: будет ли сброс в игре и сколько он стоит, не решено. В коде он есть, потому что тривиален.
+
+## Тесты
+
+`tests/Progression/HeroLevelTests.cs`: многоуровневое начисление, отказ в раскладке сверх очков и в производную, идемпотентное `ApplyTo`, пересчёт здоровья от Выносливости, восстановление.
