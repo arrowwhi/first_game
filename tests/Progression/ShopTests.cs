@@ -266,6 +266,94 @@ public class ShopTests
     }
 
     [Fact]
+    public void TryBuy_WalletSubscriberFillsBackpack_Throws()
+    {
+        // Между проверками и TryAdd событие шлёт только кошелёк (при списании). Если его подписчик
+        // занял последнюю ячейку, предмет не ляжет в рюкзак, и TryBuy бросает. Списание остаётся (см. описание Shop).
+        Shop shop = Stocked();
+        ItemInstance item = shop.Stock[0];
+        int price = shop.BuyPrice(item);
+        var wallet = new Wallet(price + 3);
+        var backpack = new Backpack(1);
+        int stockEvents = 0;
+        wallet.Changed += _ => backpack.TryAdd(Make(Bow));
+        shop.StockChanged += () => stockEvents++;
+
+        Assert.Throws<InvalidOperationException>(() => shop.TryBuy(item, wallet, backpack));
+
+        Assert.Equal(3, wallet.Amount);
+        Assert.DoesNotContain(item, backpack.Items);
+        Assert.Contains(item, shop.Stock);
+        Assert.Equal(6, shop.Stock.Count);
+        Assert.Equal(0, stockEvents);
+    }
+
+    [Fact]
+    public void TryBuy_SubscriberRestocks_FreshStockKept()
+    {
+        // Подписчик рюкзака обновил ассортимент посреди покупки. Старый номер предмета указывает в новый список:
+        // без повторного поиска магазин удалил бы из него чужой предмет.
+        Shop shop = Stocked();
+        ItemInstance item = shop.Stock[2];
+        var wallet = new Wallet(10_000);
+        var backpack = new Backpack();
+        List<ItemInstance> fresh = [];
+        backpack.Changed += () =>
+        {
+            shop.Restock(1, Bases, Pools, new Random(Seed + 1));
+            fresh = shop.Stock.ToList();
+        };
+
+        Assert.Equal(PurchaseResult.Bought, shop.TryBuy(item, wallet, backpack));
+
+        Assert.Same(item, Assert.Single(backpack.Items));
+        Assert.Equal(6, shop.Stock.Count);
+        Assert.Equal(fresh, shop.Stock);
+        Assert.DoesNotContain(item, shop.Stock);
+    }
+
+    [Fact]
+    public void Sell_WalletSubscriberRemovesItem_Throws()
+    {
+        // Золото прибавляется первым; подписчик кошелька убрал предмет из рюкзака — убрать его продаже уже нечего.
+        var shop = new Shop(Rules, Prices);
+        var item = new ItemInstance(Sword, 2, Rarity.Uncommon, []);
+        var backpack = new Backpack();
+        backpack.TryAdd(item);
+        var wallet = new Wallet(5);
+        wallet.Changed += _ => backpack.Remove(item);
+
+        Assert.Throws<InvalidOperationException>(() => shop.Sell(item, wallet, backpack));
+
+        // Прибавка остаётся: 5 + 75.
+        Assert.Equal(80, wallet.Amount);
+        Assert.Empty(backpack.Items);
+    }
+
+    [Fact]
+    public void Sell_GoldOverflow_Throws_NothingChanges()
+    {
+        ItemInstance onSale = Make(Helmet);
+        var shop = new Shop(Rules, Prices, [onSale]);
+        var item = new ItemInstance(Sword, 2, Rarity.Uncommon, []);
+        var backpack = new Backpack();
+        backpack.TryAdd(item);
+        // Продажа даёт 75, а до предела int остаётся 10.
+        var wallet = new Wallet(int.MaxValue - 10);
+        int events = 0;
+        wallet.Changed += _ => events++;
+        backpack.Changed += () => events++;
+        shop.StockChanged += () => events++;
+
+        Assert.Throws<OverflowException>(() => shop.Sell(item, wallet, backpack));
+
+        Assert.Equal(int.MaxValue - 10, wallet.Amount);
+        Assert.Same(item, Assert.Single(backpack.Items));
+        Assert.Equal(new[] { onSale }, shop.Stock);
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
     public void Constructor_RestoresStockWithoutGeneration()
     {
         ItemInstance a = Make(Sword);
