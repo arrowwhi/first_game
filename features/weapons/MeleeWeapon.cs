@@ -36,6 +36,13 @@ public partial class MeleeWeapon : Node3D
 
     public bool IsSwinging => _swingElapsed >= 0f;
 
+    public override void _Ready()
+    {
+        // Замах кончается через _swingDuration и выключает зону: окно за его пределами молча урежется или не наступит.
+        if (_windupTime + _activeTime > _swingDuration)
+            GD.PushWarning($"{Name}: окно зоны атаки ({_windupTime} + {_activeTime} с) выходит за замах ({_swingDuration} с), удар урежется или не пройдёт.");
+    }
+
     /// <summary>
     /// Выключенное оружие не начинает замах. Выключение прерывает текущий замах.
     /// </summary>
