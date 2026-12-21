@@ -1,13 +1,12 @@
-using Game.Core;
 using Godot;
 
 namespace Game.App;
 
-/// <summary>Корень главной сцены. Пока только проверяет, что C# и сборка Core подключены.</summary>
+/// <summary>Корень главной сцены. Пока только сообщает, что сцена запустилась.</summary>
 public partial class Main : Node3D
 {
     public override void _Ready()
     {
-        GD.Print($"Main: сцена запущена, C# работает. {BuildInfo.Describe()}");
+        GD.Print("Main: сцена запущена, C# работает.");
     }
 }
