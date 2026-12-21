@@ -1,0 +1,190 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="1_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="2_camera"]
+[ext_resource type="Script" path="res://features/player/MeleeTestTarget.cs" id="3_target"]
+[ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="4_health"]
+[ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="5_hurtbox"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.42, 0.45, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+material = SubResource("StandardMaterial3D_floor")
+size = Vector2(20, 20)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(20, 1, 20)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_target"]
+albedo_color = Color(0.75, 0.3, 0.25, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_target"]
+material = SubResource("StandardMaterial3D_target")
+top_radius = 0.4
+bottom_radius = 0.4
+height = 1.8
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_target"]
+height = 1.8
+radius = 0.4
+
+[node name="MeleeTest" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Hero" parent="." instance=ExtResource("1_hero")]
+
+[node name="TargetFront" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.2)
+script = ExtResource("3_target")
+_health = NodePath("HealthComponent")
+_label = NodePath("Label3D")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetFront"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetFront"]
+script = ExtResource("4_health")
+MaxHealth = 1000.0
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetFront" node_paths=PackedStringArray("_health")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_hurtbox")
+_health = NodePath("../HealthComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetFront/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetFront"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+font_size = 48
+outline_size = 12
+
+[node name="TargetBack" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)
+script = ExtResource("3_target")
+_health = NodePath("HealthComponent")
+_label = NodePath("Label3D")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetBack"]
+script = ExtResource("4_health")
+MaxHealth = 1000.0
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetBack" node_paths=PackedStringArray("_health")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_hurtbox")
+_health = NodePath("../HealthComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetBack/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+font_size = 48
+outline_size = 12
+
+[node name="TargetSide" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0, 0.6)
+script = ExtResource("3_target")
+_health = NodePath("HealthComponent")
+_label = NodePath("Label3D")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetSide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetSide"]
+script = ExtResource("4_health")
+MaxHealth = 1000.0
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetSide" node_paths=PackedStringArray("_health")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_hurtbox")
+_health = NodePath("../HealthComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetSide/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetSide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+font_size = 48
+outline_size = 12
+
+[node name="TargetFar" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_label")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4)
+script = ExtResource("3_target")
+_health = NodePath("HealthComponent")
+_label = NodePath("Label3D")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetFar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetFar"]
+script = ExtResource("4_health")
+MaxHealth = 1000.0
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetFar" node_paths=PackedStringArray("_health")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_hurtbox")
+_health = NodePath("../HealthComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetFar/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetFar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+font_size = 48
+outline_size = 12
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("2_camera")]
+_target = NodePath("../Hero")
