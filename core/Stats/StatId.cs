@@ -1,0 +1,46 @@
+namespace Game.Core.Stats;
+
+/// <summary>
+/// Все характеристики существа. Числа явные: в .tres и сохранениях хранится число,
+/// поэтому значения не переставлять и не переиспользовать.
+/// </summary>
+public enum StatId
+{
+    // Основные: их раскладывает игрок, от них считаются производные.
+    Strength = 1,
+    Agility = 2,
+    Intelligence = 3,
+    Endurance = 4,
+
+    // Производные начинаются с 10: их напрямую меняют предметы и способности.
+    MaxHealth = 10,
+    HealthRegen = 11,
+    MaxMana = 12,
+    ManaRegen = 13,
+    Armor = 14,
+    MoveSpeed = 15,
+    AttackSpeed = 16,
+    CritChance = 17,
+
+    /// <summary>Доля прибавки к урону оружия ближнего боя: 0,25 = +25%.</summary>
+    MeleePower = 18,
+
+    /// <summary>Доля прибавки к урону дальнобойного оружия: 0,25 = +25%.</summary>
+    RangedPower = 19,
+
+    /// <summary>Доля прибавки к урону магического оружия: 0,25 = +25%.</summary>
+    MagicPower = 20,
+
+    ShieldDurability = 21,
+    ExtraLives = 22,
+}
+
+/// <summary>Вопросы к <see cref="StatId"/>: основная или производная.</summary>
+public static class StatIdExtensions
+{
+    // Метод-расширение: пишется id.IsPrimary(), а на деле это вызов статической функции IsPrimary(id).
+    // В C++ так дописать метод к чужому типу (тем более к enum) нельзя.
+    public static bool IsPrimary(this StatId id) => id is >= StatId.Strength and <= StatId.Endurance;
+
+    public static bool IsDerived(this StatId id) => Enum.IsDefined(id) && !id.IsPrimary();
+}
