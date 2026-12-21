@@ -4,11 +4,11 @@ namespace Game.Core.Abilities;
 /// Способности одного захода: сколько раз взята каждая и что стоит в слотах Q и E.
 /// Живёт только внутри захода, между заходами не сохраняется.
 /// <para>
-/// Принятое решение: применяемая способность, вытесненная из слота, остаётся «взятой» —
-/// её счётчик не уменьшается, поэтому до конца захода она больше не предлагается.
+/// Применяемых за заход ровно две, по одной на слот. Слот только заполняется: заменить взятую
+/// применяемую или взять третью нельзя. Усиление берётся, только когда его применяемая уже взята.
 /// </para>
 /// События рассылаются после того, как взятие применено целиком: сначала <see cref="Taken"/>,
-/// затем, если менялся слот, <see cref="SlotChanged"/>.
+/// затем, если заполнился слот, <see cref="SlotFilled"/>.
 /// </summary>
 public sealed class RunAbilities
 {
@@ -21,84 +21,83 @@ public sealed class RunAbilities
     // event — список обработчиков (как std::vector<std::function<...>>), вызвать который может только этот класс.
     public event Action<AbilitySpec, int>? Taken;
 
-    /// <summary>Содержимое слота изменилось; аргументы — слот и что в нём теперь.</summary>
-    public event Action<ActiveSlot, AbilitySpec?>? SlotChanged;
+    /// <summary>Применяемая встала в свободный слот; аргументы — слот и способность в нём.</summary>
+    public event Action<ActiveSlot, AbilitySpec>? SlotFilled;
+
+    /// <summary>Есть ли свободный слот, то есть можно ли ещё взять применяемую.</summary>
+    public bool HasFreeSlot => FreeSlot() is not null;
 
     /// <summary>Сколько раз способность с этим Id взята в этом заходе; не взятая — 0.</summary>
     public int TimesTaken(string id) => _taken.GetValueOrDefault(id);
 
-    /// <summary>Можно ли взять ещё раз: взятий меньше предела.</summary>
-    public bool CanTake(AbilitySpec spec)
-    {
-        ArgumentNullException.ThrowIfNull(spec);
-        return TimesTaken(spec.Id) < spec.MaxTakes;
-    }
+    /// <summary>
+    /// Можно ли взять способность сейчас: взятий меньше предела; у применяемой — есть свободный слот;
+    /// у усиления — его применяемая уже взята. Этим же правилом пользуется <see cref="AbilityOffer"/>.
+    /// </summary>
+    public bool CanTake(AbilitySpec spec) => RefusalReason(spec) is null;
 
     /// <summary>Что стоит в слоте; <c>null</c> — слот пуст.</summary>
     public AbilitySpec? GetSlot(ActiveSlot slot) => _slots[Index(slot)];
 
-    /// <summary>
-    /// Нужно ли спросить игрока, какой слот заменить: способность применяемая и оба слота заняты.
-    /// Тогда в <see cref="Take"/> обязателен аргумент <c>replace</c>.
-    /// </summary>
-    public bool NeedsSlotChoice(AbilitySpec spec)
+    /// <summary>В каком слоте стоит применяемая с этим Id; <c>null</c> — её нет ни в одном.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> равен <c>null</c>.</exception>
+    public ActiveSlot? SlotOf(string id)
     {
-        ArgumentNullException.ThrowIfNull(spec);
-        return spec.Kind == AbilityKind.Active && FreeSlot() is null;
+        // Без проверки null совпал бы с пустым слотом: `?.` у пустого слота тоже даёт null.
+        ArgumentNullException.ThrowIfNull(id);
+
+        foreach (ActiveSlot slot in Enum.GetValues<ActiveSlot>())
+        {
+            if (_slots[Index(slot)]?.Id == id)
+                return slot;
+        }
+
+        return null;
     }
 
     /// <summary>
-    /// Берёт способность. Пассивная только увеличивает счётчик. Применяемая встаёт в первый свободный слот
-    /// (Q, затем E); если оба заняты, встаёт в слот <paramref name="replace"/>, а прежняя уходит из слота,
-    /// оставаясь взятой.
+    /// Берёт способность. Пассивная и усиление только увеличивают счётчик.
+    /// Применяемая встаёт в первый свободный слот: сначала Q, потом E.
     /// </summary>
-    /// <param name="replace">Какой слот заменить. Задаётся, только когда <see cref="NeedsSlotChoice"/> вернул true.</param>
-    /// <exception cref="InvalidOperationException">Предел взятий исчерпан (<see cref="CanTake"/> вернул false).</exception>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="replace"/> задан, когда выбирать нечего, или не задан, когда оба слота заняты.
+    /// <exception cref="InvalidOperationException">
+    /// Взять нельзя (<see cref="CanTake"/> вернул false): предел исчерпан, нет свободного слота
+    /// или применяемая для усиления не взята. Состояние при этом не меняется, событий нет.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="replace"/> — число вне <see cref="ActiveSlot"/>.</exception>
-    public void Take(AbilitySpec spec, ActiveSlot? replace = null)
+    public void Take(AbilitySpec spec)
     {
-        ArgumentNullException.ThrowIfNull(spec);
-        if (replace is { } requested && !Enum.IsDefined(requested))
-            throw new ArgumentOutOfRangeException(nameof(replace), replace, "Неизвестный слот.");
-        if (!CanTake(spec))
-            throw new InvalidOperationException($"Способность {spec.Id} уже взята {spec.MaxTakes} раз, это предел.");
-
-        ActiveSlot? changedSlot = null;
-        if (spec.Kind == AbilityKind.Active)
-        {
-            changedSlot = ChooseSlot(replace);
-        }
-        else if (replace is not null)
-        {
-            throw new ArgumentException("Пассивная способность слот не занимает.", nameof(replace));
-        }
+        if (RefusalReason(spec) is { } reason)
+            throw new InvalidOperationException(reason);
 
         // Все проверки пройдены, дальше только изменение состояния.
         int times = TimesTaken(spec.Id) + 1;
         _taken[spec.Id] = times;
-        if (changedSlot is { } slot)
-            _slots[Index(slot)] = spec;
-
-        Taken?.Invoke(spec, times);
-        if (changedSlot is { } changed)
-            SlotChanged?.Invoke(changed, spec);
-    }
-
-    // Куда встанет применяемая: в первый свободный слот или в заданный, если свободных нет.
-    private ActiveSlot ChooseSlot(ActiveSlot? replace)
-    {
-        if (FreeSlot() is { } free)
+        ActiveSlot? filled = null;
+        if (spec.Kind == AbilityKind.Active)
         {
-            if (replace is not null)
-                throw new ArgumentException("Есть свободный слот, заменять нечего.", nameof(replace));
-            return free;
+            // Что свободный слот есть, проверил RefusalReason.
+            ActiveSlot slot = FreeSlot()!.Value;
+            _slots[Index(slot)] = spec;
+            filled = slot;
         }
 
-        // Что такой слот существует, Take уже проверил.
-        return replace ?? throw new ArgumentException("Оба слота заняты: укажите, какой заменить.", nameof(replace));
+        Taken?.Invoke(spec, times);
+        if (filled is { } filledSlot)
+            SlotFilled?.Invoke(filledSlot, spec);
+    }
+
+    // Почему способность взять нельзя; null — можно. Одно правило и для CanTake, и для текста исключения в Take.
+    private string? RefusalReason(AbilitySpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        if (TimesTaken(spec.Id) >= spec.MaxTakes)
+            return $"Способность {spec.Id} уже взята {spec.MaxTakes} раз, это предел.";
+        if (spec.Kind == AbilityKind.Active && FreeSlot() is null)
+            return $"Применяемую {spec.Id} взять нельзя: обе применяемые на этот заход уже выбраны, заменить их нельзя.";
+        // Upgrades у усиления не null: это проверил конструктор AbilitySpec; ! снимает предупреждение компилятора.
+        if (spec.Kind == AbilityKind.Upgrade && TimesTaken(spec.Upgrades!) == 0)
+            return $"Усиление {spec.Id} взять нельзя: применяемая {spec.Upgrades} ещё не взята.";
+        return null;
     }
 
     private ActiveSlot? FreeSlot()

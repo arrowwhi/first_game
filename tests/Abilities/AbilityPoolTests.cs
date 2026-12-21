@@ -67,4 +67,42 @@ public class AbilityPoolTests
 
         Assert.Empty(pool.All);
     }
+
+    [Fact]
+    public void Constructor_UpgradeOfMissingAbility_Throws()
+    {
+        var upgrade = new AbilitySpec("fireball_damage", AbilityKind.Upgrade, null, 3, 1f, upgrades: "fireball");
+
+        Assert.Throws<ArgumentException>(() => new AbilityPool([Passive("a"), upgrade]));
+    }
+
+    [Fact]
+    public void Constructor_UpgradeOfPassive_Throws()
+    {
+        var upgrade = new AbilitySpec("crit_upgrade", AbilityKind.Upgrade, null, 3, 1f, upgrades: "crit_chance");
+
+        Assert.Throws<ArgumentException>(() => new AbilityPool([Passive("crit_chance"), upgrade]));
+    }
+
+    [Fact]
+    public void Constructor_UpgradeOfUpgrade_Throws()
+    {
+        var fireball = new AbilitySpec("fireball", AbilityKind.Active, null, 1, 1f);
+        var first = new AbilitySpec("fireball_damage", AbilityKind.Upgrade, null, 3, 1f, upgrades: "fireball");
+        var second = new AbilitySpec("fireball_damage_plus", AbilityKind.Upgrade, null, 1, 1f, upgrades: "fireball_damage");
+
+        Assert.Throws<ArgumentException>(() => new AbilityPool([fireball, first, second]));
+    }
+
+    [Fact]
+    public void Constructor_UpgradeBeforeItsActive_IsAllowed()
+    {
+        // Ссылки проверяются после сбора всего набора: применяемая может стоять позже усиления.
+        var upgrade = new AbilitySpec("fireball_damage", AbilityKind.Upgrade, null, 3, 1f, upgrades: "fireball");
+        var fireball = new AbilitySpec("fireball", AbilityKind.Active, null, 1, 1f);
+
+        var pool = new AbilityPool([upgrade, fireball]);
+
+        Assert.Equal([upgrade, fireball], pool.All);
+    }
 }
