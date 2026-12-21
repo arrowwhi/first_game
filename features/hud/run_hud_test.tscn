@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/RunHudTest.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://features/arenas/arena_01.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="3_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="4_camera"]
+[ext_resource type="Script" path="res://features/run/RunController.cs" id="5_run"]
+[ext_resource type="Resource" path="res://data/levels/level_01/level_01.tres" id="6_level"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="7_hud"]
+
+[node name="RunHudTest" type="Node3D" node_paths=PackedStringArray("_hero", "_run", "_hud", "_heroStart")]
+script = ExtResource("1_test")
+_hero = NodePath("Hero")
+_run = NodePath("RunController")
+_hud = NodePath("HudRoot")
+_heroStart = NodePath("Arena01/HeroStart")
+
+[node name="Arena01" parent="." instance=ExtResource("2_arena")]
+
+[node name="Hero" parent="." instance=ExtResource("3_hero")]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_camera")]
+_target = NodePath("../Hero")
+
+[node name="RunController" type="Node" parent="." node_paths=PackedStringArray("_hero", "_enemiesRoot", "_spawnPoints")]
+script = ExtResource("5_run")
+_level = ExtResource("6_level")
+_hero = NodePath("../Hero")
+_enemiesRoot = NodePath("../Enemies")
+_spawnPoints = NodePath("../Arena01/SpawnPoints")
+
+[node name="Hint" type="Label" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -500.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 48.0
+grow_horizontal = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "K — убить всех, J — убить одного, U — урон герою"
+horizontal_alignment = 2
+
+[node name="HudRoot" parent="." instance=ExtResource("7_hud")]

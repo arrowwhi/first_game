@@ -1,31 +1,63 @@
+using Game.Run;
 using Game.Shared;
 using Godot;
 
 namespace Game.Hud;
 
 /// <summary>
-/// Корень HUD и его презентер: показывает здоровье героя, а при смерти — панель с кнопкой перезапуска.
-/// Модель (HealthComponent) только читает, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
+/// Корень HUD и его презентер: здоровье героя, счётчик волны и врагов, стрелки на врагов за кадром,
+/// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопкой перезапуска.
+/// Модели (HealthComponent и RunController) только читает; заход меняет единственным вызовом StartNextWave()
+/// по кнопке, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
-    // Слушает корень сцены (сейчас тестовая сцена, на шаге 3 — RunController) и перезапускает игру.
+    // Слушает корень игровой сцены и перезапускает игру.
     [Signal] public delegate void RestartRequestedEventHandler();
+
+    // Какой исход сейчас на панели. None — панель скрыта.
+    private enum Outcome { None, Death, Defeat, Victory }
 
     // Подключение в редакторе. Можно оставить пустым и вызвать Setup из кода.
     // HealthComponent? — ссылка, которая может быть null; без ? компилятор предупреждал бы о null (как T* против T& в C++).
     [Export] private HealthComponent? _health;
+    [Export] private RunController? _run;
 
     private ProgressBar _healthBar = null!;
     private Label _healthLabel = null!;
-    private Control _deathPanel = null!;
+
+    private Control _waveCounter = null!;
+    private Label _waveLabel = null!;
+    private Label _enemiesLabel = null!;
+
+    private OffscreenArrows _arrows = null!;
+
+    private Control _intermissionPanel = null!;
+    private Label _intermissionLabel = null!;
+    private Button _nextWaveButton = null!;
+
+    private Control _outcomePanel = null!;
+    private Label _deathTitle = null!;
+    private Label _defeatTitle = null!;
+    private Label _victoryTitle = null!;
+    private Label _outcomeWaveLabel = null!;
     private Button _restartButton = null!;
 
-    // Компонент, на чьи сигналы подписан HUD прямо сейчас. Отдельно от _health: после выхода из дерева
-    // подписок нет, а _health помнит, к чему привязаться при возвращении.
-    private HealthComponent? _bound;
+    // Шаблоны надписей с числами. Сами тексты лежат в .tscn (например «Волна {0} / {1}»),
+    // код только подставляет числа: string.Format здесь — как snprintf по строке формата из ресурса.
+    private string _waveFormat = "";
+    private string _enemiesFormat = "";
+    private string _intermissionFormat = "";
+    private string _outcomeWaveFormat = "";
 
-    /// <summary>Подключает модель из кода. Можно вызывать и до добавления в дерево, и после.</summary>
+    // Модели, на чьи сигналы HUD подписан прямо сейчас. Отдельно от _health и _run: после выхода из дерева
+    // подписок нет, а _health и _run помнят, к чему привязаться при возвращении.
+    private HealthComponent? _boundHealth;
+    private RunController? _boundRun;
+
+    private Outcome _outcome = Outcome.None;
+
+    /// <summary>Подключает здоровье героя из кода. Можно вызывать и до добавления в дерево, и после.</summary>
     public void Setup(HealthComponent health)
     {
         _health = health;
@@ -33,7 +65,21 @@ public partial class HudRoot : CanvasLayer
         // До _Ready узлы %HealthBar и прочие ещё не найдены, поэтому только запоминаем компонент:
         // _Ready привяжет его сам. После _Ready привязываем сразу.
         if (IsNodeReady())
-            Bind(health);
+            BindHealth(health);
+    }
+
+    /// <summary>
+    /// Подключает заход из кода. Можно вызывать и до добавления в дерево, и после, в любом состоянии захода:
+    /// HUD сам прочитает текущее состояние. Удобнее всего — до StartRun(), тогда HUD получит и первые сигналы.
+    /// </summary>
+    // Не перегрузка Setup: Godot регистрирует для вызовов из GDScript и через Call только одну перегрузку
+    // с данным именем, вторая оттуда недоступна. Поэтому у метода своё имя.
+    public void SetupRun(RunController run)
+    {
+        _run = run;
+
+        if (IsNodeReady())
+            BindRun(run);
     }
 
     public override void _Ready()
@@ -41,55 +87,102 @@ public partial class HudRoot : CanvasLayer
         // % — поиск по уникальному имени внутри этой сцены, не зависит от того, где узел лежит в дереве.
         _healthBar = GetNode<ProgressBar>("%HealthBar");
         _healthLabel = GetNode<Label>("%HealthLabel");
-        _deathPanel = GetNode<Control>("%DeathPanel");
+
+        _waveCounter = GetNode<Control>("%WaveCounter");
+        _waveLabel = GetNode<Label>("%WaveLabel");
+        _enemiesLabel = GetNode<Label>("%EnemiesLabel");
+
+        _arrows = GetNode<OffscreenArrows>("%OffscreenArrows");
+
+        _intermissionPanel = GetNode<Control>("%IntermissionPanel");
+        _intermissionLabel = GetNode<Label>("%IntermissionLabel");
+        _nextWaveButton = GetNode<Button>("%NextWaveButton");
+
+        _outcomePanel = GetNode<Control>("%OutcomePanel");
+        _deathTitle = GetNode<Label>("%DeathTitle");
+        _defeatTitle = GetNode<Label>("%DefeatTitle");
+        _victoryTitle = GetNode<Label>("%VictoryTitle");
+        _outcomeWaveLabel = GetNode<Label>("%OutcomeWaveLabel");
         _restartButton = GetNode<Button>("%RestartButton");
 
-        // += на сигнале — подписка, -= — отписка: как добавить/убрать функцию в списке std::function.
-        // Кнопка — дочерний узел HUD и живёт столько же, поэтому от неё не отписываемся.
-        _restartButton.Pressed += OnRestartPressed;
+        _waveFormat = _waveLabel.Text;
+        _enemiesFormat = _enemiesLabel.Text;
+        _intermissionFormat = _intermissionLabel.Text;
+        _outcomeWaveFormat = _outcomeWaveLabel.Text;
 
-        if (_health != null)
-            Bind(_health);
+        // Начальная картинка без моделей: заход не подключён, панели скрыты.
+        _waveCounter.Visible = false;
+        _intermissionPanel.Visible = false;
+        _outcomePanel.Visible = false;
+
+        // += на сигнале — подписка, -= — отписка: как добавить/убрать функцию в списке std::function.
+        // Кнопки — дочерние узлы HUD и живут столько же, поэтому от них не отписываемся.
+        _restartButton.Pressed += OnRestartPressed;
+        _nextWaveButton.Pressed += OnNextWavePressed;
+
+        BindModels();
     }
 
     public override void _EnterTree()
     {
         // Повторный вход в дерево (узел вынули и вставили обратно): _Ready второй раз не вызывается,
         // а подписки сняты в _ExitTree — восстанавливаем их. При первом входе узел ещё не готов, тут ничего.
-        if (IsNodeReady() && _health != null)
-            Bind(_health);
+        if (IsNodeReady())
+            BindModels();
     }
 
     public override void _ExitTree()
     {
-        Unbind();
+        UnbindRun();
+        UnbindHealth();
     }
 
-    private void Bind(HealthComponent health)
+    public override void _Process(double delta)
     {
-        Unbind();
+        // Стрелки пересчитываются каждый кадр: враги и камера двигаются, а ссылки на врагов между кадрами
+        // хранить нельзя (контракт AliveEnemies). Список отдаётся виджету только на время вызова.
+        if (_boundRun != null && IsInstanceValid(_boundRun) && _boundRun.State == RunState.WaveInProgress)
+            _arrows.ShowTargets(_boundRun.AliveEnemies, GetViewport().GetCamera3D());
+        else
+            _arrows.Clear();
+    }
 
-        _bound = health;
-        _bound.HealthChanged += OnHealthChanged;
-        _bound.Died += OnDied;
+    // Заход раньше здоровья: если заход подключён и идёт, смерть героя панель «Вы погибли» уже не откроет.
+    private void BindModels()
+    {
+        if (_run != null)
+            BindRun(_run);
+        if (_health != null)
+            BindHealth(_health);
+    }
+
+    // ---------- Здоровье ----------
+
+    private void BindHealth(HealthComponent health)
+    {
+        UnbindHealth();
+
+        _boundHealth = health;
+        _boundHealth.HealthChanged += OnHealthChanged;
+        _boundHealth.Died += OnHealthDied;
 
         // Начальное значение читаем сами: в _Ready компонент сигнал не шлёт, а Current верен в любой момент.
         OnHealthChanged(health.Current, health.MaxHealth);
         if (health.IsDead)
-            OnDied();
+            OnHealthDied();
     }
 
-    private void Unbind()
+    private void UnbindHealth()
     {
         // Компонент мог быть уже удалён раньше HUD (IsInstanceValid — как проверка висячего указателя,
         // которой в C++ нет). У удалённого объекта отписываться не от чего.
-        if (_bound != null && IsInstanceValid(_bound))
+        if (_boundHealth != null && IsInstanceValid(_boundHealth))
         {
-            _bound.HealthChanged -= OnHealthChanged;
-            _bound.Died -= OnDied;
+            _boundHealth.HealthChanged -= OnHealthChanged;
+            _boundHealth.Died -= OnHealthDied;
         }
 
-        _bound = null;
+        _boundHealth = null;
     }
 
     private void OnHealthChanged(float current, float max)
@@ -104,17 +197,197 @@ public partial class HudRoot : CanvasLayer
             shown = 1;
         _healthLabel.Text = $"{shown} / {Mathf.RoundToInt(max)}";
 
-        // Здоровье вернули (Restore) — герой снова жив, панель смерти не нужна.
-        if (current > 0f)
-            _deathPanel.Visible = false;
+        // Здоровье вернули (Restore) — герой снова жив, панель «Вы погибли» не нужна.
+        // Поражение и победу так не закрыть: их решает заход, и они конечные.
+        if (current > 0f && _outcome == Outcome.Death)
+            HideOutcome();
     }
 
-    private void OnDied()
+    private void OnHealthDied()
     {
-        _deathPanel.Visible = true;
+        // С идущим заходом исход решает только он (RunLost). «Вы погибли» показываем, как на шаге 2,
+        // если захода нет, он уже удалён или не начался (StartRun не прошёл проверку данных):
+        // иначе игрок остался бы без кнопки перезапуска.
+        if (RunDecidesOutcome())
+            return;
+
+        ShowOutcome(Outcome.Death, 0, 0);
+    }
+
+    private bool RunDecidesOutcome()
+    {
+        return _boundRun != null && IsInstanceValid(_boundRun) && _boundRun.State != RunState.NotStarted;
+    }
+
+    // ---------- Заход ----------
+
+    private void BindRun(RunController run)
+    {
+        UnbindRun();
+
+        _boundRun = run;
+        // WaveCleared не нужен: за ним всегда приходит IntermissionStarted или RunWon, они и рисуют.
+        _boundRun.WaveStarted += OnWaveStarted;
+        _boundRun.EnemiesRemainingChanged += OnEnemiesRemainingChanged;
+        _boundRun.IntermissionStarted += OnIntermissionStarted;
+        _boundRun.RunWon += OnRunWon;
+        _boundRun.RunLost += OnRunLost;
+
+        // Прежний исход больше не действует: панель «Вы погибли» принадлежит режиму без захода,
+        // а исход этого захода (если он уже есть) ShowRunState покажет заново.
+        if (_outcome != Outcome.None)
+            HideOutcome();
+
+        ShowRunState(run);
+
+        // Заход не начат, а герой уже мёртв: исход заход не решит, показываем «Вы погибли».
+        if (_boundHealth != null && IsInstanceValid(_boundHealth) && _boundHealth.IsDead)
+            OnHealthDied();
+    }
+
+    private void UnbindRun()
+    {
+        if (_boundRun != null && IsInstanceValid(_boundRun))
+        {
+            _boundRun.WaveStarted -= OnWaveStarted;
+            _boundRun.EnemiesRemainingChanged -= OnEnemiesRemainingChanged;
+            _boundRun.IntermissionStarted -= OnIntermissionStarted;
+            _boundRun.RunWon -= OnRunWon;
+            _boundRun.RunLost -= OnRunLost;
+        }
+
+        _boundRun = null;
+    }
+
+    // Рисует заход по его свойствам: подключение после StartRun(), в перерыве или после исхода даёт ту же картинку,
+    // что и сигналы. switch по enum — как в C++.
+    private void ShowRunState(RunController run)
+    {
+        switch (run.State)
+        {
+            case RunState.NotStarted:
+                _waveCounter.Visible = false;
+                _intermissionPanel.Visible = false;
+                break;
+            case RunState.WaveInProgress:
+                OnWaveStarted(run.CurrentWave, run.TotalWaves);
+                OnEnemiesRemainingChanged(run.EnemiesRemaining, run.EnemiesTotal);
+                break;
+            case RunState.Intermission:
+                OnIntermissionStarted(run.CurrentWave + 1, run.TotalWaves);
+                break;
+            case RunState.Won:
+                OnRunWon();
+                break;
+            case RunState.Lost:
+                OnRunLost();
+                break;
+        }
+    }
+
+    private void OnWaveStarted(int wave, int totalWaves)
+    {
+        _intermissionPanel.Visible = false;
+
+        _waveCounter.Visible = true;
+        ShowWaveLine(wave, totalWaves);
+        // Счётчик врагов придёт следом сигналом EnemiesRemainingChanged; до него берём из свойств.
+        _enemiesLabel.Visible = true;
+        if (_boundRun != null)
+            SetEnemiesText(_boundRun.EnemiesRemaining, _boundRun.EnemiesTotal);
+    }
+
+    private void OnEnemiesRemainingChanged(int remaining, int total)
+    {
+        // Приходит и после поражения: текст обновляем, а видимость решают старт волны и перерыв.
+        SetEnemiesText(remaining, total);
+    }
+
+    private void OnIntermissionStarted(int nextWave, int totalWaves)
+    {
+        // Сам по себе открывает перерыв: не рассчитываем, что перед ним был WaveCleared
+        // (на шаге 8 перерыв сможет открыться и перед волной 1).
+        _waveCounter.Visible = true;
+        ShowWaveLine(nextWave - 1, totalWaves);
+        _enemiesLabel.Visible = false;
+
+        _intermissionLabel.Text = string.Format(_intermissionFormat, nextWave, totalWaves);
+        _intermissionPanel.Visible = true;
 
         // Кнопка в фокусе сама нажимается на ui_accept (Enter, Space): своего действия ввода не нужно.
-        _restartButton.GrabFocus();
+        Focus(_nextWaveButton);
+    }
+
+    private void OnRunWon()
+    {
+        if (_boundRun != null)
+            ShowOutcome(Outcome.Victory, _boundRun.CurrentWave, _boundRun.TotalWaves);
+    }
+
+    private void OnRunLost()
+    {
+        if (_boundRun != null)
+            ShowOutcome(Outcome.Defeat, _boundRun.CurrentWave, _boundRun.TotalWaves);
+    }
+
+    // Строка волны; до первой волны (перерыв перед волной 1) прячется.
+    private void ShowWaveLine(int wave, int totalWaves)
+    {
+        _waveLabel.Visible = wave >= 1;
+        _waveLabel.Text = string.Format(_waveFormat, wave, totalWaves);
+    }
+
+    private void SetEnemiesText(int remaining, int total)
+    {
+        _enemiesLabel.Text = string.Format(_enemiesFormat, remaining, total);
+    }
+
+    // ---------- Исход ----------
+
+    // Одна панель на все исходы: видна ровно одна надпись-заголовок, две панели сразу невозможны.
+    private void ShowOutcome(Outcome outcome, int wave, int totalWaves)
+    {
+        _outcome = outcome;
+
+        _intermissionPanel.Visible = false;
+        _arrows.Clear();
+
+        _deathTitle.Visible = outcome == Outcome.Death;
+        _defeatTitle.Visible = outcome == Outcome.Defeat;
+        _victoryTitle.Visible = outcome == Outcome.Victory;
+
+        // Номер волны есть только у исхода захода.
+        _outcomeWaveLabel.Visible = outcome != Outcome.Death;
+        _outcomeWaveLabel.Text = string.Format(_outcomeWaveFormat, wave, totalWaves);
+
+        _outcomePanel.Visible = true;
+        Focus(_restartButton);
+    }
+
+    private void HideOutcome()
+    {
+        _outcome = Outcome.None;
+        _outcomePanel.Visible = false;
+    }
+
+    // ---------- Кнопки ----------
+
+    private static void Focus(Button button)
+    {
+        // При повторном входе в дерево _EnterTree корня вызывается раньше, чем дети входят в дерево,
+        // а фокус можно дать только узлу в дереве. Тогда откладываем до конца кадра.
+        if (button.IsInsideTree())
+            button.GrabFocus();
+        else
+            button.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    private void OnNextWavePressed()
+    {
+        // Двойное нажатие безопасно: вне перерыва StartNextWave ничего не делает.
+        // Панель прячет сигнал WaveStarted, а не сама кнопка: если волна не началась, панель остаётся.
+        if (_boundRun != null && IsInstanceValid(_boundRun))
+            _boundRun.StartNextWave();
     }
 
     private void OnRestartPressed()
