@@ -73,7 +73,8 @@ public partial class Hero : CharacterBody3D
     {
         // Скорость в осях героя: X — вправо, Y — вперёд (локальная −Z).
         Vector3 local = GlobalBasis.Inverse() * Velocity;
-        var target = new Vector2(local.X, -local.Z) / _moveSpeed;
+        // При нулевой скорости бега делить нельзя: 0/0 даёт NaN, а Lerp от NaN уже не восстановится.
+        Vector2 target = _moveSpeed > 0f ? new Vector2(local.X, -local.Z) / _moveSpeed : Vector2.Zero;
 
         // Экспоненциальное сглаживание: доля пути за кадр не зависит от частоты кадров.
         _blendPosition = _blendPosition.Lerp(target, 1f - Mathf.Exp(-_blendSmoothing * dt));

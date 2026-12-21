@@ -31,7 +31,6 @@ godot-mono --headless --path . --import       # переимпортироват
 - Зацикливание анимаций задаётся в `.import` модели: `_subresources` → `"animations"` → `"<имя>"` → `"settings/loop_mode": 1`. При импорте Godot дописывает к каждой упомянутой анимации ~2000 строк пустых слотов `slice_*`. Это его обычный формат: файл коммитится как есть, а сокращённая запись при свежем импорте снова развернётся и даст дифф.
 - В `Knight.glb` все семь мешей оружия и щитов на `handslot_l`/`handslot_r` видимы по умолчанию. Лишние скрыты в `hero.tscn` переопределением `visible = false` при включённых Editable Children у `Model` (`[editable path="Model"]`).
 - Рыцарь KayKit ростом около 2,3 м; капсула героя: радиус 0,5, высота 2,4.
-- Правило «без путей с `..`» касается кода. `NodePath`, которые редактор пишет в `.tscn` (`anim_player = "../Model/AnimationPlayer"` у `AnimationTree`, `_target` камеры в `main.tscn`), — обычное дело.
 - `Viewport.GetMousePosition()` читает системный курсор, в `--headless` он бесполезен. Прицел проверяется прямым вызовом `Hero.AimAtScreenPoint(...)`.
 - Действия ввода, созданные скриптом через `ProjectSettings.save()`, получают `device = 16`; чтобы событие было «для всех устройств», как в редакторе, нужно явно ставить `device = -1`.
 
@@ -96,7 +95,7 @@ game/
 2. Направление: `app → features → shared → core`. Обратных ссылок нет. `data/` и `assets/` кода не содержат.
 3. Порядок фич: `weapons ← player, enemies ← abilities, items ← run ← hud, camp, menu, dev_tools`. Фича использует только то, что левее. `player` и `enemies` не упоминают классы друг друга, они общаются через компоненты из `shared/components/` и цель типа `Node3D`.
 4. Интерфейс зависит от игры, игра от интерфейса нет: в `player/`, `enemies/`, `weapons/`, `abilities/`, `items/`, `run/` нет `using Game.Hud`, `Game.Camp`, `Game.Menu`.
-5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. Нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании.
+5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`).
 6. Автозагрузки читают только корневые скрипты экранов (`RunController`, `CampScreen`, `MainMenu`). Компоненты, враги, оружие и способности к ним не обращаются.
 
 ### Имена

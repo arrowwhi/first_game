@@ -53,6 +53,20 @@ size = Vector3(3, 1.5, 3)
 [sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
 size = Vector3(3, 1.5, 3)
 
+[sub_resource type="BoxMesh" id="BoxMesh_border_x"]
+material = SubResource("StandardMaterial3D_box")
+size = Vector3(42, 2, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_border_x"]
+size = Vector3(42, 2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_border_z"]
+material = SubResource("StandardMaterial3D_box")
+size = Vector3(1, 2, 42)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_border_z"]
+size = Vector3(1, 2, 42)
+
 [node name="TestFloor" type="Node3D"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
@@ -111,3 +125,43 @@ mesh = SubResource("BoxMesh_crate")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CrateSouth"]
 shape = SubResource("BoxShape3D_crate")
+
+[node name="BorderNorth" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -20.5)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BorderNorth"]
+mesh = SubResource("BoxMesh_border_x")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BorderNorth"]
+shape = SubResource("BoxShape3D_border_x")
+
+[node name="BorderSouth" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 20.5)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BorderSouth"]
+mesh = SubResource("BoxMesh_border_x")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BorderSouth"]
+shape = SubResource("BoxShape3D_border_x")
+
+[node name="BorderWest" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 1, 0)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BorderWest"]
+mesh = SubResource("BoxMesh_border_z")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BorderWest"]
+shape = SubResource("BoxShape3D_border_z")
+
+[node name="BorderEast" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 1, 0)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BorderEast"]
+mesh = SubResource("BoxMesh_border_z")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BorderEast"]
+shape = SubResource("BoxShape3D_border_z")
