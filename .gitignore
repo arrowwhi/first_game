@@ -1,0 +1,20 @@
+# Godot 4: кэш импорта и служебные файлы редактора
+.godot/
+*.translation
+
+# .NET: результаты сборки
+.mono/
+bin/
+obj/
+*.user
+
+# Редакторы кода
+.idea/
+.vs/
+.vscode/
+
+# Готовые сборки игры
+build/
+
+# macOS
+.DS_Store

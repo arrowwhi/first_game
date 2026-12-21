@@ -1,0 +1,13 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Game</RootNamespace>
+    <Nullable>enable</Nullable>
+    <!-- Godot компилирует все *.cs под корнем; вложенные проекты собираются отдельно. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);core/**;tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="core/Game.Core.csproj" />
+  </ItemGroup>
+</Project>
