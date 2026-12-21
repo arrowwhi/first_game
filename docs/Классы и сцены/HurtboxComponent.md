@@ -13,13 +13,13 @@ tags: [класс, компонент]
 | `_health` (`[Export]`) | узел [[HealthComponent]] владельца | сцена владельца |
 | слой | `HeroHurtbox` (4) у героя, `EnemyHurtbox` (5) у врагов | сцена владельца, константы в [[Layers]] |
 | маска | 0 | компонент в `_Ready` |
-| `Monitoring` / `Monitorable` | `false` / `true` | компонент в `_Ready` |
+| `Monitoring` / `Monitorable` | `false` / `true` | компонент в `_Ready`, через `SetDeferred` |
 
-Зона только видна зонам атаки и сама никого не ищет. Маску и флаги `_Ready` перезаписывает, что бы ни стояло в сцене.
+Зона только видна зонам атаки и сама никого не ищет. Маску и флаги `_Ready` перезаписывает, что бы ни стояло в сцене. Флаги пишутся через `SetDeferred` и применяются в конце кадра: узел может появиться из обработчика сигнала физики (враг по сигналу `Died`), а там прямая запись `Monitoring` и `Monitorable` даёт ошибку движка.
 
 ## Методы
 
-- `TakeHit(float damage, Vector3 sourcePosition)` — если владелец мёртв, ничего. Иначе `_health.TakeDamage(damage)` и сигнал `HitTaken`. Вызывает [[HitboxComponent]].
+- `bool TakeHit(float damage, Vector3 sourcePosition)` — если владелец мёртв или `damage <= 0`, ничего не делает и возвращает `false`. Иначе `_health.TakeDamage(damage)`, сигнал `HitTaken` и `true`. Вызывает [[HitboxComponent]]; по результату она решает, слать ли `HitLanded`.
 
 ## Сигналы
 
