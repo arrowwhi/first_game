@@ -61,6 +61,30 @@ public partial class HealthComponent : Node
         EmitSignalHealthChanged(Current, MaxHealth);
     }
 
+    /// <summary>
+    /// Меняет максимум во время игры и шлёт HealthChanged. Текущее здоровье: максимум вырос — растёт на ту же прибавку;
+    /// упал — обрезается до нового максимума. Мёртвого не оживляет. Если новый максимум не положительный,
+    /// текущее не трогается: смерти от смены максимума не бывает. Тот же максимум — ничего не делает.
+    /// </summary>
+    public void SetMaxHealth(float max)
+    {
+        float oldMax = MaxHealth;
+        if (max == oldMax)
+            return;
+
+        MaxHealth = max;
+
+        // До _Ready _current пуст, и Current сам следует за MaxHealth. Мёртвый остаётся на нуле.
+        if (_current is float current && current > 0f && max > 0f)
+        {
+            _current = max > oldMax
+                ? current + (max - oldMax)
+                : Mathf.Min(current, max);
+        }
+
+        EmitSignalHealthChanged(Current, MaxHealth);
+    }
+
     /// <summary>Полное здоровье и снова жив: воскрешение и перезапуск.</summary>
     public void Restore()
     {
