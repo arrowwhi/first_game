@@ -1,0 +1,75 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/player/Hero.cs" id="1_hero"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/characters/Knight.glb" id="2_knight"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+height = 2.4
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_idle"]
+animation = &"Idle"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_forward"]
+animation = &"Running_A"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_left"]
+animation = &"Running_Strafe_Left"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_right"]
+animation = &"Running_Strafe_Right"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_back"]
+animation = &"Walking_Backwards"
+
+[sub_resource type="AnimationNodeBlendSpace2D" id="AnimationNodeBlendSpace2D_move"]
+blend_point_0/node = SubResource("AnimationNodeAnimation_idle")
+blend_point_0/pos = Vector2(0, 0)
+blend_point_0/name = &"0"
+blend_point_1/node = SubResource("AnimationNodeAnimation_forward")
+blend_point_1/pos = Vector2(0, 1)
+blend_point_1/name = &"1"
+blend_point_2/node = SubResource("AnimationNodeAnimation_left")
+blend_point_2/pos = Vector2(-1, 0)
+blend_point_2/name = &"2"
+blend_point_3/node = SubResource("AnimationNodeAnimation_right")
+blend_point_3/pos = Vector2(1, 0)
+blend_point_3/name = &"3"
+blend_point_4/node = SubResource("AnimationNodeAnimation_back")
+blend_point_4/pos = Vector2(0, -1)
+blend_point_4/name = &"4"
+
+[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree")]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_hero")
+_animationTree = NodePath("AnimationTree")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Model" parent="." instance=ExtResource("2_knight")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="1H_Sword_Offhand" parent="Model/Rig/Skeleton3D/handslot_l" index="0"]
+visible = false
+
+[node name="Badge_Shield" parent="Model/Rig/Skeleton3D/handslot_l" index="1"]
+visible = false
+
+[node name="Rectangle_Shield" parent="Model/Rig/Skeleton3D/handslot_l" index="2"]
+visible = false
+
+[node name="Spike_Shield" parent="Model/Rig/Skeleton3D/handslot_l" index="4"]
+visible = false
+
+[node name="2H_Sword" parent="Model/Rig/Skeleton3D/handslot_r" index="1"]
+visible = false
+
+[node name="AnimationTree" type="AnimationTree" parent="."]
+root_node = NodePath("../Model")
+tree_root = SubResource("AnimationNodeBlendSpace2D_move")
+anim_player = NodePath("../Model/AnimationPlayer")
+parameters/blend_position = Vector2(0, 0)
+
+[editable path="Model"]
