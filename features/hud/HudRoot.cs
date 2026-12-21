@@ -97,8 +97,12 @@ public partial class HudRoot : CanvasLayer
         _healthBar.MaxValue = max;
         _healthBar.Value = current;
 
-        // Вверх: при 0,4 HP герой жив, и полоска не должна показывать 0.
-        _healthLabel.Text = $"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
+        // Обычное округление: погрешность float (99,0000153 после десяти ударов по 0,1) не должна давать лишнюю единицу.
+        // Но живой герой (0,4 HP) не видит 0: для current > 0 показываем не меньше 1.
+        int shown = Mathf.RoundToInt(current);
+        if (current > 0f && shown < 1)
+            shown = 1;
+        _healthLabel.Text = $"{shown} / {Mathf.RoundToInt(max)}";
 
         // Здоровье вернули (Restore) — герой снова жив, панель смерти не нужна.
         if (current > 0f)
