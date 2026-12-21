@@ -64,6 +64,20 @@ public sealed class StatBlock
         return removed;
     });
 
+    /// <summary>
+    /// Пакетная правка: все изменения внутри <paramref name="edit"/> (любые вызовы методов блока)
+    /// считаются одной правкой. <see cref="Changed"/> рассылается один раз в конце, по одному событию
+    /// на каждую характеристику, чей итог отличается от итога до пакета; промежуточные значения подписчики не видят.
+    /// Пакеты можно вкладывать: рассылка идёт по выходу из внешнего. Если <paramref name="edit"/> бросит
+    /// исключение, уже сделанные изменения остаются, а события по ним всё равно рассылаются.
+    /// </summary>
+    // Action — вызываемый объект без аргументов и результата, как std::function<void()>.
+    public void Batch(Action edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        Edit(edit);
+    }
+
     private float DerivedBase(StatId derived)
     {
         DerivedStatRule rule = _rules.For(derived);
