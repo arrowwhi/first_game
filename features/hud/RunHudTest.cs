@@ -20,7 +20,7 @@ public partial class RunHudTest : Node3D
     /// <summary>Точка, где встаёт герой. Узел из сцены арены.</summary>
     [Export] private Node3D _heroStart = null!;
 
-    /// <summary>Урон герою по клавише D.</summary>
+    /// <summary>Урон герою по клавише U.</summary>
     [Export] private float _heroDamagePerPress = 25f;
 
     /// <summary>Урон, которым клавиши K и J убивают врага: заведомо больше любого здоровья.</summary>
@@ -39,7 +39,7 @@ public partial class RunHudTest : Node3D
 
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.
         _hud.Setup(_hero.Health);
-        _hud.Setup(_run);
+        _hud.SetupRun(_run);
         _hud.RestartRequested += OnRestartRequested;
 
         _run.StartRun();
@@ -51,6 +51,7 @@ public partial class RunHudTest : Node3D
     }
 
     // Отладочная сцена: клавиши проверяются напрямую, без действий ввода из project.godot.
+    // K, J и U не заняты ни одним действием: на занятой клавише (D — это move_right) урон шёл бы вместе с бегом.
     public override void _UnhandledInput(InputEvent @event)
     {
         // is с шаблоном — проверка типа и полей в одном выражении, как dynamic_cast плюс if в C++.
@@ -65,7 +66,7 @@ public partial class RunHudTest : Node3D
             case Key.J:
                 KillOneEnemy();
                 break;
-            case Key.D:
+            case Key.U:
                 _hero.Health.TakeDamage(_heroDamagePerPress);
                 break;
             default:

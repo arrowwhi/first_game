@@ -72,8 +72,9 @@ public partial class HudRoot : CanvasLayer
     /// Подключает заход из кода. Можно вызывать и до добавления в дерево, и после, в любом состоянии захода:
     /// HUD сам прочитает текущее состояние. Удобнее всего — до StartRun(), тогда HUD получит и первые сигналы.
     /// </summary>
-    // Перегрузка по типу аргумента, как в C++: Setup(health) и Setup(run) — разные методы.
-    public void Setup(RunController run)
+    // Не перегрузка Setup: Godot регистрирует для вызовов из GDScript и через Call только одну перегрузку
+    // с данным именем, вторая оттуда недоступна. Поэтому у метода своё имя.
+    public void SetupRun(RunController run)
     {
         _run = run;
 
@@ -146,7 +147,7 @@ public partial class HudRoot : CanvasLayer
             _arrows.Clear();
     }
 
-    // Заход раньше здоровья: если заход подключён, смерть героя панель «Вы погибли» уже не откроет.
+    // Заход раньше здоровья: если заход подключён и идёт, смерть героя панель «Вы погибли» уже не откроет.
     private void BindModels()
     {
         if (_run != null)
@@ -204,11 +205,18 @@ public partial class HudRoot : CanvasLayer
 
     private void OnHealthDied()
     {
-        // С заходом исход решает только он (RunLost); здесь — режим без захода, как на шаге 2.
-        if (_boundRun != null)
+        // С идущим заходом исход решает только он (RunLost). «Вы погибли» показываем, как на шаге 2,
+        // если захода нет, он уже удалён или не начался (StartRun не прошёл проверку данных):
+        // иначе игрок остался бы без кнопки перезапуска.
+        if (RunDecidesOutcome())
             return;
 
         ShowOutcome(Outcome.Death, 0, 0);
+    }
+
+    private bool RunDecidesOutcome()
+    {
+        return _boundRun != null && IsInstanceValid(_boundRun) && _boundRun.State != RunState.NotStarted;
     }
 
     // ---------- Заход ----------
@@ -231,6 +239,10 @@ public partial class HudRoot : CanvasLayer
             HideOutcome();
 
         ShowRunState(run);
+
+        // Заход не начат, а герой уже мёртв: исход заход не решит, показываем «Вы погибли».
+        if (_boundHealth != null && IsInstanceValid(_boundHealth) && _boundHealth.IsDead)
+            OnHealthDied();
     }
 
     private void UnbindRun()

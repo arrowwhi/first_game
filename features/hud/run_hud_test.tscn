@@ -42,7 +42,7 @@ offset_bottom = 48.0
 grow_horizontal = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-text = "K — убить всех, J — убить одного, D — урон герою"
+text = "K — убить всех, J — убить одного, U — урон герою"
 horizontal_alignment = 2
 
 [node name="HudRoot" parent="." instance=ExtResource("7_hud")]
