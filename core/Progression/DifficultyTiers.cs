@@ -20,10 +20,18 @@ public sealed class DifficultyTiers
     {
     }
 
-    /// <summary>Восстанавливает прогресс из словаря «Id уровня → высшая открытая ступень» (из сохранения).</summary>
+    /// <summary>
+    /// Восстанавливает прогресс из словаря «Id уровня → высшая открытая ступень» (из сохранения).
+    /// <para>
+    /// ЧЕРНОВИК, правило восстановления после смены баланса. Если в новых <see cref="DifficultyRules"/> ступеней
+    /// стало меньше, сохранённая ступень выше <see cref="DifficultyRules.MaxTier"/> обрезается до
+    /// <see cref="DifficultyRules.MaxTier"/>, каждая по своему уровню. Старое сохранение открывается, а прогресс
+    /// остаётся на высшей ступени, которая есть.
+    /// </para>
+    /// </summary>
     /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Пустой Id уровня.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Ступень вне [1, <see cref="DifficultyRules.MaxTier"/>].</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Ступень меньше 1.</exception>
     public DifficultyTiers(DifficultyRules rules, IReadOnlyDictionary<string, int> highestByLevel)
     {
         ArgumentNullException.ThrowIfNull(rules);
@@ -32,8 +40,9 @@ public sealed class DifficultyTiers
         foreach ((string levelId, int tier) in highestByLevel)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(levelId, nameof(highestByLevel));
-            rules.CheckTier(tier, nameof(highestByLevel));
-            _highest[levelId] = tier;
+            // Нижняя граница — ошибка данных, верхняя — смена баланса: такую ступень обрезаем, а не отвергаем.
+            ArgumentOutOfRangeException.ThrowIfLessThan(tier, 1, nameof(highestByLevel));
+            _highest[levelId] = Math.Min(tier, rules.MaxTier);
         }
 
         Rules = rules;

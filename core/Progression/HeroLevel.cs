@@ -68,9 +68,15 @@ public sealed class HeroLevel
 
     /// <summary>
     /// Восстанавливает состояние из простых значений (из сохранения). Проверяется только то, что видно без истории:
-    /// уровень не меньше 1, опыт в [0, стоимость уровня), очки не отрицательные, ключи — основные характеристики.
+    /// уровень не меньше 1, опыт не отрицательный, очки не отрицательные, ключи — основные характеристики.
     /// Сумма очков с уровнем не сверяется: при смене <see cref="LevelRules.PointsPerLevel"/> старое сохранение
     /// должно открываться.
+    /// <para>
+    /// ЧЕРНОВИК, правило восстановления после смены баланса. Если стоимость уровня в новых <see cref="LevelRules"/>
+    /// стала меньше и сохранённого опыта хватает на следующий уровень, это не ошибка: опыт проходит через ту же
+    /// петлю повышения, что и в <see cref="AddExperience"/>. Уровень растёт, стоимость вычитается, за каждый новый
+    /// уровень прибавляются свободные очки по правилам. Событий нет: объект ещё никому не отдан.
+    /// </para>
     /// </summary>
     /// <param name="allocated">Разложенные очки; не указанная основная — 0.</param>
     /// <exception cref="ArgumentOutOfRangeException">Число вне допустимого диапазона.</exception>
@@ -86,17 +92,20 @@ public sealed class HeroLevel
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(experience);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(experience, rules.CostToNext(level));
         ArgumentOutOfRangeException.ThrowIfNegative(unspentPoints);
         ArgumentNullException.ThrowIfNull(allocated);
+
+        // Опыт мог стать больше стоимости уровня после смены правил: поднимаем уровень так же, как при начислении.
+        (int restoredLevel, int restoredExperience, int restoredPoints) =
+            LevelUp(rules, level, experience, unspentPoints);
 
         var hero = new HeroLevel(rules)
         {
             // Инициализатор объекта: присваивает свойства сразу после конструктора. private set доступен,
             // потому что код внутри своего класса.
-            Level = level,
-            Experience = experience,
-            UnspentPoints = unspentPoints,
+            Level = restoredLevel,
+            Experience = restoredExperience,
+            UnspentPoints = restoredPoints,
         };
 
         foreach ((StatId id, int points) in allocated)
@@ -124,22 +133,12 @@ public sealed class HeroLevel
             return;
 
         // long, чтобы сумма опыта не переполнилась до вычитания стоимостей.
-        long experience = (long)Experience + amount;
-        int level = Level;
-        int points = UnspentPoints;
-        int cost = Rules.CostToNext(level);
-        while (experience >= cost)
-        {
-            experience -= cost;
-            level++;
-            points = checked(points + Rules.PointsPerLevel);
-            cost = Rules.CostToNext(level);
-        }
+        (int level, int experience, int points) = LevelUp(Rules, Level, (long)Experience + amount, UnspentPoints);
 
         // Всё посчитано без изменений, дальше только запись и события.
         int gained = level - Level;
         Level = level;
-        Experience = (int)experience;
+        Experience = experience;
         UnspentPoints = points;
 
         ExperienceChanged?.Invoke();
@@ -210,6 +209,25 @@ public sealed class HeroLevel
             foreach (StatId primary in Primaries)
                 stats.SetBase(primary, Rules.StartingPrimary(primary) + _allocated[primary]);
         });
+    }
+
+    // Петля повышения уровня, общая для AddExperience и FromState. Считает на копиях и ничего не меняет,
+    // событий не шлёт: их рассылает AddExperience после записи. Возвращает кортеж — в C++ это был бы
+    // std::tuple или маленькая struct; вызывающий сразу раскладывает его по переменным, как structured bindings.
+    private static (int Level, int Experience, int Points) LevelUp(
+        LevelRules rules, int level, long experience, int points)
+    {
+        int cost = rules.CostToNext(level);
+        while (experience >= cost)
+        {
+            experience -= cost;
+            level++;
+            points = checked(points + rules.PointsPerLevel);
+            cost = rules.CostToNext(level);
+        }
+
+        // После петли опыт меньше стоимости уровня, то есть помещается в int.
+        return (level, (int)experience, points);
     }
 
     // Имя параметра совпадает с параметром вызывающих методов: оно попадает в ParamName исключения.
