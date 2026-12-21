@@ -1,0 +1,126 @@
+using Game.Core.Items;
+using Game.Core.Progression;
+using Game.Core.Stats;
+using Game.Core.Tests.Items;
+
+namespace Game.Core.Tests.Progression;
+
+public class HeroProfileTests
+{
+    // Стоимость уровней: 1→2 — 100, 2→3 — 150. Три очка за уровень. Стартовая Выносливость 2.
+    private static readonly LevelRules Levels = new(baseCost: 100, costPerLevel: 50, pointsPerLevel: 3,
+        new Dictionary<StatId, float> { [StatId.Endurance] = 2f });
+
+    // Здоровье = 100 + 10 за единицу Выносливости.
+    private static readonly StatRules Stats = new(new Dictionary<StatId, DerivedStatRule>
+    {
+        [StatId.MaxHealth] = new(100f, StatId.Endurance, 10f),
+    });
+
+    private static readonly DifficultyRules Difficulty = new(Enumerable.Range(1, 3)
+        .Select(i => new TierSpec(i, i, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })));
+
+    private static readonly ProfileRules Rules = new(Stats, Levels, Difficulty, backpackCapacity: 5);
+
+    [Fact]
+    public void New_EmptyProfile_StatsFromStartingBase()
+    {
+        var profile = new HeroProfile(Rules);
+
+        Assert.Same(Rules, profile.Rules);
+        Assert.Equal(1, profile.HeroLevel.Level);
+        Assert.Same(Levels, profile.HeroLevel.Rules);
+        Assert.Equal(0, profile.Wallet.Amount);
+        Assert.Empty(profile.Tiers.HighestByLevel);
+        Assert.Same(Difficulty, profile.Tiers.Rules);
+        Assert.Equal(5, profile.Backpack.Capacity);
+        Assert.Equal(0, profile.Backpack.Count);
+        Assert.All(Enum.GetValues<EquipSlot>(), slot => Assert.Null(profile.Equipment.Get(slot)));
+        Assert.Equal(2f, profile.Stats.Get(StatId.Endurance));
+        Assert.Equal(120f, profile.Stats.Get(StatId.MaxHealth));
+    }
+
+    [Fact]
+    public void Allocate_UpdatesStats()
+    {
+        var profile = new HeroProfile(Rules);
+        profile.HeroLevel.AddExperience(100);
+
+        Assert.True(profile.HeroLevel.TryAllocate(StatId.Endurance, 3));
+
+        Assert.Equal(5f, profile.Stats.Get(StatId.Endurance));
+        Assert.Equal(150f, profile.Stats.Get(StatId.MaxHealth));
+    }
+
+    [Fact]
+    public void ResetAllocation_UpdatesStats()
+    {
+        var profile = new HeroProfile(Rules);
+        profile.HeroLevel.AddExperience(100);
+        profile.HeroLevel.TryAllocate(StatId.Endurance, 3);
+
+        profile.HeroLevel.ResetAllocation();
+
+        Assert.Equal(2f, profile.Stats.Get(StatId.Endurance));
+        Assert.Equal(120f, profile.Stats.Get(StatId.MaxHealth));
+    }
+
+    [Fact]
+    public void Equipment_ModifiesSameStats()
+    {
+        var profile = new HeroProfile(Rules);
+        ItemInstance helmet = TestItems.Make(TestItems.Helmet);
+
+        Assert.True(profile.Equipment.TryEquip(helmet, EquipSlot.Helmet, out _));
+
+        Assert.Equal(5f, profile.Stats.Get(StatId.Armor));
+    }
+
+    [Fact]
+    public void FromParts_AppliesRestoredPoints()
+    {
+        HeroLevel hero = HeroLevel.FromState(Levels, 3, 10, 1, new Dictionary<StatId, int> { [StatId.Endurance] = 4 });
+
+        var profile = new HeroProfile(Rules, hero, new Wallet(50), new DifficultyTiers(Difficulty));
+
+        Assert.Same(hero, profile.HeroLevel);
+        Assert.Equal(50, profile.Wallet.Amount);
+        Assert.Equal(6f, profile.Stats.Get(StatId.Endurance));
+        Assert.Equal(160f, profile.Stats.Get(StatId.MaxHealth));
+    }
+
+    [Fact]
+    public void FromParts_OtherRules_Throws()
+    {
+        var otherLevels = new LevelRules(100, 50, 3);
+        // Те же числа, но другой объект: профиль требует именно свои правила.
+        var otherDifficulty = new DifficultyRules([Difficulty.Tier(1)]);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new HeroProfile(Rules, new HeroLevel(otherLevels), new Wallet(), new DifficultyTiers(Difficulty)));
+        Assert.Equal("heroLevel", ex.ParamName);
+
+        ex = Assert.Throws<ArgumentException>(() =>
+            new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), new DifficultyTiers(otherDifficulty)));
+        Assert.Equal("tiers", ex.ParamName);
+    }
+
+    [Fact]
+    public void Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => new HeroProfile(null!));
+        Assert.Throws<ArgumentNullException>(() => new HeroProfile(Rules, null!, new Wallet(), new DifficultyTiers(Difficulty)));
+        Assert.Throws<ArgumentNullException>(() => new HeroProfile(Rules, new HeroLevel(Levels), null!, new DifficultyTiers(Difficulty)));
+        Assert.Throws<ArgumentNullException>(() => new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), null!));
+    }
+
+    [Fact]
+    public void ProfileRules_Validates()
+    {
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(null!, Levels, Difficulty));
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, null!, Difficulty));
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ProfileRules(Stats, Levels, Difficulty, backpackCapacity: 0));
+        Assert.Equal(Backpack.DefaultCapacity, new ProfileRules(Stats, Levels, Difficulty).BackpackCapacity);
+    }
+}
