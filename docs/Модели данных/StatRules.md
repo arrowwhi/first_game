@@ -64,6 +64,9 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 
 `MoveSpeed` 6 м/с совпадает с нынешней скоростью [[Hero]] (`_moveSpeed`).
 
+> [!note] План: `Default` временный
+> По правилу «Данные» 2 из `CLAUDE.md` числа баланса живут в `.tres`. `Default` остаётся только до появления ресурса `*Def` с этими правилами на шаге перевода героя и врагов на характеристики. После этого игровой код берёт правила из ресурса и `Default` не читает.
+
 ## Тесты
 
 `tests/Stats/StatRulesTests.cs`: связи `Default` совпадают с таблицей, конструктор отвергает неверные правила.
