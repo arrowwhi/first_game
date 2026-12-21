@@ -360,6 +360,64 @@ public class SaveMapperTests
     }
 
     [Fact]
+    public void Restore_LevelOverflowInLevelUp_Corrupted()
+    {
+        // Стоимость уровня не растёт: лишний опыт поднимает уровень выше int.MaxValue внутри FromState.
+        var flatLevels = new LevelRules(100, 0, 3);
+        var rules = new ProfileRules(SaveTestData.Stats, flatLevels, Difficulty);
+        SaveData data = Minimal();
+        data.Hero = new HeroSave { Level = int.MaxValue, Experience = 100, UnspentPoints = 0 };
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, rules, Catalog);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(SaveError.Corrupted, result.Error);
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue, 5, 0)]
+    [InlineData(int.MaxValue, 0, 1)]
+    [InlineData(int.MaxValue / 2 + 1, int.MaxValue / 2 + 1, 0)]
+    public void Restore_PointsSumOverflow_Corrupted(int strength, int agility, int unspent)
+    {
+        SaveData data = Minimal();
+        data.Hero = new HeroSave
+        {
+            Level = 1,
+            Experience = 0,
+            UnspentPoints = unspent,
+            Allocated =
+            [
+                new AllocatedSave { Stat = (int)StatId.Strength, Points = strength },
+                new AllocatedSave { Stat = (int)StatId.Agility, Points = agility },
+            ],
+        };
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, Rules, Catalog);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(SaveError.Corrupted, result.Error);
+    }
+
+    [Fact]
+    public void Restore_PointsSumAtIntMax_LoadsAndResets()
+    {
+        SaveData data = Minimal();
+        data.Hero = new HeroSave
+        {
+            Level = 1,
+            Experience = 0,
+            UnspentPoints = 5,
+            Allocated = [new AllocatedSave { Stat = (int)StatId.Strength, Points = int.MaxValue - 5 }],
+        };
+
+        (HeroProfile profile, _) = RestoreOk(data);
+
+        Assert.Equal(int.MaxValue - 5, profile.HeroLevel.ResetAllocation());
+        Assert.Equal(int.MaxValue, profile.HeroLevel.UnspentPoints);
+    }
+
+    [Fact]
     public void Restore_MissingField_And_Version()
     {
         SaveData noHero = Minimal();

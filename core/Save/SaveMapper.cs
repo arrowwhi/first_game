@@ -10,7 +10,8 @@ namespace Game.Core.Save;
 /// Восстановление терпимо к устаревшим данным: предмет с исчезнувшей базой, бонус с исчезнувшим Id, неизвестное
 /// число перечисления или лишняя ступень не роняют загрузку, а дают предупреждение (<see cref="SaveWarning"/>).
 /// Ошибкой (<see cref="SaveError"/>) загрузка заканчивается только без обязательных полей, с неподдерживаемой версией
-/// или с заведомо неверными значениями героя: уровень меньше 1, отрицательные опыт, очки или золото.
+/// или с заведомо неверными значениями героя: уровень меньше 1, отрицательные опыт, очки или золото, числа уровня и очков,
+/// которые не помещаются в <c>int</c>.
 /// </para>
 /// </summary>
 public static class SaveMapper
@@ -110,14 +111,22 @@ public static class SaveMapper
         try
         {
             // Лишний опыт (например, после удешевления уровней) FromState сам проводит через повышение уровня.
-            // Неверные значения отсеяны выше, поэтому ArgumentException отсюда не приходит.
             heroLevel = HeroLevel.FromState(rules.Levels, level, experience, unspent, allocated);
         }
-        catch (OverflowException)
+        // Явные проверки выше отсеивают очевидно неверные числа, но не все: на огромном уровне петля повышения
+        // переполняет уровень, стоимость или очки, и FromState отвечает OverflowException или
+        // ArgumentOutOfRangeException (наследник ArgumentException). Такие числа игра записать не могла.
+        // when — фильтр исключения: catch срабатывает, только если условие истинно; в C++ такого нет.
+        catch (Exception e) when (e is ArgumentException or OverflowException)
         {
-            // Стоимость уровня или сумма очков не помещается в int: такие числа игра дать не могла.
-            return Corrupted($"Уровень {level}, опыт {experience} или очки {unspent} не помещаются в допустимые числа.");
+            return Corrupted($"Уровень {level}, опыт {experience} или очки {unspent} не восстанавливаются: {e.Message}");
         }
+
+        // Все очки вместе должны помещаться в int: иначе ResetAllocation, вернув разложенные очки в свободные,
+        // бросит OverflowException уже в игре. Считаем в long, чтобы сумма сама не переполнилась.
+        long totalPoints = heroLevel.UnspentPoints + heroLevel.Allocated.Values.Sum(points => (long)points);
+        if (totalPoints > int.MaxValue)
+            return Corrupted($"Всего очков {totalPoints}: свободные вместе с разложенными не помещаются в int.");
 
         DifficultyTiers tiers = new(rules.Difficulty, RestoreTiers(data.Tiers, rules.Difficulty, warnings));
         var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers);
