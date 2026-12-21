@@ -75,6 +75,15 @@ public partial class Enemy : CharacterBody3D
     private MeshInstance3D[] _meshes = System.Array.Empty<MeshInstance3D>();
 
     /// <summary>
+    /// Данные врага; <c>null</c>, если EnemyDef не задан в сцене. Такой враг стоит на месте и не шлёт
+    /// <see cref="Died"/>, поэтому тот, кто создаёт врагов (заход), может проверить это заранее.
+    /// Верно сразу после <c>Instantiate()</c>, до добавления в дерево: экспортные поля к этому моменту уже заданы.
+    /// Ресурс во время игры только читается, поэтому отдавать его наружу безопасно.
+    /// </summary>
+    // Свойство только для чтения через `=>`: как const-геттер в C++, `const EnemyDef* Def() const { return _def; }`.
+    public EnemyDef? Def => _def;
+
+    /// <summary>
     /// Задаёт цель. Можно вызывать до и после добавления в дерево.
     /// Если цель удалена из игры, враг стоит на месте.
     /// </summary>
@@ -297,7 +306,7 @@ public partial class Enemy : CharacterBody3D
         // Труп не участвует в обходе соседей: живые проходят сквозь место, где он лежит.
         _agent.AvoidanceEnabled = false;
 
-        // В группе enemies только живые: сборщик волн считает оставшихся по ней.
+        // В группе enemies только живые: по ней ищут живых врагов сцены. Счётчик волны идёт не по группе, а по Died.
         RemoveFromGroup(Groups.Enemies);
 
         if (_animationPlayer != null && _animationPlayer.HasAnimation(_deathAnimation))
