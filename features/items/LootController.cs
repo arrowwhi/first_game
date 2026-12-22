@@ -31,7 +31,10 @@ public partial class LootController : Node
     /// </summary>
     [Signal] public delegate void GoldChangedEventHandler(int total);
 
-    /// <summary>Подобран предмет. <paramref name="name"/> — Id базы (названий у баз пока нет), <paramref name="rarity"/> — число <see cref="Rarity"/>.</summary>
+    /// <summary>
+    /// Подобран предмет. <paramref name="name"/> — название базы для интерфейса (<see cref="ItemBaseDef.DisplayName"/>),
+    /// без названия — Id базы; <paramref name="rarity"/> — число <see cref="Rarity"/>.
+    /// </summary>
     [Signal] public delegate void ItemPickedEventHandler(string name, int rarity);
 
     /// <summary>Герой коснулся предмета, а места в рюкзаке захода нет: предмет остался лежать.</summary>
@@ -393,7 +396,7 @@ public partial class LootController : Node
                 }
 
                 Take(pickup);
-                EmitSignalItemPicked(pickup.Item.Base.Id, (int)pickup.Item.Rarity);
+                EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity);
                 break;
         }
     }
@@ -441,6 +444,13 @@ public partial class LootController : Node
     }
 
     // ---------- Здоровье героя ----------
+
+    // Название предмета для интерфейса: DisplayName базы, а если его нет — Id (сохранение ссылается на Id, название
+    // можно менять когда угодно).
+    private string ItemName(ItemInstance item) =>
+        _database != null && _database.TryGetBaseDef(item.Base.Id, out ItemBaseDef? def) && def.DisplayName.Length > 0
+            ? def.DisplayName
+            : item.Base.Id;
 
     // Подписка на здоровье героя. Герой живёт рядом с контроллером, но не дочерний узел: отписка в UnbindHealth
     // (_ExitTree и новый Setup). Повторный вызов с тем же компонентом ничего не делает: второй Connect того же
