@@ -45,7 +45,7 @@ tags: [класс, сцена]
 | `Speed` | да | скорость, м/с |
 | `MaxRange` | да | наибольший путь, м (обычно `WeaponDef.Range`) |
 | `Damage` | да | урон оружия до формулы |
-| `WeaponType` | да | [[WeaponType]]: какая характеристика атакующего усиливает урон |
+| `WeaponType` | нет | [[WeaponType]]: какая характеристика атакующего усиливает урон; пусто — остаётся тип из сцены снаряда (`Ranged`) |
 | `TargetHurtboxMask` | да | маска зон получения урона: `Layers.EnemyHurtbox` у героя, `Layers.HeroHurtbox` у врагов |
 | `AttackerStats` | нет | [[StatsComponent]] атакующего; пусто — без усиления и крита |
 | `CombatRules` | нет | [[CombatRulesDef]]; пусто — остаются правила из сцены |

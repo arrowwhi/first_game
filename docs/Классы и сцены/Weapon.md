@@ -39,7 +39,7 @@ tags: [класс]
 | `float Range` | Дальность, м, из `Def.Range`. |
 | `float AttackSpeed` | Множитель скорости атаки от характеристики владельца: 2 — все тайминги вдвое короче. Не положительное значение записывается как 1. Не путать с `WeaponDef.AttackSpeed`. |
 | `virtual void SetWielder(StatsComponent stats)` | Характеристики владельца: от них усиление урона и крит у всех зон и снарядов оружия. |
-| `void SetCritSeed(int seed)` | Новый генератор крита с этим зерном. Один генератор на оружие: его получают все зоны атаки и снаряды оружия, серия критов повторяема. |
+| `void SetCritSeed(int seed)` | Новый генератор крита с этим зерном, действует сразу: уходит в зоны атаки оружия (`OnCritRandomChanged`) и во все следующие снаряды; уже летящие держат прежний. Один генератор на оружие — серия критов повторяема. |
 | `Node? ProjectileParent` | Куда класть снаряды и эффекты в мире. Пусто — текущая сцена дерева (`GetTree().CurrentScene`), а без неё корень дерева. |
 | `bool Enabled` | Выключенное оружие не начинает атаку; запись `false` прерывает текущую (`Cancel`). |
 | `abstract bool IsBusy` | Идёт атака: владелец в это время не поворачивается и бежит медленнее. |
@@ -59,10 +59,11 @@ tags: [класс]
 | Член | Что делает |
 |---|---|
 | `StatsComponent? Wielder` | Характеристики владельца из `SetWielder`. |
+| `virtual void OnCritRandomChanged()` | `CritRandom` заменён (`SetCritSeed`). Наследник с постоянными зонами атаки передаёт его в них (`HitboxComponent.SetCritRandom`); у базы пусто. |
 | `System.Random CritRandom` | Генератор крита оружия; передавать во все свои зоны (`HitboxComponent.SetCritRandom`) и снаряды. |
 | `void RelayHit(target, damage, isCritical)` | Переслать попадание своей зоны или снаряда в `HitLanded` оружия. На дочерние зоны — `+=`; на то, что может пережить оружие, — `Connect` (см. «Устройство»). |
 | `Node GetProjectileParent()` | `ProjectileParent`, иначе текущая сцена, иначе корень дерева. |
-| `Projectile SpawnProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed)` | Создаёт [[Projectile]] из сцены, кладёт в `GetProjectileParent()`, запускает с числами оружия (`Damage`, `Def.Type`, `Range` как дальность, `Wielder`, `TargetHurtboxMask`, `CritRandom`) и связывает его `Hit` с `RelayHit` через `Connect`. Возвращает снаряд: его можно донастроить до ближайшего физического кадра. |
+| `Projectile SpawnProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed)` | Создаёт [[Projectile]] из сцены, кладёт в `GetProjectileParent()`, запускает с числами оружия (`Damage`, `Def.Type` — без `Def` тип остаётся из сцены снаряда, `Range` как дальность, `Wielder`, `TargetHurtboxMask`, `CritRandom`) и связывает его `Hit` с `RelayHit` через `Connect`. Возвращает снаряд: его можно донастроить до ближайшего физического кадра. |
 | `EmitSignalAttackStarted()`, `EmitSignalAttackEnded()` | Сигналы атаки; генерируются Godot из `[Signal]`. |
 
 ## Сигналы

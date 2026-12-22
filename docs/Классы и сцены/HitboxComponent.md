@@ -15,7 +15,7 @@ tags: [класс, компонент]
 | `CombatRules` (`[Export]`, может быть пустым) | [[CombatRulesDef]], `data/stats/combat_rules.tres` | сцена |
 | `AttackerStats` (`[Export]`, может быть пустым) | [[StatsComponent]] атакующего | сцена врага; у меча — оружие из `Weapon.SetWielder` в начале удара; у снаряда — `Launch` |
 | `MaxTargets` (`[Export]`) | 0 — без ограничения | сцена; у снаряда 1: одна цель за включение |
-| `_critSeed` (`[Export]`) | 0 — случайное зерно | сцена; для проверок — `SetCritSeed`; оружие подменяет генератор через `SetCritRandom` |
+| `_critSeed` (`[Export]`) | 0 — случайное зерно | сцена; для проверок — `SetCritSeed`. У зон оружия ([[MeleeWeapon]], [[Projectile]]) не действует: оружие подменяет генератор через `SetCritRandom`, зерно задаётся `Weapon.SetCritSeed` |
 | `_origin` (`[Export]`, может быть пустым) | узел атакующего | сцена владельца |
 | маска | `EnemyHurtbox` (5) у атак героя, `HeroHurtbox` (4) у атак врагов | сцена владельца, константы в [[Layers]] |
 | слой | 0 | компонент в `_Ready` |
