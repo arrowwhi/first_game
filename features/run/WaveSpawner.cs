@@ -47,6 +47,12 @@ public partial class WaveSpawner : Node3D
     /// </summary>
     [Signal] public delegate void EnemySpawnedEventHandler(Enemy enemy);
 
+    /// <summary>
+    /// Заказанных призывов больше нет (PendingSummons стал 0): последний ждущий появился или отменён.
+    /// Заход по нему проверяет, не кончилась ли волна: пока призыв ждёт, она не кончается.
+    /// </summary>
+    [Signal] public delegate void SummonsSettledEventHandler();
+
     /// <summary>Сцена маркера подсветки. Корень — Node3D (обычно SpawnMarker).</summary>
     [Export] private PackedScene? _markerScene;
 
@@ -135,6 +141,12 @@ public partial class WaveSpawner : Node3D
             return _summoned.Count + _waitingSummons.Count + _summonsDeferred;
         }
     }
+
+    /// <summary>
+    /// Сколько призванных заказано, но ещё не появилось: ждут у маркера или отложены до конца кадра.
+    /// Пока их больше 0, волна не кончается: иначе победа наступила бы раньше, чем появятся уже заказанные.
+    /// </summary>
+    public int PendingSummons => _waitingSummons.Count + _summonsDeferred;
 
     /// <summary>
     /// Враг появился по призыву, а не по расписанию волны. Верно, пока он жив: так заход в обработчике
@@ -362,7 +374,11 @@ public partial class WaveSpawner : Node3D
         _summonsDeferred--;
         // Между просьбой и концом кадра был Stop (поражение): место не показываем.
         if (generation != _summonGeneration || _markerScene == null)
+        {
+            if (PendingSummons == 0)
+                EmitSignalSummonsSettled();
             return;
+        }
 
         // Точка на кольце может оказаться в стене или за краем: ставим в ближайшую точку сетки. Сетка лежит выше пола,
         // поэтому высоту оставляем от просьбы (кольцо на полу).
@@ -410,6 +426,10 @@ public partial class WaveSpawner : Node3D
             _summoned.Add(enemy);
             AddEnemy(enemy, summon.Position);
         }
+
+        // Сигнал после появления: если призванный уже в волне, волна не кончится; если создать не удалось — кончится.
+        if (due.Count > 0 && PendingSummons == 0)
+            EmitSignalSummonsSettled();
     }
 
     // Мёртвые и удалённые призванные лимит не занимают.

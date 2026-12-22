@@ -218,6 +218,7 @@ public partial class RunController : Node
         }
 
         _spawner.EnemySpawned += OnEnemySpawned;
+        _spawner.SummonsSettled += TryCompleteWave;
 
         // Герой не дочерний узел: он может уйти из дерева раньше контроллера или позже.
         // Пустое поле не роняет игру здесь: о нём сообщит проверка в StartRun.
@@ -231,7 +232,10 @@ public partial class RunController : Node
     public override void _ExitTree()
     {
         if (_spawner != null && IsInstanceValid(_spawner))
+        {
             _spawner.EnemySpawned -= OnEnemySpawned;
+            _spawner.SummonsSettled -= TryCompleteWave;
+        }
 
         if (_hero != null && IsInstanceValid(_hero))
         {
@@ -494,8 +498,16 @@ public partial class RunController : Node
         EnemiesRemaining--;
         EmitSignalEnemiesRemainingChanged(EnemiesRemaining, EnemiesTotal);
 
-        // После поражения счётчик ещё уменьшается, но переходов из Lost нет.
-        if (EnemiesRemaining == 0 && State == RunState.WaveInProgress && CurrentWave == wave)
+        // Обработчик сигнала мог сменить волну: тогда смерть относится к прошлой и ничего не завершает.
+        if (CurrentWave == wave)
+            TryCompleteWave();
+    }
+
+    // Волна кончается, когда все её враги убиты и нет заказанных, но ещё не появившихся призванных (шаг 7).
+    // После поражения счётчик ещё уменьшается, но переходов из Lost нет.
+    private void TryCompleteWave()
+    {
+        if (EnemiesRemaining == 0 && _spawner.PendingSummons == 0 && State == RunState.WaveInProgress)
             CompleteWave();
     }
 
