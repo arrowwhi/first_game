@@ -27,6 +27,8 @@ godot-mono --path . features/enemies/enemy_sandbox.tscn
 | `Camera3D` | камера сверху под 53° с юга | (0, 20, 14) |
 | `Sun`, `WorldEnvironment` | свет и небо | — |
 
+Наследники со своим врагом в `_enemyScene`: `warrior/warrior_sandbox.tscn` ([[SkeletonWarrior]]) и `elite/elite_sandbox.tscn` ([[EliteWarrior]]).
+
 Мишень стоит на слое `hero`, как тело героя: враги упираются в неё. Под `NavigationRegion3D` она не лежит, поэтому в сетку не попадает.
 
 ## Что делает скрипт
