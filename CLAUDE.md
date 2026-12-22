@@ -61,6 +61,14 @@ godot-mono --headless --path . --import       # переимпортироват
 - `Camera3D.UnprojectPosition` для точки позади камеры отражает её через центр экрана. Перед проекцией нужна проверка `IsPositionBehind`.
 - `ProcessMode = Disabled` у поддерева с `CollisionObject` внутри нельзя ставить из обработчика физики (сигналы `area_entered` и всё, что вызвано из них, например смерть от удара). Движок пишет `Disabling a CollisionObject node during a physics callback is not allowed` и зону, которая шлёт сигнал, из физики не убирает. Ставить только отложенно: `SetDeferred(Node.PropertyName.ProcessMode, (int)ProcessModeEnum.Disabled)`.
 - Ошибки движка скрипт `-s` не видит и на код выхода они не влияют: после прогона лог нужно проверить `grep` на `ERROR`.
+- Без окна корневое окно имеет размер 64 × 64, и HUD лежит за его краем: щелчок мышью по кнопке промахивается. Перед загрузкой сцены нужно `root.size = Vector2i(1152, 648)`.
+
+Проверено на шаге 4:
+
+- Без окна `Input.parse_input_event(InputEventMouseButton)` обновляет и `Input.is_action_pressed`, и позицию мыши (`get_mouse_position()`). `Viewport.push_input` с тем же событием не меняет ни то, ни другое.
+- Без окна прицел героя тоже поворачивает его к позиции мыши, и для проверок удара это мешает. Поворот выключается так: `hero.set("_aimDeadZone", 100000)`.
+- `SceneTree.physics_frame` срабатывает до `_physics_process` узлов того же кадра: на первом сигнале счётчик кадров узла ещё 0, поэтому счёт кадров в скрипте сдвинут на 1.
+- В GDScript параметр `info := ""` получает тип `String` по значению по умолчанию: вызов с `int` падает с ошибкой «Cannot convert argument 1 from int to String».
 
 ## Архитектура
 
@@ -83,11 +91,11 @@ game/
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
 ├─ app/             [0] main.tscn, Main.cs; [9–10] автозагрузки Session, SceneRouter
-├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs
-│  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [9] LootDropComponent
+├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs
+│  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [9] LootDropComponent
 │  └─ ui/           [10] общие виджеты (ячейка предмета, подсказка), тема
 ├─ features/
-│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [6] shield/
+│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [2] melee_weapon.tscn, MeleeWeapon.cs (удар мечом); [5] WeaponDef.cs, melee/, ranged/, magic/, projectiles/
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
@@ -100,6 +108,8 @@ game/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
 │  ├─ enemies/                          [2] skeleton_minion.tres
+│  ├─ heroes/                           [4] hero.tres
+│  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
 │  ├─ weapons/                          [5]
 │  ├─ abilities/                        [8]
@@ -116,7 +126,7 @@ game/
 2. В `core/` живёт всё, что считается без сцены: характеристики, урон, генерация предметов, правила выбора способностей, опыт, цены, модель сохранения. `using Godot` там не компилируется, это и есть проверка правила.
 3. Godot компилирует все `*.cs` под корнем, поэтому в `Game.csproj` вложенные проекты исключены через `DefaultItemExcludes` (`core/**;tests/**`), а Core подключён через `ProjectReference`.
 4. Граница данных: класс ресурса `XxxDef : Resource` (слой Godot) отдаёт в Core неизменяемую запись через `ToSpec()` (`WeaponDef → WeaponSpec`). Core не видит ресурсов, узлы не дублируют формулы.
-5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать.
+5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать. В инспекторе такое поле можно показать списком с подсказкой `[Export(PropertyHint.Enum, "Нет:0,Strength:1,…")]` (так `DerivedStatRuleDef.Primary`).
 6. Случайность в Core только через переданный `System.Random` с зерном, не через `GD.Randf()`. Числа характеристик имеют тип `float`.
 
 ### Правила зависимостей (проверяются по `using` и именам классов)
@@ -155,10 +165,10 @@ game/
 
 ### Данные
 
-1. Определение класса ресурса (`[GlobalClass] public partial class WeaponDef : Resource`) лежит в папке своей фичи. Экземпляры `.tres` лежат в `data/<вид>/`.
+1. Определение класса ресурса (`[GlobalClass] public partial class WeaponDef : Resource`) лежит в папке своей фичи. Класс ресурса, общий для нескольких фич, лежит в `shared/` (`StatRulesDef` нужен и герою, и врагам). Экземпляры `.tres` лежат в `data/<вид>/`.
 2. Всё, что может поменяться при настройке баланса, хранится в `.tres`. В скриптах нет игровых чисел, кроме значений `[Export]` по умолчанию.
 3. Загруженный ресурс общий для всех, кто его загрузил. Во время игры `*Def` только читается, изменяемое состояние живёт в объектах Core и в узлах.
-4. У каждого `*Def` есть строковый `Id`, равный имени файла без расширения. После появления сохранений он не меняется: сохранение ссылается на `Id`, а не на путь `res://`. Исключение: вложенный подресурс без своего файла (например `WaveGroupDef` внутри `wave_01.tres`) своего `Id` не имеет.
+4. У каждого `*Def` есть строковый `Id`, равный имени файла без расширения. После появления сохранений он не меняется: сохранение ссылается на `Id`, а не на путь `res://`. Исключение: вложенный подресурс без своего файла (например `WaveGroupDef` внутри `wave_01.tres` или `DerivedStatRuleDef` внутри `hero_stat_rules.tres`) своего `Id` не имеет.
 5. Наборы (пул способностей, базы предметов, пулы бонусов по слотам) задаются явным ресурсом-списком, а не сканированием папки.
 6. Переименование `[Export]`-свойства молча теряет значения в `.tres` и `.tscn`. Переименовывать нужно вместе с заменой по тексту этих файлов.
 7. Экземпляры предметов (с выпавшими бонусами) и прогресс героя являются объектами Core и сохраняются в JSON, а не как ресурсы.

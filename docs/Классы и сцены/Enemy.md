@@ -10,7 +10,7 @@ tags: [класс, сцена]
 - Базовая сцена: `features/enemies/enemy.tscn` — всё, кроме модели и чисел. Сама по себе не используется: без `EnemyDef` враг пишет ошибку и стоит.
 - Мелкий скелет: `features/enemies/skeleton_minion/skeleton_minion.tscn` — наследуемая сцена от базовой (см. ниже).
 
-Как враг себя ведёт: [[Поведение врага]]. Числа: [[EnemyDef]].
+Как враг себя ведёт: [[Поведение врага]]. Числа: [[EnemyDef]]. Здоровье, броня, скорость бега и скорость атаки — характеристики ([[Характеристики в сцене]]).
 
 ## Узлы базовой сцены
 
@@ -18,12 +18,13 @@ tags: [класс, сцена]
 |---|---|---|---|---|
 | `Enemy` | `CharacterBody3D` | 3 `enemy` | 1, 2, 3 (`world`, `hero`, `enemy`) | корень, в группе `enemies` |
 | `CollisionShape3D` | капсула | — | — | тело |
-| `HealthComponent` | [[HealthComponent]] | — | — | здоровье; `MaxHealth` пишет корень из `EnemyDef` |
-| `HurtboxComponent` | [[HurtboxComponent]] | 5 `enemy_hurtbox` | 0 | зона получения урона, `_health` → `HealthComponent` |
+| `HealthComponent` | [[HealthComponent]] | — | — | здоровье; максимум держит `StatsComponent` |
+| `HurtboxComponent` | [[HurtboxComponent]] | 5 `enemy_hurtbox` | 0 | зона получения урона, `_health` → `HealthComponent`, `Stats` → `StatsComponent` (броня врага) |
 | `HurtboxComponent/CollisionShape3D` | капсула | — | — | чуть шире тела |
-| `HitboxComponent` | [[HitboxComponent]] | 0 | 4 `hero_hurtbox` | зона удара перед врагом, `_origin` → корень |
+| `HitboxComponent` | [[HitboxComponent]] | 0 | 4 `hero_hurtbox` | зона удара перед врагом, `_origin` → корень, `AttackerStats` → `StatsComponent`, `CombatRules` = `data/stats/combat_rules.tres`, `WeaponType = Melee`; `Damage` пишет корень из `EnemyDef.AttackDamage` |
 | `HitboxComponent/CollisionShape3D` | коробка 1 × 1,2 × 1,1 м | — | — | центр в 0,95 м впереди на высоте 1 м: достаёт до 1,5 м от центра врага |
-| `NavigationAgent3D` | `NavigationAgent3D` | — | — | путь по сетке и обход соседей (RVO) |
+| `NavigationAgent3D` | `NavigationAgent3D` | — | — | путь по сетке и обход соседей (RVO); `MaxSpeed` пишет корень из характеристики `MoveSpeed` |
+| `StatsComponent` | [[StatsComponent]] | — | — | характеристики врага, `_health` → `HealthComponent`. Стоит последним ребёнком, чтобы не сдвигать индексы узлов, которые переопределяет `skeleton_minion.tscn` |
 
 Маска тела включает `enemy`: враги толкаются друг с другом, а не проходят насквозь. Слои: [[Слои физики]].
 
@@ -49,7 +50,7 @@ tags: [класс, сцена]
 | Поле | По умолчанию | Смысл |
 |---|---|---|
 | `_def` | — | [[EnemyDef]], числа врага |
-| `_health`, `_hurtbox`, `_hitbox`, `_agent`, `_bodyShape` | узлы базовой сцены | ссылки на детей |
+| `_health`, `_stats`, `_hurtbox`, `_hitbox`, `_agent`, `_bodyShape` | узлы базовой сцены | ссылки на детей |
 | `_model`, `_animationPlayer` | пусто в базовой сцене | модель и её проигрыватель анимаций; задаёт сцена конкретного врага |
 | `_idleAnimation` | `Idle` | стойка |
 | `_moveAnimation` | `Running_A` | бег |
@@ -63,9 +64,21 @@ tags: [класс, сцена]
 
 Имена клипов по умолчанию есть у всех четырёх скелетов KayKit. У стойки и бега зацикливание включено в `Skeleton_Minion.glb.import`.
 
+## Что делает в `_Ready`
+
+1. Без `EnemyDef` или без его `StatRules` пишет ошибку и стоит (физический кадр выключен).
+2. `StatsComponent.Setup(StatRules.ToSpec(), Сила, Ловкость, Интеллект, Выносливость)` из `EnemyDef`: блок характеристик и полное здоровье по `MaxHealth`.
+3. `HitboxComponent.Damage = AttackDamage`, `NavigationAgent3D.MaxSpeed` = характеристика `MoveSpeed`.
+4. Подписки: `Block.Changed` (при смене `MoveSpeed` обновляет `MaxSpeed` агента), `Died`, `HitTaken`, `VelocityComputed`, конец анимации.
+
+Скорость погони читается из `MoveSpeed` каждый кадр. Скорость атаки (`AttackSpeed`) делит замах, окно и паузу удара из `EnemyDef`, клип удара проигрывается с той же скоростью. Не положительная скорость атаки считается за 1, отрицательная скорость бега — за 0.
+
 ## Открытые свойства
 
 - `Def` (`EnemyDef?`, только чтение) — данные врага; `null`, если `_def` не задан в сцене. Верно сразу после `Instantiate()`, до добавления в дерево: экспортные поля к этому моменту уже присвоены (проверено скриптом без окна: у `skeleton_minion.tscn` не `null`, у `enemy.tscn` — `null`). Зачем: проверить данные волны при старте захода. Без `EnemyDef` враг стоит на месте и не шлёт `Died`, и волна с ним не закончится. Отдавать ресурс наружу безопасно: во время игры он только читается (правило 3 «Данные» в `CLAUDE.md`).
+
+- `Health` (`HealthComponent`, только чтение) — здоровье врага. Для отладочных команд ([[RunHudTest]] убивает врагов через него) и всего, что слушает `HealthChanged`.
+- `Stats` (`StatsComponent`, только чтение) — характеристики врага. Рабочий блок появляется в `_Ready`, до этого нейтральный (все нули).
 
 ## Открытые методы
 

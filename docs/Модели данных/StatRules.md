@@ -24,7 +24,7 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 |---|---|
 | `StatRules(IReadOnlyDictionary<StatId, DerivedStatRule>)` | правила по производным; словарь копируется |
 | `For(derived)` | правило производной; для не указанной — база 0 без связи |
-| `Default` | черновые правила, см. ниже |
+| `Default` | черновые правила, см. ниже; игра их не читает |
 
 Конструктор бросает `ArgumentException`, если ключ — основная характеристика или `Primary` указывает не на основную.
 
@@ -62,10 +62,12 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 | `CritChance` | 0,05 | — |
 | `ExtraLives` | 0 | — |
 
-`MoveSpeed` 6 м/с совпадает с нынешней скоростью [[Hero]] (`_moveSpeed`).
+> [!note] Игра `Default` не читает
+> С шага 4 правила приходят из ресурсов [[StatRulesDef]] (`data/stats/hero_stat_rules.tres`, `enemy_stat_rules.tres`) через `ToSpec()`, как требует правило «Данные» 2 из `CLAUDE.md`. Числа `hero_stat_rules` совпадают с `Default`. Свойство осталось в Core только для тестов; игровой код к нему не обращается.
 
-> [!note] План: `Default` временный
-> По правилу «Данные» 2 из `CLAUDE.md` числа баланса живут в `.tres`. `Default` остаётся только до появления ресурса `*Def` с этими правилами на шаге перевода героя и врагов на характеристики. После этого игровой код берёт правила из ресурса и `Default` не читает.
+## Откуда берутся в игре
+
+Из ресурса [[StatRulesDef]]: его `ToSpec()` собирает словарь из подресурсов [[DerivedStatRuleDef]] и создаёт `StatRules`. Как правила доходят до героя и врагов: [[Характеристики в сцене]].
 
 ## Тесты
 

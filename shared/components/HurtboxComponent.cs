@@ -13,6 +13,11 @@ public partial class HurtboxComponent : Area3D
 
     [Export] private HealthComponent _health = null!;
 
+    /// <summary>
+    /// Характеристики владельца: зона атаки берёт из них броню цели. Если не заданы, цель считается без брони.
+    /// </summary>
+    [Export] public StatsComponent? Stats { get; set; }
+
     public override void _Ready()
     {
         // Зона только «видна» другим и сама никого не ищет, поэтому маска пустая.

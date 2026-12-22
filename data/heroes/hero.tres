@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeroDef" format=3]
+
+[ext_resource type="Script" path="res://features/player/HeroDef.cs" id="1_def"]
+[ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="2_rules"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "hero"
+Strength = 10.0
+Agility = 0.0
+Intelligence = 0.0
+Endurance = 0.0
+StatRules = ExtResource("2_rules")

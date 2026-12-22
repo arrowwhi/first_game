@@ -1,7 +1,7 @@
 using System.Collections.Generic;
+using Game.Enemies;
 using Game.Player;
 using Game.Run;
-using Game.Shared;
 using Godot;
 
 namespace Game.Hud;
@@ -95,10 +95,9 @@ public partial class RunHudTest : Node3D
 
     private void Kill(Node3D enemy)
     {
-        // Компонент здоровья — дочерний узел врага (enemy.tscn). Путь вниз по дереву правилами разрешён.
-        var health = enemy.GetNodeOrNull<HealthComponent>("HealthComponent");
-        // ?. — вызов, только если слева не null (в C++ — if (health) health->TakeDamage(...)).
-        health?.TakeDamage(_killDamage);
+        // В списке захода лежат Node3D; здоровье открыто у Enemy. as — приведение с null при неудаче,
+        // как dynamic_cast указателя в C++; ?. — вызов, только если слева не null.
+        (enemy as Enemy)?.Health.TakeDamage(_killDamage);
     }
 
     private void OnRestartRequested()
