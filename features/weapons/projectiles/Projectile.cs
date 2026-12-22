@@ -7,13 +7,17 @@ namespace Game.Weapons;
 /// Снаряд: летит прямо (или как велит наследник через ComputeVelocity), бьёт одну цель дочерней зоной атаки
 /// и исчезает о стену, по дальности или по времени жизни. Годится и герою, и врагам: кого бить, задаёт маска целей.
 /// Запускается методом Launch после добавления в дерево.
+/// Способности героя (шаг 8) могут продлить жизнь снаряда после попадания: пробивание (<see cref="SetPierce"/>,
+/// летит дальше прямо) и рикошет (<see cref="SetRicochet"/>, поворачивает к ближайшей другой цели). Порядок при
+/// попадании: сначала пробивание, когда оно кончилось — рикошет, потом снаряд исчезает. Каждую цель снаряд бьёт
+/// не больше одного раза, стена останавливает его всегда.
 /// </summary>
 // Корень — Node3D, а не Area3D: снаряд двигается сам, а бьёт обычным HitboxComponent, как меч,
 // и зона атаки не дублируется. Двигать узел вручную, а не телом физики, проще: столкновений с миром
 // у снаряда нет, есть только луч до стены.
 public partial class Projectile : Node3D
 {
-    /// <summary>Урон нанесён цели. После него снаряд удаляется.</summary>
+    /// <summary>Урон нанесён цели. После него снаряд удаляется, если не пробивает её и не отскакивает.</summary>
     [Signal] public delegate void HitEventHandler(HurtboxComponent target, float damage, bool isCritical);
 
     /// <summary>Снаряд исчез без попадания: о стену, по дальности или по времени жизни.</summary>
@@ -34,9 +38,18 @@ public partial class Projectile : Node3D
     // (цель мертва и удара не было). Array<Rid> — массив движка, его принимает запрос луча.
     private readonly Godot.Collections.Array<Rid> _passedHurtboxes = new();
 
+    // Цели, которым снаряд уже нанёс урон: рикошет на них не поворачивает. Сравнение по ссылке, как std::unordered_set.
+    private readonly System.Collections.Generic.HashSet<HurtboxComponent> _hitTargets = new();
+
     private float _lifetime;
     private bool _launched;
     private bool _finished;
+
+    // Попадание забрало отскок, поворот ждёт ближайшего физического кадра: сигнал попадания приходит из рассылки
+    // физики, а поиск новой цели и поворот проще и надёжнее делать в своём _PhysicsProcess.
+    private bool _ricochetPending;
+    // Зона выключилась на цели, а снаряд летит дальше (пробивание, рикошет): включить её в следующем кадре.
+    private bool _resumeHitbox;
 
     /// <summary>Направление полёта, длина 1. Наследник может поворачивать его в ComputeVelocity.</summary>
     public Vector3 Direction { get; protected set; } = Vector3.Forward;
@@ -58,6 +71,38 @@ public partial class Projectile : Node3D
 
     /// <summary>Зона атаки снаряда: наследнику, если нужно поменять её форму или числа.</summary>
     protected HitboxComponent Hitbox => _hitbox;
+
+    /// <summary>Сколько ещё целей снаряд пробьёт насквозь. 0 — следующее попадание его остановит (или отразит).</summary>
+    public int PierceLeft { get; private set; }
+
+    /// <summary>Сколько ещё раз снаряд отскочит к другой цели после попадания (когда пробивание кончилось).</summary>
+    public int RicochetLeft { get; private set; }
+
+    /// <summary>В каком радиусе от точки попадания рикошет ищет новую цель, м.</summary>
+    public float RicochetRadius { get; private set; }
+
+    /// <summary>Сколько целей снаряд уже поразил. Для проверок.</summary>
+    public int HitCount => _hitTargets.Count;
+
+    /// <summary>
+    /// Пробивание: после попадания снаряд летит дальше прямо ещё через <paramref name="count"/> целей, каждую бьёт
+    /// один раз с полным уроном. Звать сразу после Launch (до первого попадания). Не положительное — без пробивания.
+    /// </summary>
+    public void SetPierce(int count)
+    {
+        PierceLeft = Mathf.Max(count, 0);
+    }
+
+    /// <summary>
+    /// Рикошет: когда пробивание кончилось, попадание поворачивает снаряд к ближайшей живой цели в радиусе
+    /// <paramref name="radius"/> м, которую он ещё не бил; так <paramref name="bounces"/> раз. Нет такой цели —
+    /// снаряд исчезает, как обычно. Звать сразу после Launch.
+    /// </summary>
+    public void SetRicochet(int bounces, float radius)
+    {
+        RicochetLeft = Mathf.Max(bounces, 0);
+        RicochetRadius = Mathf.Max(radius, 0f);
+    }
 
     public override void _Ready()
     {
@@ -136,6 +181,26 @@ public partial class Projectile : Node3D
         {
             Finish(hit: false);
             return;
+        }
+
+        if (_ricochetPending)
+        {
+            _ricochetPending = false;
+            if (!TurnToRicochetTarget())
+            {
+                Finish(hit: true);
+                return;
+            }
+            _resumeHitbox = true;
+        }
+
+        // Пробивание или рикошет после попадания: зона выключилась на цели (MaxTargets = 1), включаем её снова
+        // в следующем кадре, не забывая задетых. Так в одном кадре засчитывается одна цель, даже если зона
+        // стрелы пересекает двух врагов сразу.
+        if (_resumeHitbox)
+        {
+            _resumeHitbox = false;
+            _hitbox.Resume();
         }
 
         Vector3 velocity = ComputeVelocity(dt);
@@ -236,8 +301,86 @@ public partial class Projectile : Node3D
         if (_finished)
             return;
 
+        _hitTargets.Add(target);
         EmitSignalHit(target, damage, isCritical);
+
+        // Пробивание: летим дальше прямо. Луч больше не останавливается на этой цели, а зона её второй раз не бьёт.
+        if (PierceLeft > 0)
+        {
+            PierceLeft--;
+            PassThrough(target);
+            _resumeHitbox = true;
+            return;
+        }
+
+        // Рикошет: новая цель и поворот — в ближайшем физическом кадре (см. _ricochetPending).
+        if (RicochetLeft > 0 && !_ricochetPending)
+        {
+            RicochetLeft--;
+            _ricochetPending = true;
+            PassThrough(target);
+            return;
+        }
+
+        if (_ricochetPending)
+            return;
+
         Finish(hit: true);
+    }
+
+    private void PassThrough(HurtboxComponent target)
+    {
+        Rid rid = target.GetRid();
+        if (!_passedHurtboxes.Contains(rid))
+            _passedHurtboxes.Add(rid);
+    }
+
+    // Поворот к ближайшей живой цели в радиусе рикошета, которую снаряд ещё не бил (расстояние по горизонтали,
+    // полёт остаётся на своей высоте). Возвращает false, если такой цели нет.
+    private bool TurnToRicochetTarget()
+    {
+        if (RicochetRadius <= 0f || !IsInsideTree())
+            return false;
+
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new SphereShape3D { Radius = RicochetRadius },
+            Transform = new Transform3D(Basis.Identity, GlobalPosition),
+            CollisionMask = TargetHurtboxMask,
+            CollideWithAreas = true,
+            CollideWithBodies = false,
+        };
+        var hits = GetWorld3D().DirectSpaceState.IntersectShape(query, 32);
+
+        HurtboxComponent? best = null;
+        Vector3 bestOffset = Vector3.Zero;
+        float bestDistance = float.MaxValue;
+        foreach (Godot.Collections.Dictionary hit in hits)
+        {
+            // Живая цель: не удалена, в дереве и видна зонам атаки (мёртвый враг выключает Monitorable).
+            if (hit["collider"].AsGodotObject() is not HurtboxComponent hurtbox || !IsInstanceValid(hurtbox)
+                || !hurtbox.IsInsideTree() || !hurtbox.Monitorable || _hitTargets.Contains(hurtbox))
+                continue;
+
+            Vector3 offset = hurtbox.GlobalPosition - GlobalPosition;
+            offset.Y = 0f;
+            float distance = offset.Length();
+            if (distance > RicochetRadius || distance >= bestDistance || distance < 0.001f)
+                continue;
+
+            best = hurtbox;
+            bestOffset = offset;
+            bestDistance = distance;
+        }
+
+        if (best == null)
+            return false;
+
+        Direction = bestOffset / bestDistance;
+        // Новый отрезок пути: дальности должно хватить долететь до новой цели.
+        MaxRange = Mathf.Max(MaxRange, Traveled + bestDistance + 1f);
+        FaceDirection();
+        return true;
     }
 
     // Щит цели принял снаряд: он гаснет о щит, а не летит сквозь цель дальше.

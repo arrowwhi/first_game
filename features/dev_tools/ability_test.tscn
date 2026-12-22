@@ -14,6 +14,14 @@
 [ext_resource type="Script" path="res://features/abilities/RunAbilitiesController.cs" id="12_abilities"]
 [ext_resource type="Resource" path="res://data/abilities/ability_pool.tres" id="13_pool"]
 [ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="14_minion"]
+[ext_resource type="PackedScene" path="res://features/enemies/warrior/skeleton_warrior.tscn" id="15_warrior"]
+[ext_resource type="PackedScene" path="res://features/enemies/elite/elite_warrior.tscn" id="16_elite"]
+[ext_resource type="PackedScene" path="res://features/enemies/mage/skeleton_mage.tscn" id="17_mage"]
+[ext_resource type="PackedScene" path="res://features/enemies/archer/skeleton_archer.tscn" id="18_archer"]
+[ext_resource type="PackedScene" path="res://features/enemies/boss/skeleton_boss.tscn" id="19_boss"]
+[ext_resource type="Resource" path="res://data/weapons/staff.tres" id="20_staff"]
+[ext_resource type="Resource" path="res://data/weapons/meteor_staff.tres" id="21_meteor"]
+[ext_resource type="Script" path="res://features/weapons/WeaponDef.cs" id="22_weapon_def"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -80,6 +88,8 @@ _weapon2 = ExtResource("10_sword")
 _abilityButtons = NodePath("Help/AbilityButtons")
 _navigationRegion = NodePath("NavigationRegion3D")
 _enemyScene = ExtResource("14_minion")
+_enemyKinds = Array[PackedScene]([ExtResource("14_minion"), ExtResource("15_warrior"), ExtResource("16_elite"), ExtResource("17_mage"), ExtResource("18_archer"), ExtResource("19_boss")])
+_weaponCycle = Array[ExtResource("22_weapon_def")]([ExtResource("11_bow"), ExtResource("20_staff"), ExtResource("21_meteor")])
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -310,7 +320,7 @@ anchor_right = 1.0
 offset_left = -520.0
 offset_top = 70.0
 offset_right = -20.0
-offset_bottom = 230.0
+offset_bottom = 260.0
 grow_horizontal = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
@@ -320,7 +330,9 @@ text = "1 — огненный шар, 2 — крит, 3 — раздвоени�
 8 — восст. маны, 9 — лечение за убийство, 0 — доп. жизнь
 кнопки слева — любая способность (F1 — скрыть), N — скелет
 Q/E — применить, M — полная мана, ЛКМ — атака, X — оружие
-J — 25 урона, K — смертельный урон, L — «убийство»"
+J — 25 урона, K — смертельный урон, L — «убийство»
+U — вид врага для N, G — три скелета в ряд, H — скелет у стены
+T — лук / посох / посох метеоров, ПКМ — щит (с мечом)"
 horizontal_alignment = 2
 
 [node name="StatsLabel" type="Label" parent="Help"]
@@ -329,9 +341,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -520.0
-offset_top = 240.0
+offset_top = 270.0
 offset_right = -20.0
-offset_bottom = 330.0
+offset_bottom = 400.0
 grow_horizontal = 0
 theme_override_colors/font_color = Color(0.85, 0.95, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
@@ -345,19 +357,19 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -260.0
-offset_top = 340.0
+offset_top = 405.0
 offset_right = -20.0
-offset_bottom = 374.0
+offset_bottom = 439.0
 grow_horizontal = 0
 focus_mode = 0
 text = "Смертельный урон (K)"
 
 [node name="AbilityButtons" type="GridContainer" parent="Help"]
 offset_left = 20.0
-offset_top = 150.0
-offset_right = 460.0
-offset_bottom = 560.0
+offset_top = 120.0
+offset_right = 580.0
+offset_bottom = 540.0
 mouse_filter = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 2
-columns = 2
+columns = 3

@@ -17,4 +17,14 @@ public interface IHitGuard
     /// <param name="damage">Урон удара после брони и крита, больше нуля.</param>
     /// <param name="sourcePosition">Откуда пришёл удар, в мире: атакующий или снаряд.</param>
     float Filter(float damage, Vector3 sourcePosition);
+
+    /// <summary>
+    /// То же, что <see cref="Filter"/>, но с полным источником удара: кроме точки — атакующий и тип оружия, если известны.
+    /// Зовёт <see cref="HurtboxComponent.TakeHitFrom"/>. По умолчанию сводится к <see cref="Filter"/> по точке:
+    /// перехватчику, которому атакующий не нужен, переопределять не надо. Щит героя переопределяет, чтобы сообщить,
+    /// чей удар он принял (шипы на щите, шаг 8).
+    /// </summary>
+    // Метод интерфейса с телом (default interface method) — как невиртуальная по умолчанию, но переопределяемая
+    // функция базового класса в C++: старые реализации интерфейса не ломаются.
+    float FilterHit(float damage, in HitSource source) => Filter(damage, source.Position);
 }

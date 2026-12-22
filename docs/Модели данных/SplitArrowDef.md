@@ -4,7 +4,7 @@ tags: [модель, ресурс]
 
 # SplitArrowDef
 
-Числа пассивной способности «Раздвоение стрелы». Класс ресурса `Game.Abilities.SplitArrowDef : AbilityDef`, файл `features/abilities/passive/SplitArrowDef.cs`. Экземпляр `data/abilities/split_arrow.tres`. Как работает: [[Раздвоение стрелы]]. Эффект на заход — [[SplitArrowEffect]] (`CreateEffect()`).
+Числа пассивной способности «Раздвоение стрелы». Класс ресурса `Game.Abilities.SplitArrowDef : AbilityDef`, файл `features/abilities/ranged/SplitArrowDef.cs`. Экземпляр `data/abilities/split_arrow.tres`. Как работает: [[Раздвоение стрелы]]. Эффект на заход — [[SplitArrowEffect]] (`CreateEffect()`).
 
 | Поле | В `split_arrow.tres` | Смысл |
 |---|---|---|
