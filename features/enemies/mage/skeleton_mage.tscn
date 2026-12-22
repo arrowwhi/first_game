@@ -4,7 +4,7 @@
 [ext_resource type="Resource" path="res://data/enemies/skeleton_mage.tres" id="2_def"]
 [ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/characters/Skeleton_Mage.glb" id="3_model"]
 [ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/props/Skeleton_Staff.gltf" id="4_staff"]
-[ext_resource type="Script" path="res://features/enemies/mage/AreaAttackState.cs" id="5_area"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/AreaAttackState.cs" id="5_area"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.45
