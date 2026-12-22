@@ -15,6 +15,13 @@ public partial class Hero : CharacterBody3D
 {
     [Signal] public delegate void DiedEventHandler();
 
+    /// <summary>
+    /// Текущее оружие героя нанесло урон: удар меча, попадание снаряда. Пересылает Weapon.HitLanded.
+    /// При смене оружия герой переподписывается сам, внешним подписчикам ничего делать не нужно.
+    /// Не путать с уроном по самому герою: его сообщают Health (HealthChanged) и HurtboxComponent (HitTaken).
+    /// </summary>
+    [Signal] public delegate void DamageDealtEventHandler(HurtboxComponent target, float damage, bool isCritical);
+
     /// <summary>Стартовые основные характеристики и правила производных.</summary>
     [Export] private HeroDef _def = null!;
 
@@ -48,6 +55,9 @@ public partial class Hero : CharacterBody3D
     private const string LifeAliveState = "alive";
     private const string LifeDeadState = "dead";
 
+    // Оружие, на сигналы которого герой подписан сейчас: при смене отписываемся от него.
+    private Weapon? _boundWeapon;
+
     private Vector2 _blendPosition;
     private bool _isDead;
 
@@ -67,6 +77,10 @@ public partial class Hero : CharacterBody3D
 
     public bool IsDead => _isDead;
 
+    /// <summary>Оружие в руках героя, только для чтения ссылки.</summary>
+    // Свойство называется так же, как его тип: в C# это допустимо (в C++ пришлось бы писать class Weapon).
+    public Weapon Weapon => _weapon;
+
     public override void _Ready()
     {
         AddToGroup(Groups.Hero);
@@ -75,15 +89,13 @@ public partial class Hero : CharacterBody3D
             GD.PushError($"{Name}: не задан HeroDef (_def) или его StatRules. Характеристики героя нулевые.");
         else
             _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
-        _weapon.SetWielder(_stats);
-        ApplyAttackSpeed();
+        BindWeapon(_weapon);
 
         // Узел перехода стартует без выбранного состояния и тогда ничего не выводит: выбираем «жив» явно.
         _animationTree.Set(LifeRequestParam, LifeAliveState);
 
-        // Оружие и здоровье — дочерние узлы, живут столько же, сколько герой: отписка не нужна.
+        // Здоровье — дочерний узел, живёт столько же, сколько герой: отписка не нужна.
         // += на событии C# — подписка, как добавить обработчик в список (в C++ — std::vector<std::function>).
-        _weapon.AttackStarted += OnAttackStarted;
         _health.Died += OnHealthDied;
         _health.HealthChanged += OnHealthChanged;
         // Блок характеристик — объект компонента-ребёнка и живёт столько же: отписка не нужна.
@@ -213,6 +225,31 @@ public partial class Hero : CharacterBody3D
     {
         if (id == StatId.AttackSpeed)
             ApplyAttackSpeed();
+    }
+
+    // Делает оружие текущим: отписывается от прежнего, передаёт характеристики и скорость атаки,
+    // подписывается на атаку и попадания. Сейчас зовётся один раз из _Ready; смена оружия (слоты) пойдёт через него же.
+    private void BindWeapon(Weapon weapon)
+    {
+        // -= снимает подписку, как удалить обработчик из списка. IsInstanceValid — узел ещё не удалён движком.
+        if (_boundWeapon != null && IsInstanceValid(_boundWeapon))
+        {
+            _boundWeapon.AttackStarted -= OnAttackStarted;
+            _boundWeapon.HitLanded -= OnWeaponHitLanded;
+        }
+
+        _weapon = weapon;
+        _boundWeapon = weapon;
+        weapon.SetWielder(_stats);
+        weapon.Enabled = !_isDead;
+        ApplyAttackSpeed();
+        weapon.AttackStarted += OnAttackStarted;
+        weapon.HitLanded += OnWeaponHitLanded;
+    }
+
+    private void OnWeaponHitLanded(HurtboxComponent target, float damage, bool isCritical)
+    {
+        EmitSignalDamageDealt(target, damage, isCritical);
     }
 
     // Оружие само считает не положительную скорость за 1, клип берёт ту же итоговую скорость.

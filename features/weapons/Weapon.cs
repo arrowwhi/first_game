@@ -137,8 +137,6 @@ public abstract partial class Weapon : Node3D
     public abstract void Cancel();
 
     /// <summary>Пересылает попадание своей зоны атаки или снаряда в HitLanded оружия.</summary>
-    // Метод, а не лямбда: при подписке на снаряд делегат ссылается на сам узел оружия,
-    // и движок снимает подписку, если оружие удалят раньше снаряда.
     protected void RelayHit(HurtboxComponent target, float damage, bool isCritical)
     {
         EmitSignalHitLanded(target, damage, isCritical);
@@ -173,7 +171,11 @@ public abstract partial class Weapon : Node3D
             TargetHurtboxMask = TargetHurtboxMask,
             CritRandom = CritRandom,
         });
-        projectile.Hit += RelayHit;
+        // Снаряд живёт отдельно и может пережить оружие (смена оружия, смерть врага-стрелка). Подписка через `+=`
+        // хранится внутри снаряда и после удаления оружия упала бы с ObjectDisposedException. Поэтому подписка
+        // движковая: Connect с Callable, чей объект — это оружие; движок сам рвёт связь, когда оружие удаляют.
+        // Callable.From — обёртка над делегатом, как std::function, но известная движку.
+        projectile.Connect(Projectile.SignalName.Hit, Callable.From<HurtboxComponent, float, bool>(RelayHit));
         return projectile;
     }
 }
