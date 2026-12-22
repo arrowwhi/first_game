@@ -6,7 +6,7 @@
 #
 # Результат: build/First Game/ (приложение и «Прочитай меня.txt») и build/FirstGame-macos-arm64.zip.
 # Нужны godot-mono, .NET SDK и шаблоны экспорта Godot той же версии, что и редактор.
-# При первой сборке dotnet скачивает с nuget.org среду .NET для osx-arm64 (около 70 МБ), дальше берёт её из ~/.nuget.
+# При первой сборке dotnet скачивает с nuget.org среду .NET для osx-arm64 (около 37 МБ), дальше берёт её из ~/.nuget.
 # Подробности: docs/Архитектура/Сборка приложения.md.
 
 set -euo pipefail
