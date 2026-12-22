@@ -154,4 +154,129 @@ public class BackpackTests
 
         Assert.False(backpack.Items is List<ItemInstance>);
     }
+
+    private static (Backpack Backpack, ItemInstance[] Items) Filled(int capacity, int count)
+    {
+        var backpack = new Backpack(capacity);
+        ItemBaseSpec[] bases = [Sword, Helmet, Chest, Boots, Amulet];
+        ItemInstance[] items = Enumerable.Range(0, count).Select(i => Make(bases[i % bases.Length])).ToArray();
+        foreach (ItemInstance item in items)
+            backpack.TryAdd(item);
+        return (backpack, items);
+    }
+
+    [Fact]
+    public void Swap_ExchangesTwoCells_OneChanged()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 4);
+        int events = 0;
+        backpack.Changed += () => events++;
+
+        Assert.True(backpack.Swap(0, 2));
+
+        Assert.Equal(new[] { x[2], x[1], x[0], x[3] }, backpack.Items);
+        Assert.Equal(1, events);
+    }
+
+    [Fact]
+    public void Swap_WorksInFullBackpack()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(3, 3);
+
+        Assert.True(backpack.Swap(2, 0));
+
+        Assert.Equal(new[] { x[2], x[1], x[0] }, backpack.Items);
+    }
+
+    [Fact]
+    public void Swap_SameCell_ReturnsFalse_NoEvent()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 3);
+        int events = 0;
+        backpack.Changed += () => events++;
+
+        Assert.False(backpack.Swap(1, 1));
+
+        Assert.Equal(x, backpack.Items);
+        Assert.Equal(0, events);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 3)]
+    [InlineData(3, 3)]
+    public void Swap_BadIndex_Throws_NothingChanges(int a, int b)
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 3);
+        int events = 0;
+        backpack.Changed += () => events++;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => backpack.Swap(a, b));
+
+        Assert.Equal(x, backpack.Items);
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
+    public void Move_Forward_ShiftsBetweenBack()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 4);
+        int events = 0;
+        backpack.Changed += () => events++;
+
+        Assert.True(backpack.Move(0, 2));
+
+        Assert.Equal(new[] { x[1], x[2], x[0], x[3] }, backpack.Items);
+        Assert.Equal(1, events);
+    }
+
+    [Fact]
+    public void Move_Backward_ShiftsBetweenForward()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 4);
+
+        Assert.True(backpack.Move(3, 1));
+
+        Assert.Equal(new[] { x[0], x[3], x[1], x[2] }, backpack.Items);
+    }
+
+    [Fact]
+    public void Move_ToLast_PutsItemAtEnd_InFullBackpack()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(3, 3);
+
+        Assert.True(backpack.Move(0, backpack.Count - 1));
+
+        Assert.Equal(new[] { x[1], x[2], x[0] }, backpack.Items);
+        Assert.Equal(3, backpack.Count);
+    }
+
+    [Fact]
+    public void Move_SameCell_ReturnsFalse_NoEvent()
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 3);
+        int events = 0;
+        backpack.Changed += () => events++;
+
+        Assert.False(backpack.Move(2, 2));
+
+        Assert.Equal(x, backpack.Items);
+        Assert.Equal(0, events);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 3)]
+    [InlineData(3, 0)]
+    public void Move_BadIndex_Throws_NothingChanges(int from, int to)
+    {
+        (Backpack backpack, ItemInstance[] x) = Filled(5, 3);
+        int events = 0;
+        backpack.Changed += () => events++;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => backpack.Move(from, to));
+
+        Assert.Equal(x, backpack.Items);
+        Assert.Equal(0, events);
+    }
 }
