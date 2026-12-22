@@ -4,7 +4,7 @@ tags: [класс]
 
 # RunCombatEvents
 
-События боя одного захода — точки расширения для способностей. Обычный класс C# `Game.Abilities.RunCombatEvents` (не узел), файл `features/abilities/RunCombatEvents.cs`. Как устроено: [[События боя захода]].
+События боя одного захода — точки расширения для способностей и звука. Обычный класс C# `Game.Abilities.RunCombatEvents` (не узел), файл `features/abilities/RunCombatEvents.cs`. Как устроено: [[События боя захода]].
 
 ```csharp
 public sealed class RunCombatEvents
@@ -15,6 +15,10 @@ public sealed class RunCombatEvents
     public event Action<Weapon, Projectile>? ProjectileLaunched;
     public event Action<Weapon, AreaStrike>? StrikePlaced;
     public event Action<float, Vector3, StatsComponent?, WeaponType?>? Blocked;
+    public event Action<Vector3, Vector3>? DodgeStarted;          // шаг 13
+    public event Action<float>? BarrierRaised;
+    public event Action<float, float, Vector3>? BarrierAbsorbed;
+    public event Action? BarrierBroken;
     // и по Raise* на каждое
 }
 ```
@@ -29,8 +33,12 @@ public sealed class RunCombatEvents
 | `ProjectileLaunched` | «снаряд выпущен»: любой снаряд оружия героя сразу после запуска, в том числе дополнительный (`Weapon.ProjectileSpawned`) |
 | `StrikePlaced` | «удар по площади поставлен»: посох поставил [[AreaStrike]] (`MagicWeapon.StrikePlaced`) |
 | `Blocked` | «при блоке»: щит героя принял удар — поглощено, откуда, характеристики атакующего, тип его оружия (`Shield.Blocked`) |
+| `DodgeStarted` | «перекат начался» (шаг 13): где стоял герой и направление длины 1 (`DodgeRoll.Started`, [[Перекат]]) |
+| `BarrierRaised` | «барьер поднят»: предел поглощения (`Barrier.Raised`, [[Барьер]]) |
+| `BarrierAbsorbed` | «барьер принял удар»: поглощено, остаток предела (0 — этот удар барьер разбил), откуда удар (`Barrier.Absorbed`). Это не «при блоке»: шипы на щите его не слушают |
+| `BarrierBroken` | «барьер разбит»: удар исчерпал предел (`Barrier.Ended(true)`). Истечение времени сюда не приходит |
 
-Четыре последних поднимает [[HeroCombatRelay]], которым владеет [[RunController]].
+Все, кроме первых двух, поднимает [[HeroCombatRelay]], которым владеет [[RunController]]. Четыре события приёмов на ПКМ слушает только звук захода [[RunSounds]].
 
 `event` в C# — список обработчиков, как `std::vector<std::function<...>>`, вызвать который может только сам класс.
 
