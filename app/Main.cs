@@ -25,6 +25,8 @@ namespace Game.App;
 /// убийства сразу начисляется в профиль (DESIGN.md, 6.2: при поражении опыт остаётся), HUD сообщает о новом уровне.
 /// Шаг 10: по кнопке HUD «В лагерь» уходит в лагерь (SceneRouter), по победе отмечает в профиле Session
 /// пройденную ступень выбранного уровня.
+/// Шаг 11: передаёт заходу ступень (Session.SelectedTier, без Session — 1) и её множители врагов, опыт за убийство
+/// умножает на множитель опыта ступени.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -65,6 +67,9 @@ public partial class Main : Node3D
     // Профиль, на котором живёт герой этого захода: Session.Profile или профиль по умолчанию.
     private HeroProfile _profile = null!;
 
+    // Параметры ступени захода (шаг 11): множитель опыта нужен при каждом убийстве.
+    private TierSpec _tier = null!;
+
     // Перезагрузка уже стоит в очереди: второе нажатие в том же кадре не ставит вторую.
     private bool _restartQueued;
 
@@ -78,6 +83,8 @@ public partial class Main : Node3D
         // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
         _profile = ResolveProfile();
         _profileBinder.Setup(_hero, _profile, _itemDatabase);
+        // Ступень — до HUD: он показывает её номер при подключении к заходу.
+        SetupTier();
 
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.
         _hud.Setup(_hero.Health);
@@ -153,13 +160,12 @@ public partial class Main : Node3D
     // Смерть врага (сигнал захода) → бросок и раскладка добычи; итог захода → перенос накопленного в профиль.
     private void SetupLoot()
     {
-        Session? session = GetNodeOrNull<Session>("/root/Session");
         Backpack backpack = _profile.Backpack;
         // 0 — случайное зерно: Random.Shared — общий генератор .NET с зерном от времени, как std::random_device.
         ulong seed = _lootSeed != 0 ? _lootSeed : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
 
         _loot.Setup(_hero, _hero.Health, _hero.Stats, _pickupsRoot, _itemDatabase, _lootMap,
-            session?.SelectedTier ?? 1, seed, backpack.Capacity - backpack.Count);
+            _run.Tier, seed, backpack.Capacity - backpack.Count);
         _hud.SetupLoot(_loot);
 
         // Группа метода (_loot.DropFor) подписывается на сигнал напрямую: сигнатура совпадает (string, Vector3).
@@ -230,6 +236,31 @@ public partial class Main : Node3D
         GetNode<SceneRouter>(SceneRouter.AutoloadPath).GoToCamp();
     }
 
+    // ---------- Ступень сложности (шаг 11) ----------
+
+    // Ступень выбрана в лагере (Session.TrySelectRun проверил, что она открыта); без Session — ступень 1.
+    // Выбор относится к уровню SelectedLevelId: заход другого уровня (или без выбора) идёт на ступени 1,
+    // как OnRunWon не отмечает ступень при таком несовпадении. Добыча берёт ту же ступень (_run.Tier).
+    // Числа ступени — из правил профиля: те же, по которым лагерь открывает ступени.
+    private void SetupTier()
+    {
+        DifficultyRules rules = _profile.Tiers.Rules;
+        Session? session = GetNodeOrNull<Session>(Session.AutoloadPath);
+        string runLevelId = _run.Level?.Id ?? "";
+        int tier = session != null && session.SelectedLevelId == runLevelId ? session.SelectedTier : 1;
+        if (session != null && session.SelectedLevelId.Length > 0 && session.SelectedLevelId != runLevelId)
+            GD.PushWarning($"{Name}: уровень захода {runLevelId} не совпадает с выбранным в лагере "
+                + $"{session.SelectedLevelId}, заход идёт на ступени 1.");
+        if (tier < 1 || tier > rules.MaxTier)
+        {
+            GD.PushError($"{Name}: ступени {tier} нет в правилах (1–{rules.MaxTier}), заход идёт на ступени 1.");
+            tier = 1;
+        }
+
+        _tier = rules.Tier(tier);
+        _run.SetupTier(tier, _tier.EnemyHealthMultiplier, _tier.EnemyDamageMultiplier);
+    }
+
     // ---------- Профиль в заходе (шаг 9) ----------
 
     // Профиль автозагрузки; без неё (прямой запуск сцены) — новый профиль по правилам по умолчанию.
@@ -244,7 +275,7 @@ public partial class Main : Node3D
     // Новый уровень покажет HUD по событию HeroLevel.LeveledUp; очки раскладываются в лагере.
     private void AddExperience(string enemyId, Vector3 position)
     {
-        int experience = _loot.ExperienceFor(enemyId);
+        int experience = _tier.ScaleExperience(_loot.ExperienceFor(enemyId));
         if (experience > 0)
             _profile.HeroLevel.AddExperience(experience);
     }

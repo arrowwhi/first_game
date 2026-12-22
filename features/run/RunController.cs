@@ -43,6 +43,12 @@ namespace Game.Run;
 /// Hero.ShotFired («при выстреле») и смерть врага захода («при убийстве»). В перерыве после пройденной волны герой
 /// восстанавливает Level.IntermissionHealFraction максимума здоровья (не перед волной 1).
 /// </para>
+/// <para>
+/// Ступень сложности (шаг 11). Сборщик захода до StartRun вызывает SetupTier: номер ступени и множители здоровья и урона
+/// врагов. Контроллер передаёт множители спаунеру, тот — каждому созданному врагу, в том числе призванному.
+/// Без SetupTier заход идёт на ступени 1 с множителями 1. Откуда берутся числа (правила ступеней, выбор игрока),
+/// контроллер не знает.
+/// </para>
 /// </remarks>
 public partial class RunController : Node
 {
@@ -178,6 +184,15 @@ public partial class RunController : Node
     /// <summary>Уровень захода.</summary>
     public LevelDef Level => _level;
 
+    /// <summary>Ступень сложности захода, с 1. Задаёт SetupTier; по умолчанию 1.</summary>
+    public int Tier { get; private set; } = 1;
+
+    /// <summary>Множитель здоровья врагов ступени. Задаёт SetupTier; по умолчанию 1.</summary>
+    public float EnemyHealthMultiplier { get; private set; } = 1f;
+
+    /// <summary>Множитель урона врагов ступени. Задаёт SetupTier; по умолчанию 1.</summary>
+    public float EnemyDamageMultiplier { get; private set; } = 1f;
+
     /// <summary>
     /// Враги текущей волны, которые уже появились и ещё не прислали Enemy.Died. Нужны интерфейсу для стрелок.
     /// Враг уходит из списка в том же вызове, где пришёл его Died (до анимации смерти и до QueueFree),
@@ -245,6 +260,31 @@ public partial class RunController : Node
     }
 
     /// <summary>
+    /// Задаёт ступень сложности захода: номер (для интерфейса) и множители врагов. Звать до StartRun: потом ступень
+    /// не меняется, вызов пишет ошибку и ничего не делает. Ступень меньше 1 или множитель не больше нуля (или
+    /// бесконечный) — тоже ошибка, остаётся прежняя ступень.
+    /// </summary>
+    public void SetupTier(int tier, float enemyHealthMultiplier, float enemyDamageMultiplier)
+    {
+        if (State != RunState.NotStarted)
+        {
+            GD.PushError($"{Name}: SetupTier({tier}) после начала захода, ступень не изменена.");
+            return;
+        }
+
+        if (tier < 1 || !IsValidMultiplier(enemyHealthMultiplier) || !IsValidMultiplier(enemyDamageMultiplier))
+        {
+            GD.PushError($"{Name}: неверная ступень {tier} (множители {enemyHealthMultiplier}, {enemyDamageMultiplier}), "
+                + $"остаётся ступень {Tier}.");
+            return;
+        }
+
+        Tier = tier;
+        EnemyHealthMultiplier = enemyHealthMultiplier;
+        EnemyDamageMultiplier = enemyDamageMultiplier;
+    }
+
+    /// <summary>
     /// Начинает заход: из NotStarted сразу волна 1 (WaveInProgress, CurrentWave == 1), сигналы
     /// WaveStarted(1, total) и EnemiesRemainingChanged(n, n). В любом другом состоянии ничего не делает.
     /// Подписчиков подключать до вызова. Перед стартом проверяет данные уровня и узлы; при ошибке
@@ -262,6 +302,7 @@ public partial class RunController : Node
 
         _spawner.Setup(_hero, _enemiesRoot, _spawnPoints);
         _spawner.MaxAliveSummoned = _level.MaxAliveSummoned;
+        _spawner.SetDifficulty(EnemyHealthMultiplier, EnemyDamageMultiplier);
         // Способности до первого сигнала: перерыв перед волной 1 уже строит предложение.
         _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random());
 
@@ -533,6 +574,8 @@ public partial class RunController : Node
             _abilities.Enabled = false;
         EmitSignalRunLost();
     }
+
+    private static bool IsValidMultiplier(float value) => value > 0f && float.IsFinite(value);
 
     private List<Node3D> CollectSpawnPoints()
     {

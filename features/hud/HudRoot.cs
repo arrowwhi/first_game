@@ -20,6 +20,7 @@ namespace Game.Hud;
 /// получает того же героя, что и строка слотов оружия (SetupWeapons).
 /// Шаг 7: полоска здоровья босса (BossHealthBar). Босса HUD узнаёт по RunController.EnemySpawned (EnemyDef.IsBoss)
 /// и передаёт полоске его здоровье и имя; подписки на здоровье держит и снимает сама полоска.
+/// Шаг 11: рядом со строкой волны — ступень сложности захода (RunController.Tier).
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -49,6 +50,7 @@ public partial class HudRoot : CanvasLayer
     private Control _waveCounter = null!;
     private Label _waveLabel = null!;
     private Label _enemiesLabel = null!;
+    private Label _tierLabel = null!;
 
     private OffscreenArrows _arrows = null!;
 
@@ -87,6 +89,7 @@ public partial class HudRoot : CanvasLayer
     private string _enemiesFormat = "";
     private string _intermissionFormat = "";
     private string _outcomeWaveFormat = "";
+    private string _tierFormat = "";
 
     // Модели, на чьи сигналы HUD подписан прямо сейчас. Отдельно от _health и _run: после выхода из дерева
     // подписок нет, а _health и _run помнят, к чему привязаться при возвращении.
@@ -191,6 +194,7 @@ public partial class HudRoot : CanvasLayer
         _waveCounter = GetNode<Control>("%WaveCounter");
         _waveLabel = GetNode<Label>("%WaveLabel");
         _enemiesLabel = GetNode<Label>("%EnemiesLabel");
+        _tierLabel = GetNode<Label>("%TierLabel");
 
         _arrows = GetNode<OffscreenArrows>("%OffscreenArrows");
         _shieldBar = GetNode<ShieldBar>("%ShieldBar");
@@ -235,6 +239,7 @@ public partial class HudRoot : CanvasLayer
         _enemiesFormat = _enemiesLabel.Text;
         _intermissionFormat = _intermissionLabel.Text;
         _outcomeWaveFormat = _outcomeWaveLabel.Text;
+        _tierFormat = _tierLabel.Text;
 
         // Начальная картинка без моделей: заход не подключён, панели скрыты.
         _waveCounter.Visible = false;
@@ -376,6 +381,8 @@ public partial class HudRoot : CanvasLayer
         _boundRun.AbilityChoicesFinished += OnAbilityChoicesFinished;
         _boundRun.EnemySpawned += OnEnemySpawned;
         _abilityChoiceScreen.Setup(run);
+        // Ступень за заход не меняется: подпись ставится один раз при подключении.
+        _tierLabel.Text = string.Format(_tierFormat, run.Tier);
 
         // Прежний исход больше не действует: панель «Вы погибли» принадлежит режиму без захода,
         // а исход этого захода (если он уже есть) ShowRunState покажет заново.
