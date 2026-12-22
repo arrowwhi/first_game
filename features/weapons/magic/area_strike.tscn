@@ -70,6 +70,7 @@ monitorable = false
 script = ExtResource("2_hitbox")
 WeaponType = 3
 CombatRules = ExtResource("3_rules")
+Unblockable = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)

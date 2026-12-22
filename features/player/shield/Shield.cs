@@ -161,7 +161,7 @@ public partial class Shield : Node3D, IHitGuard
 
         Vector3 facing = -GlobalBasis.Z;
         Vector3 toSource = sourcePosition - GlobalPosition;
-        if (!_state.Rules.IsInFront(facing.X, facing.Z, toSource.X, toSource.Z))
+        if (!_state.Rules.CanBlockFrom(facing.X, facing.Z, toSource.X, toSource.Z))
             return damage;
 
         return _state.Absorb(damage);
