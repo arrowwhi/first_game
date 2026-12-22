@@ -16,6 +16,7 @@ public sealed class Backpack
     public int Capacity { get; }
     public int Count { get; }
     public bool IsFull { get; }
+    public int FreeSlots { get; }
     public IReadOnlyList<ItemInstance> Items { get; }
 
     public bool Contains(ItemInstance item);
@@ -34,6 +35,8 @@ public sealed class Backpack
 - **Вместимость** по умолчанию 20 (`DESIGN.md`, раздел 9), не меньше 1.
 - **Один экземпляр** ([[ItemInstance]], по ссылке) лежит не больше одного раза. Два разных предмета с одинаковыми полями помещаются оба.
 - `TryAdd` кладёт в конец. **Отказ** (`false`, ничего не меняется, события нет): рюкзак полон или экземпляр уже лежит.
+- `FreeSlots` — свободных ячеек, `Capacity − Count`, но не меньше 0 (шаг 13).
+- **Переполнение** (шаг 13). Загрузка сохранения не теряет предметы: что не влезло, кладётся сверх вместимости `internal`-методом `AddOverflow` ([[SaveMapper]], предупреждение `BackpackOverflow`). Тогда `Count > Capacity`, `IsFull` истинно и `TryAdd` отказывает, пока игрок не освободит место; остальные методы работают как обычно. Экраны лагеря показывают все предметы ([[InventoryScreen]], [[ShopScreen]]).
 - `null` вместо предмета — `ArgumentNullException` во всех методах, даже в полном рюкзаке.
 - `Remove(item)` возвращает `false`, если предмета нет. `RemoveAt(index)` с номером вне `[0, Count)` бросает `ArgumentOutOfRangeException`.
 - `Items` — обёртка только для чтения над внутренним списком (`AsReadOnly()`): не копия, видит все изменения, но привести её обратно к `List` и поменять нельзя.

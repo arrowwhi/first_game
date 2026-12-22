@@ -10,6 +10,8 @@ tags: [модель]
 public static class ItemTransfer
 {
     public static bool EquipFromBackpack(Equipment equipment, Backpack backpack, int index, EquipSlot slot);
+    public static bool EquipFromBackpack(Equipment equipment, Backpack backpack, int index, EquipSlot slot,
+        out EquipRefusal reason);
     public static bool UnequipToBackpack(Equipment equipment, Backpack backpack, EquipSlot slot);
 }
 ```
@@ -24,7 +26,7 @@ public static class ItemTransfer
 
 - предмет из ячейки `index` надевается в `slot` и уходит из рюкзака;
 - если место было занято, прежний предмет встаёт **в ту же ячейку**; иначе следующие ячейки сдвигаются. Поэтому замена работает и в полном рюкзаке;
-- отказ: `CanEquip` вернул `false` (тип не подходит, экземпляр уже надет) или прежний предмет уже лежит в рюкзаке;
+- отказ: `Equipment.CheckEquip` не `None` (тип не подходит, экземпляр уже надет, нет слота щита, чужой класс — [[EquipRefusal]]) или прежний предмет уже лежит в рюкзаке (`AlreadyEquipped`). Перегрузка с `out EquipRefusal reason` отдаёт причину: по ней экран лагеря пишет, почему не надел ([[Экран экипировки и рюкзака]]);
 - номер ячейки вне `[0, Count)` — `ArgumentOutOfRangeException`.
 
 ## Снять в рюкзак
