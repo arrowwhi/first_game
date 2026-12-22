@@ -13,6 +13,8 @@ tags: [модель, ресурс]
 
 `Title` — `DisplayName`, а если он пуст, то `Id`.
 
+`UsedStats` (`IReadOnlyList<StatId>`, виртуальное свойство, не поле `.tres`) — производные героя, которые читает узел приёма: у [[BarrierMoveDef]] `BarrierCapacity`, у остальных пусто. [[HeroClassDef]] отдаёт их в `HeroClassSpec.MoveStats`, по ним лагерь показывает классу нужные строки характеристик ([[ClassStatRelevance]]). Список задаёт тип ресурса, а не данные: какую характеристику читает узел, решает его код ([[Barrier]] читает `BarrierCapacity`), и поле в `.tres` могло бы с ним разойтись.
+
 | Наследник | Файл | Что включает у героя |
 |---|---|---|
 | [[ShieldBlockMoveDef]] | `data/moves/shield_block.tres` | щит [[Shield]] |

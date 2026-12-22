@@ -22,6 +22,11 @@ namespace Game.Camp;
 /// перерисовывает всё. По <see cref="HeroProfile.ClassChanged"/> черновик пересоздаётся: очки вернулись. Числа предпросмотра считает Core (<see cref="AllocationDraft.Preview"/>), экран их только пишет.
 /// </para>
 /// <para>
+/// Какие производные видит игрок, решает класс героя (<see cref="ClassStatRelevance"/>): прочность щита — только
+/// у класса со слотом щита, прочность барьера — только у класса с барьером на ПКМ, без класса — все. Это же правило
+/// отбирает производные в подсказке «что дают основные». При смене класса строки и подсказка строятся заново.
+/// </para>
+/// <para>
 /// Контракт для лагеря: модель приходит через <see cref="Setup"/>. <c>Session</c> экран не читает и не сохраняет:
 /// после «Применить» он шлёт <see cref="AllocationAppliedEventHandler"/>, и сохраняет игру корень лагеря.
 /// </para>
@@ -33,7 +38,7 @@ public partial class StatsScreen : Control
     public delegate void AllocationAppliedEventHandler(int points);
 
     // Желаемый порядок строк производных: по основной, от которой они считаются (DESIGN.md, 6.1), затем без связи.
-    // Таблица задаёт только порядок, а не состав: состав — все производные StatId (см. DerivedStats).
+    // Таблица задаёт только порядок, а не состав: состав — производные StatId, нужные классу (см. DerivedStats).
     private static readonly StatId[] PreferredDerivedOrder =
     [
         StatId.MaxHealth, StatId.HealthRegen,
@@ -44,7 +49,8 @@ public partial class StatsScreen : Control
     ];
 
     // Все производные из перечисления: новая производная StatId попадёт на экран сама. Те, что есть в таблице,
-    // идут в её порядке; которых в таблице нет — в конце, по возрастанию числа.
+    // идут в её порядке; которых в таблице нет — в конце, по возрастанию числа. Строки получают только те,
+    // что нужны классу героя (ClassStatRelevance.IsShown).
     private static readonly StatId[] DerivedStats = Enum.GetValues<StatId>()
         .Where(id => id.IsDerived())
         .OrderBy(id => Array.IndexOf(PreferredDerivedOrder, id) is var index and >= 0 ? index : int.MaxValue)
@@ -79,6 +85,12 @@ public partial class StatsScreen : Control
 
     /// <summary>Между строками основных.</summary>
     [Export] private string _primaryEffectSeparator = "";
+
+    /// <summary>
+    /// Строка основной, все производные которой классу не нужны (ClassStatRelevance): {0} — её название.
+    /// Основная без связей в правилах в подсказку не попадает вовсе.
+    /// </summary>
+    [Export] private string _primaryNoEffectFormat = "";
 
     private readonly Dictionary<StatId, PrimaryStatRow> _primaryRows = new();
     private readonly Dictionary<StatId, StatRow> _derivedRows = new();
@@ -118,13 +130,16 @@ public partial class StatsScreen : Control
         Unsubscribe();
         _profile = profile;
         _draft = new AllocationDraft(profile);
+        if (IsNodeReady())
+        {
+            BuildDerivedRows();
+            FillEffectsHint();
+        }
         if (IsInsideTree() && IsNodeReady())
         {
             Subscribe();
             Refresh();
         }
-        if (IsNodeReady())
-            FillEffectsHint();
     }
 
     /// <summary>
@@ -147,13 +162,16 @@ public partial class StatsScreen : Control
     /// </summary>
     public void DiscardDraft() => _draft?.Clear();
 
-    /// <summary>Сколько строк производных на экране. Для проверок скриптом.</summary>
+    /// <summary>Сколько строк производных на экране (только нужные классу). Для проверок скриптом.</summary>
     public int DerivedRowCount => _derivedRows.Count;
 
     /// <summary>Строка основной характеристики (число <c>StatId</c>); <c>null</c> — нет такой. Для проверок скриптом.</summary>
     public PrimaryStatRow? PrimaryRow(int stat) => _primaryRows.GetValueOrDefault((StatId)stat);
 
-    /// <summary>Строка производной характеристики (число <c>StatId</c>); <c>null</c> — нет такой. Для проверок скриптом.</summary>
+    /// <summary>
+    /// Строка производной характеристики (число <c>StatId</c>); <c>null</c> — нет такой или она не нужна классу.
+    /// Для проверок скриптом.
+    /// </summary>
     public StatRow? DerivedRow(int stat) => _derivedRows.GetValueOrDefault((StatId)stat);
 
     /// <summary>Очков черновика в основной (число <c>StatId</c>); 0 до <see cref="Setup"/>. Для проверок скриптом.</summary>
@@ -163,7 +181,8 @@ public partial class StatsScreen : Control
     {
         _effectsFormat = _effectsHint.Text;
         FillEffectsHint();
-        BuildRows();
+        BuildPrimaryRows();
+        BuildDerivedRows();
         // Кнопки — дети экрана и живут столько же: отписка не нужна.
         _applyButton.Pressed += OnApplyPressed;
         _resetButton.Pressed += OnResetPressed;
@@ -183,19 +202,27 @@ public partial class StatsScreen : Control
 
     public override void _ExitTree() => Unsubscribe();
 
-    // «Сила — урон ближнего боя, прочность щита» и так по каждой основной, у которой есть связи. Правила
-    // характеристик за жизнь профиля не меняются (смена класса их не трогает), поэтому строится при Setup.
+    // «Сила — урон ближнего боя, прочность щита» и так по каждой основной, у которой есть связи; производные
+    // отбирает класс героя (ClassStatRelevance). Правила характеристик за жизнь профиля не меняются, а класс
+    // меняется только со сменой класса, после которой зовётся Setup: поэтому строится при Setup.
     private void FillEffectsHint()
     {
         var parts = new List<string>();
         if (_profile is not null)
         {
             StatRules rules = _profile.Stats.Rules;
+            HeroClassSpec? heroClass = _profile.ClassSpec;
             foreach (StatId primary in Primaries)
             {
-                IReadOnlyList<StatId> derived = rules.DerivedFrom(primary);
-                if (derived.Count == 0)
+                if (rules.DerivedFrom(primary).Count == 0)
                     continue;
+                IReadOnlyList<StatId> derived = ClassStatRelevance.ShownDerivedFrom(rules, primary, heroClass);
+                // Связи есть, но классу ни одна не нужна: строка остаётся, чтобы игрок не гадал, куда делась основная.
+                if (derived.Count == 0)
+                {
+                    parts.Add(string.Format(_primaryNoEffectFormat, ItemTextFormat.StatName(primary)));
+                    continue;
+                }
                 string names = string.Join(", ", derived.Select(id => LowerFirst(ItemTextFormat.StatName(id))));
                 parts.Add(string.Format(_primaryEffectFormat, ItemTextFormat.StatName(primary), names));
             }
@@ -210,7 +237,7 @@ public partial class StatsScreen : Control
     private static string LowerFirst(string text) =>
         text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
-    private void BuildRows()
+    private void BuildPrimaryRows()
     {
         foreach (StatId primary in Primaries)
         {
@@ -222,8 +249,24 @@ public partial class StatsScreen : Control
             row.MinusClicked += OnMinusClicked;
             _primaryRows[primary] = row;
         }
+    }
 
-        foreach (StatId derived in DerivedStats)
+    // Строки производных, нужных классу героя; без профиля — все. Зовётся при входе в дерево и при каждом Setup
+    // (в том числе после смены класса). Тот же набор в том же порядке не перестраивается.
+    private void BuildDerivedRows()
+    {
+        HeroClassSpec? heroClass = _profile?.ClassSpec;
+        StatId[] wanted = DerivedStats.Where(id => ClassStatRelevance.IsShown(id, heroClass)).ToArray();
+        if (wanted.SequenceEqual(_derivedRows.Keys))
+            return;
+
+        foreach (StatRow old in _derivedRows.Values)
+        {
+            _derivedBox.RemoveChild(old);
+            old.QueueFree();
+        }
+        _derivedRows.Clear();
+        foreach (StatId derived in wanted)
         {
             var row = _statRowScene.Instantiate<StatRow>();
             _derivedBox.AddChild(row);

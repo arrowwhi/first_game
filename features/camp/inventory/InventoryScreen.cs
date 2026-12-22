@@ -41,7 +41,8 @@ public partial class InventoryScreen : Control
     /// <summary>Игрок поменял содержимое или порядок рюкзака. Один раз на действие.</summary>
     [Signal] public delegate void BackpackChangedEventHandler();
 
-    // Какие характеристики показывает панель: то, что меняют предметы из data/items/, и основные.
+    // Какие характеристики показывает панель: то, что меняют предметы из data/items/, и основные. Строку, которая
+    // не нужна классу героя (прочность щита у класса без слота щита, ClassStatRelevance), панель прячет.
     private static readonly StatId[] ShownStats =
     [
         StatId.Strength, StatId.Agility, StatId.Intelligence, StatId.Endurance, StatId.MaxHealth, StatId.MaxMana,
@@ -154,7 +155,10 @@ public partial class InventoryScreen : Control
         _ => null,
     };
 
-    /// <summary>Строка характеристики на панели; <c>null</c> — эта характеристика не показывается.</summary>
+    /// <summary>
+    /// Строка характеристики на панели; <c>null</c> — эта характеристика на панели не бывает. Строка, не нужная
+    /// классу героя, есть, но скрыта (<c>Visible = false</c>).
+    /// </summary>
     public StatRow? StatRowFor(StatId stat) => _statRows.GetValueOrDefault(stat);
 
     /// <summary>
@@ -640,6 +644,8 @@ public partial class InventoryScreen : Control
         {
             string value = _bound is null ? "" : ItemTextFormat.StatTotal(stat, _bound.Stats.Get(stat));
             row.Set(ItemTextFormat.StatName(stat), value);
+            // Класс меняется только сменой класса, после неё RefreshAll проходит все строки.
+            row.Visible = ClassStatRelevance.IsShown(stat, _bound?.ClassSpec);
         }
     }
 

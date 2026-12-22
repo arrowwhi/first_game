@@ -49,6 +49,7 @@ _derivedBox = NodePath("Margin/Columns/DerivedPanel/Derived")
 _effectsHint = NodePath("Margin/Columns/EffectsHint")
 _primaryEffectFormat = "{0} — {1}"
 _primaryEffectSeparator = "\n"
+_primaryNoEffectFormat = "{0} — этому классу ничего не даёт"
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1

@@ -240,6 +240,12 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - Чтобы экран поверх другого (настройки в лагере) не отдавал фокус Tab'ом кнопкам под затемнением, проще всего скрыть нижний экран целиком (`Visible = false`): скрытые узлы фокус не получают. Так делают `MainMenu` и лагерь.
 - В оконном прогоне снимок лагеря может прийти без `RenderingServer.frame_post_draw` за 60 кадров (сценарий пишет «устарел: окно не рисуется»), а картинка при этом уже верная: сверять снимок глазами, а не только по этому сигналу.
 
+Проверено на производных по классу:
+
+- Тестовые сцены лагеря (`stats_screen_test.tscn`, `inventory_screen_test.tscn`, `shop_screen_test.tscn`) собирают профиль `new HeroProfile(profile_rules)`, а у него класс по умолчанию — воин, а не `HeroClass.None`. Профиль без классов сценарий получает только пробой (`StatsScreenProbe.SetupClassless`: те же правила без списка классов).
+- GDScript не выводит тип `:=` из выражения над значением нетипизированного словаря или массива (`var want := not HIDDEN[c].has(d)` — `Parse Error: Cannot infer the type`): тип пишется явно (`var want: bool = …`).
+- Мутация в C#, которая даёт предупреждение компилятора (`if (true)` — недостижимый код), не доходит до сценариев: `checks/run.sh` считает предупреждение сборки провалом и сценарии не запускает. Проверять, ловит ли сценарий поломку, правкой без предупреждений.
+
 Проверено на шаге 13:
 
 - `OptionButton.Select(index)` сигнала `ItemSelected` не шлёт. Лагерь этим пользуется, чтобы вернуть список классов к текущему без запроса смены; сценарий, который выбирает класс «как игрок», после `select` шлёт `item_selected.emit(index)` сам.
@@ -275,7 +281,7 @@ game/
 │  ├─ Combat/       [4] формула урона, крит, броня; [6] ShieldRules, ShieldState; [13] DodgeRollRules, DodgeRollState, BarrierRules, BarrierState, TimerMath (общий допуск таймеров)
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия; ActiveParam, ActiveUpgrades (мешок множителей числовых усилений применяемой)
 │  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison, BuffSpec, BuffTimers, CoinSplit, RunLoot (добыча захода); [13] HeroClass, EquipRefusal (классы героя и причины отказа надеть)
-│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules, стартовые предметы StartingItem; [13] HeroClassSpec, ClassChangeResult (класс героя и итог его смены); черновик раскладки очков AllocationDraft; HeroStatsMirror (характеристики и надетые предметы профиля → блок характеристик героя в заходе)
+│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules, стартовые предметы StartingItem; [13] HeroClassSpec, ClassChangeResult (класс героя и итог его смены), ClassStatRelevance (какие производные показывать классу); черновик раскладки очков AllocationDraft; HeroStatsMirror (характеристики и надетые предметы профиля → блок характеристик героя в заходе)
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/; исключение — Balance/ [11]: снимок чисел баланса balance_data.json и расчёт-инструмент экономики (BalanceData, EconomyModel, EconomyReport), core/ не зеркалит. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore

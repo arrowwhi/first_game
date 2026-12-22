@@ -13,7 +13,10 @@ const AGI := 2
 const INT := 3
 const END := 4
 const PRIMARIES := [1, 2, 3, 4]
-const DERIVED := [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+# Профиль тестовой сцены — класса по умолчанию из profile_rules.tres, воин: прочности барьера (24) у него нет
+# (ClassStatRelevance; по классам подробно — checks/camp/class_stats.gd).
+const DERIVED := [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+const HIDDEN_DERIVED := [24]
 const SHIELD_DUR := 21
 const ARROW := " → "
 
@@ -289,11 +292,13 @@ func _start():
 	ok(applied_signals == [4], "DiscardDraft не шлёт AllocationApplied")
 	check_rows("после DiscardDraft", expected())
 
-	# --- Полнота списка производных ---
-	ok(screen.DerivedRowCount == probe.DerivedCount(), "строк производных %d, производных StatId %d" % [screen.DerivedRowCount, probe.DerivedCount()])
-	ok(DERIVED.size() == probe.DerivedCount(), "список DERIVED сценария полон")
+	# --- Полнота списка производных: все производные StatId, кроме ненужных воину ---
+	ok(screen.DerivedRowCount == DERIVED.size(), "строк производных %d, нужных воину %d" % [screen.DerivedRowCount, DERIVED.size()])
+	ok(DERIVED.size() + HIDDEN_DERIVED.size() == probe.DerivedCount(), "списки DERIVED и HIDDEN_DERIVED сценария вместе полны")
 	for d in DERIVED:
 		ok(screen.DerivedRow(d) != null, "есть строка %s" % probe.Name(d))
+	for d in HIDDEN_DERIVED:
+		ok(screen.DerivedRow(d) == null, "нет строки %s: воину не нужна" % probe.Name(d))
 
 	# --- Обрезанный текст ---
 	for p in PRIMARIES:

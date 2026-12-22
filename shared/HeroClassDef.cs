@@ -73,7 +73,8 @@ public partial class HeroClassDef : Resource
     /// <summary>
     /// Запись для Core. Неверные данные (в том числе отрицательная база) дают исключение конструкторов
     /// <see cref="StartingItem"/> и <see cref="HeroClassSpec"/>. База основных передаётся всегда: у класса из данных
-    /// она своя, общая база из <see cref="LevelRulesDef"/> ему не нужна.
+    /// она своя, общая база из <see cref="LevelRulesDef"/> ему не нужна. Характеристики приёма на ПКМ
+    /// (<see cref="HeroMoveDef.UsedStats"/>) уходят в <see cref="HeroClassSpec.MoveStats"/>.
     /// </summary>
     /// <param name="rarity">Редкость стартовых предметов (<see cref="ProfileRulesDef.StartingRarity"/>).</param>
     /// <param name="level">Уровень стартовых предметов (<see cref="ProfileRulesDef.StartingItemLevel"/>).</param>
@@ -93,6 +94,6 @@ public partial class HeroClassDef : Resource
             [StatId.Intelligence] = BaseIntelligence,
             [StatId.Endurance] = BaseEndurance,
         };
-        return new HeroClassSpec(Class, HasShieldSlot, items, basePrimaries);
+        return new HeroClassSpec(Class, HasShieldSlot, items, basePrimaries, SecondaryMove?.UsedStats);
     }
 }

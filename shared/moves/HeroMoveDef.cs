@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Game.Core.Stats;
 using Godot;
 
 namespace Game.Shared;
@@ -24,4 +26,13 @@ public partial class HeroMoveDef : Resource
 
     /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
+
+    /// <summary>
+    /// Производные героя, которые читает узел этого приёма (у барьера — BarrierCapacity). Уходят в
+    /// <c>HeroClassSpec.MoveStats</c> через <see cref="HeroClassDef.ToSpec"/>; по ним лагерь показывает классу только
+    /// нужные строки (<c>ClassStatRelevance</c>). Это не данные баланса, а свойство вида приёма: какую характеристику
+    /// читает узел, решает его код, поэтому список задаёт тип ресурса, а не поле в .tres. Своих характеристик нет —
+    /// пусто (перекат; блок щитом — прочность щита идёт от слота щита).
+    /// </summary>
+    public virtual IReadOnlyList<StatId> UsedStats => [];
 }

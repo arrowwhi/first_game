@@ -63,11 +63,11 @@ InventoryScreen (Control, тема ui_theme.tres, mouse_filter = Ignore)
 
 ## Панель характеристик
 
-[[StatRow]] на основные характеристики и на то, что меняют предметы: Сила, Ловкость, Интеллект, Выносливость, Здоровье, Мана, Броня, Скорость бега, Скорость атаки, Шанс крита, Урон ближнего, дальнего боя и магии, Прочность щита. Значение — итог `profile.Stats.Get(stat)` в записи [[ItemTextFormat]] `StatTotal`. Модификаторы надетых предметов на этот же [[StatBlock]] вешает [[Equipment]] (так устроен [[HeroProfile]]), поэтому строки обновляются по `StatBlock.Changed` сами, без пересчёта в экране. Только показ.
+[[StatRow]] на основные характеристики и на то, что меняют предметы: Сила, Ловкость, Интеллект, Выносливость, Здоровье, Мана, Броня, Скорость бега, Скорость атаки, Шанс крита, Урон ближнего, дальнего боя и магии, Прочность щита. Строка, не нужная классу героя, скрыта (`Visible = false`; [[ClassStatRelevance]]): у лучника и мага нет слота щита — нет и прочности щита; после смены класса видимость ставится заново. Значение — итог `profile.Stats.Get(stat)` в записи [[ItemTextFormat]] `StatTotal`. Модификаторы надетых предметов на этот же [[StatBlock]] вешает [[Equipment]] (так устроен [[HeroProfile]]), поэтому строки обновляются по `StatBlock.Changed` сами, без пересчёта в экране. Только показ.
 
 ## Для проверок скриптом
 
-`CellAt(Vector2I)`, `StatRowFor(StatId)`, `ShowTooltipFor(Vector2I)`, `ComparisonSlot(ItemInstance)` (из C#; до `Setup` — `null`), `StatusText`, `MarkedActiveWeapon` (число [[EquipSlot]] под отметкой «в руках», 0 — нет), `BackpackCountText`. Тестовая сцена: [[InventoryScreenTest]].
+`CellAt(Vector2I)`, `StatRowFor(StatId)` (строка есть и у скрытой характеристики, смотреть `visible`), `ShowTooltipFor(Vector2I)`, `ComparisonSlot(ItemInstance)` (из C#; до `Setup` — `null`), `StatusText`, `MarkedActiveWeapon` (число [[EquipSlot]] под отметкой «в руках», 0 — нет), `BackpackCountText`. Тестовая сцена: [[InventoryScreenTest]].
 
 ## Где стоит
 

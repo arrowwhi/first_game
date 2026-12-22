@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Game.Core.Combat;
+using Game.Core.Stats;
 using Godot;
 
 namespace Game.Shared;
@@ -20,6 +22,9 @@ public partial class BarrierMoveDef : HeroMoveDef
 
     /// <summary>Перезарядка, с: отсчёт с поднятия.</summary>
     [Export] public float Cooldown { get; set; } = 6f;
+
+    /// <summary>Предел барьера читается из BarrierCapacity героя (features/player/moves/Barrier.cs).</summary>
+    public override IReadOnlyList<StatId> UsedStats => [StatId.BarrierCapacity];
 
     /// <summary>Запись для Core. Неверные числа — исключение ArgumentOutOfRangeException из BarrierRules.</summary>
     public BarrierRules ToSpec() => new(Duration, ManaCost, Cooldown);
