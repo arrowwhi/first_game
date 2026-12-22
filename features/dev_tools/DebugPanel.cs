@@ -8,7 +8,7 @@ using Godot;
 namespace Game.DevTools;
 
 /// <summary>
-/// Отладочная панель характеристик: все итоги блока характеристик, кнопки «−»/«+» у основных
+/// Отладочная панель характеристик: базы основных с кнопками «−»/«+», итоги всех характеристик
 /// и урон последнего удара. Показывается и прячется действием toggle_debug_panel (F3 или `), игру на паузу не ставит.
 /// По MVP панель — вид и презентер, модель — StatsComponent и HitboxComponent. Игра о панели не знает:
 /// панель берёт только компоненты из shared/, поэтому подключается к любому существу.
@@ -62,6 +62,7 @@ public partial class DebugPanel : CanvasLayer
     private const string NoValue = "—";
     private const string LastHitPrefix = "Последний удар: ";
     private const string CriticalSuffix = " (крит)";
+    private const string TotalPrefix = "итог ";
 
     // Ширина кнопок «−»/«+»: узкие и одинаковые, чтобы столбец чисел не прыгал.
     private const float StepButtonWidth = 28f;
@@ -70,9 +71,13 @@ public partial class DebugPanel : CanvasLayer
     private VBoxContainer _primaryRows = null!;
     private VBoxContainer _derivedRows = null!;
     private Label _lastHitLabel = null!;
+    private Control _lastHitSeparator = null!;
 
-    // Метка с числом для каждой характеристики: по сигналу обновляется только она.
+    // Метка с числом для каждой характеристики (у основных — база): по сигналу обновляется только её строка.
     private readonly Dictionary<StatId, Label> _valueLabels = new();
+
+    // Итог основной: виден, только когда модификаторы делают его отличным от базы.
+    private readonly Dictionary<StatId, Label> _totalLabels = new();
 
     // Модели, на чьи сигналы панель подписана прямо сейчас. Отдельно от _stats и _hitbox: после выхода
     // из дерева подписок нет, а _stats и _hitbox помнят, к чему привязаться при возвращении (как в HudRoot).
@@ -107,6 +112,7 @@ public partial class DebugPanel : CanvasLayer
         _primaryRows = GetNode<VBoxContainer>("%PrimaryRows");
         _derivedRows = GetNode<VBoxContainer>("%DerivedRows");
         _lastHitLabel = GetNode<Label>("%LastHitLabel");
+        _lastHitSeparator = GetNode<Control>("%LastHitSeparator");
 
         _panel.Visible = false;
         BuildRows();
@@ -162,16 +168,23 @@ public partial class DebugPanel : CanvasLayer
         }
     }
 
-    // Строка основной: подпись, итог, «−», «+». Имена узлов (Strength/Value/Minus/Plus) — для проверок из GDScript.
+    // Строка основной: подпись, база, итог (если отличается), «−», «+».
+    // Имена узлов (Strength/Base/Total/Minus/Plus) — для проверок из GDScript.
     private HBoxContainer CreatePrimaryRow(StatId id)
     {
-        HBoxContainer row = CreateDerivedRow(id);
+        HBoxContainer row = CreateRow(id, "Base");
+        var total = new Label { Name = "Total", Visible = false };
+        row.AddChild(total);
+        _totalLabels[id] = total;
         row.AddChild(CreateStepButton("Minus", "−", id, -1f));
         row.AddChild(CreateStepButton("Plus", "+", id, +1f));
         return row;
     }
 
-    private HBoxContainer CreateDerivedRow(StatId id)
+    // Строка производной: подпись и итог (узлы Name/Value).
+    private HBoxContainer CreateDerivedRow(StatId id) => CreateRow(id, "Value");
+
+    private HBoxContainer CreateRow(StatId id, string valueNodeName)
     {
         // Инициализатор объекта { Свойство = ... } — присваивания сразу после конструктора, как designated initializers в C++20.
         var row = new HBoxContainer { Name = id.ToString() };
@@ -184,7 +197,7 @@ public partial class DebugPanel : CanvasLayer
         };
         var value = new Label
         {
-            Name = "Value",
+            Name = valueNodeName,
             Text = NoValue,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
@@ -220,7 +233,29 @@ public partial class DebugPanel : CanvasLayer
 
     private void RefreshRow(StatId id)
     {
-        _valueLabels[id].Text = HasStats() ? FormatStat(id, _boundStats!.Block.Get(id)) : NoValue;
+        if (!HasStats())
+        {
+            _valueLabels[id].Text = NoValue;
+            if (_totalLabels.TryGetValue(id, out Label? noTotal))
+                noTotal.Visible = false;
+            return;
+        }
+
+        StatBlock block = _boundStats!.Block;
+        float total = block.Get(id);
+
+        // TryGetValue с out — поиск без исключения, как find() с проверкой на end() в std::map.
+        if (!_totalLabels.TryGetValue(id, out Label? totalLabel))
+        {
+            _valueLabels[id].Text = FormatStat(id, total);
+            return;
+        }
+
+        // Основная: кнопки меняют базу, поэтому крупно база; итог — рядом, только если модификаторы его сдвинули.
+        float baseValue = block.GetBase(id);
+        _valueLabels[id].Text = FormatStat(id, baseValue);
+        totalLabel.Text = TotalPrefix + FormatStat(id, total);
+        totalLabel.Visible = total != baseValue;
     }
 
     private static string FormatStat(StatId id, float value)
@@ -240,19 +275,16 @@ public partial class DebugPanel : CanvasLayer
         if (!HasStats())
             return;
 
-        float current = ReadPrimaryBase(id);
+        float current = _boundStats!.Block.GetBase(id);
         float next = Mathf.Max(current + delta, 0f);
         if (next == current)
             return;
 
-        // Строки обновит сигнал StatsChanged: изменятся и сама основная, и зависящие от неё производные.
-        _boundStats!.SetPrimaryBase((int)id, next);
+        // Зависящие производные обновит сигнал StatsChanged. Строку самой основной перечитываем явно:
+        // если модификатор держит итог на месте (×0), сигнала не будет, а база изменилась.
+        _boundStats.SetPrimaryBase((int)id, next);
+        RefreshRow(id);
     }
-
-    // База основной. У StatBlock и StatsComponent нет чтения базы, только итога, поэтому берём итог:
-    // он равен базе, пока на основных нет модификаторов (их вешают предметы и способности, шаги 8–9).
-    // Когда появится чтение базы, поменять нужно только этот метод.
-    private float ReadPrimaryBase(StatId id) => _boundStats!.Block.Get(id);
 
     // ---------- Модели ----------
 
@@ -286,9 +318,15 @@ public partial class DebugPanel : CanvasLayer
         _boundStats = null;
     }
 
+    // Единственное место подписки на удары. План на шаг 5: здесь панель подпишется на общий источник
+    // ударов героя (сигнал вида HitLanded(цель, урон, крит) для меча и снарядов) вместо одной зоны атаки.
     private void BindHitbox(HitboxComponent? hitbox)
     {
         UnbindHitbox();
+
+        // Без источника ударов строки «Последний удар» нет вовсе: прочерк выглядел бы как «ещё не бил».
+        _lastHitLabel.Visible = hitbox != null;
+        _lastHitSeparator.Visible = hitbox != null;
 
         _boundHitbox = hitbox;
         if (_boundHitbox != null)
