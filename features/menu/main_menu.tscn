@@ -1,0 +1,148 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/menu/MainMenu.cs" id="1_menu"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="3_panel"]
+
+[node name="MainMenu" type="Control" node_paths=PackedStringArray("_continueButton", "_newGameButton", "_quitButton", "_message", "_confirmPanel", "_confirmButton", "_cancelButton")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_menu")
+_continueButton = NodePath("Center/Box/Buttons/Continue")
+_newGameButton = NodePath("Center/Box/Buttons/NewGame")
+_quitButton = NodePath("Center/Box/Buttons/Quit")
+_message = NodePath("Center/Box/Message")
+_confirmPanel = NodePath("ConfirmPanel")
+_confirmButton = NodePath("ConfirmPanel/Center/Panel/Box/Buttons/Confirm")
+_cancelButton = NodePath("ConfirmPanel/Center/Panel/Box/Buttons/Cancel")
+_corruptedFormat = "Сохранение повреждено и не загрузилось. Файл не удалён, он отложен: {0}. Прогресс начнётся заново."
+_notMovedFormat = "Сохранение не загрузилось, и отложить файл не удалось: {0} Новая игра запишет поверх него."
+_newerVersionText = "Сохранение сделано более новой версией игры, эта версия его не прочитает. Прогресс сохраняться не будет, файл не тронут. Обновите игру или начните новую игру: тогда старый файл будет отложен рядом."
+_warningsFormat = "Сохранение загружено, но часть данных устарела и пропущена (замечаний: {0})."
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.16, 0.15, 0.17, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 56
+text = "First Game"
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="Center/Box"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.62, 0.45, 1)
+theme_override_font_sizes/font_size = 16
+text = "Сообщение о файле сохранения"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Buttons" type="VBoxContainer" parent="Center/Box"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 12
+
+[node name="Continue" type="Button" parent="Center/Box/Buttons"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Продолжить"
+
+[node name="NewGame" type="Button" parent="Center/Box/Buttons"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Новая игра"
+
+[node name="Quit" type="Button" parent="Center/Box/Buttons"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Выход"
+
+[node name="ConfirmPanel" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="ConfirmPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="ConfirmPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="ConfirmPanel/Center" instance=ExtResource("3_panel")]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+Title = "Новая игра"
+
+[node name="Box" type="VBoxContainer" parent="ConfirmPanel/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Question" type="Label" parent="ConfirmPanel/Center/Panel/Box"]
+layout_mode = 2
+text = "Начать новую игру? Текущее сохранение будет перезаписано: герой, предметы и золото пропадут."
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="ConfirmPanel/Center/Panel/Box"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="Confirm" type="Button" parent="ConfirmPanel/Center/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Да, начать заново"
+
+[node name="Cancel" type="Button" parent="ConfirmPanel/Center/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Отмена"

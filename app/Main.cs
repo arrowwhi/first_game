@@ -23,6 +23,8 @@ namespace Game.App;
 /// в профиль автозагрузки Session.
 /// Шаг 9: герой живёт на профиле — связка HeroProfileBinder берёт из него характеристики, оружие и щит; опыт за
 /// убийства сразу начисляется в профиль (DESIGN.md, 6.2: при поражении опыт остаётся), HUD сообщает о новом уровне.
+/// Шаг 10: по кнопке HUD «В лагерь» уходит в лагерь (SceneRouter), по победе отмечает в профиле Session
+/// пройденную ступень выбранного уровня.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -86,6 +88,8 @@ public partial class Main : Node3D
         _hud.SetupMana(_hero.Mana);
         if (_run.Abilities != null)
             _hud.SetupAbilities(_run.Abilities);
+        // Кнопка «В лагерь» на панели исхода: её сигнал слушает только Main, в тестовых сценах она скрыта.
+        _hud.SetCampAvailable(true);
         // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
         // Панель не зависит от паузы: у неё process_mode = Always.
         _debugPanel.Setup(_hero.Stats, _hero);
@@ -94,6 +98,8 @@ public partial class Main : Node3D
         // HUD и заход — дочерние узлы и живут столько же, сколько Main. Отписка в _ExitTree — для симметрии
         // с подпиской: если Main когда-нибудь вынут из дерева, они не позовут его зря.
         _hud.RestartRequested += OnRestartRequested;
+        _hud.CampRequested += OnCampRequested;
+        _run.RunWon += OnRunWon;
 
         SetupLoot();
         // Шаг 8: зелье маны из добычи пополняет ману героя (группа метода, сигнатура совпадает: float).
@@ -105,9 +111,16 @@ public partial class Main : Node3D
     public override void _ExitTree()
     {
         _hud.RestartRequested -= OnRestartRequested;
+        _hud.CampRequested -= OnCampRequested;
+        _run.RunWon -= OnRunWon;
 
         // Сцену убирают (перезапуск, выход): подобранное за заход не должно пропасть.
         TransferLoot();
+        // Заход сыгран: лагерь при входе обновит ассортимент магазина (флаг только в памяти Session).
+        // GetNodeOrNull, как в TransferLoot: при закрытии игры автозагрузки может уже не быть.
+        Session? session = GetNodeOrNull<Session>(Session.AutoloadPath);
+        if (session != null)
+            session.ShopRestockDue = true;
         _run.EnemyDied -= _loot.DropFor;
         _run.EnemyDied -= AddExperience;
         _run.RunWon -= TransferLoot;
@@ -177,6 +190,41 @@ public partial class Main : Node3D
             if (!_profile.Backpack.TryAdd(item))
                 GD.PushError($"{Name}: предмет {item.Base.Id} не поместился в рюкзак профиля и потерян.");
         }
+    }
+
+    // ---------- Лагерь (шаг 10) ----------
+
+    private void OnRunWon()
+    {
+        // Прямой запуск сцены (без меню и лагеря): уровень не выбран, отмечать нечего.
+        if (GetNodeOrNull<Session>(Session.AutoloadPath) is not { } session || session.SelectedLevelId.Length == 0)
+            return;
+
+        // Лагерь выбрал один уровень, а заход прошёл другой: такую ступень отмечать нельзя.
+        string runLevelId = _run.Level?.Id ?? "";
+        if (session.SelectedLevelId != runLevelId)
+        {
+            GD.PushWarning($"{Name}: уровень захода {runLevelId} не совпадает с выбранным в лагере "
+                + $"{session.SelectedLevelId}, ступень не отмечена.");
+            return;
+        }
+
+        // Пройденная ступень открывает следующую (DESIGN.md, 9). На диск не пишет: сохранит лагерь при возврате.
+        // Ступень выбрана через TrySelectRun и потому открыта: исключения MarkCleared здесь не ожидаются.
+        if (session.Profile.Tiers.MarkCleared(session.SelectedLevelId, session.SelectedTier))
+            GD.Print($"{Name}: пройдена ступень {session.SelectedTier} уровня {session.SelectedLevelId}, открыта следующая.");
+    }
+
+    private void OnCampRequested()
+    {
+        // Тот же флаг, что у перезапуска: перезапуск и лагерь в одном кадре дали бы две смены сцены.
+        if (_restartQueued)
+            return;
+        _restartQueued = true;
+
+        // SceneRouter сам откладывает смену сцены до конца кадра и не даёт поставить вторую. Добыча захода
+        // переносится в профиль в _ExitTree, когда сцену вынут из дерева, — раньше, чем лагерь сохранит игру при входе.
+        GetNode<SceneRouter>(SceneRouter.AutoloadPath).GoToCamp();
     }
 
     // ---------- Профиль в заходе (шаг 9) ----------
