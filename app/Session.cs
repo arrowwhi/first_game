@@ -298,8 +298,11 @@ public partial class Session : Node
         }
         else
         {
-            _blockedSavePath = null;
             copyPath = MoveAside(path);
+            // Запрет снимается, только если файл действительно отложен: иначе следующий Save затёр бы
+            // файл новой версии, который не прочитался со второй попытки (например, из-за прав).
+            if (copyPath is not null)
+                _blockedSavePath = null;
             GD.PushError(copyPath is null
                 ? $"Session: сохранение {path} не загрузилось ({error}): {message} Отложить файл не удалось, начат новый профиль."
                 : $"Session: сохранение {path} не загрузилось ({error}): {message} Файл отложен в {copyPath}, начат новый профиль.");
