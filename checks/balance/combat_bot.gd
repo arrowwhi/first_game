@@ -69,6 +69,8 @@ var wave_frames := 0
 var w_pre := 0.0
 var w_post := 0.0
 var w_hero_dmg := 0.0
+# Урон по герою (после щита) по источнику за весь заход.
+var dmg_by_source := {}
 # Убитые по волне появления: смерть последнего врага приходит уже после WaveCleared.
 var killed_hp_by_wave := {}
 var kills_by_wave := {}
@@ -232,9 +234,11 @@ func nearest(list: Array) -> Node3D:
 
 # ---------- Измерения ----------
 
-func _on_hit(dealt: float, absorbed: float, _crit: bool, _src: Vector3) -> void:
+func _on_hit(dealt: float, absorbed: float, _crit: bool, src: Vector3) -> void:
 	w_pre += dealt + absorbed
 	w_post += dealt
+	var who := source_of(src)
+	dmg_by_source[who] = dmg_by_source.get(who, 0.0) + dealt
 	sync_max()
 	v_hp -= dealt
 	if v_hp <= 0.0:
@@ -249,6 +253,18 @@ func _on_hit(dealt: float, absorbed: float, _crit: bool, _src: Vector3) -> void:
 		if first_death_wave2 == 0:
 			first_death_wave2 = wave_no
 		v_hp2 = v_max
+
+# Кто ударил: враг, у которого точка удара в пределах 2,5 м от тела; иначе «снаряд» (стрела, снаряд мага,
+# площадные удары далеко от тела). Оценка грубая: снаряд, прилетевший к герою вплотную к врагу, засчитается врагу.
+func source_of(src: Vector3) -> String:
+	var best := "снаряд"
+	var best_d := 2.5
+	for e in alive():
+		var d: float = flat(e.global_position - src).length()
+		if d < best_d:
+			best_d = d
+			best = e.Def.Id
+	return best
 
 func _on_pickup(node: Node) -> void:
 	if node.get("Kind") == 2 and rc != null and rc.State == 1:
@@ -324,7 +340,7 @@ func finish() -> void:
 		"deaths_potions": deaths2, "first_death_wave_potions": first_death_wave2,
 		"extra_lives": int(hero.Stats.GetStat(22)), "heal_total": snappedf(heal_total, 0.1),
 		"potions_dropped": potions_total, "abilities": taken, "waves": waves,
-		"unstuck": unstuck_count, "timeout_left": timeout_left,
+		"unstuck": unstuck_count, "timeout_left": timeout_left, "dmg_by_source": dmg_by_source,
 		"wall_s": snappedf((Time.get_ticks_msec() - started_msec) / 1000.0, 0.1),
 	}
 	var line := JSON.stringify(res)
