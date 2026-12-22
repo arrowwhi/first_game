@@ -95,7 +95,7 @@ public sealed class EconomyReport
 
         TierTable(model, sb);
         LevelTable(model, sb);
-        ShopTable(model, sb);
+        double tier1ItemsPerRun = ShopTable(model, sb);
         JsonObject kits = GearTable(model, sb);
 
         string text = sb.ToString();
@@ -104,6 +104,17 @@ public sealed class EconomyReport
             File.WriteAllText(reportPath, text);
         if (Environment.GetEnvironmentVariable("BALANCE_KITS") is { Length: > 0 } kitsPath)
             File.WriteAllText(kitsPath, kits.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+
+        // Таблицы выше только печатаются. Два грубых инварианта ловят поломку чисел в data/:
+        // стоимость каждого следующего уровня не меньше предыдущей, и полный заход ступени 1 покупает хотя бы один товар.
+        for (int level = 1, prevCost = 0; level < 30; level++)
+        {
+            int cost = model.Data.Profile.Levels.CostToNext(level);
+            Assert.True(cost > 0 && cost >= prevCost, $"стоимость уровня {level} → {level + 1}: {cost}, предыдущая {prevCost}");
+            prevCost = cost;
+        }
+
+        Assert.True(tier1ItemsPerRun >= 1, $"за полный заход ступени 1 покупается {tier1ItemsPerRun:0.00} товара, нужно не меньше одного");
     }
 
     // ---------- Опыт, золото и добыча по ступеням ----------
@@ -210,8 +221,10 @@ public sealed class EconomyReport
 
     // ---------- Магазин ----------
 
-    private static void ShopTable(EconomyModel model, StringBuilder sb)
+    /// <returns>Товаров за полный заход ступени 1 без продажи добычи (золото / средний товар).</returns>
+    private static double ShopTable(EconomyModel model, StringBuilder sb)
     {
+        double tier1ItemsPerRun = 0;
         BalanceData d = model.Data;
         int full = d.Waves.Count;
         PriceRules prices = d.Profile.Prices!;
@@ -253,9 +266,12 @@ public sealed class EconomyReport
             goldW5 /= RunsPerTier / 2;
             sb.AppendLine($"| {tier} | {byRarity} | {N(mean, 0)} | {N(cheapest, 0)} | {N(gold, 0)} | {N(gold / mean, 2)} | {N(sales, 0)} | "
                 + $"{N((gold + sales) / mean, 2)} | {N(goldW5, 0)} / {N(cheapest, 0)} |");
+            if (tier == 1)
+                tier1ItemsPerRun = gold / mean;
         }
 
         sb.AppendLine();
+        return tier1ItemsPerRun;
     }
 
     // ---------- Сила экипировки ----------
