@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/enemies/enemy.tscn" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/skeleton_mage.tres" id="2_def"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/characters/Skeleton_Mage.glb" id="3_model"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/props/Skeleton_Staff.gltf" id="4_staff"]
+[ext_resource type="Script" path="res://features/enemies/mage/AreaAttackState.cs" id="5_area"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.45
+height = 2.2
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.5
+height = 2.2
+
+[node name="SkeletonMage" node_paths=PackedStringArray("_model", "_animationPlayer") instance=ExtResource("1_enemy")]
+_def = ExtResource("2_def")
+_model = NodePath("Model")
+_animationPlayer = NodePath("Model/AnimationPlayer")
+_attackAnimation = &"Spellcast_Raise"
+
+[node name="CollisionShape3D" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="CollisionShape3D" parent="HurtboxComponent" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="NavigationAgent3D" parent="." index="4"]
+height = 2.2
+radius = 0.45
+
+[node name="Chase" parent="StateMachine" index="1" node_paths=PackedStringArray("_attack", "_keepDistance")]
+_attack = NodePath("../AreaAttack")
+_keepDistance = NodePath("../KeepDistance")
+
+[node name="KeepDistance" parent="StateMachine" index="3" node_paths=PackedStringArray("_attack")]
+_attack = NodePath("../AreaAttack")
+
+[node name="AreaAttack" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next")]
+script = ExtResource("5_area")
+_next = NodePath("../KeepDistance")
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="StaffSlot" type="BoneAttachment3D" parent="Model/Rig/Skeleton3D"]
+bone_name = "handslot.r"
+bone_idx = 13
+
+[node name="Skeleton_Staff" parent="Model/Rig/Skeleton3D/StaffSlot" instance=ExtResource("4_staff")]
+
+[editable path="Model"]

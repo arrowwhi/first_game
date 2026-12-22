@@ -9,9 +9,10 @@ namespace Game.Core.Combat;
 public sealed record ShieldRules
 {
     /// <summary>
-    /// Источник ближе этого расстояния к владельцу по горизонтали, м, считается «спереди» при любом направлении.
-    /// Геометрический допуск, а не баланс: направление на источник у самого центра владельца решала бы погрешность
-    /// float (удар по площади с центром в герое). ЧЕРНОВИК: 0,1 м.
+    /// Источник ближе этого расстояния к владельцу по горизонтали, м, щит не блокирует при любом направлении и секторе:
+    /// удар из-под ног. Это геометрический допуск, а не число баланса: направление на источник у самого центра
+    /// владельца решала бы погрешность float. Удар по площади (круг мага) сюда не доходит: он неблокируемый целиком
+    /// (HitboxComponent.Unblockable), правило защищает только вырожденный случай. Поэтому в ShieldDef его нет. 0,1 м.
     /// </summary>
     // const — константа времени компиляции, как constexpr в C++.
     public const float NearSourceRadius = 0.1f;
@@ -49,19 +50,23 @@ public sealed record ShieldRules
     public float BreakDuration { get; }
 
     /// <summary>
-    /// Лежит ли источник удара в секторе блока: угол между взглядом владельца и направлением на источник
+    /// Может ли щит заблокировать удар из этого источника: угол между взглядом владельца и направлением на источник
     /// на плоскости XZ не больше половины <see cref="BlockAngleDegrees"/>. Граница сектора считается внутри.
-    /// ЧЕРНОВИК: источник ближе <see cref="NearSourceRadius"/> по горизонтали и нулевой взгляд считаются «спереди».
+    /// Источник ближе <see cref="NearSourceRadius"/> по горизонтали не блокируется (удар из-под ног),
+    /// нулевой взгляд при источнике дальше допуска — блокируется.
     /// </summary>
     /// <param name="facingX">Взгляд владельца, X. Длина любая.</param>
     /// <param name="facingZ">Взгляд владельца, Z.</param>
     /// <param name="toSourceX">Направление от владельца к источнику, X, в метрах: длина — расстояние до источника.</param>
     /// <param name="toSourceZ">Направление от владельца к источнику, Z.</param>
-    public bool IsInFront(float facingX, float facingZ, float toSourceX, float toSourceZ)
+    public bool CanBlockFrom(float facingX, float facingZ, float toSourceX, float toSourceZ)
     {
         float facingLength = MathF.Sqrt(facingX * facingX + facingZ * facingZ);
         float sourceLength = MathF.Sqrt(toSourceX * toSourceX + toSourceZ * toSourceZ);
-        if (facingLength < 1e-6f || sourceLength < NearSourceRadius)
+        // Удар из-под ног: проверяется первым, поэтому и при нулевом взгляде он не блокируется.
+        if (sourceLength < NearSourceRadius)
+            return false;
+        if (facingLength < 1e-6f)
             return true;
 
         float cos = (facingX * toSourceX + facingZ * toSourceZ) / (facingLength * sourceLength);

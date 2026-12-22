@@ -4,13 +4,24 @@ tags: [класс, сцена]
 
 # AreaStrike
 
-Удар по площади посоха: круг-предупреждение на полу, через задержку один удар по всем целям в радиусе, вспышка и удаление. Класс `Game.Weapons.AreaStrike` наследует `Node3D`.
+Удар по площади посоха и врагов: круг-предупреждение на полу, через задержку один удар по всем целям в радиусе, вспышка и удаление. Класс `Game.Weapons.AreaStrike` наследует `Node3D`.
 
 - Скрипт: `features/weapons/magic/AreaStrike.cs`
 - Параметры запуска: `features/weapons/magic/AreaStrikeLaunch.cs` (`readonly record struct AreaStrikeLaunch`, устроен как `ProjectileLaunch`)
 - Сцена: `features/weapons/magic/area_strike.tscn`
 
 Центр удара выбирает [[MagicWeapon]]: точка пола под курсором (`WeaponAim.FloorPoint` от героя; без прицела — под ногами), не дальше `Range` от владельца.
+
+Щит удар по площади не блокирует: у зоны атаки стоит признак `Unblockable`, урон идёт в здоровье, как без щита, от круга уходят ногами ([[Блок щитом]]).
+
+Кто ставит:
+
+| Кто | Центр | Маска целей | Сцена |
+|---|---|---|---|
+| [[MagicWeapon]] героя (`meteor_staff.tres`) | точка пола под курсором | `enemy_hurtbox` | `area_strike.tscn`, оранжевый |
+| [[AreaAttackState]] врага ([[SkeletonMage]]) | точка цели в начале активной фазы | `hero_hurtbox` | `features/enemies/mage/mage_area_strike.tscn`, фиолетовый |
+
+`mage_area_strike.tscn` — наследуемая сцена от `area_strike.tscn`: она только задаёт `material_override` узлам `Warning`, `WarningFill` и `Flash`. Таяние вспышки через `GeometryInstance3D.Transparency` работает и с `material_override`. Так другой цвет получается без правки общего кода. Узел `HitboxComponent` она не переопределяет, поэтому признак `Unblockable` наследуется: круг мага щит тоже не блокирует.
 
 Живёт сам по себе в мире ([[Weapon]] кладёт его в `GetProjectileParent()`), о стрелке не знает: кого бить, задаёт маска целей. Если оружие удалят до срабатывания, удар всё равно сработает, только `HitLanded` оружия не придёт: связь `Connect` движок рвёт сам.
 
@@ -19,7 +30,7 @@ tags: [класс, сцена]
 | Узел | Тип | Зачем |
 |---|---|---|
 | `AreaStrike` | `Node3D` | корень, скрипт; начало координат — центр удара на полу |
-| `HitboxComponent` | [[HitboxComponent]] | зона атаки: слоя нет, маска 16 (перезаписывается в `Launch`), `WeaponType = Magic` (3), `CombatRules` = `data/stats/combat_rules.tres`, `MaxTargets = 0` (без ограничения) |
+| `HitboxComponent` | [[HitboxComponent]] | зона атаки: слоя нет, маска 16 (перезаписывается в `Launch`), `WeaponType = Magic` (3), `CombatRules` = `data/stats/combat_rules.tres`, `MaxTargets = 0` (без ограничения), `Unblockable = true`: щит удар не блокирует ([[Блок щитом]]) |
 | `HitboxComponent/CollisionShape3D` | цилиндр | в сцене радиус 1 м; `Launch` ставит свой цилиндр радиуса удара и высоты `_hitHeight` от пола |
 | `Warning` | `MeshInstance3D` | диск радиусом 1 м на 3 см над полом, оранжевый полупрозрачный (alpha 0,3), без освещения; растягивается до радиуса удара |
 | `WarningFill` | `MeshInstance3D` | такой же диск (alpha 0,4) на 5 см: растёт от центра до края за время задержки — видно, когда ударит |
@@ -69,6 +80,6 @@ tags: [класс, сцена]
 
 ## Связи
 
-- Ставит [[MagicWeapon]] с числами из [[MagicWeaponDef]].
+- Ставит [[MagicWeapon]] с числами из [[MagicWeaponDef]] и [[AreaAttackState]] врага с числами из [[IAreaAttackDef]].
 - Путь урона: [[Урон через зоны]], [[Расчёт урона]].
 - Механизм: [[Магическое оружие]]. Проверка: [[MagicWeaponTest]].

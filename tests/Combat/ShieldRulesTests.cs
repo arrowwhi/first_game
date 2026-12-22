@@ -51,35 +51,49 @@ public class ShieldRulesTests
     [InlineData(-60.1f, false)]
     [InlineData(90f, false)]
     [InlineData(180f, false)]
-    public void IsInFront_SectorBorder(float degrees, bool expected)
+    public void CanBlockFrom_SectorBorder(float degrees, bool expected)
     {
         (float x, float z) = At(degrees);
-        Assert.Equal(expected, Rules.IsInFront(0f, -1f, x, z));
+        Assert.Equal(expected, Rules.CanBlockFrom(0f, -1f, x, z));
     }
 
     [Fact]
-    public void IsInFront_LengthDoesNotMatter()
+    public void CanBlockFrom_LengthDoesNotMatter()
     {
         (float x, float z) = At(45f);
-        Assert.True(Rules.IsInFront(0f, -5f, x * 30f, z * 30f));
+        Assert.True(Rules.CanBlockFrom(0f, -5f, x * 30f, z * 30f));
         // Короткий, но дальше допуска NearSourceRadius: решает угол.
         (x, z) = At(70f);
-        Assert.False(Rules.IsInFront(0f, -0.2f, x * 0.2f, z * 0.2f));
+        Assert.False(Rules.CanBlockFrom(0f, -0.2f, x * 0.2f, z * 0.2f));
     }
 
     [Fact]
-    public void IsInFront_RotatedFacing()
+    public void CanBlockFrom_RotatedFacing()
     {
         // Взгляд вдоль +X, источник на +X — спереди, на −X — сзади.
-        Assert.True(Rules.IsInFront(1f, 0f, 3f, 0.5f));
-        Assert.False(Rules.IsInFront(1f, 0f, -3f, 0f));
+        Assert.True(Rules.CanBlockFrom(1f, 0f, 3f, 0.5f));
+        Assert.False(Rules.CanBlockFrom(1f, 0f, -3f, 0f));
     }
 
     [Fact]
-    public void IsInFront_ZeroDirection_CountsAsFront()
+    public void CanBlockFrom_ZeroFacing_SourceOutsideNearSourceRadius_CountsAsFront()
     {
-        Assert.True(Rules.IsInFront(0f, -1f, 0f, 0f));
-        Assert.True(Rules.IsInFront(0f, 0f, 1f, 0f));
+        Assert.True(Rules.CanBlockFrom(0f, 0f, 1f, 0f));
+        Assert.True(Rules.CanBlockFrom(0f, 0f, 0f, 3f));
+    }
+
+    [Fact]
+    public void CanBlockFrom_SourceAtCenter_NotFront()
+    {
+        // Удар из-под ног (круг мага с центром в герое) щит не блокирует.
+        Assert.False(Rules.CanBlockFrom(0f, -1f, 0f, 0f));
+    }
+
+    [Fact]
+    public void CanBlockFrom_ZeroFacingAndSourceAtCenter_NotFront()
+    {
+        // Источник под ногами важнее вырожденного взгляда.
+        Assert.False(Rules.CanBlockFrom(0f, 0f, 0f, 0f));
     }
 
     [Theory]
@@ -87,23 +101,46 @@ public class ShieldRulesTests
     [InlineData(90f)]
     [InlineData(180f)]
     [InlineData(-135f)]
-    public void IsInFront_WithinNearSourceRadius_FrontFromAnyDirection(float degrees)
+    public void CanBlockFrom_WithinNearSourceRadius_NotFrontFromAnyDirection(float degrees)
     {
         (float x, float z) = At(degrees);
-        Assert.True(Rules.IsInFront(0f, -1f, x * 0.05f, z * 0.05f));
+        Assert.False(Rules.CanBlockFrom(0f, -1f, x * 0.05f, z * 0.05f));
     }
 
     [Fact]
-    public void IsInFront_BehindJustOutsideNearSourceRadius_IsBehind()
+    public void CanBlockFrom_FrontWithinNearSourceRadius_NotFront()
     {
-        (float x, float z) = At(180f);
-        Assert.False(Rules.IsInFront(0f, -1f, x * 0.15f, z * 0.15f));
+        // 0,05 м прямо по взгляду: всё ещё под ногами.
+        Assert.False(Rules.CanBlockFrom(0f, -1f, 0f, -0.05f));
     }
 
     [Fact]
-    public void IsInFront_FullCircle_BlocksBehind()
+    public void CanBlockFrom_FrontJustOutsideNearSourceRadius_IsFront()
+    {
+        Assert.True(Rules.CanBlockFrom(0f, -1f, 0f, -0.11f));
+    }
+
+    [Fact]
+    public void CanBlockFrom_BehindJustOutsideNearSourceRadius_IsBehind()
+    {
+        Assert.False(Rules.CanBlockFrom(0f, -1f, 0f, 0.11f));
+        (float x, float z) = At(180f);
+        Assert.False(Rules.CanBlockFrom(0f, -1f, x * 0.15f, z * 0.15f));
+    }
+
+    [Fact]
+    public void CanBlockFrom_FullCircle_WithinNearSourceRadius_NotFront()
+    {
+        // Даже сектор 360° не блокирует удар из-под ног.
+        var rules = new ShieldRules(360f, 2f, 10f, 3f);
+        Assert.False(rules.CanBlockFrom(0f, -1f, 0f, 0f));
+        Assert.False(rules.CanBlockFrom(0f, -1f, 0.05f, 0f));
+    }
+
+    [Fact]
+    public void CanBlockFrom_FullCircle_BlocksBehind()
     {
         var rules = new ShieldRules(360f, 2f, 10f, 3f);
-        Assert.True(rules.IsInFront(0f, -1f, 0f, 1f));
+        Assert.True(rules.CanBlockFrom(0f, -1f, 0f, 1f));
     }
 }

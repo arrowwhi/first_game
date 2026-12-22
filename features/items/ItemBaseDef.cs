@@ -23,6 +23,12 @@ public partial class ItemBaseDef : Resource
     /// <summary>Имя файла .tres без расширения. Его пишет сохранение: после появления сохранений не меняется.</summary>
     [Export] public string Id { get; set; } = "";
 
+    /// <summary>
+    /// Название для интерфейса («Меч»). В отличие от <see cref="Id"/>, его можно менять когда угодно:
+    /// сохранение ссылается на Id, а не на название. Пустое — интерфейс покажет Id.
+    /// </summary>
+    [Export] public string DisplayName { get; set; } = "";
+
     /// <summary>Тип предмета: куда надевается. В .tres хранится числом (<see cref="ItemSlot"/>).</summary>
     [Export] public ItemSlot Slot { get; set; } = ItemSlot.Weapon;
 

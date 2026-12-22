@@ -55,13 +55,17 @@ public partial class HurtboxComponent : Area3D
     /// перехватчик (<see cref="Guard"/>). С перехватчиком сначала зовётся он: поглощённое уходит в HitBlocked,
     /// в здоровье и HitTaken — только прошедшее. Поглощён весь удар — здоровье не трогается, HitTaken не шлётся.
     /// </summary>
-    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition)
+    /// <param name="unblockable">
+    /// Неблокируемый удар (<see cref="HitboxComponent.Unblockable"/>): перехватчик не зовётся, урон идёт как без него.
+    /// </param>
+    // Параметр со значением по умолчанию — как в C++: старые вызовы с двумя аргументами не меняются.
+    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false)
     {
         if (damage <= 0f || _health.IsDead)
             return default;
 
         float absorbed = 0f;
-        if (Guard != null)
+        if (Guard != null && !unblockable)
         {
             // Перехватчик — узел, который могли удалить раньше зоны: такой больше не перехватывает.
             if (Guard is GodotObject guardObject && !IsInstanceValid(guardObject))

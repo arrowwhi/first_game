@@ -42,6 +42,12 @@ public partial class HitboxComponent : Area3D
     /// </summary>
     [Export] public int MaxTargets { get; set; }
 
+    /// <summary>
+    /// Неблокируемый удар: зона получения урона не зовёт перехватчик цели (щит), урон идёт как без щита,
+    /// HitBlocked и HitAbsorbed не приходят. Ставит удар по площади (AreaStrike): от него уходят ногами.
+    /// </summary>
+    [Export] public bool Unblockable { get; set; }
+
     /// <summary>Зерно генератора крита; 0 — случайное. Для воспроизводимых проверок.</summary>
     [Export] private int _critSeed;
 
@@ -150,7 +156,7 @@ public partial class HitboxComponent : Area3D
 
         Vector3 source = _origin?.GlobalPosition ?? GlobalPosition;
         (float damage, bool isCritical) = ComputeDamage(hurtbox);
-        HitResult result = hurtbox.TakeHitDetailed(damage, source);
+        HitResult result = hurtbox.TakeHitDetailed(damage, source, Unblockable);
         if (!result.IsDealt && !result.IsFullyAbsorbed)
             return;
 
