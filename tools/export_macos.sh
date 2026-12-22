@@ -4,7 +4,7 @@
 #   tools/export_macos.sh              # сборка, проверка, zip
 #   tools/export_macos.sh --check-only # только проверка уже собранного приложения, без сборки
 #
-# Результат: build/First Game/ (приложение и «Прочитай меня.txt») и build/FirstGame-macos-arm64.zip.
+# Результат: build/First Game/ (приложение, «Прочитай меня.txt» и «Лицензии.txt») и build/FirstGame-macos-arm64.zip.
 # Нужны godot-mono, .NET SDK и шаблоны экспорта Godot той же версии, что и редактор.
 # При первой сборке dotnet скачивает с nuget.org среду .NET для osx-arm64 (около 37 МБ), дальше берёт её из ~/.nuget.
 # Подробности: docs/Архитектура/Сборка приложения.md.
@@ -17,6 +17,8 @@ OUT_DIR="build/${APP_NAME}"
 APP_PATH="${OUT_DIR}/${APP_NAME}.app"
 README_SRC="tools/macos_readme.txt"
 README_NAME="Прочитай меня.txt"
+LICENSES_SRC="tools/macos_licenses.txt"
+LICENSES_NAME="Лицензии.txt"
 ZIP_PATH="build/FirstGame-macos-arm64.zip"
 GODOT_VERSION="4.8.stable.mono"
 TEMPLATES_DIR="${HOME}/Library/Application Support/Godot/export_templates/${GODOT_VERSION}"
@@ -74,6 +76,7 @@ command -v godot-mono >/dev/null || fail "не найден godot-mono"
 command -v dotnet >/dev/null || fail "не найден dotnet"
 [[ -f "${TEMPLATES_DIR}/macos.zip" ]] || fail "нет шаблонов экспорта: ${TEMPLATES_DIR}/macos.zip. Установите их в редакторе: Editor → Manage Export Templates"
 [[ -f "$README_SRC" ]] || fail "нет файла $README_SRC"
+[[ -f "$LICENSES_SRC" ]] || fail "нет файла $LICENSES_SRC"
 
 # Godot из терминала C# не собирает: редактор, который ведёт экспорт, грузит сборку из .godot/mono/temp/bin/Debug.
 # Сначала сборка, потом импорт ресурсов. Саму сборку для приложения (dotnet publish -c ExportRelease
@@ -86,6 +89,9 @@ godot-mono --headless --path . --import
 echo "== Экспорт"
 rm -rf "$OUT_DIR" "$ZIP_PATH"
 mkdir -p "$OUT_DIR"
+# build/ лежит внутри res://: без .gdignore Godot сканирует прошлые сборки, и их файлы (*.json из data_*)
+# могут попасть в pck. В пресете build/* тоже исключён.
+touch build/.gdignore
 godot-mono --headless --path . --export-release "$PRESET" "$APP_PATH"
 
 echo "== Проверка"
@@ -93,6 +99,8 @@ check_app
 
 echo "== Упаковка"
 cp "$README_SRC" "${OUT_DIR}/${README_NAME}"
+# Godot и .NET распространяются по MIT: текст лицензии едет вместе с игрой.
+cp "$LICENSES_SRC" "${OUT_DIR}/${LICENSES_NAME}"
 # ditto сохраняет права, ссылки и подпись внутри .app; --keepParent кладёт в архив саму папку «First Game».
 ditto -c -k --keepParent "$OUT_DIR" "$ZIP_PATH"
 
