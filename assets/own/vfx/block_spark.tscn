@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/own/materials/hit_spark.tres" id="1_material"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_spark"]
+material = ExtResource("1_material")
+size = Vector2(0.16, 0.16)
+
+[sub_resource type="Curve" id="Curve_shrink"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="Gradient_fade"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(0.9, 0.97, 1, 1, 0.45, 0.75, 1, 1, 0.2, 0.45, 1, 0)
+
+[node name="BlockSpark" type="CPUParticles3D"]
+emitting = true
+amount = 16
+lifetime = 0.3
+one_shot = true
+explosiveness = 1.0
+mesh = SubResource("QuadMesh_spark")
+direction = Vector3(0, 1, 0)
+spread = 180.0
+gravity = Vector3(0, -3, 0)
+initial_velocity_min = 2.5
+initial_velocity_max = 5.0
+damping_min = 6.0
+damping_max = 10.0
+scale_amount_min = 0.6
+scale_amount_max = 1.2
+scale_amount_curve = SubResource("Curve_shrink")
+color_ramp = SubResource("Gradient_fade")
+
+[connection signal="finished" from="." to="." method="queue_free"]

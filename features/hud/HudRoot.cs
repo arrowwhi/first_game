@@ -20,6 +20,8 @@ namespace Game.Hud;
 /// получает того же героя, что и строка слотов оружия (SetupWeapons).
 /// Шаг 7: полоска здоровья босса (BossHealthBar). Босса HUD узнаёт по RunController.EnemySpawned (EnemyDef.IsBoss)
 /// и передаёт полоске его здоровье и имя; подписки на здоровье держит и снимает сама полоска.
+/// Шаг 12: отклик на попадание (HitFeedback, свой презентер) получает героя вместе со слотами оружия и каждого врага
+/// по EnemySpawned; подписки держит и снимает сам.
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -68,6 +70,12 @@ public partial class HudRoot : CanvasLayer
 
     // Шаг 7: полоска босса сама слушает здоровье босса и сама отписывается, HUD только передаёт его.
     private BossHealthBar _bossHealthBar = null!;
+
+    // Шаг 12: отклик на попадание (цифры урона, вспышки, тряска) — свой презентер, HUD передаёт ему героя и врагов.
+    private HitFeedback _hitFeedback = null!;
+
+    /// <summary>Отклик на попадание: переключатели цифр урона и вспышек (шаг 12).</summary>
+    public HitFeedback HitFeedback => _hitFeedback;
 
     private Control _intermissionPanel = null!;
     private Label _intermissionLabel = null!;
@@ -149,6 +157,7 @@ public partial class HudRoot : CanvasLayer
         {
             _weaponSlotsBar.Setup(hero);
             _extraLives.Setup(hero);
+            _hitFeedback.SetupHero(hero);
         }
     }
 
@@ -199,10 +208,12 @@ public partial class HudRoot : CanvasLayer
         _weaponSlotsBar = GetNode<WeaponSlotsBar>("%WeaponSlotsBar");
         // Шаг 8: счётчик жизней сам слушает героя и сам отписывается, как строка слотов.
         _extraLives = GetNode<ExtraLivesCounter>("%ExtraLivesCounter");
+        _hitFeedback = GetNode<HitFeedback>("%HitFeedback");
         if (_weaponsOwner != null)
         {
             _weaponSlotsBar.Setup(_weaponsOwner);
             _extraLives.Setup(_weaponsOwner);
+            _hitFeedback.SetupHero(_weaponsOwner);
         }
 
         _manaBar = GetNode<ManaBar>("%ManaBar");
@@ -453,6 +464,7 @@ public partial class HudRoot : CanvasLayer
     // `x is { P: true }` — «не null и P == true», как `x && x->P` в C++.
     private void OnEnemySpawned(Enemy enemy)
     {
+        _hitFeedback.TrackEnemy(enemy);
         if (enemy.Def is { IsBoss: true } def)
             _bossHealthBar.Setup(enemy.Health, def.DisplayName);
     }

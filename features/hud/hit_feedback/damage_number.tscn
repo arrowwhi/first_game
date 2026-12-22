@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/hit_feedback/DamageNumber.cs" id="1_number"]
+
+[node name="DamageNumber" type="Label3D"]
+pixel_size = 0.01
+billboard = 1
+no_depth_test = true
+render_priority = 10
+outline_render_priority = 9
+outline_modulate = Color(0.05, 0.02, 0.02, 1)
+text = "0"
+font_size = 40
+outline_size = 14
+script = ExtResource("1_number")

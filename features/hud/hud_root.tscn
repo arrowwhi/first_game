@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/buff_icons.tscn" id="7_buff_icons"]
 [ext_resource type="PackedScene" path="res://features/hud/boss_health_bar.tscn" id="8_boss_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/extra_lives_counter.tscn" id="8_extra_lives"]
+[ext_resource type="PackedScene" path="res://features/hud/hit_feedback/hit_feedback.tscn" id="9_hit_feedback"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -343,3 +344,6 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 22
 text = "В лагерь"
+
+[node name="HitFeedback" parent="." instance=ExtResource("9_hit_feedback")]
+unique_name_in_owner = true
