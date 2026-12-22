@@ -6,7 +6,8 @@ namespace Game.App;
 
 /// <summary>
 /// Итог <see cref="Session.Load"/>: профиль загружен (возможно, с предупреждениями), файла нет или файл не загрузился.
-/// В последнем случае <see cref="Session"/> уже отложил файл в сторону и держит новый профиль.
+/// В последнем случае <see cref="Session"/> держит новый профиль, а файл отложил в сторону; файл новее этой сборки
+/// он не трогает и запрещает запись (<see cref="Session.IsSaveBlocked"/>).
 /// </summary>
 public sealed class SessionLoadResult
 {
@@ -45,7 +46,7 @@ public sealed class SessionLoadResult
 
     /// <summary>
     /// Куда отложен файл, который не загрузился (абсолютный путь); <c>null</c>, если файл не откладывался
-    /// или отложить его не удалось.
+    /// (в том числе при <see cref="SaveError.UnsupportedVersion"/>) или отложить его не удалось.
     /// </summary>
     public string? CorruptCopyPath { get; }
 

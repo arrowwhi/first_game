@@ -32,6 +32,9 @@ public partial class Session : Node
     [Export] private ProfileRulesDef _profileRules = null!;
     [Export] private ItemDatabaseDef _itemDatabase = null!;
 
+    // Путь файла новой версии, из-за которого запрещена запись; null — запись разрешена.
+    private string? _blockedSavePath;
+
     /// <summary>Сохранение профиля прошло успешно.</summary>
     [Signal] public delegate void SavedEventHandler();
 
@@ -39,7 +42,8 @@ public partial class Session : Node
     [Signal] public delegate void SaveFailedEventHandler(string message);
 
     /// <summary>
-    /// Файл сохранения не загрузился: он отложен рядом, взят новый профиль. Аргументы — число
+    /// Файл сохранения не загрузился: взят новый профиль, файл отложен рядом (у версии новее этой сборки — не тронут,
+    /// запись запрещена, см. <see cref="IsSaveBlocked"/>). Аргументы — число
     /// <see cref="SaveError"/> и текст ошибки. Подробности — <see cref="LastLoad"/>.
     /// </summary>
     [Signal] public delegate void LoadFailedEventHandler(int error, string message);
@@ -86,6 +90,13 @@ public partial class Session : Node
     /// <summary>Есть ли файл сохранения.</summary>
     public bool HasSave => File.Exists(GlobalSavePath);
 
+    /// <summary>
+    /// Запись запрещена: файл сохранения сделан более новой версией игры (<see cref="SaveError.UnsupportedVersion"/>)
+    /// и лежит нетронутым. <see cref="Save"/> возвращает <c>false</c>, пока игрок явно не начнёт заново
+    /// (<see cref="NewGame"/>) или файл не загрузится.
+    /// </summary>
+    public bool IsSaveBlocked => _blockedSavePath is not null;
+
     // GlobalizePath переводит user:// и res:// в путь системы; абсолютный путь возвращает как есть.
     private string GlobalSavePath => ProjectSettings.GlobalizePath(SavePath);
 
@@ -117,17 +128,38 @@ public partial class Session : Node
     /// <summary>
     /// Новый профиль: уровень 1, пусто, открыта ступень 1. Выбор захода сбрасывается. На диск не пишет:
     /// файл появится при первом <see cref="Save"/>.
+    /// <para>
+    /// ЧЕРНОВИК. Если запись запрещена (<see cref="IsSaveBlocked"/>), это и есть явное «начать заново»: файл новой
+    /// версии откладывается рядом, как повреждённый (<c>save.corrupt-&lt;время&gt;.json</c>), и запрет снимается.
+    /// Не удалось отложить — запрет остаётся, чтобы следующий <see cref="Save"/> не затёр файл.
+    /// </para>
     /// </summary>
-    public void NewGame() => ReplaceProfile(new HeroProfile(ProfileRules));
+    public void NewGame()
+    {
+        if (_blockedSavePath is { } blocked)
+        {
+            if (!File.Exists(blocked))
+                _blockedSavePath = null;
+            else if (MoveAside(blocked) is { } copyPath)
+            {
+                GD.Print($"Session: новая игра, сохранение новой версии {blocked} отложено в {copyPath}.");
+                _blockedSavePath = null;
+            }
+        }
+
+        ReplaceProfile(new HeroProfile(ProfileRules));
+    }
 
     /// <summary>
     /// Читает профиль из файла.
     /// <list type="bullet">
     /// <item>Удалось — профиль заменён, предупреждения в итоге и в <see cref="LastLoadWarnings"/>.</item>
     /// <item>Файла нет — ничего не меняется, <see cref="SessionLoadResult.FileMissing"/>.</item>
-    /// <item>Файл не загрузился (не читается, повреждён, новее этой сборки, нет поля, неверные значения) — файл
+    /// <item>Файл не загрузился (не читается, повреждён, нет поля, неверные значения) — файл
     /// отложен рядом под именем <c>save.corrupt-&lt;время&gt;.json</c>, взят новый профиль, приходит
     /// <see cref="LoadFailedEventHandler">LoadFailed</see>.</item>
+    /// <item>Файл новее этой сборки (<see cref="SaveError.UnsupportedVersion"/>) — файл не трогается, взят новый
+    /// профиль, запись запрещена (<see cref="IsSaveBlocked"/>), приходит LoadFailed.</item>
     /// </list>
     /// </summary>
     public SessionLoadResult Load()
@@ -162,6 +194,7 @@ public partial class Session : Node
             GD.PushWarning($"Session: {path}: {warning.Kind}: {warning.Message}");
 
         LastLoad = SessionLoadResult.Loaded(restored.Warnings);
+        _blockedSavePath = null;
         ReplaceProfile(restored.Value);
         return LastLoad;
     }
@@ -169,14 +202,21 @@ public partial class Session : Node
     /// <summary>
     /// Записывает профиль в файл. Сначала во временный <c>save.json.tmp</c> в той же папке, затем заменой.
     /// При сбое старый файл остаётся каким был, ошибка — в <see cref="LastSaveError"/> и сигнале SaveFailed.
+    /// Пока запись запрещена (<see cref="IsSaveBlocked"/>), файл не трогается и возвращается <c>false</c>.
     /// </summary>
     /// <returns><c>true</c> — записано.</returns>
     public bool Save()
     {
         string path = GlobalSavePath;
-        string tempPath = Path.Combine(Path.GetDirectoryName(path) ?? "", SaveFileNames.TempName(Path.GetFileName(path)));
+        if (_blockedSavePath is not null)
+            return FailSave($"Сохранение {_blockedSavePath} сделано более новой версией игры, запись запрещена, "
+                + "чтобы его не затереть. Обновите игру или начните новую игру: тогда старый файл будет отложен рядом.");
+
+        // null, пока путь временного файла не вычислен: имя из пути вроде "user://" даёт исключение уже здесь.
+        string? tempPath = null;
         try
         {
+            tempPath = Path.Combine(Path.GetDirectoryName(path) ?? "", SaveFileNames.TempName(Path.GetFileName(path)));
             string json = SaveSerializer.ToJson(SaveMapper.Capture(Profile));
             // UTF-8 без метки BOM: так файл читается любым редактором и парсером JSON.
             byte[] bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
@@ -202,16 +242,22 @@ public partial class Session : Node
         // ArgumentException — NaN или бесконечность в числах профиля (ToJson) или неверный путь.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            TryDelete(tempPath);
-            LastSaveError = $"Не удалось сохранить {path}: {e.Message}";
-            GD.PushError($"Session: {LastSaveError}");
-            EmitSignal(SignalName.SaveFailed, LastSaveError);
-            return false;
+            if (tempPath is not null)
+                TryDelete(tempPath);
+            return FailSave($"Не удалось сохранить {path}: {e.Message}");
         }
 
         LastSaveError = null;
         EmitSignal(SignalName.Saved);
         return true;
+    }
+
+    private bool FailSave(string message)
+    {
+        LastSaveError = message;
+        GD.PushError($"Session: {message}");
+        EmitSignal(SignalName.SaveFailed, message);
+        return false;
     }
 
     /// <summary>
@@ -238,13 +284,26 @@ public partial class Session : Node
         EmitSignal(SignalName.ProfileReplaced);
     }
 
-    // Файл не загрузился: отложить его рядом, чтобы следующий Save не затёр его молча, и начать с нового профиля.
+    // Файл не загрузился: начать с нового профиля так, чтобы следующий Save не затёр файл молча.
+    // Повреждённый файл откладывается рядом. Файл новее этой сборки не трогается вовсе (ЧЕРНОВИК): он, скорее всего,
+    // цел и прочитается обновлённой игрой, поэтому вместо переименования запрещается запись.
     private SessionLoadResult FailLoad(string path, SaveError error, string message)
     {
-        string? copyPath = MoveAside(path);
-        GD.PushError(copyPath is null
-            ? $"Session: сохранение {path} не загрузилось ({error}): {message} Отложить файл не удалось, начат новый профиль."
-            : $"Session: сохранение {path} не загрузилось ({error}): {message} Файл отложен в {copyPath}, начат новый профиль.");
+        string? copyPath = null;
+        if (error == SaveError.UnsupportedVersion)
+        {
+            _blockedSavePath = path;
+            GD.PushError($"Session: сохранение {path} не загрузилось ({error}): {message} Файл не тронут, "
+                + "начат новый профиль, запись запрещена до новой игры.");
+        }
+        else
+        {
+            _blockedSavePath = null;
+            copyPath = MoveAside(path);
+            GD.PushError(copyPath is null
+                ? $"Session: сохранение {path} не загрузилось ({error}): {message} Отложить файл не удалось, начат новый профиль."
+                : $"Session: сохранение {path} не загрузилось ({error}): {message} Файл отложен в {copyPath}, начат новый профиль.");
+        }
 
         LastLoad = SessionLoadResult.Failed(error, message, copyPath);
         ReplaceProfile(new HeroProfile(ProfileRules));
@@ -272,7 +331,8 @@ public partial class Session : Node
 
             GD.PushError($"Session: все имена для копии {path} заняты.");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        // ArgumentException — из пути не получилось имя файла.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
             GD.PushError($"Session: не удалось отложить {path}: {e.Message}");
         }
