@@ -85,6 +85,24 @@ public partial class Session : Node
     /// </summary>
     public int SelectedTier { get; private set; } = 1;
 
+    /// <summary>
+    /// Заход сыгран, ассортимент магазина пора обновить. Ставит корень захода <c>Main</c>, когда сцену захода убирают;
+    /// лагерь при входе обновляет ассортимент и снимает флаг. Только в памяти: перезапуск игры без захода даёт
+    /// ассортимент из файла.
+    /// </summary>
+    public bool ShopRestockDue { get; set; }
+
+    /// <summary>Зерно <see cref="ShopRandom"/>: время запуска игры.</summary>
+    public int ShopSeed { get; } = System.Environment.TickCount;
+
+    /// <summary>
+    /// Генератор ассортимента магазина (только <see cref="Random"/>, CLAUDE.md, «Слои и сборки», 6). Создаётся
+    /// при первом обращении от <see cref="ShopSeed"/> и живёт, пока работает игра.
+    /// </summary>
+    public Random ShopRandom => _shopRandom ??= new Random(ShopSeed);
+
+    private Random? _shopRandom;
+
     /// <summary>Итог последнего <see cref="Load"/> (в том числе при запуске); <c>null</c>, если загрузки не было.</summary>
     public SessionLoadResult? LastLoad { get; private set; }
 

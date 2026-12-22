@@ -6,8 +6,9 @@
 [ext_resource type="Resource" path="res://data/items/item_database.tres" id="4_items"]
 [ext_resource type="PackedScene" path="res://features/camp/inventory/inventory_screen.tscn" id="5_inventory"]
 [ext_resource type="PackedScene" path="res://features/camp/stats/stats_screen.tscn" id="6_stats"]
+[ext_resource type="PackedScene" path="res://features/camp/shop/shop_screen.tscn" id="7_shop"]
 
-[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_tierSelect", "_runButton", "_menuButton", "_status")]
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -21,6 +22,7 @@ _itemDatabase = ExtResource("4_items")
 _tabs = NodePath("Layout/Tabs")
 _inventory = NodePath("Layout/Tabs/InventoryScreen")
 _stats = NodePath("Layout/Tabs/StatsScreen")
+_shop = NodePath("Layout/Tabs/ShopScreen")
 _tierSelect = NodePath("Layout/TopBar/Row/TierSelect")
 _runButton = NodePath("Layout/TopBar/Row/Run")
 _menuButton = NodePath("Layout/TopBar/Row/Menu")
@@ -103,18 +105,11 @@ layout_mode = 2
 metadata/_tab_index = 1
 metadata/_tab_name = "Характеристики"
 
-[node name="Shop" type="CenterContainer" parent="Layout/Tabs"]
+[node name="ShopScreen" parent="Layout/Tabs" instance=ExtResource("7_shop")]
 visible = false
 layout_mode = 2
-mouse_filter = 2
 metadata/_tab_index = 2
 metadata/_tab_name = "Магазин"
-
-[node name="Soon" type="Label" parent="Layout/Tabs/Shop"]
-layout_mode = 2
-theme_type_variation = &"DimLabel"
-theme_override_font_sizes/font_size = 20
-text = "Магазин скоро откроется."
 
 [node name="StatusBar" type="MarginContainer" parent="Layout"]
 layout_mode = 2

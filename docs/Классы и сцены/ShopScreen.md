@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # ShopScreen
 
-Экран магазина для лагеря: ассортимент, рюкзак героя, золото, покупка и продажа. Класс `Game.Camp.ShopScreen` наследует `Control`, файлы `features/camp/shop/ShopScreen.cs` и `features/camp/shop/shop_screen.tscn`. Замысел: `DESIGN.md`, раздел 9. Самого лагеря (`camp.tscn`, `CampScreen`) пока нет: экран проверяется тестовой сценой [[ShopScreenTest]].
+Экран магазина для лагеря: ассортимент, рюкзак героя, золото, покупка и продажа. Класс `Game.Camp.ShopScreen` наследует `Control`, файлы `features/camp/shop/ShopScreen.cs` и `features/camp/shop/shop_screen.tscn`. Замысел: `DESIGN.md`, раздел 9. В игре экран стоит на вкладке «Магазин» лагеря [[CampScreen]]; отдельно он проверяется тестовой сценой [[ShopScreenTest]].
 
 Экран построен по MVP (`CLAUDE.md`, «Интерфейс»):
 
@@ -70,12 +70,12 @@ public void Setup(HeroProfile profile, IItemTextSource? texts = null);
 
 ### Что делает сборщик лагеря
 
-Обновление ассортимента: `profile.RestockShop(source, new Random())`, где `source = new ShopStockSource(itemDatabase.BaseSpecs(), itemDatabase.AffixesFor)` ([[ShopStockSource]]). Уровень товаров профиль выбирает сам ([[HeroProfile]]`.RestockShop`).
+Так сделано в [[CampScreen]] (раздел «Ассортимент магазина»). Обновление ассортимента: `profile.RestockShop(source, Session.ShopRandom)`, где `source = new ShopStockSource(itemDatabase.BaseSpecs(), itemDatabase.AffixesFor)` ([[ShopStockSource]]). Уровень товаров профиль выбирает сам ([[HeroProfile]]`.RestockShop`).
 
 1. **После возврата из захода** — один раз, до сохранения при возврате: в файл попадает уже новый ассортимент.
 2. **При входе в лагерь, если ассортимент пуст** (`profile.Shop.Stock.Count == 0`): новая игра или сохранение, записанное до появления магазина. Затем `Session.Save()`.
 
-Сохранение: по сигналам `ItemBought` и `ItemSold` сразу вызывать `Session.Save()`.
+Сохранение: по сигналам `ItemBought` и `ItemSold` лагерь сохраняет игру в конце того же кадра, как по сигналам экранов экипировки и характеристик.
 
 > [!warning] Черновик решения
 > - Предлагается сохранять после каждой покупки и продажи, а не при выходе из лагеря: файл маленький, а покупка, потерянная при вылете игры, хуже лишней записи. Так же экран характеристик сохраняет по `AllocationApplied` ([[StatsScreen]]).

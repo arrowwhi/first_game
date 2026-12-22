@@ -28,6 +28,7 @@ public partial class CampScreen : Control
     [Export] private TabContainer _tabs = null!;
     [Export] private InventoryScreen _inventory = null!;
     [Export] private StatsScreen _stats = null!;
+    [Export] private ShopScreen _shop = null!;
     [Export] private OptionButton _tierSelect = null!;
     [Export] private Button _runButton = null!;
     [Export] private Button _menuButton = null!;
@@ -62,13 +63,18 @@ public partial class CampScreen : Control
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
 
         HeroProfile profile = _session.Profile;
-        _inventory.Setup(profile, new ItemDatabaseTexts(_itemDatabase));
+        RestockShopIfDue(profile);
+        var texts = new ItemDatabaseTexts(_itemDatabase);
+        _inventory.Setup(profile, texts);
         _stats.Setup(profile);
+        _shop.Setup(profile, texts);
 
         // Экраны вкладок и кнопки — дети лагеря и живут столько же: отписка не нужна.
         _inventory.EquipmentChanged += QueueSave;
         _inventory.BackpackChanged += QueueSave;
         _stats.AllocationApplied += OnAllocationApplied;
+        _shop.ItemBought += OnShopTraded;
+        _shop.ItemSold += OnShopTraded;
         _tabs.TabChanged += OnTabChanged;
         _tierSelect.ItemSelected += OnTierSelected;
         _runButton.Pressed += OnRunPressed;
@@ -78,8 +84,18 @@ public partial class CampScreen : Control
         FillTiers(profile);
 
         // Вход в лагерь — в том числе возврат из захода: сохранение автоматическое (DESIGN.md, 10).
+        // Новый ассортимент магазина уже в профиле и попадает в файл этой же записью.
         SaveProfile();
         _runButton.GrabFocus();
+    }
+
+    // Ассортимент обновляется после каждого захода (флаг Session.ShopRestockDue ставит корень захода) и заполняется,
+    // если пуст: новая игра или файл, записанный до появления магазина. Генератор общий на всю игру (Session.ShopRandom).
+    private void RestockShopIfDue(HeroProfile profile)
+    {
+        if (profile.Shop is not null && (_session.ShopRestockDue || profile.Shop.Stock.Count == 0))
+            profile.RestockShop(new ShopStockSource(_itemDatabase.BaseSpecs(), _itemDatabase.AffixesFor), _session.ShopRandom);
+        _session.ShopRestockDue = false;
     }
 
     // Список открытых ступеней уровня. Выбранной становится прежний выбор, если он был на этом уровне,
@@ -108,6 +124,9 @@ public partial class CampScreen : Control
     }
 
     private void OnAllocationApplied(int points) => QueueSave();
+
+    // Покупка и продажа уже изменили золото и рюкзак профиля; экран экипировки перерисуется по событиям Core сам.
+    private void OnShopTraded(int price) => QueueSave();
 
     private void QueueSave()
     {

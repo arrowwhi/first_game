@@ -97,6 +97,8 @@ public partial class Main : Node3D
 
         // Сцену убирают (перезапуск, выход): подобранное за заход не должно пропасть.
         TransferLoot();
+        // Заход сыгран: лагерь при входе обновит ассортимент магазина (флаг только в памяти Session).
+        GetNode<Session>(Session.AutoloadPath).ShopRestockDue = true;
         _run.EnemyDied -= _loot.DropFor;
         _run.RunWon -= TransferLoot;
         _run.RunLost -= TransferLoot;

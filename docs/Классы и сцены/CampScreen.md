@@ -23,7 +23,7 @@ CampScreen (Control, тема ui_theme.tres)
    ├─ Tabs (TabContainer)
    │  ├─ InventoryScreen            вкладка «Снаряжение», features/camp/inventory/inventory_screen.tscn
    │  ├─ StatsScreen                вкладка «Характеристики», features/camp/stats/stats_screen.tscn
-   │  └─ Shop (CenterContainer)     вкладка «Магазин», заглушка: Soon (Label) «Магазин скоро откроется.»
+   │  └─ ShopScreen                 вкладка «Магазин», features/camp/shop/shop_screen.tscn
    └─ StatusBar (MarginContainer) → Status (Label)   ошибка сохранения, скрыта, если всё сохранено
 ```
 
@@ -35,7 +35,7 @@ CampScreen (Control, тема ui_theme.tres)
 |---|---|---|
 | `_level` | `data/levels/level_01/level_01.tres` | уровень захода; уровень пока один ([[LevelDef]]) |
 | `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
-| узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
+| узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_shop`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
 | `_tierFormat` | «Ступень {0}» | пункт списка ступеней |
 | `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
 
@@ -44,15 +44,17 @@ CampScreen (Control, тема ui_theme.tres)
 В `_Ready`:
 
 1. Берёт автозагрузки [[Session]] и [[SceneRouter]] по абсолютным путям (`Session.AutoloadPath`, `SceneRouter.AutoloadPath`).
-2. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, new ItemDatabaseTexts(_itemDatabase))` и `StatsScreen.Setup(profile)`.
-3. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
-4. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`. Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
-5. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода попадает на диск здесь (`DESIGN.md`, раздел 10).
+2. Обновляет ассортимент магазина, если пора (см. «Ассортимент магазина» ниже).
+3. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, texts)`, `StatsScreen.Setup(profile)` и `ShopScreen.Setup(profile, texts)`, где `texts = new ItemDatabaseTexts(_itemDatabase)`.
+4. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
+5. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`. Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
+6. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода и новый ассортимент магазина попадают на диск здесь (`DESIGN.md`, раздел 10).
 
 | Событие | Что делает лагерь |
 |---|---|
 | `InventoryScreen.EquipmentChanged`, `BackpackChanged` | сохранение в конце кадра |
 | `StatsScreen.AllocationApplied(points)` | сохранение в конце кадра |
+| `ShopScreen.ItemBought(price)`, `ItemSold(price)` | сохранение в конце кадра. Отказ покупки сигнала не даёт и не сохраняет |
 | выбор в `TierSelect` | `Session.TrySelectRun(level, tier)` |
 | смена вкладки | ушли с «Характеристик» — `StatsScreen.DiscardDraft()` |
 | «В заход» | `StatsScreen.DiscardDraft()`, `SceneRouter.GoToRun()` |
@@ -64,11 +66,23 @@ CampScreen (Control, тема ui_theme.tres)
 
 ## Для проверок скриптом
 
-`StatusText` (текст строки состояния, пусто — всё сохранено), `TierCount` (сколько ступеней в списке).
+`StatusText` (текст строки состояния, пусто — всё сохранено), `TierCount` (сколько ступеней в списке). Экран магазина — узел `Layout/Tabs/ShopScreen` со своими членами для проверок ([[ShopScreen]]).
 
-## Как подключить магазин
+## Ассортимент магазина
 
-Вкладка «Магазин» — заглушка `Shop` (`CenterContainer` с надписью). Когда появится экран магазина (`features/camp/shop/`), в `camp.tscn` узел `Shop` заменяется экземпляром его сцены с теми же `metadata/_tab_index = 2` и `metadata/_tab_name = "Магазин"`, а в `CampScreen` добавляются поле `[Export]` на экран, его `Setup(...)` в `_Ready` и подписка его сигнала об изменении профиля на `QueueSave`.
+Вкладка «Магазин» — экран [[ShopScreen]]. Покупка и продажа меняют золото и рюкзак общего профиля; вкладка «Снаряжение» перерисовывает рюкзак сама, по событию Core `Backpack.Changed`, на которое подписан [[InventoryScreen]].
+
+Ассортимент ([[Shop]] в профиле, поле сохранения `shopStock`) лагерь обновляет при входе, до сохранения при входе:
+
+- **после захода** — если стоит флаг `Session.ShopRestockDue`. Его ставит корень захода [[Main]] в `_ExitTree`, когда сцену захода убирают (возврат в лагерь, перезапуск, выход). Лагерь флаг снимает при каждом входе;
+- **если ассортимент пуст** — новая игра или файл, записанный до появления магазина.
+
+Обновление: `profile.RestockShop(new ShopStockSource(_itemDatabase.BaseSpecs(), _itemDatabase.AffixesFor), Session.ShopRandom)`.
+
+> [!warning] Черновик решения
+> - Флаг «заход сыгран» живёт только в памяти [[Session]]: перезапуск игры без захода даёт тот же ассортимент из файла. Если игра закрылась между уходом из захода и входом в лагерь, обновление теряется; сейчас такого пути нет: из захода выходят только в лагерь, перезапуском или закрытием игры.
+> - Генератор — `Session.ShopRandom` (`System.Random`, не `GD.Randf`). Он создаётся при первом обращении от зерна `Session.ShopSeed` — `System.Environment.TickCount` при запуске игры — и живёт, пока работает игра. Ассортименты подряд в одной игре берут следующие числа того же генератора; после перезапуска игры зерно другое.
+> - Правило «пуст — заполнить» не отличает новый профиль от магазина, выкупленного целиком: после перезапуска игры выкупленный магазин заполнится без захода ([[ShopScreen]], «Что делает сборщик лагеря»).
 
 ## Черновые решения
 
@@ -80,6 +94,7 @@ CampScreen (Control, тема ui_theme.tres)
 ## Связи
 
 - Модель: [[Session]], [[HeroProfile]], [[DifficultyTiers]].
-- Экраны вкладок: [[InventoryScreen]], [[StatsScreen]].
+- Экраны вкладок: [[InventoryScreen]], [[StatsScreen]], [[ShopScreen]].
+- Магазин: [[Магазин и цены]], [[Shop]], [[ShopStockSource]].
 - Переходы: [[SceneRouter]], [[MainMenu]], [[Main]].
 - [[Цикл игры]], [[Общие виджеты интерфейса]].
