@@ -106,6 +106,11 @@ godot-mono --headless --path . --import       # переимпортироват
 - Переход состояния в наследуемой сцене врага меняется переопределением `[Export]`-ссылки базового узла: `[node name="Chase" parent="StateMachine" node_paths=PackedStringArray("_attack")]` и `_attack = NodePath("../RangedAttack")`. Узел базовой сцены при этом остаётся.
 - В обработчике сигнала `Enemy.Died` текущее состояние автомата (`StateMachine.Current`) ещё прежнее: в `Dead` машина переходит после сигнала.
 - Запуск игры в окне (не `--headless`) переимпортирует текстуры, которые движок впервые увидел в 3D: в их `.import` меняются `compress/mode` (0 → 2, сжатие для видеопамяти), `mipmaps/generate`, `detect_3d/compress_to` (1 → 0) и путь к файлу в `.godot/imported/`. Это обычное поведение Godot: такие `.import` коммитятся как есть. У новой модели тот же дифф появится после первого запуска её сцены в окне.
+- У скелетов KayKit нет узлов `handslot_*`: оружие вешается через `BoneAttachment3D` на кость `handslot.r`. Арбалету в позе прицеливания нужен поворот +90° вокруг Y относительно кости.
+- Луч линии огня нельзя пускать от кости руки: в беге и стойке она опускается до пола, а луч, начатый внутри пола, стен не видит. Луч пускается от фиксированной высоты над корнем врага.
+- Запрос луча каждый кадр без освобождения иногда даёт сообщение об утечке физического мира при выходе. В `RangedAttackState` мир и ответ луча освобождаются через `using` (как локальный объект с деструктором в C++). Поэтому обёртку `World3D` нельзя хранить в поле: после чужого `using` она станет недействительной (`ObjectDisposedException`); мир берётся вызовом `GetWorld3D()` на месте.
+- Новый враг добавляется и в карту добычи `data/loot/loot_map.tres`: иначе `ItemDataCheck` и `LootController` пишут предупреждение и берут таблицу по умолчанию.
+- Тест, который удаляет героя, должен удалить и `FollowCamera`: камера держит ссылку на цель.
 
 Проверено на шаге 10:
 
@@ -135,41 +140,41 @@ game/
 │  ├─ Stats/        [4] Stat, Modifier, StatBlock, производные характеристики
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
-│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison
+│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison, BuffSpec, BuffTimers, CoinSplit, RunLoot (добыча захода)
 │  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules; черновик раскладки очков AllocationDraft
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
 ├─ app/             [0] main.tscn, Main.cs; [10] автозагрузка Session (session.tscn, Session.cs, SessionLoadResult.cs), SceneRouter
 ├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs
-│  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [9] LootDropComponent
+│  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult
 │  └─ ui/           [10] ItemCell.cs + item_cell.tscn, ItemDragData.cs, ItemTooltip.cs + item_tooltip.tscn, StatRow.cs + stat_row.tscn, TitledPanel.cs + titled_panel.tscn, GoldLabel.cs + gold_label.tscn, IItemTextSource.cs, ItemTextFormat.cs, UiColors.cs, ui_theme.tres
 ├─ features/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), WeaponAim.cs (прицел владельца), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
-│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), mage/ (skeleton_mage.tscn, MageDef.cs, IAreaAttackDef.cs, AreaAttackState.cs, mage_area_strike.tscn), archer/, boss/
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), mage/ (skeleton_mage.tscn, MageDef.cs, IAreaAttackDef.cs, AreaAttackState.cs, mage_area_strike.tscn), archer/ (skeleton_archer.tscn, ArcherDef.cs, RangedAttackState.cs, ArcherKeepDistanceState.cs, ArcherRepositionState.cs), boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
-│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
-│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs
+│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [9] счётчик золота (GoldCounter.cs, gold_counter.tscn), сообщение о добыче (LootToast.cs, loot_toast.tscn), значки усилений (BuffIcons.cs, buff_icons.tscn); [8] выбор способности, мана
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs, archer_test.tscn, ArcherTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
-│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, pickups/ (монета, зелье, предмет); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов)
+│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов)
 │  ├─ camp/         [10] camp.tscn, inventory/ (inventory_screen.tscn, InventoryScreen.cs — экран экипировки и рюкзака), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — экран характеристик и уровня), shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
-│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres
+│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres, skeleton_archer.tres
 │  ├─ heroes/                           [4] hero.tres
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
 │  ├─ weapons/                          [5] sword.tres, bow.tres, staff.tres, meteor_staff.tres
 │  ├─ shields/                          [6] hero_shield.tres
 │  ├─ abilities/                        [8]
-│  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, тринадцать бонусов, items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres
+│  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, тринадцать бонусов, items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres, loot/loot_map.tres, loot/pickup_rules.tres, loot/buffs/ (double_damage.tres, speed.tres)
 │  ├─ progression/  difficulty/         [10] progression/level_rules.tres, profile_rules.tres, difficulty/difficulty_rules.tres
 │  └─ items/named/                      [11]
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
-   └─ own/          [2] materials/hit_flash.tres; [2+] vfx/, ui/
+   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [2+] vfx/, ui/
 ```
 
 ### Слои и сборки

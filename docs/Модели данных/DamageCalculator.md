@@ -19,7 +19,7 @@ StatId PowerStat(WeaponType weaponType);
 - `Calculate` считает урон по формуле из заметки [[Расчёт урона]].
 - `PowerStat` отвечает, какая характеристика усиливает оружие этого типа ([[WeaponType]]).
 
-Читает у атакующего [[StatBlock]] `*Power` и `CritChance`, у цели `Armor`; числа формулы берёт из [[CombatRules]].
+Читает у атакующего [[StatBlock]] `*Power`, `CritChance` и `DamageBonus` (итоговый множитель `1 + DamageBonus` после крита, до брони; шаг 9), у цели `Armor`; числа формулы берёт из [[CombatRules]].
 
 ## Случайность
 
@@ -46,4 +46,4 @@ public readonly record struct DamageResult(float Amount, bool IsCritical);
 
 ## Тесты
 
-`tests/Combat/DamageCalculatorTests.cs`.
+`tests/Combat/DamageCalculatorTests.cs`; итоговый множитель — `tests/Combat/DamageBonusTests.cs`: без модификатора урон прежний, +1 удваивает удар меча при Силе 10 и любого типа оружия, крит и броня считаются как раньше, множитель не уходит ниже нуля.
