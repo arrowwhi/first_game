@@ -121,9 +121,10 @@ func run() -> void:
 	await main_checks()
 
 	print("== user://save.json")
-	ok(FileAccess.file_exists(user_save) == user_save_existed, "файл user://save.json: был %s, есть %s" % [user_save_existed, FileAccess.file_exists(user_save)])
-	if user_save_existed:
-		ok(FileAccess.get_modified_time(user_save) == user_save_mtime and FileAccess.get_md5(user_save) == user_save_md5, "user://save.json не изменён")
+	# Одна проверка при любом состоянии настоящего сохранения: число проверок не зависит от того, есть ли файл.
+	ok(FileAccess.file_exists(user_save) == user_save_existed and (not user_save_existed
+		or (FileAccess.get_modified_time(user_save) == user_save_mtime and FileAccess.get_md5(user_save) == user_save_md5)),
+		"файл user://save.json: был %s, есть %s, не изменён" % [user_save_existed, FileAccess.file_exists(user_save)])
 	ok(root.get_node("Session").SavePath == tmp_save, "SavePath всё время временный")
 	print("\nИТОГ: проверок %d, провалов %d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

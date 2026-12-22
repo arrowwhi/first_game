@@ -172,9 +172,9 @@ func _start():
 	await check_foreign_drag()
 	await check_stale_drag()
 
-	ok(FileAccess.file_exists(user_save) == save_existed, "user://save.json не создан и не удалён")
-	if save_existed:
-		ok(FileAccess.get_file_as_string(user_save) == save_before, "user://save.json не изменился")
+	# Одна проверка при любом состоянии настоящего сохранения: число проверок не зависит от того, есть ли файл.
+	ok(FileAccess.file_exists(user_save) == save_existed and (not save_existed or FileAccess.get_file_as_string(user_save) == save_before),
+		"user://save.json не создан, не удалён и не изменился (был: %s)" % save_existed)
 	print("ИТОГ: проверок %d, провалов %d" % [passed + failed, failed])
 	quit(0 if failed == 0 else 1)
 
