@@ -25,8 +25,13 @@ script = ExtResource("2_entry")
 EnemyId = "skeleton_mage"
 Table = ExtResource("3_common")
 
+[sub_resource type="Resource" id="Resource_skeleton_archer"]
+script = ExtResource("2_entry")
+EnemyId = "skeleton_archer"
+Table = ExtResource("3_common")
+
 [resource]
 script = ExtResource("1_map")
 Id = "loot_map"
-Entries = Array[ExtResource("2_entry")]([SubResource("Resource_skeleton_minion"), SubResource("Resource_skeleton_warrior"), SubResource("Resource_elite_warrior"), SubResource("Resource_skeleton_mage")])
+Entries = Array[ExtResource("2_entry")]([SubResource("Resource_skeleton_minion"), SubResource("Resource_skeleton_warrior"), SubResource("Resource_elite_warrior"), SubResource("Resource_skeleton_mage"), SubResource("Resource_skeleton_archer")])
 DefaultTable = ExtResource("3_common")
