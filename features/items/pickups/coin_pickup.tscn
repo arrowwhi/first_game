@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/items/pickups/pickup.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/coin.gltf.glb" id="2_coin"]
+
+[node name="CoinPickup" instance=ExtResource("1_base")]
+Kind = 1
+
+[node name="Visual" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+
+[node name="Model" parent="Visual" instance=ExtResource("2_coin")]
+transform = Transform3D(1.4, 0, 0, 0, 0, -1.4, 0, 1.4, 0, 0, 0, 0)

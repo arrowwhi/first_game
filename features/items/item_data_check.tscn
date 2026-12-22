@@ -6,6 +6,9 @@
 [ext_resource type="Resource" path="res://data/loot/elite_enemy.tres" id="4_elite"]
 [ext_resource type="Resource" path="res://data/loot/boss.tres" id="5_boss"]
 [ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="6_rules"]
+[ext_resource type="Resource" path="res://data/loot/loot_map.tres" id="7_loot_map"]
+[ext_resource type="Resource" path="res://data/loot/pickup_rules.tres" id="8_pickup_rules"]
+[ext_resource type="PackedScene" path="res://features/items/loot_controller.tscn" id="9_loot_controller"]
 
 [node name="ItemDataCheck" type="Node"]
 script = ExtResource("1_check")
@@ -14,3 +17,6 @@ _commonTable = ExtResource("3_common")
 _eliteTable = ExtResource("4_elite")
 _bossTable = ExtResource("5_boss")
 _heroStatRules = ExtResource("6_rules")
+_lootMap = ExtResource("7_loot_map")
+_pickupRules = ExtResource("8_pickup_rules")
+_lootControllerScene = ExtResource("9_loot_controller")
