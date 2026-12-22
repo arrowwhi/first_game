@@ -1,3 +1,4 @@
+using System;
 using Game.Core.Abilities;
 
 namespace Game.Abilities;
@@ -27,8 +28,15 @@ public abstract class ActiveAbilityEffect : AbilityEffect
     /// </summary>
     public ActiveUpgrades Upgrades { get; } = new();
 
-    /// <summary>Цена в мане с учётом усилений.</summary>
-    public float ManaCost => Scaled(ActiveParam.ManaCost, BaseManaCost);
+    /// <summary>
+    /// Цена в мане с учётом усилений, округлённая вверх до целого: 25 × 0,85 = 21,25 → 22. Одно число и для проверки
+    /// «хватает ли маны», и для показа в HUD: иначе HUD писал бы «21», а при 21,1 маны способность не срабатывала бы.
+    /// </summary>
+    // Допуск ManaCostRoundingSlack срезает ошибку float: 20 × 0,55 может дать 11,0000005, а это должно остаться 11.
+    public float ManaCost => MathF.Ceiling(Scaled(ActiveParam.ManaCost, BaseManaCost) - ManaCostRoundingSlack);
+
+    /// <summary>Сколько ошибки округления float не считается за лишнюю единицу маны при округлении вверх.</summary>
+    private const float ManaCostRoundingSlack = 0.001f;
 
     /// <summary>Перезарядка после применения с учётом усилений, с.</summary>
     public float Cooldown => Scaled(ActiveParam.Cooldown, BaseCooldown);

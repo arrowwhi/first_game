@@ -9,7 +9,7 @@ tags: [класс]
 | Член | Что делает |
 |---|---|
 | `ActiveUpgrades Upgrades` | «мешок множителей» числовых усилений этой применяемой ([[ActiveUpgrades]]); пишут эффекты усилений |
-| `float ManaCost` | цена в мане с усилениями: `BaseManaCost × множитель ManaCost` |
+| `float ManaCost` | цена в мане с усилениями: `BaseManaCost × множитель ManaCost`, округлённая вверх до целого (21,25 → 22; ошибка float до 0,001 не в счёт). Одно число и для проверки маны, и для HUD |
 | `float Cooldown` | перезарядка с усилениями, с: `BaseCooldown × множитель Cooldown` |
 | `protected abstract float BaseManaCost`, `BaseCooldown` | числа из ресурса наследника, без усилений |
 | `float Factor(ActiveParam)` | множитель параметра от взятых усилений; 1 — усилений нет |

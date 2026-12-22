@@ -30,7 +30,7 @@ public virtual AbilityEffect? CreateEffect() => null;
 
 `Weapon` — `int`, а не `WeaponType?`: Godot не экспортирует перечисление, которого может не быть. Поэтому «нет привязки» — отдельное число 0, которого в `WeaponType` нет (там числа с 1). В инспекторе поле — выпадающий список. Свойство `WeaponTypeOrNull` переводит его в `WeaponType?` (как `std::optional<WeaponType>`).
 
-`ToSpec()` бросает исключение конструктора [[AbilitySpec]] на неверных данных; [[AbilityPoolDef]] пропускает пустые элементы.
+`ToSpec()` бросает исключение конструктора [[AbilitySpec]] на неверных данных; [[AbilityPoolDef]] пропускает пустые элементы. Ошибки данных наследника, которых `AbilitySpec` не видит, сообщает виртуальное свойство `string? DataError` (по умолчанию `null`): [[RunAbilitiesController]] при загрузке набора пишет их в журнал. Сейчас его переопределяет [[ActiveUpgradeDef]].
 
 ## Экземпляры
 

@@ -1,3 +1,5 @@
+using Godot;
+
 namespace Game.Abilities;
 
 /// <summary>
@@ -17,12 +19,29 @@ public sealed class ActiveUpgradeEffect : UpgradeEffect<ActiveAbilityEffect>
 
     protected override void OnTargetAttached(ActiveAbilityEffect target)
     {
+        if (!CheckData())
+            return;
         for (int i = 0; i < TimesTaken; i++)
             target.Upgrades.Add(_def.Param, _def.PercentPerTake, this);
     }
 
     protected override void OnTargetDetached(ActiveAbilityEffect target) => target.Upgrades.RemoveBySource(this);
 
-    protected override void OnTargetTaken(ActiveAbilityEffect target, int timesTaken) =>
-        target.Upgrades.Add(_def.Param, _def.PercentPerTake, this);
+    protected override void OnTargetTaken(ActiveAbilityEffect target, int timesTaken)
+    {
+        if (CheckData())
+            target.Upgrades.Add(_def.Param, _def.PercentPerTake, this);
+    }
+
+    /// <summary>
+    /// Испорченные данные (число <see cref="ActiveUpgradeDef.Param"/> вне перечисления) — ошибка в журнале, усиление
+    /// не действует, но взятие проходит: иначе исключение Core из <c>Attach</c> оборвало бы выбор способности.
+    /// </summary>
+    private bool CheckData()
+    {
+        if (_def.IsValid)
+            return true;
+        GD.PushError($"{nameof(ActiveUpgradeEffect)}: {_def.Id} не действует: {_def.DataError}.");
+        return false;
+    }
 }

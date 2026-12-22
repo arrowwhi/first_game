@@ -117,8 +117,11 @@ public partial class RunAbilitiesController : Node
 
         foreach (AbilityDef def in _pool.Abilities)
         {
-            if (def != null)
-                _defs[def.Id] = def;
+            if (def == null)
+                continue;
+            _defs[def.Id] = def;
+            if (def.DataError is { } error)
+                GD.PushError($"{Name}: в наборе {_pool.Id} способность {def.Id} с ошибкой данных: {error}");
         }
 
         _hero = hero;
