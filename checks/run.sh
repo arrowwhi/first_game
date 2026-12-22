@@ -130,7 +130,8 @@ run_godot() {
 		fi
 		sleep 1
 	done
-	wait "$pid"
+	# stderr у wait закрыт: иначе bash печатает «Terminated: 15 (…)» об остановленном процессе в живой вывод.
+	wait "$pid" 2>/dev/null
 	GODOT_CODE=$?
 	GODOT_WROTE=""
 	local f ud
@@ -325,21 +326,30 @@ refuse_out() {
 	echo "Папка прогона $OUT не подходит: $1. Укажите другую через --out." >&2
 	exit 2
 }
-check_out() {
-	local root_real home_real
-	case "$(basename "$OUT")" in
-		""|.|..|/) refuse_out "пустое имя, корень или . / .." ;;
-	esac
-	mkdir -p "$(dirname "$OUT")" || refuse_out "нельзя создать родительскую папку"
-	OUT="$(cd "$(dirname "$OUT")" && pwd -P)/$(basename "$OUT")"
+# Правила отказа для пути $1 (абсолютного): корень, HOME, репозиторий, их родители, папки внутри репозитория.
+out_rules() {
+	local p="$1" root_real home_real
 	root_real="$(cd "$ROOT" && pwd -P)"
 	home_real="$(cd "$HOME" && pwd -P)"
-	case "$OUT" in
-		/|"$home_real"|"$root_real") refuse_out "корень диска, HOME или репозиторий" ;;
+	case "$(basename "$p")" in
+		""|.|..|/) refuse_out "пустое имя, корень или . / .." ;;
 	esac
-	case "$root_real/" in "$OUT/"*) refuse_out "внутри неё лежит репозиторий" ;; esac
-	case "$home_real/" in "$OUT/"*) refuse_out "внутри неё лежит HOME" ;; esac
-	case "$OUT/" in "$root_real/"*) refuse_out "она внутри репозитория (прогон изменил бы git status)" ;; esac
+	for r in "$ROOT" "$root_real"; do
+		case "$p" in "$r") refuse_out "это репозиторий" ;; esac
+		case "$r/" in "$p/"*) refuse_out "внутри неё лежит репозиторий" ;; esac
+		case "$p/" in "$r/"*) refuse_out "она внутри репозитория (прогон изменил бы git status)" ;; esac
+	done
+	for r in "$HOME" "$home_real"; do
+		case "$p" in "$r") refuse_out "это HOME" ;; esac
+		case "$r/" in "$p/"*) refuse_out "внутри неё лежит HOME" ;; esac
+	done
+}
+check_out() {
+	# Сначала правила для пути как он задан, и только потом создание родителя: отказ ничего не создаёт.
+	out_rules "$OUT"
+	mkdir -p "$(dirname "$OUT")" || refuse_out "нельзя создать родительскую папку"
+	OUT="$(cd "$(dirname "$OUT")" && pwd -P)/$(basename "$OUT")"
+	out_rules "$OUT"
 	OUT_ACTION=new
 	if [ -e "$OUT" ] || [ -L "$OUT" ]; then
 		if [ -d "$OUT" ] && [ ! -L "$OUT" ] && [ -f "$OUT/$MARK" ]; then
@@ -347,7 +357,7 @@ check_out() {
 		elif [ -d "$OUT" ] && [ ! -L "$OUT" ] && [ -z "$(ls -A "$OUT")" ]; then
 			OUT_ACTION=empty
 		else
-			refuse_out "она уже есть, не пуста и не создана раннером (нет метки $MARK)"
+			refuse_out "она уже есть, не пуста и не создана раннером (нет метки $MARK). Если это папка прогона от прежней версии раннера, удалите её один раз руками: rm -r '$OUT'"
 		fi
 	fi
 }
@@ -433,7 +443,10 @@ userdata_snapshot() { # save.json и settings.cfg: время изменения
 		echo "$f $(stat -f '%m %z' "$f" 2>/dev/null || stat -c '%Y %s' "$f") $(md5 -q "$f" 2>/dev/null || md5sum "$f" | awk '{ print $1 }')"
 	done
 }
-userdata_files() { # все файлы каталога: новых после прогона быть не должно
+# Служебные папки Godot: журналы (godot.log ротируется при каждом запуске игры с настоящим HOME), кэши шейдеров
+# и снимки ObjectDB. Новые файлы в них — след параллельного запуска, не данные игрока: замечаются, но не провал.
+SERVICE_RE='^\./(logs|shader_cache|vulkan|objectdb_snapshots|mono|\.godot)/'
+userdata_files() { # все файлы каталога user:// проекта
 	[ -d "$USERDATA_DIR" ] && (cd "$USERDATA_DIR" && find . -type f | sort)
 }
 USERDATA_BEFORE=$(userdata_snapshot)
@@ -558,10 +571,15 @@ if [ "$USERDATA_BEFORE" != "$USERDATA_AFTER" ]; then
 	bad "изменились save.json или settings.cfg в $USERDATA_DIR ($HINT):"
 	diff <(echo "$USERDATA_BEFORE") <(echo "$USERDATA_AFTER") | tee -a "$SUMMARY"
 fi
-new_files=$(comm -13 <(echo "$USERDATA_FILES_BEFORE") <(userdata_files) | grep -v '^$')
+all_new=$(comm -13 <(echo "$USERDATA_FILES_BEFORE") <(userdata_files) | grep -v '^$')
+new_files=$(echo "$all_new" | grep -vE "$SERVICE_RE" | grep -v '^$')
+new_service=$(echo "$all_new" | grep -E "$SERVICE_RE")
 if [ -n "$new_files" ]; then
 	bad "в $USERDATA_DIR появились файлы ($HINT):"
 	echo "$new_files" | head -10 | tee -a "$SUMMARY"
+fi
+if [ -n "$new_service" ]; then
+	say "замечено, не провал: в служебных папках $USERDATA_DIR появились $(echo "$new_service" | tr '\n' ' ')($HINT)"
 fi
 # Что запуски оставили в своих подменённых user:// (ожидаются журналы и кэш шейдеров).
 iso=$(for h in "$OUT"/home/*; do

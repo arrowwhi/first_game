@@ -552,7 +552,8 @@ func abilities_on_pause(scene: Node, rc, hero, pm) -> void:
 	var ab = rc.Abilities
 	var first := await choose_preferring(rc, ["fireball", "ice_wave"])
 	for id in ["fireball", "ice_wave"]:
-		if slot_of(ab, id) < 0: ok(ab.Take(id), "взята %s" % id)
+		# Одна проверка при любом выборе: число проверок не зависит от того, что предложил экран выбора.
+		ok(slot_of(ab, id) >= 0 or ab.Take(id), "%s в слоте (выбрана или взята)" % id)
 	ok(ab.Take("fireball_burning_ground"), "взято усиление «Горящая земля» (в выборе было %s)" % first)
 	var fs := slot_of(ab, "fireball")
 	var isl := slot_of(ab, "ice_wave")
@@ -640,7 +641,7 @@ func heal_on_pause(scene: Node, rc, hero, pm) -> void:
 	print("== Неуязвимость от «Защитной вспышки» на паузе")
 	var ab = rc.Abilities
 	await choose_preferring(rc, ["heal"])
-	if slot_of(ab, "heal") < 0: ok(ab.Take("heal"), "взято лечение")
+	ok(slot_of(ab, "heal") >= 0 or ab.Take("heal"), "лечение в слоте (выбрано или взято)")
 	ok(ab.Take("heal_protective_flash"), "взято усиление «Защитная вспышка»")
 	hero.Health.TakeDamage(10.0)
 	await pframes(1)
