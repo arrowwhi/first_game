@@ -12,6 +12,11 @@ namespace Game.Weapons;
 /// </summary>
 public partial class RangedWeapon : Weapon
 {
+    // Допуск сравнения времени, с. Время копится сложением float-шагов delta, а 1/60 в float неточно:
+    // при скорости 0,8 сумма 50 шагов по 0,8/60 выходит чуть меньше цикла 1/1,5 с, и цикл длился бы 51 кадр вместо 50.
+    // 0,1 мс много больше ошибки округления и много меньше кадра (16,7 мс), поэтому на темп не влияет.
+    private const float TimeEpsilon = 1e-4f;
+
     /// <summary>Точка вылета снаряда. Её высота — высота полёта: снаряд летит горизонтально.</summary>
     [Export] private Node3D _muzzle = null!;
 
@@ -96,13 +101,13 @@ public partial class RangedWeapon : Weapon
 
         _cycleElapsed += (float)delta * AttackSpeed;
 
-        if (_shooting && !_released && _cycleElapsed >= _drawTime)
+        if (_shooting && !_released && _cycleElapsed + TimeEpsilon >= _drawTime)
         {
             _released = true;
             Release();
         }
 
-        if (_cycleElapsed >= _cycle)
+        if (_cycleElapsed + TimeEpsilon >= _cycle)
         {
             _cycleElapsed = -1f;
             if (_shooting)
