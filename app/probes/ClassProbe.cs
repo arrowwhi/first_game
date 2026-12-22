@@ -97,6 +97,15 @@ public partial class ClassProbe : RefCounted
         return json;
     }
 
+    /// <summary>Пишет в <paramref name="path"/> сохранение текущего профиля (версия 2) с номером класса
+    /// <paramref name="classNumber"/>, которого может не быть в правилах.</summary>
+    public void WriteWithClass(Session s, string path, int classNumber)
+    {
+        SaveData data = SaveMapper.Capture(P(s));
+        data.Hero!.Class = classNumber;
+        File.WriteAllText(path, SaveSerializer.ToJson(data));
+    }
+
     // Загрузка файла Session: «ok=True warnings=ClassMissing,ForeignItemUnequipped».
     public string DoLoad(Session s)
     {

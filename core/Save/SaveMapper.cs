@@ -78,7 +78,7 @@ public static class SaveMapper
     /// в активном месте, затем в другом месте оружия, затем класс щита, иначе <see cref="ProfileRules.DefaultClass"/>
     /// (<see cref="InferClass"/>). Выбранному классу записан выданный стартовый набор: второй раз он не выдаётся.
     /// Разложенные очки при этом не сбрасываются.
-    /// Неизвестный номер в списке выданных наборов пропускается с <see cref="SaveWarningKind.UnknownClass"/>.
+    /// Неизвестный номер в списке выданных наборов пропускается с <see cref="SaveWarningKind.StartingKitUnknown"/>.
     /// У правил без классов класс и наборы из файла не читаются: профиль без класса.</item>
     /// <item>Оружие или щит, которые класс не принимает (лук у воина после перевода версии 1, щит у лучника), — в конец
     /// рюкзака с <see cref="SaveWarningKind.ForeignItemUnequipped"/>.</item>
@@ -234,7 +234,7 @@ public static class SaveMapper
             if (rules.FindClass((HeroClass)number) is null)
             {
                 warnings.Add(new SaveWarning(
-                    SaveWarningKind.UnknownClass,
+                    SaveWarningKind.StartingKitUnknown,
                     $"Стартовый набор выдан классу {number}, а такого класса нет: запись пропущена."));
                 continue;
             }
@@ -273,7 +273,8 @@ public static class SaveMapper
     /// <summary>
     /// Класс героя по надетому, когда в файле его нет или он неизвестен: класс оружия в активном месте
     /// (<c>activeWeapon</c>; не место оружия или нет поля — <see cref="EquipSlot.Weapon1"/>), если место пусто или
-    /// предмет не опознан (нет базы в справочнике, у базы нет класса из правил) — в другом месте оружия, затем класс
+    /// предмет не опознан (загрузка его не восстановит: нет базы, неверный уровень или редкость, исчезнувший именной;
+    /// у базы нет класса из правил) — в другом месте оружия, затем класс
     /// щита, иначе <see cref="ProfileRules.DefaultClass"/>. Возвращает класс и откуда он взят (для текста предупреждения).
     /// </summary>
     private static (HeroClass Class, string Source) InferClass(EquipmentSave? equipment, ProfileRules rules, IItemCatalog catalog)
@@ -297,15 +298,22 @@ public static class SaveMapper
         return (rules.DefaultClass, "класс по умолчанию: оружия и щита нет");
     }
 
-    // Класс предмета первой записи этого места; null — записи нет или предмет не опознан.
+    // Класс предмета, который загрузка поставит на это место: первая запись места, чей предмет восстанавливается
+    // (RestoreEquipment ставит на место первый восстановленный, следующие уходят в рюкзак). Опознан ли предмет,
+    // решает тот же RestoreItem, что и при загрузке (уровень, редкость, именной, база); его предупреждения здесь
+    // выбрасываются, загрузка запишет их сама. null — такого предмета нет или у него нет класса из правил.
     private static HeroClass? ClassOfSlot(EquipmentSave? equipment, EquipSlot slot, ProfileRules rules, IItemCatalog catalog)
     {
-        EquippedSave? entry = equipment?.Slots?.FirstOrDefault(e => e?.Slot == (int)slot);
-        if (entry?.Item?.BaseId is not { } baseId || !catalog.TryGetBase(baseId, out ItemBaseSpec? itemBase))
-            return null;
-        if (!slot.Accepts(itemBase.Slot) || itemBase.HeroClass == HeroClass.None || rules.FindClass(itemBase.HeroClass) is null)
-            return null;
-        return itemBase.HeroClass;
+        foreach (EquippedSave? entry in equipment?.Slots ?? [])
+        {
+            if (entry?.Slot != (int)slot || RestoreItem(entry.Item, "", catalog, []) is not { } item)
+                continue;
+            if (!slot.Accepts(item.Slot) || item.HeroClass == HeroClass.None || rules.FindClass(item.HeroClass) is null)
+                return null;
+            return item.HeroClass;
+        }
+
+        return null;
     }
 
     private static Dictionary<string, int> RestoreTiers(

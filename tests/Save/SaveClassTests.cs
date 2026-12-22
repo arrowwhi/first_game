@@ -160,6 +160,32 @@ public class SaveClassTests
         Assert.Equal(1, profile.HeroLevel.UnspentPoints);
     }
 
+    // Предмет в руках, который загрузка выбросит, класс не задаёт: класс берётся по второму месту, его оружие в руках.
+    [Theory]
+    [InlineData("level")]
+    [InlineData("rarity")]
+    [InlineData("named")]
+    public void Version1_UnrestorableActiveItem_ClassFromOtherSlot(string defect)
+    {
+        SaveData data = Version1(1, (EquipSlot.Weapon1, "staff"), (EquipSlot.Weapon2, "sword"));
+        ItemSave staff = data.Equipment!.Slots![0].Item!;
+        switch (defect)
+        {
+            case "level": staff.Level = 0; break;
+            case "rarity": staff.Rarity = 99; break;
+            case "named": staff.NamedId = "gone_named"; break;
+        }
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data, ClassRules);
+
+        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal("Weapon2=sword", Kit(profile));
+        Assert.Equal(EquipSlot.Weapon2, profile.Equipment.ActiveWeapon);
+        Assert.Empty(profile.Backpack.Items);
+        Assert.Contains("по второму оружию", warnings[0].Message);
+        Assert.DoesNotContain(warnings, w => w.Kind == SaveWarningKind.ForeignItemUnequipped);
+    }
+
     [Fact]
     public void Version2_UnknownClass_ClassFromEquippedStaff()
     {
@@ -210,7 +236,7 @@ public class SaveClassTests
 
         Assert.Equal(HeroClass.Warrior, profile.Class);
         Assert.Equal([HeroClass.Warrior, HeroClass.Archer], profile.StartingKitsGiven.Order());
-        Assert.Equal([SaveWarningKind.UnknownClass, SaveWarningKind.UnknownClass], Kinds(warnings));
+        Assert.Equal([SaveWarningKind.StartingKitUnknown, SaveWarningKind.UnknownClass], Kinds(warnings));
     }
 
     [Fact]

@@ -9,6 +9,7 @@ extends SceneTree
 #   4. Сохранение версии 1 (до классов): класс по оружию в руках. Меч в руках → воин, лук снят в рюкзак; с полным
 #      рюкзаком — сверх вместимости, видно в инвентаре и магазине; лагерь переписывает файл версией 2, перезагрузка
 #      без потерь. Посох в руках и лук → маг: лук и щит в рюкзаке, очки не сброшены, меню называет мага, в заходе посох.
+#      Версия 2 с неизвестным номером класса и посохом → маг, меню: «Класс в сохранении не распознан…».
 #   5. Заход каждым классом: оружие в руке, X при пустом втором месте, ПКМ поднимает щит только у воина,
 #      добыча знает класс; доля своего класса среди классовых предметов добычи около шанса из profile_rules.tres.
 # Проба: app/probes/ClassProbe.cs. Настоящий user://save.json не трогается: путь Session подменён.
@@ -112,6 +113,7 @@ func run() -> void:
 	await old_save_version1(false)
 	await old_save_version1(true)
 	await old_save_version1_mage()
+	await unknown_class_version2()
 	for cls in [WARRIOR, ARCHER, MAGE]:
 		await run_as_class(cls)
 
@@ -346,6 +348,20 @@ func old_save_version1_mage() -> void:
 	ok(hero.Weapon != null and hero.Weapon == hero.GetWeapon(0) and hero.GetWeapon(0).Def.Id == "staff" and hero.GetWeapon(1) == null,
 		"в заходе в руках посох, второй слот пуст")
 	ok(not hero.Shield.IsEquipped, "щита у мага нет")
+
+# Сохранение версии 2 с номером класса, которого нет в данных: класс по оружию в руках, меню говорит своими словами.
+func unknown_class_version2() -> void:
+	print("== 4c. Сохранение версии 2 с неизвестным классом")
+	var path := fresh_save("v2_unknown")
+	session.NewGame(MAGE)
+	probe.WriteWithClass(session, path, 42)
+	session.NewGame(WARRIOR)
+	var load_result: String = probe.DoLoad(session)
+	ok(load_result == "ok=True error= warnings=UnknownClass", "загружено с предупреждением о классе: " + load_result)
+	ok(probe.Class(session) == MAGE and probe.Kit(session) == "Weapon1=staff", "маг по посоху в руках: %s" % probe.Kit(session))
+	var menu: Node = await go(router.GoToMainMenu)
+	ok(menu.MessageText == "Класс в сохранении не распознан: герой продолжает с классом «%s»." % class_title(MAGE),
+		"сообщение меню без «пропущено»: " + menu.MessageText)
 
 # ---------- 5. Заход классом ----------
 

@@ -70,8 +70,11 @@ public partial class MainMenu : Control
     /// <summary>Загружено, часть данных отброшена или поправлена: {0} — сколько таких предупреждений.</summary>
     [Export] private string _warningsFormat = "";
     /// <summary>Сохранение до классов героя переведено на классы (шаг 13), ничего не потеряно: {0} — название класса,
-    /// который получил герой (класс по умолчанию из данных, <c>ProfileRulesDef.DefaultClass</c>).</summary>
+    /// который загрузка вывела из надетого оружия или щита (без них — <c>ProfileRulesDef.DefaultClass</c>).</summary>
     [Export] private string _classConvertedText = "";
+    /// <summary>Класса из сохранения нет в данных (<c>UnknownClass</c>): {0} — название класса, который загрузка
+    /// вывела из надетого, как при переводе старого сохранения.</summary>
+    [Export] private string _classUnknownText = "";
     /// <summary>Чужое для класса оружие или щит при загрузке сняты в рюкзак.</summary>
     [Export] private string _foreignMovedText = "";
     /// <summary>Рюкзак после загрузки больше вместимости: предметы целы, класть в рюкзак нельзя.</summary>
@@ -183,17 +186,19 @@ public partial class MainMenu : Control
             : string.Format(_notMovedFormat, load.ErrorMessage);
     }
 
-    // Предупреждения загрузки по смыслу: перевод на классы и переполненный рюкзак ничего не теряют и говорятся
-    // своими словами; «пропущено» — только про остальные предупреждения, где данные отброшены или поправлены.
+    // Предупреждения загрузки по смыслу: перевод на классы, нераспознанный класс и переполненный рюкзак ничего
+    // не теряют и говорятся своими словами; «пропущено» — только про остальные предупреждения, где данные отброшены
+    // или поправлены.
     private string WarningsMessage(SessionLoadResult load)
     {
-        bool classConverted = false, foreignMoved = false, overflow = false;
+        bool classConverted = false, classUnknown = false, foreignMoved = false, overflow = false;
         int other = 0;
         foreach (SaveWarning warning in load.Warnings)
         {
             switch (warning.Kind)
             {
                 case SaveWarningKind.ClassMissing: classConverted = true; break;
+                case SaveWarningKind.UnknownClass: classUnknown = true; break;
                 case SaveWarningKind.ForeignItemUnequipped: foreignMoved = true; break;
                 case SaveWarningKind.BackpackOverflow: overflow = true; break;
                 default: other++; break;
@@ -201,11 +206,12 @@ public partial class MainMenu : Control
         }
 
         var parts = new List<string>();
-        if (classConverted)
+        if (classConverted || classUnknown)
         {
-            // Класс профиля после загрузки и есть класс по умолчанию, который дала загрузка: название — из данных.
+            // Класс профиля после загрузки и есть класс, который загрузка вывела из надетого: название — из данных.
             HeroClass heroClass = _session.Profile.Class;
-            parts.Add(string.Format(_classConvertedText, _session.FindClass(heroClass)?.Title ?? heroClass.ToString()));
+            string title = _session.FindClass(heroClass)?.Title ?? heroClass.ToString();
+            parts.Add(string.Format(classConverted ? _classConvertedText : _classUnknownText, title));
         }
         if (foreignMoved)
             parts.Add(_foreignMovedText);
