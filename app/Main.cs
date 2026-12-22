@@ -29,6 +29,7 @@ namespace Game.App;
 /// Шаг 11: передаёт заходу ступень (Session.SelectedTier, без Session — 1) и её множители врагов, опыт за убийство
 /// умножает на множитель опыта ступени. Добыче передаёт параметры той же ступени: пол редкости и множитель золота.
 /// Шаг 13: ставит герою приём на ПКМ его класса (HeroClassDef.SecondaryMove) и подключает к HUD перекат и барьер.
+/// Подсказка управления в HUD: галочку «Подсказки управления» из настроек передаёт вместе с галочками отклика.
 /// Шаг 12: подключает слушатель звука боя (RunSounds) к автозагрузке Sound и меняет музыку: бой при входе, трек босса
 /// при его появлении, после победы или поражения — спокойный фон меню и лагеря.
 /// </summary>
@@ -348,8 +349,9 @@ public partial class Main : Node3D
         _pauseMenu.CampRequested += OnCampRequested;
         _pauseMenu.MainMenuRequested += OnMainMenuRequested;
 
-        // Галочки отклика на попадание: HUD и камера — соседние фичи меню, поэтому значения из GameSettings
-        // им передаёт корень захода — при входе и после каждого переключения в настройках из паузы.
+        // Галочки отклика на попадание и подсказок управления: HUD и камера — соседние фичи меню, поэтому значения
+        // из GameSettings им передаёт корень захода — при входе и после каждого изменения в настройках из паузы
+        // (галочка или клавиша: подсказка управления показывает клавиши).
         ApplyGameplaySettings();
         _pauseMenu.GameplaySettingsChanged += ApplyGameplaySettings;
     }
@@ -359,6 +361,8 @@ public partial class Main : Node3D
         _hud.HitFeedback.DamageNumbersEnabled = Game.Menu.GameSettings.DamageNumbers;
         _hud.HitFeedback.HitEffectsEnabled = Game.Menu.GameSettings.HitEffects;
         _camera.ShakeEnabled = Game.Menu.GameSettings.CameraShake;
+        _hud.ControlsTip.Enabled = Game.Menu.GameSettings.ControlHints;
+        _hud.ControlsTip.RefreshKeys();
     }
 
     // Пауза не открывается на панели исхода (победа, поражение) и когда сцена уже уходит (перезапуск, смена экрана).

@@ -24,6 +24,10 @@ namespace Game.Hud;
 /// Шаг 13: полоски переката и барьера (приёмы на ПКМ лучника и мага) на месте полоски щита.
 /// Шаг 12: отклик на попадание (HitFeedback, свой презентер) получает героя вместе со слотами оружия и каждого врага
 /// по EnemySpawned; подписки держит и снимает сам.
+/// Подсказка управления (ControlsTip): видна с начала захода до волны 1 и первые секунды волны 1, с волны 2 и на
+/// панели исхода скрыта. Когда её показывать, HUD решает по тем же сигналам захода, что счётчик волны; приём героя
+/// для её строки ПКМ берёт у того же героя, что строка слотов оружия (SetupWeapons). Галочку «Подсказки управления»
+/// ставит корень захода (ControlsTip.Enabled).
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -86,6 +90,12 @@ public partial class HudRoot : CanvasLayer
 
     /// <summary>Отклик на попадание: переключатели цифр урона и вспышек (шаг 12).</summary>
     public HitFeedback HitFeedback => _hitFeedback;
+
+    // Подсказка управления: сама считает свои секунды, HUD говорит ей, когда показаться и когда скрыться.
+    private ControlsTip _controlsTip = null!;
+
+    /// <summary>Подсказка управления: галочка «Подсказки управления» и обновление клавиш после настроек.</summary>
+    public ControlsTip ControlsTip => _controlsTip;
 
     private Control _intermissionPanel = null!;
     private Label _intermissionLabel = null!;
@@ -191,6 +201,7 @@ public partial class HudRoot : CanvasLayer
             _weaponSlotsBar.Setup(hero);
             _extraLives.Setup(hero);
             _hitFeedback.SetupHero(hero);
+            _controlsTip.Setup(hero);
         }
     }
 
@@ -249,11 +260,13 @@ public partial class HudRoot : CanvasLayer
         // Шаг 8: счётчик жизней сам слушает героя и сам отписывается, как строка слотов.
         _extraLives = GetNode<ExtraLivesCounter>("%ExtraLivesCounter");
         _hitFeedback = GetNode<HitFeedback>("%HitFeedback");
+        _controlsTip = GetNode<ControlsTip>("%ControlsTip");
         if (_weaponsOwner != null)
         {
             _weaponSlotsBar.Setup(_weaponsOwner);
             _extraLives.Setup(_weaponsOwner);
             _hitFeedback.SetupHero(_weaponsOwner);
+            _controlsTip.Setup(_weaponsOwner);
         }
 
         _manaBar = GetNode<ManaBar>("%ManaBar");
@@ -468,6 +481,7 @@ public partial class HudRoot : CanvasLayer
             case RunState.NotStarted:
                 _waveCounter.Visible = false;
                 _intermissionPanel.Visible = false;
+                _controlsTip.HideTip();
                 break;
             case RunState.WaveInProgress:
                 OnWaveStarted(run.CurrentWave, run.TotalWaves);
@@ -494,6 +508,12 @@ public partial class HudRoot : CanvasLayer
     private void OnWaveStarted(int wave, int totalWaves)
     {
         _intermissionPanel.Visible = false;
+
+        // Подсказка управления: ещё несколько секунд волны 1, с волны 2 её нет.
+        if (wave == 1)
+            _controlsTip.StartCountdown();
+        else
+            _controlsTip.HideTip();
 
         _waveCounter.Visible = true;
         ShowWaveLine(wave, totalWaves);
@@ -527,6 +547,13 @@ public partial class HudRoot : CanvasLayer
         _enemiesLabel.Visible = false;
 
         _intermissionLabel.Text = string.Format(_intermissionFormat, nextWave, totalWaves);
+
+        // Перерыв перед волной 1 — начало захода (выбор первой способности и «Дальше»): подсказка управления видна.
+        if (nextWave == 1)
+            _controlsTip.ShowBeforeFirstWave();
+        else
+            _controlsTip.HideTip();
+
         // Пока идёт выбор способности, «Дальше» не показываем: панель откроет AbilityChoicesFinished.
         if (_boundRun != null && _boundRun.IsChoosingAbility)
         {
@@ -578,6 +605,7 @@ public partial class HudRoot : CanvasLayer
 
         _intermissionPanel.Visible = false;
         _arrows.Clear();
+        _controlsTip.HideTip();
 
         _deathTitle.Visible = outcome == Outcome.Death;
         _defeatTitle.Visible = outcome == Outcome.Defeat;

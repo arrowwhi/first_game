@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/hit_feedback/hit_feedback.tscn" id="9_hit_feedback"]
 [ext_resource type="PackedScene" path="res://features/hud/dodge_roll_bar.tscn" id="10_dodge_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/barrier_bar.tscn" id="11_barrier_bar"]
+[ext_resource type="PackedScene" path="res://features/hud/controls_tip.tscn" id="12_controls_tip"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -287,6 +288,17 @@ metadata/no_ui_sound = true
 
 [node name="AbilityChoiceScreen" parent="." instance=ExtResource("7_ability_choice")]
 unique_name_in_owner = true
+
+[node name="ControlsTip" parent="." instance=ExtResource("12_controls_tip")]
+unique_name_in_owner = true
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = -152.0
+offset_right = 352.0
+offset_bottom = -72.0
+grow_vertical = 0
 
 [node name="OutcomePanel" type="Control" parent="."]
 unique_name_in_owner = true
