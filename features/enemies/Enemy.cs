@@ -407,6 +407,7 @@ public partial class Enemy : CharacterBody3D
         RemoveFromGroup(Groups.Enemies);
 
         // Без клипа смерти (или без автомата, который его ставит) ждать нечего: узел удаляется в конце кадра.
+        // От клипа зависит только способ удаления, выход из состояния ниже идёт в любом случае.
         bool waitsForDeathClip = _machineReady
             && _animationPlayer != null && _animationPlayer.HasAnimation(_deathAnimation);
         if (!waitsForDeathClip)
@@ -414,12 +415,12 @@ public partial class Enemy : CharacterBody3D
 
         EmitSignalDied();
 
-        if (!waitsForDeathClip)
+        if (!_machineReady)
             return;
 
-        // Выход из текущего состояния выключает его зоны (прерванный удар), вход в смерть ставит клип.
-        // try/catch — как catch (const std::exception&) в C++: ошибка в коде состояния пишется в журнал,
-        // а враг всё равно удаляется, раз клип смерти, по концу которого он удалился бы, мог не начаться.
+        // Выход из текущего состояния убирает его следы (зоны прерванного удара, подсветка в мире),
+        // вход в смерть ставит клип. try/catch — как catch (const std::exception&) в C++: ошибка в коде
+        // состояния пишется в журнал, а враг всё равно удаляется, раз клип смерти мог не начаться.
         try
         {
             _stateMachine.HandleDeath();
