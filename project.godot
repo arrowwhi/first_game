@@ -13,6 +13,7 @@ config_version=5
 config/name="First Game"
 run/main_scene="res://features/menu/main_menu.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+config/icon="res://assets/own/ui/icon.png"
 
 [autoload]
 
@@ -290,3 +291,7 @@ toggle_debug_panel={
 3d_physics/layer_4="hero_hurtbox"
 3d_physics/layer_5="enemy_hurtbox"
 3d_physics/layer_6="pickup"
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true

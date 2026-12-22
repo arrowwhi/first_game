@@ -20,7 +20,7 @@ tags: [класс, сцена]
    Передаёт заходу ступень сложности (`SetupTier`, шаг 11, см. ниже). До HUD: он показывает номер ступени при подключении к заходу.
 2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
 3. Подключает HUD к заходу: `_hud.SetupRun(_run)` (вместе с ним — экран выбора способности [[AbilityChoiceScreen]]), к мане героя: `_hud.SetupMana(_hero.Mana)` ([[ManaBar]]) и к способностям захода: `_hud.SetupAbilities(_run.Abilities)` ([[AbilitySlotsBar]]), если они есть, и включает кнопку «В лагерь» на панели исхода: `_hud.SetCampAvailable(true)`.
-   Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя. Затем `_debugPanel.SetupProfile(profile, _itemDatabase)` (окно «Предметы профиля») и `_hud.SetupProgress(profile.HeroLevel)` (сообщение о новом уровне).
+   Подключает отладочную панель (`SetupDebugPanel`): в собранном приложении (`!OS.IsDebugBuild()`) удаляет её узел и больше ничего не делает ([[Сборка приложения]]), иначе подключает к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя. Затем `_debugPanel.SetupProfile(profile, _itemDatabase)` (окно «Предметы профиля») и `_hud.SetupProgress(profile.HeroLevel)` (сообщение о новом уровне).
 4. Подписывается на `HudRoot.RestartRequested`, `HudRoot.CampRequested`, `RunController.RunWon` (отметка пройденной ступени). На `RunLost` `Main` сам не подписан с шага 7: заморозки врагов больше нет, добычу по `RunLost` переносит подписка из `SetupLoot`.
 5. Подключает добычу (`SetupLoot`, шаг 9), см. ниже.
 6. Подключает паузу (`SetupPause`, шаг 12), см. ниже.
@@ -121,7 +121,7 @@ tags: [класс, сцена]
 - [[FollowCamera]] с целью `_target = ../Hero`.
 - `Run` — экземпляр `run.tscn` ([[RunController]] с дочерним [[WaveSpawner]]), поля в [[Заход в главной сцене]].
 - [[HudRoot]].
-- [[DebugPanel]] — отладочная панель характеристик (F3 или `` ` ``), над HUD, скрыта.
+- [[DebugPanel]] — отладочная панель характеристик (F3 или `` ` ``), над HUD, скрыта. В собранном приложении `Main` её удаляет.
 - [[LootController]] — экземпляр `features/items/loot_controller.tscn`, добыча захода.
 - [[HeroProfileBinder]] — связка героя с профилем.
 - [[PauseMenu]] — меню паузы (шаг 12), слой над HUD, скрыто.

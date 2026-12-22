@@ -19,6 +19,8 @@ godot-mono --path .                           # запустить игру: г�
 godot-mono --path . res://app/main.tscn       # сразу заход, без меню и лагеря (на диск не пишет)
 godot-mono --headless --path . --quit-after 20   # запустить без окна и выйти: проверка, что сцена стартует
 godot-mono --headless --path . --import       # переимпортировать ресурсы после добавления файлов вне редактора
+tools/export_macos.sh                         # собрать приложение для macOS (arm64) и zip для друга в build/
+tools/export_macos.sh --check-only            # проверить уже собранное приложение: подпись, архитектура, .NET внутри
 ```
 
 **Godot из терминала C# не собирает.** `godot-mono --path .` запускает последнюю собранную сборку из `.godot/mono/temp/bin/Debug/` (проверено с `--headless`, с путём к сцене и без него). `--import` и открытие редактора (`--editor`) её тоже не пересобирают. Поэтому после `git pull`, переключения ветки или правки `.cs` вне редактора сначала `dotnet build Game.csproj`, потом запуск. Признаки устаревшей сборки:
@@ -197,6 +199,18 @@ godot-mono --headless --path . --import       # переимпортироват
 - Сценарий `-s`, который шлёт события мыши, переводит точку из координат холста в координаты окна: `ev.position = root.get_final_transform() * cam.unproject_position(p)`. Без перевода при окне не 1152 × 648 (и при окне 64 × 64 по умолчанию, если размер не задан) прицел уходит в сторону: растяжение действует и без окна, как только размер корневого окна отличается от базового.
 - Каталог `user://` для проверок изолируется подменой домашнего каталога: `HOME=<временная папка> godot-mono …`. Godot тогда кладёт данные в `<папка>/Library/Application Support/Godot/app_userdata/First Game/`, настоящие `save.json` и `settings.cfg` не читаются и не пишутся. `CFFIXED_USER_HOME` и `XDG_DATA_HOME` на macOS не действуют. `dotnet build` и `dotnet test` идут с настоящим `HOME`.
 
+Проверено на шаге 12 (сборка приложения):
+
+- Сборка для macOS: `tools/export_macos.sh`. Он сам делает `dotnet build`, `--import` и `godot-mono --headless --path . --export-release "macOS" "build/First Game/First Game.app"`, проверяет приложение и пакует zip. Сборку C# для приложения Godot делает во время экспорта (`dotnet publish -c ExportRelease -r osx-arm64 --self-contained`), результат лежит в `Contents/Resources/data_Game_macos_arm64/`.
+- Первый экспорт качает с nuget.org `Microsoft.NETCore.App.Runtime.osx-arm64` (10.0.16, архив 37 МБ). Без `DisableTransitiveFrameworkReferenceDownloads=true` в `Game.csproj` и `core/Game.Core.csproj` SDK тянет ещё и `Microsoft.AspNetCore.App.Runtime.osx-arm64`.
+- Для arm64 Godot требует `rendering/textures/vram_compression/import_etc2_astc=true`, иначе экспорт падает с ошибкой конфигурации. У текстур с VRAM-сжатием в `.import` после этого два формата.
+- Пресет macOS: имени приложения в нём нет, оно берётся из `config/name`. `codesign/codesign=1` — встроенная подпись ad-hoc; права для .NET и hardened runtime Godot ставит сам.
+- Собранному приложению нельзя передать сцену или `-s`: шаблоны экспорта собраны без подмены пути (для сцены ошибка «compiled without support for path overrides», `-s` молча не выполняется). Выпуск без окна проверяется только `--headless --quit-after N` от главной сцены.
+- `OS.IsDebugBuild()` в редакторе и при `godot-mono --path .` даёт `true`, в `--export-release` — `false`. Отладочную панель в выпуске удаляет `Main`, её клавиши F3 и `` ` `` там свободны для переназначения. Ветку выпуска из исходников проверяют временной заменой условия на константу.
+- `user://` собранного приложения тот же, что у игры из редактора, и `settings.cfg` у них общий: если в выпуске назначить F3 на игровое действие, игра из редактора при загрузке сбросит привязки на исходные (F3 там занята панелью).
+- Проверка экспорта без записи в данные пользователя: `HOME=<временная папка>`, в ней ссылка `Library/Application Support/Godot/export_templates` на настоящую папку шаблонов (пустую папку с этим именем Godot создаёт сам при первом запуске — её сначала удалить) и `NUGET_PACKAGES=<настоящий HOME>/.nuget/packages`.
+- `build/` лежит внутри `res://`: скрипт кладёт туда `.gdignore`, и пресет исключает `build/*`, иначе файлы прошлой сборки попадают в новую. В git папка не попадает.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -206,6 +220,7 @@ godot-mono --headless --path . --import       # переимпортироват
 ```
 game/
 ├─ project.godot  Game.csproj  Game.sln         [0] проект Godot, сборка Game (Godot.NET.Sdk)
+├─ export_presets.cfg                           [12] пресет экспорта «macOS»
 ├─ default_bus_layout.tres                      [12] шины звука Master, Music, Sfx
 ├─ .editorconfig  .gitattributes  .gitignore    [0]
 ├─ CLAUDE.md  DESIGN.md  PLAN.md
@@ -218,6 +233,7 @@ game/
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
+├─ tools/           [12] export_macos.sh (сборка для macOS), macos_readme.txt и macos_licenses.txt (инструкция и лицензии для игрока). В папке лежит .gdignore
 ├─ app/             [0] main.tscn, Main.cs (корень захода); [10] автозагрузки Session (session.tscn, Session.cs, SessionLoadResult.cs) и SceneRouter (SceneRouter.cs, без сцены)
 ├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs, PriceRulesDef.cs, ShopRulesDef.cs
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [8] HitSource (откуда пришёл удар: место, характеристики атакующего, тип оружия)
@@ -253,7 +269,7 @@ game/
 │  └─ items/named/                      [11] шесть именных: dawn_blade, north_wind_bow, ash_staff, deep_well_amulet, old_guard_shield, courier_boots (NamedItemDef, список — NamedItems в item_database.tres)
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
-   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [12] materials/hit_spark.tres, vfx/ (hit_spark.tscn, crit_spark.tscn, block_spark.tscn); [2+] ui/
+   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [12] materials/hit_spark.tres, vfx/ (hit_spark.tscn, crit_spark.tscn, block_spark.tscn); [2+] ui/; [12] ui/icon.png (иконка приложения)
 ```
 
 ### Слои и сборки
@@ -360,7 +376,7 @@ game/
 3. Файлы в `core/` и `tests/` перемещаются свободно.
 4. Подпапка внутри фичи заводится, когда файлов становится больше примерно десяти.
 
-Сознательно отложено: пулы объектов, шина событий, готовые аддоны конечных автоматов, DI-контейнеры, локализация, GdUnit4, Git LFS, CI, миграции сохранений (сейчас только поле `version`), папка `addons/`.
+Сознательно отложено: пулы объектов, шина событий, готовые аддоны конечных автоматов, DI-контейнеры, локализация, GdUnit4, Git LFS, CI, миграции сохранений (сейчас только поле `version`), папка `addons/`, universal-сборка для Intel-маков, подпись Developer ID и нотаризация.
 
 ### Почему так
 

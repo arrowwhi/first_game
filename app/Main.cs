@@ -17,7 +17,8 @@ namespace Game.App;
 /// Снаряды и удары по площади оружия героя кладутся в узел Projectiles.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
 /// После поражения враги сами уходят в покой (Idle по смерти цели): их обработка не выключается.
-/// Подключает к характеристикам героя отладочную панель (F3 или `).
+/// Подключает к характеристикам героя отладочную панель (F3 или `); в собранном приложении (не отладочная сборка)
+/// убирает её (шаг 12).
 /// Шаг 8: подключает к HUD ману героя и способности захода (значки Q/E, выбор способности в перерыве), зелье маны из добычи — к мане героя.
 /// Шаг 9: подключает добычу захода (LootController) к смертям врагов и к HUD, а накопленное за заход переносит
 /// в профиль автозагрузки Session.
@@ -99,10 +100,7 @@ public partial class Main : Node3D
             _hud.SetupAbilities(_run.Abilities);
         // Кнопка «В лагерь» на панели исхода: её сигнал слушает только Main, в тестовых сценах она скрыта.
         _hud.SetCampAvailable(true);
-        // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
-        // Панель не зависит от паузы: у неё process_mode = Always.
-        _debugPanel.Setup(_hero.Stats, _hero);
-        _debugPanel.SetupProfile(_profile, _itemDatabase);
+        SetupDebugPanel();
         _hud.SetupProgress(_profile.HeroLevel);
         // HUD и заход — дочерние узлы и живут столько же, сколько Main. Отписка в _ExitTree — для симметрии
         // с подпиской: если Main когда-нибудь вынут из дерева, они не позовут его зря.
@@ -147,6 +145,25 @@ public partial class Main : Node3D
             _run.RunWon -= OnRunEndedForMusic;
             _run.RunLost -= OnRunEndedForMusic;
         }
+    }
+
+    // Отладочная панель есть только в отладочной сборке: в редакторе и при запуске из терминала
+    // (godot-mono --path .). В собранном приложении (экспорт release) панель удаляется вместе со своим
+    // действием F3 или `, и её Setup не вызывается. Сцена панели в сборку всё равно попадает: на неё ссылается main.tscn.
+    // OS.IsDebugBuild() — проверка во время выполнения, а не #ifdef NDEBUG в C++: код панели компилируется
+    // в обе сборки, выбрасывается только узел.
+    private void SetupDebugPanel()
+    {
+        if (!OS.IsDebugBuild())
+        {
+            _debugPanel.QueueFree();
+            return;
+        }
+
+        // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
+        // Панель не зависит от паузы: у неё process_mode = Always.
+        _debugPanel.Setup(_hero.Stats, _hero);
+        _debugPanel.SetupProfile(_profile, _itemDatabase);
     }
 
     private void OnRestartRequested()
