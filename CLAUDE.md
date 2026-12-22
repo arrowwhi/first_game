@@ -95,6 +95,12 @@ godot-mono --headless --path . --import       # переимпортироват
 - В первых кадрах без окна прицел поворачивает героя к курсору в (0, 0). Проверкам с направлением после `hero.set("_aimDeadZone", 100000)` нужно вернуть `hero.rotation = Vector3.ZERO`.
 - Свойство C# интерфейсного типа (`IHitGuard? Guard`) в инспектор не экспортируется, оно задаётся только из кода. Метод, возвращающий `record struct` (`TakeHitDetailed`), Godot для GDScript не регистрирует.
 
+Проверено на шаге 7:
+
+- Обход соседей (RVO) движок считает в нескольких потоках (`navigation/avoidance/thread_model/avoidance_use_multiple_threads`, по умолчанию включено), поэтому толпа врагов встаёт с разбросом в сантиметры от прогона к прогону. Сценарии с толпой запускаются только с `--fixed-fps 60`, а пороги расстояний ставятся с запасом, не впритык к месту, где встаёт второй ряд.
+- Переход состояния в наследуемой сцене врага меняется переопределением `[Export]`-ссылки базового узла: `[node name="Chase" parent="StateMachine" node_paths=PackedStringArray("_attack")]` и `_attack = NodePath("../RangedAttack")`. Узел базовой сцены при этом остаётся.
+- В обработчике сигнала `Enemy.Died` текущее состояние автомата (`StateMachine.Current`) ещё прежнее: в `Dead` машина переходит после сигнала.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -110,7 +116,7 @@ game/
 │  ├─ Stats/        [4] Stat, Modifier, StatBlock, производные характеристики
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
-│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer
+│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller
 │  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
@@ -123,12 +129,12 @@ game/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
-│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
 │  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
-│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
+│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, pickups/ (монета, зелье, предмет)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
@@ -139,7 +145,7 @@ game/
 │  ├─ weapons/                          [5] sword.tres, bow.tres, staff.tres, meteor_staff.tres
 │  ├─ shields/                          [6] hero_shield.tres
 │  ├─ abilities/                        [8]
-│  ├─ items/bases/  items/affixes/  loot/   [9]
+│  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, тринадцать бонусов, items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres
 │  └─ items/named/  difficulty/         [11]
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
@@ -152,7 +158,7 @@ game/
 2. В `core/` живёт всё, что считается без сцены: характеристики, урон, генерация предметов, правила выбора способностей, опыт, цены, модель сохранения. `using Godot` там не компилируется, это и есть проверка правила.
 3. Godot компилирует все `*.cs` под корнем, поэтому в `Game.csproj` вложенные проекты исключены через `DefaultItemExcludes` (`core/**;tests/**`), а Core подключён через `ProjectReference`.
 4. Граница данных: класс ресурса `XxxDef : Resource` (слой Godot) отдаёт в Core неизменяемую запись через `ToSpec()` (`WeaponDef → WeaponSpec`). Core не видит ресурсов, узлы не дублируют формулы.
-5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать. В инспекторе такое поле можно показать списком с подсказкой `[Export(PropertyHint.Enum, "Нет:0,Strength:1,…")]` (так `DerivedStatRuleDef.Primary`).
+5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`, `BuffKind`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать. В инспекторе такое поле можно показать списком с подсказкой `[Export(PropertyHint.Enum, "Нет:0,Strength:1,…")]` (так `DerivedStatRuleDef.Primary`).
 6. Случайность в Core только через переданный `System.Random` с зерном, не через `GD.Randf()`. Числа характеристик имеют тип `float`.
 
 ### Правила зависимостей (проверяются по `using` и именам классов)
@@ -161,7 +167,7 @@ game/
 2. Направление: `app → features → shared → core`. Обратных ссылок нет. `data/` и `assets/` кода не содержат.
 3. Порядок фич: `weapons ← player, enemies ← abilities, items ← run ← hud, camp, menu, dev_tools`. Фича использует только то, что левее. `player` и `enemies` не упоминают классы друг друга, они общаются через компоненты из `shared/components/` и цель типа `Node3D`. Это касается и сцен: тестовая сцена, которой нужны герой или враги, лежит в самой правой из нужных фич или в `dev_tools/`, а не в `weapons/` (`ranged_weapon_test.tscn`, `magic_weapon_test.tscn`).
 4. Интерфейс зависит от игры, игра от интерфейса нет: в `player/`, `enemies/`, `weapons/`, `abilities/`, `items/`, `run/` нет `using Game.Hud`, `Game.Camp`, `Game.Menu`.
-5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`).
+5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`). Исключение: состояние конечного автомата врага (`EnemyState`) вызывает методы своего `Enemy` (`NavigateTo`, `FaceTarget`, `PlayAnimation`). Ссылку на врага оно получает от машины через `Setup(enemy)`, родителя не ищет; машину и соседние состояния не вызывает, а следующее состояние возвращает из `PhysicsUpdate`.
 6. Автозагрузки читают только корневые скрипты экранов (`RunController`, `CampScreen`, `MainMenu`). Компоненты, враги, оружие и способности к ним не обращаются.
 
 ### Имена

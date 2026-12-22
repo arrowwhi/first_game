@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LootTableDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/LootTableDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "elite_enemy"
+GoldMin = 8
+GoldMax = 15
+HealthPotionChance = 0.25
+ManaPotionChance = 0.25
+BuffChance = 0.2
+DoubleDamageWeight = 1.0
+SpeedWeight = 1.0
+ItemChance = 1.0
+CommonWeight = 30.0
+UncommonWeight = 45.0
+RareWeight = 20.0
+EpicWeight = 5.0

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LootTableDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/LootTableDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "boss"
+GoldMin = 40
+GoldMax = 60
+HealthPotionChance = 0.5
+ManaPotionChance = 0.5
+BuffChance = 0.5
+DoubleDamageWeight = 1.0
+SpeedWeight = 1.0
+ItemChance = 1.0
+CommonWeight = 0.0
+UncommonWeight = 30.0
+RareWeight = 50.0
+EpicWeight = 20.0

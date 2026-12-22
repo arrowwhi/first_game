@@ -35,6 +35,6 @@ public sealed record AffixSpec
 
 Отрицательные границы допустимы.
 
-## Что изменится
+## Откуда приходит
 
-План на шаг 9: ресурс `AffixDef` в слое Godot с `ToSpec()`, экземпляры в `data/items/affixes/`, наборы по слотам — ресурсы-списки.
+Ресурс [[AffixDef]] отдаёт эту запись через `ToSpec()`, экземпляры лежат в `data/items/affixes/`. Наборы по слотам — списки в [[ItemDatabaseDef]].

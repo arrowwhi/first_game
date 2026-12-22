@@ -23,7 +23,7 @@ public sealed class ItemCatalog : IItemCatalog
 - `false` — такого Id нет в данных. Загрузка тогда пропускает предмет или бонус с предупреждением ([[SaveWarning]]).
 - `ItemCatalog` копирует списки в словари. Повторный Id — `ArgumentException`, `null` в списке — `ArgumentNullException`.
 
-План: слой Godot реализует интерфейс из ресурсов `ItemBaseDef` и `AffixDef` (шаги 9–10).
+Из ресурсов справочник собирает `ItemDatabaseDef.BuildCatalog()` ([[ItemDatabaseDef]]): готовый `ItemCatalog` со всеми базами и бонусами. Читать его при загрузке будет `Session` (шаг 10, план).
 
 ## Тесты
 

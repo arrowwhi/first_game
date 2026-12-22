@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ItemDatabaseDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/ItemDatabaseDef.cs" id="1_db"]
+[ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="2_base"]
+[ext_resource type="Script" path="res://features/items/AffixDef.cs" id="3_affix"]
+[ext_resource type="Resource" path="res://data/items/bases/sword.tres" id="4_base_sword"]
+[ext_resource type="Resource" path="res://data/items/bases/bow.tres" id="5_base_bow"]
+[ext_resource type="Resource" path="res://data/items/bases/staff.tres" id="6_base_staff"]
+[ext_resource type="Resource" path="res://data/items/bases/meteor_staff.tres" id="7_base_meteor_staff"]
+[ext_resource type="Resource" path="res://data/items/bases/iron_helmet.tres" id="8_base_iron_helmet"]
+[ext_resource type="Resource" path="res://data/items/bases/chainmail.tres" id="9_base_chainmail"]
+[ext_resource type="Resource" path="res://data/items/bases/leather_boots.tres" id="10_base_leather_boots"]
+[ext_resource type="Resource" path="res://data/items/bases/amulet.tres" id="11_base_amulet"]
+[ext_resource type="Resource" path="res://data/items/bases/wooden_shield.tres" id="25_base_wooden_shield"]
+[ext_resource type="Resource" path="res://data/items/affixes/strength.tres" id="12_affix_strength"]
+[ext_resource type="Resource" path="res://data/items/affixes/agility.tres" id="13_affix_agility"]
+[ext_resource type="Resource" path="res://data/items/affixes/intelligence.tres" id="14_affix_intelligence"]
+[ext_resource type="Resource" path="res://data/items/affixes/endurance.tres" id="15_affix_endurance"]
+[ext_resource type="Resource" path="res://data/items/affixes/max_health.tres" id="16_affix_max_health"]
+[ext_resource type="Resource" path="res://data/items/affixes/max_mana.tres" id="17_affix_max_mana"]
+[ext_resource type="Resource" path="res://data/items/affixes/armor.tres" id="18_affix_armor"]
+[ext_resource type="Resource" path="res://data/items/affixes/move_speed.tres" id="19_affix_move_speed"]
+[ext_resource type="Resource" path="res://data/items/affixes/attack_speed.tres" id="20_affix_attack_speed"]
+[ext_resource type="Resource" path="res://data/items/affixes/crit_chance.tres" id="21_affix_crit_chance"]
+[ext_resource type="Resource" path="res://data/items/affixes/melee_power.tres" id="22_affix_melee_power"]
+[ext_resource type="Resource" path="res://data/items/affixes/ranged_power.tres" id="23_affix_ranged_power"]
+[ext_resource type="Resource" path="res://data/items/affixes/magic_power.tres" id="24_affix_magic_power"]
+
+[resource]
+script = ExtResource("1_db")
+Id = "item_database"
+Bases = Array[ExtResource("2_base")]([ExtResource("4_base_sword"), ExtResource("5_base_bow"), ExtResource("6_base_staff"), ExtResource("7_base_meteor_staff"), ExtResource("25_base_wooden_shield"), ExtResource("8_base_iron_helmet"), ExtResource("9_base_chainmail"), ExtResource("10_base_leather_boots"), ExtResource("11_base_amulet")])
+MeleeWeaponAffixes = Array[ExtResource("3_affix")]([ExtResource("22_affix_melee_power"), ExtResource("21_affix_crit_chance"), ExtResource("20_affix_attack_speed"), ExtResource("12_affix_strength")])
+RangedWeaponAffixes = Array[ExtResource("3_affix")]([ExtResource("23_affix_ranged_power"), ExtResource("21_affix_crit_chance"), ExtResource("20_affix_attack_speed"), ExtResource("13_affix_agility")])
+MagicWeaponAffixes = Array[ExtResource("3_affix")]([ExtResource("24_affix_magic_power"), ExtResource("21_affix_crit_chance"), ExtResource("20_affix_attack_speed"), ExtResource("14_affix_intelligence")])
+ShieldAffixes = Array[ExtResource("3_affix")]([ExtResource("16_affix_max_health"), ExtResource("18_affix_armor"), ExtResource("12_affix_strength")])
+HelmetAffixes = Array[ExtResource("3_affix")]([ExtResource("16_affix_max_health"), ExtResource("18_affix_armor"), ExtResource("14_affix_intelligence")])
+ChestAffixes = Array[ExtResource("3_affix")]([ExtResource("16_affix_max_health"), ExtResource("18_affix_armor"), ExtResource("15_affix_endurance")])
+BootsAffixes = Array[ExtResource("3_affix")]([ExtResource("19_affix_move_speed"), ExtResource("13_affix_agility"), ExtResource("16_affix_max_health")])
+AmuletAffixes = Array[ExtResource("3_affix")]([ExtResource("17_affix_max_mana"), ExtResource("14_affix_intelligence"), ExtResource("12_affix_strength"), ExtResource("13_affix_agility"), ExtResource("15_affix_endurance")])

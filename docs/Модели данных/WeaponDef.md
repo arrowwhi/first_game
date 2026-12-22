@@ -51,10 +51,10 @@ tags: [модель, ресурс]
 
 ## Связь с предметами (шаг 9)
 
-`ToSpec()` у `WeaponDef` нет: логике Core описание оружия сейчас не нужно, урон считает [[DamageCalculator]] по числам узла.
+`ToSpec()` у `WeaponDef` нет: урон считает [[DamageCalculator]] по числам узла. В Core числа оружия уходят через базу предмета: [[ItemBaseDef]] ссылается на `WeaponDef` (поле `Weapon`), её `ToSpec()` берёт `Type`, `Damage`, `AttackSpeed` и `Range` для [[ItemBaseSpec]]. Базы `sword`, `bow`, `staff`, `meteor_staff` ссылаются на одноимённые ресурсы оружия.
 
 > [!note] План: шаг 9
-> База предмета-оружия `ItemBaseDef` будет ссылаться на `WeaponDef` (поведение и числа уровня 1). Её `ToSpec()` возьмёт `Damage`, `AttackSpeed`, `Range` и `Type` из `WeaponDef` для [[ItemBaseSpec]]. Урон оружия на уровне предмета L (`ItemBaseSpec.AtLevel`) владелец запишет в `Weapon.Damage` после `Setup`.
+> Урон оружия на уровне предмета L (`ItemBaseSpec.AtLevel`) владелец запишет в `Weapon.Damage` после `Setup` — ветка применения экипировки.
 
 ## Связи
 
