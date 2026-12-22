@@ -278,6 +278,30 @@ public class HeroProfileCreateNewTests
     }
 
     [Fact]
+    public void CreateNew_WithShopRules_StartingItemsAndShop()
+    {
+        var shop = new ShopRules(3, new Dictionary<Rarity, float> { [Rarity.Common] = 1f });
+        var prices = new PriceRules(100, 0.25f, new Dictionary<Rarity, float>
+            { [Rarity.Common] = 1f, [Rarity.Uncommon] = 1.5f, [Rarity.Rare] = 2f, [Rarity.Epic] = 3f }, 0.25f);
+        var rules = new ProfileRules(Stats, Levels, Difficulty, 5,
+            [
+                new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
+                new StartingItem(EquipSlot.Weapon2, "bow", Rarity.Common, 1),
+                new StartingItem(EquipSlot.Shield, "shield", Rarity.Common, 1),
+            ],
+            shop, prices);
+
+        HeroProfile profile = HeroProfile.CreateNew(rules, Catalog);
+
+        Assert.NotNull(profile.Equipment.Get(EquipSlot.Weapon1));
+        Assert.NotNull(profile.Equipment.Get(EquipSlot.Weapon2));
+        Assert.NotNull(profile.Equipment.Get(EquipSlot.Shield));
+        Assert.NotNull(profile.Shop);
+        Assert.Same(shop, profile.Shop.Rules);
+        Assert.Empty(profile.Shop.Stock);
+    }
+
+    [Fact]
     public void CreateNew_NoStartingItems_Empty()
     {
         HeroProfile profile = HeroProfile.CreateNew(new ProfileRules(Stats, Levels, Difficulty), Catalog);
