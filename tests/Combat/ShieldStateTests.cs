@@ -284,6 +284,26 @@ public class ShieldStateTests
     }
 
     [Fact]
+    public void SetMax_Zero_WhileRaised_Lowers_NotBroken()
+    {
+        var shield = Raised();
+        var raised = new List<bool>();
+        int broken = 0;
+        shield.RaisedChanged += raised.Add;
+        shield.Broken += () => broken++;
+
+        shield.SetMaxDurability(0f);
+
+        Assert.False(shield.IsRaised);
+        Assert.False(shield.IsBroken);
+        Assert.Equal(0f, shield.BrokenTimeLeft);
+        Assert.Equal(0f, shield.Durability);
+        Assert.Equal(new[] { false }, raised);
+        Assert.Equal(0, broken);
+        Assert.False(shield.Raise());
+    }
+
+    [Fact]
     public void ZeroMax_CannotRaise()
     {
         var shield = new ShieldState(Rules, 0f);

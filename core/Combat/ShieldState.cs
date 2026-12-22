@@ -65,6 +65,8 @@ public sealed class ShieldState
     /// <summary>
     /// Меняет максимальную прочность. Текущая обрезается до нового максимума, но сама не растёт:
     /// её дотянет обычное восстановление. Тот же максимум — ничего не делает.
+    /// Максимум 0 при поднятом щите опускает его (как <see cref="Lower"/>): держать щит без прочности нельзя.
+    /// Это не пробитие: таймера нет, Broken не приходит.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Максимум отрицательный или не конечный.</exception>
     public void SetMaxDurability(float max)
@@ -76,6 +78,10 @@ public sealed class ShieldState
         MaxDurability = max;
         Durability = MathF.Min(Durability, max);
         DurabilityChanged?.Invoke(Durability, MaxDurability);
+
+        // Raise() без прочности отказывает, значит и поднятым такой щит оставаться не должен.
+        if (max <= 0f)
+            Lower();
     }
 
     /// <summary>
