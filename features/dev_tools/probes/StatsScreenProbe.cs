@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Game.Camp;
 using Game.Core.Items;
+using Game.Core.Progression;
 using Game.Core.Stats;
 using Game.Shared;
 using Godot;
@@ -9,8 +10,9 @@ using Godot;
 namespace Game.DevTools;
 
 /// <summary>
-/// Проба сценария checks/camp/stats_screen.gd: заново считает итоги характеристик по формулам Stat и StatRules,
-/// чтобы сравнить их с тем, что показывает <see cref="StatsScreen"/> на тестовой сцене.
+/// Проба сценариев checks/camp/stats_screen.gd и checks/camp/class_stats.gd: заново считает итоги характеристик
+/// по формулам Stat и StatRules, чтобы сравнить их с тем, что показывает <see cref="StatsScreen"/> на тестовой сцене;
+/// даёт экрану профиль без классов и читает правило видимости производных для класса из данных.
 /// </summary>
 public partial class StatsScreenProbe : RefCounted
 {
@@ -50,6 +52,46 @@ public partial class StatsScreenProbe : RefCounted
     }
 
     public int DerivedCount() => Enum.GetValues<StatId>().Count(s => s.IsDerived());
+
+    /// <summary>
+    /// Отдаёт экрану новый профиль по правилам <paramref name="rules"/>, но без классов (<see cref="HeroClass.None"/>),
+    /// как у профиля до классов. Возвращает класс профиля числом (0).
+    /// </summary>
+    public int SetupClassless(StatsScreen screen, ProfileRulesDef rules)
+    {
+        ProfileRules spec = rules.ToSpec();
+        var profile = new HeroProfile(new ProfileRules(spec.Stats, spec.Levels, spec.Difficulty, spec.BackpackCapacity));
+        screen.Setup(profile);
+        return (int)profile.Class;
+    }
+
+    /// <summary>
+    /// Отдаёт экрану профиль лучника (классы из <paramref name="rules"/>), у которого Сила растит только прочность щита:
+    /// основная, все связи которой классу не нужны, — для строки «этому классу ничего не даёт». В данных игры такой
+    /// основной нет. Возвращает класс профиля числом.
+    /// </summary>
+    public int SetupArcherWithStrengthOnlyForShield(StatsScreen screen, ProfileRulesDef rules)
+    {
+        ProfileRules spec = rules.ToSpec();
+        var stats = new StatRules(new System.Collections.Generic.Dictionary<StatId, DerivedStatRule>
+        {
+            [StatId.ShieldDurability] = new(30f, StatId.Strength, 2f),
+        });
+        var profile = new HeroProfile(new ProfileRules(stats, spec.Levels, spec.Difficulty, spec.BackpackCapacity,
+            spec.Classes, HeroClass.Archer, spec.OwnClassItemChance));
+        screen.Setup(profile);
+        return (int)profile.Class;
+    }
+
+    /// <summary>
+    /// Производные (числа <c>StatId</c>), которые правило видимости показывает классу из ресурса <paramref name="def"/>:
+    /// путь «HeroClassDef → ToSpec → ClassStatRelevance», как у лагеря. Для класса, собранного сценарием в памяти.
+    /// </summary>
+    public int[] ShownDerived(HeroClassDef def)
+    {
+        HeroClassSpec spec = def.ToSpec(Rarity.Common, 1);
+        return Enum.GetValues<StatId>().Where(s => s.IsDerived() && ClassStatRelevance.IsShown(s, spec)).Select(s => (int)s).ToArray();
+    }
 
     public string Format(int stat, float value) => ItemTextFormat.StatTotal((StatId)stat, value);
 

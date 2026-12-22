@@ -170,7 +170,13 @@ public sealed class HeroProfile
     /// </summary>
     /// <exception cref="ArgumentException">Характеристика не основная.</exception>
     public float StartingPrimary(StatId primary) =>
-        Rules.FindClass(Class) is { } spec ? spec.StartingPrimary(primary, Rules.Levels) : Rules.Levels.StartingPrimary(primary);
+        ClassSpec is { } spec ? spec.StartingPrimary(primary, Rules.Levels) : Rules.Levels.StartingPrimary(primary);
+
+    /// <summary>
+    /// Данные текущего класса из правил профиля; <c>null</c> у правил без классов (<see cref="HeroClass.None"/>).
+    /// По ним интерфейс решает, какие производные показывать (<see cref="ClassStatRelevance.IsShown"/>).
+    /// </summary>
+    public HeroClassSpec? ClassSpec => Rules.FindClass(Class);
 
     /// <summary>Уровень, опыт и очки.</summary>
     // Свойство названо как его тип. C# это разрешает («Color Color»): по контексту видно, где тип, а где свойство.

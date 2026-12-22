@@ -4,8 +4,9 @@ using Game.Core.Stats;
 namespace Game.Core.Progression;
 
 /// <summary>
-/// Класс героя как данные (DESIGN.md, 6.6): есть ли слот щита, с каким оружием класс начинает и какая у него стартовая
-/// база основных характеристик (<see cref="BasePrimaries"/>). Список классов лежит
+/// Класс героя как данные (DESIGN.md, 6.6): есть ли слот щита, с каким оружием класс начинает, какая у него стартовая
+/// база основных характеристик (<see cref="BasePrimaries"/>) и какие производные читает его приём на ПКМ
+/// (<see cref="MoveStats"/>). Список классов лежит
 /// в правилах профиля (<see cref="ProfileRules.Classes"/>). Ресурс <c>HeroClassDef</c> в слое Godot отдаёт эту запись
 /// через <c>ToSpec()</c>; имя класса для интерфейса живёт там же, в <c>DisplayName</c>.
 /// <para>
@@ -23,6 +24,8 @@ public sealed class HeroClassSpec
     // null — своей базы у класса нет, профиль берёт её из LevelRules.
     private readonly Dictionary<StatId, float>? _basePrimaries;
 
+    private readonly StatId[] _moveStats;
+
     /// <param name="heroClass">Класс. Не <see cref="HeroClass.None"/>.</param>
     /// <param name="hasShieldSlot">Есть ли у класса слот щита (у воина есть).</param>
     /// <param name="startingItems">Стартовый набор; места не повторяются. Может быть пустым.</param>
@@ -30,20 +33,27 @@ public sealed class HeroClassSpec
     /// Стартовая база основных характеристик класса до раскладки очков (у воина Сила 10). Не указанная основная — 0.
     /// <c>null</c> — своей базы нет, профиль берёт общую из <see cref="LevelRules.StartingPrimary"/>.
     /// </param>
+    /// <param name="moveStats">
+    /// Производные, которые читает приём класса на ПКМ (у барьера — <see cref="StatId.BarrierCapacity"/>). Повторы
+    /// убираются. <c>null</c> — приём своих характеристик не читает.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Класс вне перечисления или <see cref="HeroClass.None"/>; значение базы отрицательное или не конечное.
+    /// Класс вне перечисления или <see cref="HeroClass.None"/>; значение базы отрицательное или не конечное;
+    /// характеристика приёма вне перечисления или основная.
     /// </exception>
     /// <exception cref="ArgumentNullException">Список или его элемент равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
     /// Два предмета в одном месте, предмет не в месте для оружия и не в месте щита, щит у класса без слота щита
     /// или ключ базы не основная характеристика.
     /// </exception>
-    // База — необязательный параметр в конце: прежние вызовы (класс, щит, набор) компилируются как были.
+    // База и характеристики приёма — необязательные параметры в конце: прежние вызовы (класс, щит, набор)
+    // компилируются как были.
     public HeroClassSpec(
         HeroClass heroClass,
         bool hasShieldSlot,
         IEnumerable<StartingItem> startingItems,
-        IReadOnlyDictionary<StatId, float>? basePrimaries = null)
+        IReadOnlyDictionary<StatId, float>? basePrimaries = null,
+        IEnumerable<StatId>? moveStats = null)
     {
         if (!Enum.IsDefined(heroClass) || heroClass == HeroClass.None)
             throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Класс героя должен быть одним из классов, не None.");
@@ -81,6 +91,15 @@ public sealed class HeroClassSpec
             }
         }
 
+        // Своя копия без повторов, как у набора.
+        _moveStats = (moveStats ?? []).Distinct().ToArray();
+        foreach (StatId id in _moveStats)
+        {
+            if (!id.IsDerived())
+                throw new ArgumentOutOfRangeException(nameof(moveStats), id,
+                    $"Характеристика приёма класса {heroClass} должна быть производной.");
+        }
+
         Class = heroClass;
         HasShieldSlot = hasShieldSlot;
     }
@@ -89,6 +108,14 @@ public sealed class HeroClassSpec
 
     /// <summary>Есть ли слот щита. Без него щит не надеть (<see cref="EquipRefusal.NoShieldSlot"/>).</summary>
     public bool HasShieldSlot { get; }
+
+    /// <summary>
+    /// Производные, которые читает приём класса на ПКМ, в порядке данных: у барьера мага —
+    /// <see cref="StatId.BarrierCapacity"/>, у переката и блока щитом — ничего (прочность щита идёт от слота щита).
+    /// По ним и по <see cref="HasShieldSlot"/> интерфейс решает, какие производные показывать
+    /// (<see cref="ClassStatRelevance"/>). Только для чтения.
+    /// </summary>
+    public IReadOnlyList<StatId> MoveStats => _moveStats;
 
     /// <summary>Стартовый набор в порядке данных. Только для чтения.</summary>
     public IReadOnlyList<StartingItem> StartingItems => _startingItems;
