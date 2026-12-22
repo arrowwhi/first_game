@@ -34,7 +34,7 @@ public partial class CampScreen : Control
     [Export] private Button _menuButton = null!;
     [Export] private Label _status = null!;
 
-    // Тексты. Значения записаны в camp.tscn; {0} — подстановка string.Format.
+    // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
     /// <summary>Пункт списка ступеней: {0} — номер ступени.</summary>
     [Export] private string _tierFormat = "";

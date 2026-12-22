@@ -191,7 +191,7 @@ game/
 │  │  ├─ active/    [8] FireballDef.cs, FireballEffect.cs, FireballProjectile.cs + fireball_projectile.tscn
 │  │  └─ passive/   [8] StatModifierAbilityDef.cs + StatModifierEffect.cs (числовые пассивные), SplitArrowDef.cs + SplitArrowEffect.cs, HealOnKillDef.cs + HealOnKillEffect.cs
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов); [9] HeroProfileBinder.cs (связывает профиль с героем захода: характеристики, оружие и щит из экипировки)
-│  ├─ camp/         [10] camp.tscn + CampScreen.cs (лагерь: вкладки, ступень, переходы, сохранение), inventory/ (inventory_screen.tscn, InventoryScreen.cs — экипировка и рюкзак), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — характеристики и уровень), shop/ (shop_screen.tscn, ShopScreen.cs — магазин)
+│  ├─ camp/         [10] camp_screen.tscn + CampScreen.cs (лагерь: вкладки, ступень, переходы, сохранение), inventory/ (inventory_screen.tscn, InventoryScreen.cs — экипировка и рюкзак), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — характеристики и уровень), shop/ (shop_screen.tscn, ShopScreen.cs — магазин)
 │  └─ menu/         [10] main_menu.tscn, MainMenu.cs (стартовая сцена); [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
 │  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres, skeleton_archer.tres, skeleton_boss.tres
@@ -221,11 +221,11 @@ game/
 ### Правила зависимостей (проверяются по `using` и именам классов)
 
 1. `core/` не ссылается ни на что, кроме стандартной библиотеки .NET.
-2. Направление: `app → features → shared → core`. Обратных ссылок нет. `data/` и `assets/` кода не содержат.
+2. Направление: `app → features → shared → core`. Обратных ссылок нет. `data/` и `assets/` кода не содержат. Исключение одно: корневые скрипты экранов `CampScreen` и `MainMenu` подключают `Game.App`, чтобы прочитать автозагрузки `Session` и `SceneRouter` (правило 6). Проверка: `grep -rl "using Game.App" features/ shared/` выдаёт только эти два файла.
 3. Порядок фич: `weapons ← player, enemies ← abilities, items ← run ← hud, camp, menu, dev_tools`. Фича использует только то, что левее. `player` и `enemies` не упоминают классы друг друга, они общаются через компоненты из `shared/components/` и цель типа `Node3D`. Это касается и сцен: тестовая сцена, которой нужны герой или враги, лежит в самой правой из нужных фич или в `dev_tools/`, а не в `weapons/` (`ranged_weapon_test.tscn`, `magic_weapon_test.tscn`).
 4. Интерфейс зависит от игры, игра от интерфейса нет: в `player/`, `enemies/`, `weapons/`, `abilities/`, `items/`, `run/` нет `using Game.Hud`, `Game.Camp`, `Game.Menu`.
 5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`). Исключение: состояние конечного автомата врага (`EnemyState`) вызывает методы своего `Enemy` (`NavigateTo`, `FaceTarget`, `PlayAnimation`). Ссылку на врага оно получает от машины через `Setup(enemy)`, родителя не ищет; машину и соседние состояния не вызывает, а следующее состояние возвращает из `PhysicsUpdate`.
-6. Автозагрузки читают только корневые скрипты экранов (`RunController`, `CampScreen`, `MainMenu`). Компоненты, враги, оружие и способности к ним не обращаются.
+6. Автозагрузки читают только корневые скрипты экранов: `Main` (корень захода), `CampScreen`, `MainMenu`. Экраны вкладок лагеря, HUD, `RunController`, компоненты, враги, оружие и способности к ним не обращаются: модель они получают через `Setup(...)`, о действиях сообщают сигналами.
 
 ### Имена
 
