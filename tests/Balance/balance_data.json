@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "sources": [
     "res://data/progression/profile_rules.tres",
     "res://data/items/item_database.tres",
@@ -204,24 +204,50 @@
     }
   },
   "backpackCapacity": 20,
-  "startingItems": [
+  "defaultClass": "Warrior",
+  "ownClassItemChance": 0.7,
+  "classes": [
     {
-      "slot": "Weapon1",
-      "baseId": "sword",
-      "rarity": "Common",
-      "level": 1
+      "class": "Warrior",
+      "hasShieldSlot": true,
+      "startingItems": [
+        {
+          "slot": "Weapon1",
+          "baseId": "sword",
+          "rarity": "Common",
+          "level": 1
+        },
+        {
+          "slot": "Shield",
+          "baseId": "wooden_shield",
+          "rarity": "Common",
+          "level": 1
+        }
+      ]
     },
     {
-      "slot": "Weapon2",
-      "baseId": "bow",
-      "rarity": "Common",
-      "level": 1
+      "class": "Archer",
+      "hasShieldSlot": false,
+      "startingItems": [
+        {
+          "slot": "Weapon1",
+          "baseId": "bow",
+          "rarity": "Common",
+          "level": 1
+        }
+      ]
     },
     {
-      "slot": "Shield",
-      "baseId": "wooden_shield",
-      "rarity": "Common",
-      "level": 1
+      "class": "Mage",
+      "hasShieldSlot": false,
+      "startingItems": [
+        {
+          "slot": "Weapon1",
+          "baseId": "staff",
+          "rarity": "Common",
+          "level": 1
+        }
+      ]
     }
   ],
   "heroShield": {
@@ -341,6 +367,7 @@
       "armor": 0,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "Warrior",
       "affixPool": [
         "melee_power",
         "crit_chance",
@@ -359,6 +386,7 @@
       "armor": 0,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "Archer",
       "affixPool": [
         "ranged_power",
         "crit_chance",
@@ -377,6 +405,7 @@
       "armor": 0,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "Mage",
       "affixPool": [
         "magic_power",
         "crit_chance",
@@ -395,6 +424,7 @@
       "armor": 0,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "Mage",
       "affixPool": [
         "magic_power",
         "crit_chance",
@@ -413,6 +443,7 @@
       "armor": 0,
       "shieldDurability": 30,
       "blockAngle": 120,
+      "heroClass": "Warrior",
       "affixPool": [
         "max_health",
         "armor",
@@ -430,6 +461,7 @@
       "armor": 4,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "None",
       "affixPool": [
         "max_health",
         "armor",
@@ -447,6 +479,7 @@
       "armor": 8,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "None",
       "affixPool": [
         "max_health",
         "armor",
@@ -464,6 +497,7 @@
       "armor": 3,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "None",
       "affixPool": [
         "move_speed",
         "agility",
@@ -481,6 +515,7 @@
       "armor": 0,
       "shieldDurability": 0,
       "blockAngle": 0,
+      "heroClass": "None",
       "affixPool": [
         "max_mana",
         "intelligence",

@@ -135,6 +135,9 @@ func run() -> void:
 	bind()
 	hero.Health.SetMaxHealth(1000000.0)
 	hero.Health.Restore()
+	# Шаг 13: новый профиль — воин с мечом и щитом, лука в нём нет. Выбор проверяется на паре «меч и лук»:
+	# лук ставится во второй слот героя напрямую, как дальше в сценарии посох.
+	hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
 	var inter: Control = hud.get_node("%IntermissionPanel")
 	var next_btn: Button = hud.get_node("%NextWaveButton")
 	var wave_label: Label = hud.get_node("%WaveLabel")

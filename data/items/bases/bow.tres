@@ -8,6 +8,7 @@ script = ExtResource("1_def")
 Id = "bow"
 DisplayName = "Лук"
 Slot = 1
+HeroClass = 2
 LevelGrowth = 0.15
 Weapon = ExtResource("2_weapon")
 Armor = 0.0

@@ -123,9 +123,12 @@ internal sealed class HeroModel
         foreach (EquipSlot slot in SlotOrder)
             _equipped[slot] = null;
 
-        // Герой одного класса (DESIGN.md, 6.6, шаг 13): из стартового набора профиля берётся только оружие своего типа
-        // и щит — только мечнику. Оружие другого типа в набор не попадает ни в какое место.
-        foreach (StartingItem start in data.Profile.StartingItems)
+        // Герой одного класса (DESIGN.md, 6.6, шаг 13): стартовый набор — набор класса сборки (Melee — воин, Bow —
+        // лучник, Staff — маг; числа совпадают с HeroClass). Fits оставлен: оружие чужого типа и щит не мечнику
+        // в набор не попадают ни в какое место.
+        HeroClassSpec heroClass = data.Profile.FindClass((HeroClass)(int)Build)
+            ?? throw new InvalidDataException($"В снимке нет класса для сборки {Build}.");
+        foreach (StartingItem start in heroClass.StartingItems)
         {
             data.Catalog.TryGetBase(start.BaseId, out ItemBaseSpec? b);
             var item = new ItemInstance(b!, start.Level, start.Rarity, []);
@@ -137,7 +140,7 @@ internal sealed class HeroModel
                 _equipped[EquipSlot.Weapon1] = item;
         }
 
-        // Посоха в стартовом наборе нет: магу — обычный посох 1-го уровня.
+        // В наборе класса нет оружия: обычное оружие своего типа 1-го уровня.
         if (_equipped[EquipSlot.Weapon1] == null)
         {
             data.Catalog.TryGetBase(MainBaseId, out ItemBaseSpec? b);

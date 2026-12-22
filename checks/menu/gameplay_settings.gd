@@ -151,7 +151,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = dir + "/save.json"
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	ok(session.TrySelectRun("level_01", 1), "уровень выбран")
 	router.GoToRun()
 	await frames(8)

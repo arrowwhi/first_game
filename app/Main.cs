@@ -63,7 +63,8 @@ public partial class Main : Node3D
 
     /// <summary>
     /// Правила профиля по умолчанию: только когда автозагрузки Session нет (прямой запуск сцены вне проекта).
-    /// Тогда профиль создаётся тем же путём, что новая игра (HeroProfile.CreateNew), со стартовыми мечом, луком и щитом.
+    /// Тогда профиль создаётся тем же путём, что новая игра (HeroProfile.CreateNew), классом по умолчанию из правил
+    /// (воин: меч и щит).
     /// </summary>
     [Export] private ProfileRulesDef _defaultProfileRules = null!;
 
@@ -192,8 +193,9 @@ public partial class Main : Node3D
         // 0 — случайное зерно: Random.Shared — общий генератор .NET с зерном от времени, как std::random_device.
         ulong seed = _lootSeed != 0 ? _lootSeed : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
 
+        // Класс героя на момент захода: добыча чаще своего класса (DESIGN.md, 6.6).
         _loot.Setup(_hero, _hero.Health, _hero.Stats, _pickupsRoot, _itemDatabase, _lootMap,
-            _run.Tier, _tier, seed, backpack.Capacity - backpack.Count);
+            _run.Tier, _tier, seed, backpack.FreeSlots, _profile.Class, _profile.Rules.OwnClassItemChance);
         _hud.SetupLoot(_loot);
 
         // Группа метода (_loot.DropFor) подписывается на сигнал напрямую: сигнатура совпадает (string, Vector3).
@@ -296,7 +298,8 @@ public partial class Main : Node3D
     {
         if (GetNodeOrNull<Session>("/root/Session") is { } session)
             return session.Profile;
-        return HeroProfile.CreateNew(_defaultProfileRules.ToSpec(), _itemDatabase.BuildCatalog());
+        ProfileRules rules = _defaultProfileRules.ToSpec();
+        return HeroProfile.CreateNew(rules, _itemDatabase.BuildCatalog(), rules.DefaultClass);
     }
 
     // Опыт за убийство — сразу в профиль, без накопления за заход: при поражении он не теряется (DESIGN.md, 6.2).

@@ -51,6 +51,19 @@ public partial class InventoryProbe : Node
         return -1;
     }
 
+    // Шаг 13: первый предмет типа type, который класс героя принимает (own) или не принимает (!own); -1 — нет такого.
+    public int FindBackpackByClass(int type, bool own)
+    {
+        for (int i = 0; i < P.Backpack.Count; i++)
+        {
+            ItemInstance item = P.Backpack.Items[i];
+            bool accepted = Equipment.ClassRefusal(item, P.Equipment.Class, P.Equipment.HasShieldSlot) == EquipRefusal.None;
+            if ((int)item.Slot == type && accepted == own)
+                return i;
+        }
+        return -1;
+    }
+
     public int FindBackpackNot(int type)
     {
         for (int i = 0; i < P.Backpack.Count; i++)

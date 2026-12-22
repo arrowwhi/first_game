@@ -193,6 +193,104 @@ public class LootRollerTests
         Assert.Throws<ArgumentNullException>(() => LootRoller.PickBase([TestItems.Sword], null!));
     }
 
+    // ---------- Выбор базы с классом героя («чаще своё», DESIGN.md, 6.6) ----------
+
+    // Как в данных: оружие трёх классов, щит воина и четыре базы без класса.
+    private static readonly ItemBaseSpec[] ClassBases =
+        [TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield,
+         TestItems.Helmet, TestItems.Chest, TestItems.Boots, TestItems.Amulet];
+
+    [Theory]
+    [InlineData(HeroClass.Warrior)]
+    [InlineData(HeroClass.Archer)]
+    [InlineData(HeroClass.Mage)]
+    public void PickBaseByClass_OwnShareAmongClassed_ClassedShareUnchanged(HeroClass heroClass)
+    {
+        var rng = new Random(Seed);
+        int classed = 0;
+        int own = 0;
+        for (int i = 0; i < ManyRolls; i++)
+        {
+            ItemBaseSpec picked = LootRoller.PickBase(ClassBases, heroClass, 0.7f, rng);
+            if (picked.HeroClass == HeroClass.None)
+                continue;
+            classed++;
+            if (picked.HeroClass == heroClass)
+                own++;
+        }
+
+        // Классовых по-прежнему 4 из 8 баз, а среди них своих 70%.
+        Assert.InRange(classed / (double)ManyRolls, 0.48, 0.52);
+        Assert.InRange(own / (double)classed, 0.68, 0.72);
+    }
+
+    [Fact]
+    public void PickBaseByClass_WithinGroupEqually()
+    {
+        // У воина две свои базы (меч и щит): внутри своей группы они равновероятны.
+        var rng = new Random(Seed);
+        int sword = 0;
+        int shield = 0;
+        for (int i = 0; i < ManyRolls; i++)
+        {
+            string id = LootRoller.PickBase(ClassBases, HeroClass.Warrior, 1f, rng).Id;
+            if (id == "sword")
+                sword++;
+            else if (id == "shield")
+                shield++;
+        }
+
+        Assert.Equal(0, ManyRolls / 2 - sword - shield, tolerance: ManyRolls * 0.03);
+        Assert.InRange(sword / (double)(sword + shield), 0.47, 0.53);
+    }
+
+    [Fact]
+    public void PickBaseByClass_EmptyGroup_TakesOther()
+    {
+        // Своих баз нет, а шанс своего 1: классовый бросок всё равно даёт чужую. Чужих нет, а шанс 0 — свою.
+        var rng = new Random(Seed);
+        for (int i = 0; i < 200; i++)
+        {
+            Assert.Contains(LootRoller.PickBase([TestItems.Bow, TestItems.Helmet], HeroClass.Mage, 1f, rng),
+                new[] { TestItems.Bow, TestItems.Helmet });
+            Assert.Same(TestItems.Staff, LootRoller.PickBase([TestItems.Staff], HeroClass.Mage, 0f, rng));
+        }
+    }
+
+    [Fact]
+    public void PickBaseByClass_None_SameAsPlainPick()
+    {
+        // Без класса — прежний выбор: один бросок, тот же результат и тот же расход генератора.
+        var plain = new Random(Seed);
+        var byClass = new Random(Seed);
+        for (int i = 0; i < 100; i++)
+            Assert.Same(LootRoller.PickBase(ClassBases, plain), LootRoller.PickBase(ClassBases, HeroClass.None, 0.7f, byClass));
+        Assert.Equal(plain.Next(), byClass.Next());
+    }
+
+    [Fact]
+    public void PickBaseByClass_SameSeed_SameResults()
+    {
+        var a = new Random(Seed);
+        var b = new Random(Seed);
+        for (int i = 0; i < 100; i++)
+            Assert.Equal(LootRoller.PickBaseIndex(ClassBases, HeroClass.Archer, 0.7f, a),
+                LootRoller.PickBaseIndex(ClassBases, HeroClass.Archer, 0.7f, b));
+    }
+
+    [Fact]
+    public void PickBaseByClass_BadArguments_Throw()
+    {
+        var rng = new Random(Seed);
+        Assert.Throws<ArgumentException>(() => LootRoller.PickBase([], HeroClass.Warrior, 0.7f, rng));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.PickBase(null!, HeroClass.Warrior, 0.7f, rng));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.PickBase([TestItems.Sword, null!], HeroClass.Warrior, 0.7f, rng));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.PickBase([TestItems.Sword], HeroClass.Warrior, 0.7f, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LootRoller.PickBase([TestItems.Sword], (HeroClass)9, 0.7f, rng));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LootRoller.PickBase([TestItems.Sword], HeroClass.Warrior, 1.1f, rng));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LootRoller.PickBase([TestItems.Sword], HeroClass.Warrior, float.NaN, rng));
+    }
+
     private static double Share(List<LootDrop> drops, Func<LootDrop, bool> predicate) =>
         drops.Count(predicate) / (double)drops.Count;
 

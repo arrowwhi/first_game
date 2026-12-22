@@ -292,6 +292,9 @@ func play_build(name: String, prefer: Array) -> Dictionary:
 			ab.Take(id)
 	# Лук во втором слоте. Профиль общий для всех главных сцен прогона (автозагрузка Session), и активное место
 	# оружия переходит из захода в заход: слепой SwapWeapon во втором заходе давал меч.
+	# Шаг 13: новый герой — воин без лука, поэтому лук ставится в слот героя напрямую (как в тестовых сценах).
+	if hero.GetWeapon(1) == null:
+		hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
 	if hero.ActiveSlot != 1:
 		hero.SwapWeapon()
 	ok(hero.ActiveSlot == 1 and String(hero.Weapon.get_script().resource_path).ends_with("RangedWeapon.cs"), "%s: в руках лук" % name)

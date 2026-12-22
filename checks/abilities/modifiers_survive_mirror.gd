@@ -86,7 +86,7 @@ func run() -> void:
 	db = load("res://data/items/item_database.tres")
 	var user_save := ProjectSettings.globalize_path("user://save.json")
 	var had_save := FileAccess.file_exists(user_save)
-	probe.NewGame(root)
+	probe.NewGame(root, 1)  # воин (HeroClass.Warrior)
 	main_packed = load(MAIN)
 	var scene: Node = main_packed.instantiate()
 	scene.set("_lootSeed", 9001)
@@ -123,11 +123,17 @@ func run() -> void:
 	ok(lives.visible and lives.Text == "♥ ×2", "счётчик HUD «%s»" % lives.Text)
 
 	print("== Смена оружия X (правило щита, пересчёт зеркала)")
+	# Шаг 13: воин начинает с мечом и щитом, второе место пусто, а лук воину не надеть. Во второе место
+	# отладочной командой надевается второй меч (другого уровня): X меняет предмет в руках, зеркало
+	# пересчитывается, щит при оружии ближнего боя остаётся. Щит без меча в руках проверяет Core (Equipment).
+	var r2: String = panel.CreateItemCommand(base_index("sword"), COMMON, 3, 1)
+	await frames(2)
+	ok(r2.begins_with("надет"), "второй меч L3 во втором месте: %s" % r2)
 	var shield_before: bool = probe.ShieldActive(root)
 	hero.SwapWeapon()
 	await frames(2)
-	ok(shield_before and not probe.ShieldActive(root), "лук в руках: бонусы щита выключены")
-	check_all("лук в руках")
+	ok(shield_before and probe.ShieldActive(root) and probe.ActiveWeapon(root) == 2, "второй меч в руках: активно место 2, бонусы щита действуют")
+	check_all("второй меч в руках")
 	hero.SwapWeapon()
 	await frames(2)
 	check_all("меч в руках")

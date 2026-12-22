@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Game.App;
+using Game.Core.Items;
 using Game.Core.Save;
 using Game.Shared;
 using Godot;
@@ -17,6 +19,10 @@ namespace Game.Menu;
 /// Профиль к этому моменту уже прочитан: <c>Session</c> загружает файл при запуске игры. «Продолжить» читает файл
 /// ещё раз (<see cref="Session.Load"/>), как после перезапуска, и ведёт в лагерь. «Новая игра» при существующем
 /// файле сначала спрашивает подтверждение. Сохраняет лагерь при входе, меню на диск не пишет.
+/// </para>
+/// <para>
+/// Шаг 13: после подтверждения «Новая игра» показывает выбор класса (DESIGN.md, 6.6) — по кнопке на каждый класс
+/// из правил профиля (<see cref="Session.Classes"/>) и «Назад». Новая игра начинается выбранным классом.
 /// </para>
 /// <para>Шаг 12: включает фоновую музыку меню через автозагрузку <see cref="Sound"/> (тот же трек звучит в лагере).</para>
 /// </summary>
@@ -47,6 +53,11 @@ public partial class MainMenu : Control
     [Export] private ControlsHint _controls = null!;
     /// <summary>Заголовок, сообщение и кнопки меню: скрываются, пока открыт подэкран, чтобы Tab не уводил на них фокус.</summary>
     [Export] private Control _center = null!;
+    /// <summary>Выбор класса новой игры: затемнение с панелью.</summary>
+    [Export] private Control _classPanel = null!;
+    /// <summary>Куда кладутся кнопки классов: по одной на класс из данных, создаются в <c>_Ready</c>.</summary>
+    [Export] private Container _classButtons = null!;
+    [Export] private Button _classBackButton = null!;
 
     // Тексты сообщений. Значения записаны в main_menu.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -56,8 +67,18 @@ public partial class MainMenu : Control
     [Export] private string _notMovedFormat = "";
     /// <summary>Файл сделан более новой версией игры: запись запрещена.</summary>
     [Export] private string _newerVersionText = "";
-    /// <summary>Загружено с предупреждениями: {0} — сколько.</summary>
+    /// <summary>Загружено, часть данных отброшена или поправлена: {0} — сколько таких предупреждений.</summary>
     [Export] private string _warningsFormat = "";
+    /// <summary>Сохранение до классов героя переведено на классы (шаг 13), ничего не потеряно: {0} — название класса,
+    /// который загрузка вывела из надетого оружия или щита (без них — <c>ProfileRulesDef.DefaultClass</c>).</summary>
+    [Export] private string _classConvertedText = "";
+    /// <summary>Класса из сохранения нет в данных (<c>UnknownClass</c>): {0} — название класса, который загрузка
+    /// вывела из надетого, как при переводе старого сохранения.</summary>
+    [Export] private string _classUnknownText = "";
+    /// <summary>Чужое для класса оружие или щит при загрузке сняты в рюкзак.</summary>
+    [Export] private string _foreignMovedText = "";
+    /// <summary>Рюкзак после загрузки больше вместимости: предметы целы, класть в рюкзак нельзя.</summary>
+    [Export] private string _backpackOverflowText = "";
 
     private Session _session = null!;
     private SceneRouter _router = null!;
@@ -67,6 +88,15 @@ public partial class MainMenu : Control
 
     /// <summary>Показан ли вопрос «перезаписать сохранение?». Для проверок скриптом.</summary>
     public bool IsConfirmVisible => _confirmPanel.Visible;
+
+    /// <summary>Показан ли выбор класса новой игры. Для проверок скриптом.</summary>
+    public bool IsClassChoiceVisible => _classPanel.Visible;
+
+    /// <summary>
+    /// Кнопка класса в выборе новой игры; <c>null</c> — такой нет. Имя узла — Id класса. Для проверок скриптом:
+    /// <c>EmitSignal(Button.SignalName.Pressed)</c> нажимает её так же, как игрок.
+    /// </summary>
+    public Button? ClassButton(string classId) => _classButtons.GetNodeOrNull<Button>(classId);
 
     public override void _Ready()
     {
@@ -91,8 +121,11 @@ public partial class MainMenu : Control
         // Лямбда с захватом кнопки — как [btn]{…} в C++.
         _settings.Closed += () => OnSubscreenClosed(_settingsButton);
         _controls.Closed += () => OnSubscreenClosed(_controlsButton);
+        _classBackButton.Pressed += OnClassBackPressed;
+        BuildClassButtons();
 
         _confirmPanel.Visible = false;
+        _classPanel.Visible = false;
         Refresh();
     }
 
@@ -142,7 +175,7 @@ public partial class MainMenu : Control
             return "";
 
         if (load.IsSuccess)
-            return load.Warnings.Count > 0 ? string.Format(_warningsFormat, load.Warnings.Count) : "";
+            return WarningsMessage(load);
 
         // Файл новее этой сборки без запрета записи не бывает (запрет снимает только новая игра): молчим.
         if (load.Error == SaveError.UnsupportedVersion)
@@ -151,6 +184,42 @@ public partial class MainMenu : Control
         return load.CorruptCopyPath is { } copy
             ? string.Format(_corruptedFormat, copy)
             : string.Format(_notMovedFormat, load.ErrorMessage);
+    }
+
+    // Предупреждения загрузки по смыслу: перевод на классы, нераспознанный класс и переполненный рюкзак ничего
+    // не теряют и говорятся своими словами; «пропущено» — только про остальные предупреждения, где данные отброшены
+    // или поправлены.
+    private string WarningsMessage(SessionLoadResult load)
+    {
+        bool classConverted = false, classUnknown = false, foreignMoved = false, overflow = false;
+        int other = 0;
+        foreach (SaveWarning warning in load.Warnings)
+        {
+            switch (warning.Kind)
+            {
+                case SaveWarningKind.ClassMissing: classConverted = true; break;
+                case SaveWarningKind.UnknownClass: classUnknown = true; break;
+                case SaveWarningKind.ForeignItemUnequipped: foreignMoved = true; break;
+                case SaveWarningKind.BackpackOverflow: overflow = true; break;
+                default: other++; break;
+            }
+        }
+
+        var parts = new List<string>();
+        if (classConverted || classUnknown)
+        {
+            // Класс профиля после загрузки и есть класс, который загрузка вывела из надетого: название — из данных.
+            HeroClass heroClass = _session.Profile.Class;
+            string title = _session.FindClass(heroClass)?.Title ?? heroClass.ToString();
+            parts.Add(string.Format(classConverted ? _classConvertedText : _classUnknownText, title));
+        }
+        if (foreignMoved)
+            parts.Add(_foreignMovedText);
+        if (overflow)
+            parts.Add(_backpackOverflowText);
+        if (other > 0)
+            parts.Add(string.Format(_warningsFormat, other));
+        return string.Join(" ", parts);
     }
 
     private void OnContinuePressed()
@@ -204,13 +273,49 @@ public partial class MainMenu : Control
             return;
         }
 
-        StartNewGame();
+        ShowClassChoice();
     }
 
     private void OnConfirmPressed()
     {
         _confirmPanel.Visible = false;
-        StartNewGame();
+        ShowClassChoice();
+    }
+
+    // Кнопки классов в порядке данных; подпись — имя класса из ресурса, а не строка в коде.
+    private void BuildClassButtons()
+    {
+        foreach (HeroClassDef def in _session.Classes)
+        {
+            if (def == null)
+                continue;
+            var button = new Button
+            {
+                Name = def.Id,
+                Text = def.Title,
+                CustomMinimumSize = new Vector2(0, 52),
+            };
+            button.AddThemeFontSizeOverride("font_size", 22);
+            HeroClass heroClass = def.Class;
+            // Кнопка — ребёнок меню и живёт столько же: отписка не нужна.
+            button.Pressed += () => StartNewGame(heroClass);
+            _classButtons.AddChild(button);
+        }
+    }
+
+    private void ShowClassChoice()
+    {
+        _classPanel.Visible = true;
+        if (_classButtons.GetChildCount() > 0)
+            _classButtons.GetChild<Button>(0).GrabFocus();
+        else
+            _classBackButton.GrabFocus();
+    }
+
+    private void OnClassBackPressed()
+    {
+        _classPanel.Visible = false;
+        Refresh();
     }
 
     private void OnCancelPressed()
@@ -219,14 +324,15 @@ public partial class MainMenu : Control
         Refresh();
     }
 
-    private void StartNewGame()
+    private void StartNewGame(HeroClass heroClass)
     {
         if (_router.IsChanging)
             return;
 
         // Новый профиль в памяти; файл перепишет лагерь, сохраняя при входе.
         // Файл новой версии Session при этом откладывает рядом и снимает запрет записи.
-        _session.NewGame();
+        _classPanel.Visible = false;
+        _session.NewGame(heroClass);
         _acknowledgedLoad = _session.LastLoad;
         _router.GoToCamp();
     }

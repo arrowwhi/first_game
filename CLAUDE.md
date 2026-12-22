@@ -149,7 +149,7 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 
 Проверено на шаге 9:
 
-- Стартовые характеристики героя имеют один источник — `data/progression/level_rules.tres`: `HeroDef` на него ссылается, своих чисел у него нет. Новый профиль создаётся только через `HeroProfile.CreateNew(rules, catalog)`: он сразу надевает стартовые предметы из `profile_rules.tres`. Тестовая сцена без `Session` создаёт профиль тем же путём.
+- Стартовые характеристики героя имеют один источник — `data/progression/level_rules.tres`: `HeroDef` на него ссылается, своих чисел у него нет. Новый профиль создаётся только через `HeroProfile.CreateNew(rules, catalog, heroClass)`: он сразу надевает стартовый набор класса (с шага 13 наборы лежат в `data/classes/*.tres`). Тестовая сцена без `Session` создаёт профиль тем же путём.
 - Прямой запуск `app/main.tscn` из проекта идёт на профиле автозагрузки `Session`: если есть `user://save.json`, герой берётся из него. Добыча и опыт такого захода остаются в памяти: сохраняет только лагерь.
 - Опыт за врага задан в его таблице добычи (`LootTableDef.Experience`), а не в `EnemyDef`.
 
@@ -228,6 +228,14 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - `build/` лежит внутри `res://`: скрипт кладёт туда `.gdignore`, и пресет исключает `build/*`, иначе файлы прошлой сборки попадают в новую. В git папка не попадает.
 - Пресет исключает и `checks/*`, `app/probes/*`, `features/dev_tools/probes/*`: сценарии и файлы проб в приложение не попадают. Классы проб остаются в `Game.dll`: `exclude_filter` действует на файлы ресурсов, а C# собирается из `Game.csproj` целиком.
 
+Проверено на шаге 13:
+
+- `OptionButton.Select(index)` сигнала `ItemSelected` не шлёт. Лагерь этим пользуется, чтобы вернуть список классов к текущему без запроса смены; сценарий, который выбирает класс «как игрок», после `select` шлёт `item_selected.emit(index)` сам.
+- `FindChildren("*", "ИмяКлассаC#")` узлы со скриптом C# не находит: тип узла для него — встроенный (`Control`, `Node`). Искать по имени узла или проверкой `is` в коде.
+- Перечисление C# из GDScript передаётся числом: `session.NewGame(1)` — воин, `HeroClass` в пробах принимается как `int`. Из GDScript не видны перегрузки C#, поэтому методам, которые зовут сценарии, лучше иметь одну сигнатуру без необязательных параметров.
+- Подборы, созданные `LootController.DropFor`, появляются в `Pickups` не в тот же кадр: сценарий ждёт кадр-два, прежде чем их считать.
+- Ожидаемые предупреждения загрузки старого сохранения (`Session: <путь>: ClassMissing: …`) идут через `GD.PushWarning` и разрешаются файлом `<сценарий>.allow`, как ошибки.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -245,15 +253,15 @@ game/
 │  ├─ Stats/        [4] Stat, Modifier, StatBlock, производные характеристики
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия; ActiveParam, ActiveUpgrades (мешок множителей числовых усилений применяемой)
-│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison, BuffSpec, BuffTimers, CoinSplit, RunLoot (добыча захода)
-│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules, стартовые предметы StartingItem; черновик раскладки очков AllocationDraft; HeroStatsMirror (характеристики и надетые предметы профиля → блок характеристик героя в заходе)
+│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison, BuffSpec, BuffTimers, CoinSplit, RunLoot (добыча захода); [13] HeroClass, EquipRefusal (классы героя и причины отказа надеть)
+│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules, стартовые предметы StartingItem; [13] HeroClassSpec, ClassChangeResult (класс героя и итог его смены); черновик раскладки очков AllocationDraft; HeroStatsMirror (характеристики и надетые предметы профиля → блок характеристик героя в заходе)
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
 ├─ tools/           [12] export_macos.sh (сборка для macOS), macos_readme.txt и macos_licenses.txt (инструкция и лицензии для игрока); gen_audio.py (синтез звуков-заготовок, Python, только стандартная библиотека). В папке лежит .gdignore
 ├─ checks/          проверочные сценарии GDScript (-s) по папкам enemies/, run/, abilities/, items/, tiers/, camp/, session/, weapons/, hud/, menu/, audio/; common/ (общие функции сценариев: mouse.gd); run.sh (раннер), scenarios.txt (список запусков), <сценарий>.allow (допуски ожидаемых ERROR/WARNING). Пробы C# для сценариев — в app/probes/ и features/dev_tools/probes/. В папке лежит .gdignore
-├─ app/             [0] main.tscn, Main.cs (корень захода); [10] автозагрузки Session (session.tscn, Session.cs, SessionLoadResult.cs) и SceneRouter (SceneRouter.cs, без сцены); [12] автозагрузка Sound (sound.tscn, Sound.cs — пулы плееров, пределы, музыка, щелчки кнопок); probes/ (CampProbe, SessionProbe, ProfileRunProbe, NamedItemProbe, TierProbe, SettingsProbe, SoundProbe — пробы checks/, которым нужны автозагрузка Session или GameSettings)
-├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs, PriceRulesDef.cs, ShopRulesDef.cs; [12] SoundIds.cs (константы Id звуков), audio/ (ISoundSink.cs, SoundBankDef.cs, SoundDef.cs)
+├─ app/             [0] main.tscn, Main.cs (корень захода); [10] автозагрузки Session (session.tscn, Session.cs, SessionLoadResult.cs) и SceneRouter (SceneRouter.cs, без сцены); [12] автозагрузка Sound (sound.tscn, Sound.cs — пулы плееров, пределы, музыка, щелчки кнопок); probes/ (CampProbe, SessionProbe, ProfileRunProbe, NamedItemProbe, TierProbe, SettingsProbe, SoundProbe, [13] ClassProbe — пробы checks/, которым нужны автозагрузка Session или GameSettings)
+├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs, PriceRulesDef.cs, ShopRulesDef.cs; [13] HeroClassDef.cs (класс героя: название, слот щита, стартовый набор); [12] SoundIds.cs (константы Id звуков), audio/ (ISoundSink.cs, SoundBankDef.cs, SoundDef.cs)
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [8] HitSource (откуда пришёл удар: место, характеристики атакующего, тип оружия)
 │  └─ ui/           [10] ItemCell.cs + item_cell.tscn, ItemDragData.cs, ItemTooltip.cs + item_tooltip.tscn, StatRow.cs + stat_row.tscn, TitledPanel.cs + titled_panel.tscn, GoldLabel.cs + gold_label.tscn, IItemTextSource.cs, ItemTextFormat.cs, UiColors.cs, ui_theme.tres
 ├─ features/
@@ -284,6 +292,7 @@ game/
 │  ├─ abilities/                        [8] ability_pool.tres; применяемые fireball, whirlwind, heal, ice_wave; crit_chance, attack_speed, max_health, move_speed, armor, mana_regen, extra_life (StatModifierAbilityDef); split_arrow; heal_on_kill; числовые усиления <применяемая>_damage/_area/_mana/_cooldown/_power/_duration (ActiveUpgradeDef); fireball_burning_ground, whirlwind_double_spin, heal_protective_flash, ice_wave_freeze; способности оружия wide_swing, knockback, shield_thorns, pierce, ricochet, magic_area, chain_lightning
 │  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, четырнадцать бонусов (mana_regen — только у именных), items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres, loot/loot_map.tres, loot/pickup_rules.tres, loot/buffs/ (double_damage.tres, speed.tres)
 │  ├─ progression/  difficulty/         [10] progression/level_rules.tres, profile_rules.tres, price_rules.tres, shop_rules.tres, difficulty/difficulty_rules.tres
+│  ├─ classes/                          [13] warrior.tres, archer.tres, mage.tres (HeroClassDef, список — Classes в profile_rules.tres)
 │  ├─ items/named/                      [11] шесть именных: dawn_blade, north_wind_bow, ash_staff, deep_well_amulet, old_guard_shield, courier_boots (NamedItemDef, список — NamedItems в item_database.tres)
 │  └─ audio/                            [12] sound_bank.tres (набор звуков и музыки, SoundBankDef)
 └─ assets/
@@ -297,7 +306,7 @@ game/
 2. В `core/` живёт всё, что считается без сцены: характеристики, урон, генерация предметов, правила выбора способностей, опыт, цены, модель сохранения. `using Godot` там не компилируется, это и есть проверка правила.
 3. Godot компилирует все `*.cs` под корнем, поэтому в `Game.csproj` вложенные проекты исключены через `DefaultItemExcludes` (`core/**;tests/**`), а Core подключён через `ProjectReference`.
 4. Граница данных: класс ресурса `XxxDef : Resource` (слой Godot) отдаёт в Core неизменяемую запись через `ToSpec()` (`WeaponDef → WeaponSpec`). Core не видит ресурсов, узлы не дублируют формулы.
-5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`, `BuffKind`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать. В инспекторе такое поле можно показать списком с подсказкой `[Export(PropertyHint.Enum, "Нет:0,Strength:1,…")]` (так `DerivedStatRuleDef.Primary`).
+5. Перечисления, общие для данных и логики (`WeaponType`, `Rarity`, `ItemSlot`, `EquipSlot`, `StatId`, `AbilityKind`, `BuffKind`, `HeroClass`), объявлены в Core с явными числами. В `.tres` они хранятся числом: значения не переставлять и не переиспользовать. В инспекторе такое поле можно показать списком с подсказкой `[Export(PropertyHint.Enum, "Нет:0,Strength:1,…")]` (так `DerivedStatRuleDef.Primary`).
 6. Случайность в Core только через переданный `System.Random` с зерном, не через `GD.Randf()`. Числа характеристик имеют тип `float`.
 
 ### Правила зависимостей (проверяются по `using` и именам классов)

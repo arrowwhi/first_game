@@ -8,6 +8,7 @@ script = ExtResource("1_def")
 Id = "meteor_staff"
 DisplayName = "Посох метеоров"
 Slot = 1
+HeroClass = 3
 LevelGrowth = 0.15
 Weapon = ExtResource("2_weapon")
 Armor = 0.0

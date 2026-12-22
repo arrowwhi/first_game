@@ -4,7 +4,7 @@ tags: [модель]
 
 # ItemBaseSpec
 
-База предмета: тип и главное свойство на уровне 1. Неизменяемая запись `Game.Core.Items.ItemBaseSpec`, файл `core/Items/ItemBaseSpec.cs`.
+База предмета: тип, класс и главное свойство на уровне 1. Неизменяемая запись `Game.Core.Items.ItemBaseSpec`, файл `core/Items/ItemBaseSpec.cs`.
 
 ```csharp
 public sealed record ItemBaseSpec
@@ -12,7 +12,8 @@ public sealed record ItemBaseSpec
     public ItemBaseSpec(
         string id, ItemSlot slot, float levelGrowth,
         WeaponType? weaponType = null, float damage = 0f, float attackSpeed = 0f, float range = 0f,
-        float armor = 0f, float shieldDurability = 0f, float blockAngle = 0f);
+        float armor = 0f, float shieldDurability = 0f, float blockAngle = 0f,
+        HeroClass heroClass = HeroClass.None);
 
     public float AtLevel(float value, int level);
 }
@@ -23,6 +24,7 @@ public sealed record ItemBaseSpec
 | `Id` | у всех; у будущего ресурса равен имени файла | — |
 | `Slot` | тип предмета, [[ItemSlot]] | — |
 | `LevelGrowth` | у всех: доля роста за уровень | — |
+| `HeroClass` | оружие и щит — обязательно ([[HeroClass]], шаг 13); остальные — только `None` | — |
 | `WeaponType` | только оружие, [[WeaponType]] | — |
 | `Damage` | только оружие | да |
 | `AttackSpeed` | только оружие, ударов в секунду | нет |
@@ -49,7 +51,8 @@ public sealed record ItemBaseSpec
 - у оружия нет `WeaponType` (`ArgumentException`), а урон, скорость или дальность не больше нуля или не конечны (`ArgumentOutOfRangeException`);
 - у брони броня отрицательная или не конечна (`ArgumentOutOfRangeException`); броня 0 допустима;
 - у щита прочность не больше нуля или угол вне `(0, 360]` (`ArgumentOutOfRangeException`);
-- задано поле чужого типа: `WeaponType` не у оружия, броня у амулета и т. п. (`ArgumentException`).
+- задано поле чужого типа: `WeaponType` не у оружия, броня у амулета и т. п. (`ArgumentException`);
+- `HeroClass` вне перечисления (`ArgumentOutOfRangeException`), у оружия или щита класса нет, у брони или амулета класс есть (`ArgumentException`). Эта проверка последняя: прежние ошибки данных называются как раньше.
 
 Запись объявлена с явным конструктором и свойствами только для чтения, как [[AbilitySpec]]: выражение `with { ... }` не создаст запись в обход проверок.
 

@@ -5,7 +5,7 @@ using Game.Core.Stats;
 namespace Game.Core.Progression;
 
 /// <summary>
-/// Всё постоянное состояние героя между заходами (DESIGN.md, 10): характеристики, уровень и очки, экипировка,
+/// Всё постоянное состояние героя между заходами (DESIGN.md, 10): класс, характеристики, уровень и очки, экипировка,
 /// рюкзак, золото, открытые ступени сложности и ассортимент магазина. Его будет держать автозагрузка <c>Session</c>,
 /// его же сохраняет и восстанавливает <c>Game.Core.Save.SaveMapper</c>.
 /// <para>
@@ -18,12 +18,22 @@ namespace Game.Core.Progression;
 /// Магазин (<see cref="Shop"/>) есть, если он есть в правилах (<see cref="ProfileRules.HasShop"/>). Его ассортимент —
 /// часть профиля: он сохраняется вместе с героем и меняется только покупкой и явным <see cref="RestockShop"/>.
 /// </para>
+/// <para>
+/// Класс героя (<see cref="Class"/>, DESIGN.md, 6.6) хранится в экипировке: она по нему решает, что можно надеть.
+/// Меняется он только через <see cref="TryChangeClass"/>. Стартовый набор выдаётся один раз на класс:
+/// кому он уже выдан, записано в <see cref="StartingKitsGiven"/>. У правил без классов (<see cref="ProfileRules.HasClasses"/>)
+/// класс <see cref="HeroClass.None"/> и смены класса нет.
+/// </para>
 /// </summary>
 public sealed class HeroProfile
 {
+    // Классы, которым выдан стартовый набор. HashSet — как std::unordered_set; наружу только чтение.
+    private readonly HashSet<HeroClass> _startingKitsGiven = new();
+
     /// <summary>
-    /// Новый профиль: уровень 1, ничего не надето, рюкзак пуст, золота нет, открыта ступень 1, ассортимент магазина пуст
-    /// (его заполняет первый <see cref="RestockShop"/>).
+    /// Новый профиль: класс по умолчанию (<see cref="ProfileRules.DefaultClass"/>), стартовый набор не выдан,
+    /// уровень 1, ничего не надето, рюкзак пуст, золота нет, открыта ступень 1, ассортимент магазина пуст
+    /// (его заполняет первый <see cref="RestockShop"/>). Героя для новой игры собирает <see cref="CreateNew"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException">Правила равны <c>null</c>.</exception>
     public HeroProfile(ProfileRules rules)
@@ -44,16 +54,24 @@ public sealed class HeroProfile
     /// Ассортимент магазина по порядку; <c>null</c> — пустой. Не больше <see cref="ShopRules.StockSize"/>, без <c>null</c>
     /// и повторов. Непустой ассортимент без магазина в правилах — ошибка.
     /// </param>
+    /// <param name="heroClass">
+    /// Класс героя; <c>null</c> — <see cref="ProfileRules.DefaultClass"/>. Есть в <see cref="ProfileRules.Classes"/>;
+    /// у правил без классов только <see cref="HeroClass.None"/>.
+    /// </param>
+    /// <param name="startingKitsGiven">Классы, которым стартовый набор уже выдан; <c>null</c> — никому. Все есть в правилах.</param>
     /// <exception cref="ArgumentNullException">Один из обязательных аргументов или товар равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// Уровень или ступени построены на других правилах, ассортимент неверен или у правил нет магазина.
+    /// Уровень или ступени построены на других правилах, ассортимент неверен, у правил нет магазина
+    /// или класса нет в правилах.
     /// </exception>
     public HeroProfile(
         ProfileRules rules,
         HeroLevel heroLevel,
         Wallet wallet,
         DifficultyTiers tiers,
-        IEnumerable<ItemInstance>? shopStock = null)
+        IEnumerable<ItemInstance>? shopStock = null,
+        HeroClass? heroClass = null,
+        IEnumerable<HeroClass>? startingKitsGiven = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(heroLevel);
@@ -72,10 +90,23 @@ public sealed class HeroProfile
         else if (stock.Count > 0)
             throw new ArgumentException("У правил профиля нет магазина, а ассортимент передан.", nameof(shopStock));
 
+        HeroClass chosen = heroClass ?? rules.DefaultClass;
+        HeroClassSpec? classSpec = rules.FindClass(chosen);
+        if (rules.HasClasses ? classSpec is null : chosen != HeroClass.None)
+            throw new ArgumentException($"Класса {chosen} нет в правилах профиля.", nameof(heroClass));
+        foreach (HeroClass given in startingKitsGiven ?? [])
+        {
+            if (rules.FindClass(given) is null)
+                throw new ArgumentException($"Стартовый набор выдан классу {given}, а его нет в правилах профиля.", nameof(startingKitsGiven));
+            _startingKitsGiven.Add(given);
+        }
+
         Rules = rules;
         Stats = new StatBlock(rules.Stats);
         HeroLevel = heroLevel;
         Equipment = new Equipment(Stats);
+        if (classSpec is not null)
+            Equipment.SetClass(classSpec.Class, classSpec.HasShieldSlot);
         Backpack = new Backpack(rules.BackpackCapacity);
         Wallet = wallet;
         Tiers = tiers;
@@ -86,39 +117,46 @@ public sealed class HeroProfile
     }
 
     /// <summary>
-    /// Новая игра: новый профиль, на котором надеты стартовые предметы правил (<see cref="ProfileRules.StartingItems"/>).
-    /// Каждый — <see cref="ItemInstance"/> без бонусов с базой из справочника. Это единственный путь к новому герою:
-    /// им пользуются и новая игра в <c>Session</c>, и профиль по умолчанию для прямого запуска сцен.
+    /// Новая игра (DESIGN.md, 6.6): новый профиль выбранного класса, на котором надет стартовый набор класса
+    /// (<see cref="HeroClassSpec.StartingItems"/>); класс записан в <see cref="StartingKitsGiven"/>. Каждый предмет —
+    /// <see cref="ItemInstance"/> без бонусов с базой из справочника. Это единственный путь к новому герою: им пользуются
+    /// и новая игра в <c>Session</c>, и профиль по умолчанию для прямого запуска сцен (с <see cref="ProfileRules.DefaultClass"/>).
     /// Профиль из сохранения сюда не идёт: его экипировка — выбор игрока, в том числе пустые руки.
     /// </summary>
     /// <exception cref="ArgumentNullException">Правила или справочник равны <c>null</c>.</exception>
-    /// <exception cref="ArgumentException">Базы стартового предмета нет в справочнике или она не подходит к месту.</exception>
+    /// <exception cref="ArgumentException">
+    /// Класса нет в правилах, базы стартового предмета нет в справочнике, она не подходит к месту или она чужого класса.
+    /// </exception>
     // Статический метод-фабрика, как static-функция класса в C++: конструктор остаётся «пустым» профилем,
     // а заполнение по данным живёт здесь.
-    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog)
+    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog, HeroClass heroClass)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(catalog);
+        HeroClassSpec spec = rules.FindClass(heroClass)
+            ?? throw new ArgumentException($"Класса {heroClass} нет в правилах профиля.", nameof(heroClass));
 
-        var profile = new HeroProfile(rules);
-        foreach (StartingItem start in rules.StartingItems)
+        var profile = new HeroProfile(rules, NewHeroLevel(rules), new Wallet(), NewTiers(rules), heroClass: heroClass);
+        foreach ((EquipSlot slot, ItemInstance item) in BuildStartingKit(spec, catalog))
         {
-            if (!catalog.TryGetBase(start.BaseId, out ItemBaseSpec? itemBase))
-                throw new ArgumentException(
-                    $"Стартовый предмет для места {start.Slot}: базы «{start.BaseId}» нет в справочнике предметов.",
-                    nameof(rules));
-
-            var item = new ItemInstance(itemBase, start.Level, start.Rarity, Array.Empty<AffixRoll>());
-            if (!profile.Equipment.TryEquip(item, start.Slot, out _))
-                throw new ArgumentException(
-                    $"Стартовый предмет «{start.BaseId}» ({itemBase.Slot}) не подходит к месту {start.Slot}.",
-                    nameof(rules));
+            if (!profile.Equipment.TryEquip(item, slot, out _))
+                throw new InvalidOperationException($"Стартовый предмет «{item.Base.Id}» не надет в место {slot} после проверки.");
         }
 
+        profile._startingKitsGiven.Add(heroClass);
         return profile;
     }
 
     public ProfileRules Rules { get; }
+
+    /// <summary>Класс сменился (<see cref="TryChangeClass"/>); аргумент — новый класс. Приходит один раз, после всей смены.</summary>
+    public event Action<HeroClass>? ClassChanged;
+
+    /// <summary>Класс героя; <see cref="HeroClass.None"/> у правил без классов. Хранится в <see cref="Equipment"/>.</summary>
+    public HeroClass Class => Equipment.Class;
+
+    /// <summary>Классы, которым стартовый набор уже выдан: второй раз он не выдаётся. Только для чтения.</summary>
+    public IReadOnlyCollection<HeroClass> StartingKitsGiven => _startingKitsGiven;
 
     /// <summary>Характеристики героя: базы основных от уровня, модификаторы от экипировки.</summary>
     public StatBlock Stats { get; }
@@ -146,11 +184,12 @@ public sealed class HeroProfile
 
     /// <summary>
     /// Пересоздаёт ассортимент магазина
-    /// (<see cref="Progression.Shop.Restock(int, IReadOnlyDictionary{Rarity, float}, ShopStockSource, Random)"/>).
+    /// (<see cref="Progression.Shop.Restock(int, IReadOnlyDictionary{Rarity, float}, ShopStockSource, Random, HeroClass, float)"/>).
     /// Уровень предметов — по высшей открытой ступени героя среди всех уровней
     /// (<see cref="DifficultyRules.ItemLevelForTier"/> от <see cref="DifficultyTiers.HighestOverall"/>), редкость —
     /// лучшая из броска по весам магазина и «пола» этой же ступени (<see cref="TierSpec.LootRarityWeights"/>),
     /// как у добычи с монстров. На ступени 1 пол «только обычный», и ассортимент тот же, что без пола.
+    /// База — «чаще своё» по классу героя на момент обновления (<see cref="ProfileRules.OwnClassItemChance"/>, DESIGN.md, 6.6).
     /// <para>
     /// ЧЕРНОВИК правила уровня и редкости. Когда звать, решает лагерь: после возврата из захода и при входе,
     /// если ассортимент пуст.
@@ -166,7 +205,121 @@ public sealed class HeroProfile
             throw new InvalidOperationException("У профиля нет магазина: в правилах не заданы ShopRules и PriceRules.");
 
         int tier = Tiers.HighestOverall;
-        Shop.Restock(Rules.Difficulty.ItemLevelForTier(tier), Rules.Difficulty.Tier(tier).LootRarityWeights, source, rng);
+        Shop.Restock(Rules.Difficulty.ItemLevelForTier(tier), Rules.Difficulty.Tier(tier).LootRarityWeights, source, rng,
+            Class, Rules.OwnClassItemChance);
+    }
+
+    /// <summary>
+    /// Сколько свободных ячеек рюкзака нужно, чтобы сменить класс на <paramref name="target"/>: оружие и щит,
+    /// которые новый класс не принимает, плюс предметы стартового набора (если он ещё не выдан), чьё место останется
+    /// занятым. 0 — для неизвестного класса и для текущего. Только отвечает, ничего не меняет.
+    /// </summary>
+    public int ClassChangeSpaceNeeded(HeroClass target)
+    {
+        if (target == Class || Rules.FindClass(target) is not { } spec)
+            return 0;
+
+        List<EquipSlot> removed = SlotsToClear(spec);
+        if (_startingKitsGiven.Contains(target))
+            return removed.Count;
+        int kitToBackpack = spec.StartingItems.Count(start => Equipment.Get(start.Slot) is not null && !removed.Contains(start.Slot));
+        return removed.Count + kitToBackpack;
+    }
+
+    /// <summary>
+    /// Смена класса в лагере (DESIGN.md, 6.6) одной операцией. Порядок:
+    /// <list type="number">
+    /// <item>оружие и щит, которые новый класс не принимает (<see cref="Equipment.ClassRefusal"/>), уходят в конец рюкзака
+    /// по порядку мест; броня и амулет остаются;</item>
+    /// <item>экипировка получает новый класс, активным становится <see cref="EquipSlot.Weapon1"/>;</item>
+    /// <item>разложенные очки возвращаются (<see cref="Progression.HeroLevel.ResetAllocation"/>);</item>
+    /// <item>если классу ещё не выдан стартовый набор, он надевается в освободившиеся места
+    /// (место занято — предмет в рюкзак), а класс записывается в <see cref="StartingKitsGiven"/>.</item>
+    /// </list>
+    /// Перед первым изменением проверяется всё: класс есть в правилах, в рюкзаке хватает места
+    /// (<see cref="ClassChangeSpaceNeeded"/>), базы стартового набора есть в справочнике и подходят классу.
+    /// При отказе ничего не меняется. Характеристики меняются одной пакетной правкой (<see cref="StatBlock.Batch"/>),
+    /// <see cref="ClassChanged"/> приходит один раз в конце; события экипировки и рюкзака — по ходу, как у <see cref="ItemTransfer"/>.
+    /// </summary>
+    /// <param name="target">Новый класс.</param>
+    /// <param name="catalog">Справочник баз: из него собирается стартовый набор.</param>
+    /// <exception cref="ArgumentNullException">Справочник равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Стартовый набор класса неверен (нет базы, чужой класс, не то место): ничего не изменилось.</exception>
+    /// <exception cref="InvalidOperationException">Подписчик событий изменил рюкзак или экипировку во время смены.</exception>
+    public ClassChangeResult TryChangeClass(HeroClass target, IItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (target == Class)
+            return ClassChangeResult.SameClass;
+        if (Rules.FindClass(target) is not { } spec)
+            return ClassChangeResult.UnknownClass;
+        if (Backpack.FreeSlots < ClassChangeSpaceNeeded(target))
+            return ClassChangeResult.BackpackFull;
+
+        List<EquipSlot> toClear = SlotsToClear(spec);
+        bool giveKit = !_startingKitsGiven.Contains(target);
+        // Набор собирается до первого изменения: неверные данные бросят исключение, пока профиль цел.
+        IReadOnlyList<(EquipSlot Slot, ItemInstance Item)> kit = giveKit ? BuildStartingKit(spec, catalog) : [];
+
+        Stats.Batch(() =>
+        {
+            foreach (EquipSlot slot in toClear)
+            {
+                ItemInstance item = Equipment.Unequip(slot)
+                    ?? throw new InvalidOperationException($"Место {slot} опустело во время смены класса.");
+                if (!Backpack.TryAdd(item))
+                    throw new InvalidOperationException($"Предмет {item.Base.Id} не лёг в рюкзак после проверки места.");
+            }
+
+            Equipment.SetClass(spec.Class, spec.HasShieldSlot);
+            Equipment.SetActiveWeapon(EquipSlot.Weapon1);
+            HeroLevel.ResetAllocation();
+
+            foreach ((EquipSlot slot, ItemInstance item) in kit)
+            {
+                bool placed = Equipment.Get(slot) is null ? Equipment.TryEquip(item, slot, out _) : Backpack.TryAdd(item);
+                if (!placed)
+                    throw new InvalidOperationException($"Стартовый предмет {item.Base.Id} не встал ни в место {slot}, ни в рюкзак.");
+            }
+
+            if (giveKit)
+                _startingKitsGiven.Add(target);
+        });
+
+        ClassChanged?.Invoke(target);
+        return ClassChangeResult.Changed;
+    }
+
+    // Места, которые придётся освободить при смене на класс spec: там лежит то, что новый класс не принимает.
+    private List<EquipSlot> SlotsToClear(HeroClassSpec spec) =>
+        Enum.GetValues<EquipSlot>()
+            .Where(slot => Equipment.Get(slot) is { } item
+                && Equipment.ClassRefusal(item, spec.Class, spec.HasShieldSlot) != EquipRefusal.None)
+            .ToList();
+
+    // Предметы стартового набора без бонусов. Бросает ArgumentException, если базы нет, она не подходит к месту
+    // или чужого класса: это ошибка данных, и она должна всплыть до любых изменений профиля.
+    private static List<(EquipSlot Slot, ItemInstance Item)> BuildStartingKit(HeroClassSpec spec, IItemCatalog catalog)
+    {
+        var kit = new List<(EquipSlot, ItemInstance)>();
+        foreach (StartingItem start in spec.StartingItems)
+        {
+            if (!catalog.TryGetBase(start.BaseId, out ItemBaseSpec? itemBase))
+                throw new ArgumentException(
+                    $"Стартовый предмет класса {spec.Class} для места {start.Slot}: базы «{start.BaseId}» нет в справочнике предметов.",
+                    nameof(catalog));
+
+            var item = new ItemInstance(itemBase, start.Level, start.Rarity, Array.Empty<AffixRoll>());
+            if (!start.Slot.Accepts(item.Slot))
+                throw new ArgumentException(
+                    $"Стартовый предмет «{start.BaseId}» ({itemBase.Slot}) не подходит к месту {start.Slot}.", nameof(catalog));
+            if (Equipment.ClassRefusal(item, spec.Class, spec.HasShieldSlot) != EquipRefusal.None)
+                throw new ArgumentException(
+                    $"Стартовый предмет «{start.BaseId}» класса {itemBase.HeroClass}, а набор класса {spec.Class}.", nameof(catalog));
+            kit.Add((start.Slot, item));
+        }
+
+        return kit;
     }
 
     // Вспомогательные функции для цепочки конструкторов: в : this(...) нельзя написать проверку отдельной строкой,

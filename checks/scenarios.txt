@@ -50,6 +50,7 @@ tiers/tier_damage_numbers             tiers/tier_damage_numbers.gd              
 
 camp/camp_cycle                       camp/camp_cycle.gd                         117     long
 camp/inventory_screen                 camp/inventory_screen.gd                   17      -
+camp/hero_classes                     camp/hero_classes.gd                       10      -
 camp/ui_gallery                       camp/ui_gallery.gd                         16      -
 camp/shop_screen                      camp/shop_screen.gd                        16      -
 camp/stats_screen                     camp/stats_screen.gd                       16      -

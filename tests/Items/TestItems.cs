@@ -9,18 +9,19 @@ internal static class TestItems
 {
     public static readonly ItemBaseSpec Sword = new(
         "sword", ItemSlot.Weapon, levelGrowth: 0.1f,
-        weaponType: WeaponType.Melee, damage: 10f, attackSpeed: 1.5f, range: 2f);
+        weaponType: WeaponType.Melee, damage: 10f, attackSpeed: 1.5f, range: 2f, heroClass: HeroClass.Warrior);
 
     public static readonly ItemBaseSpec Bow = new(
         "bow", ItemSlot.Weapon, levelGrowth: 0.1f,
-        weaponType: WeaponType.Ranged, damage: 8f, attackSpeed: 1f, range: 15f);
+        weaponType: WeaponType.Ranged, damage: 8f, attackSpeed: 1f, range: 15f, heroClass: HeroClass.Archer);
 
     public static readonly ItemBaseSpec Staff = new(
         "staff", ItemSlot.Weapon, levelGrowth: 0.1f,
-        weaponType: WeaponType.Magic, damage: 12f, attackSpeed: 0.8f, range: 12f);
+        weaponType: WeaponType.Magic, damage: 12f, attackSpeed: 0.8f, range: 12f, heroClass: HeroClass.Mage);
 
     public static readonly ItemBaseSpec Shield = new(
-        "shield", ItemSlot.Shield, levelGrowth: 0.1f, shieldDurability: 50f, blockAngle: 120f);
+        "shield", ItemSlot.Shield, levelGrowth: 0.1f, shieldDurability: 50f, blockAngle: 120f,
+        heroClass: HeroClass.Warrior);
 
     public static readonly ItemBaseSpec Helmet = new("helmet", ItemSlot.Helmet, levelGrowth: 0.1f, armor: 5f);
 

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Game.App;
+using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Items;
 using Game.Run;
@@ -19,6 +20,9 @@ namespace Game.Camp;
 /// в лагерь: так прогресс захода попадает на диск при возврате (DESIGN.md, 10).
 /// </para>
 /// <para>
+/// Шаг 13 (DESIGN.md, 6.6): список классов в верхней строке. Выбор другого класса спрашивает подтверждение, затем
+/// <see cref="HeroProfile.TryChangeClass"/>; отказ (нет места в рюкзаке) пишется в строке состояния, удача
+/// сохраняет игру. Вкладки перерисовываются сами по <see cref="HeroProfile.ClassChanged"/>.
 /// Шаг 12: звук через автозагрузку <see cref="Sound"/> — фоновая музыка меню и лагеря, покупка и продажа по сигналам
 /// магазина, перенос предмета по сигналам экрана экипировки. Щелчки кнопок автозагрузка слушает сама.
 /// </para>
@@ -40,6 +44,11 @@ public partial class CampScreen : Control
     [Export] private Button _runButton = null!;
     [Export] private Button _menuButton = null!;
     [Export] private Label _status = null!;
+    [Export] private OptionButton _classSelect = null!;
+    [Export] private Control _classConfirmPanel = null!;
+    [Export] private Label _classConfirmText = null!;
+    [Export] private Button _classConfirmButton = null!;
+    [Export] private Button _classCancelButton = null!;
 
     // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -50,6 +59,14 @@ public partial class CampScreen : Control
     [Export] private string _tierFormat = "";
     /// <summary>Сохранить не удалось: {0} — текст ошибки Session.</summary>
     [Export] private string _saveFailedFormat = "";
+    /// <summary>Вопрос перед сменой класса: {0} — название класса.</summary>
+    [Export] private string _classConfirmFormat = "";
+    /// <summary>Смена класса не прошла, нет места в рюкзаке: {0} — сколько свободных ячеек нужно.</summary>
+    [Export] private string _classBackpackFullFormat = "";
+    /// <summary>Отказ смены: выбран тот же класс.</summary>
+    [Export] private string _classSameText = "";
+    /// <summary>Отказ смены: класса нет в правилах профиля; {0} — что выбрано.</summary>
+    [Export] private string _classUnknownFormat = "";
 
     private Session _session = null!;
     private SceneRouter _router = null!;
@@ -66,11 +83,28 @@ public partial class CampScreen : Control
     // Вкладка, открытая до последнего переключения: уход с характеристик сбрасывает черновик раскладки.
     private int _currentTab;
 
+    // Класс, на который игрок хочет сменить; спрашивается подтверждение. null — вопроса нет.
+    private HeroClass? _pendingClass;
+
     /// <summary>Текст строки состояния; пусто — всё сохранено. Для проверок скриптом.</summary>
     public string StatusText => _status.Visible ? _status.Text : "";
 
     /// <summary>Сколько ступеней в списке выбора. Для проверок скриптом.</summary>
     public int TierCount => _tierSelect.ItemCount;
+
+    /// <summary>Список классов в верхней строке: id пункта — число <see cref="HeroClass"/>. Для проверок скриптом.</summary>
+    public OptionButton ClassSelect => _classSelect;
+
+    /// <summary>Показан ли вопрос о смене класса. Для проверок скриптом.</summary>
+    public bool IsClassConfirmVisible => _classConfirmPanel.Visible;
+
+    /// <summary>Текст вопроса о смене класса. Для проверок скриптом.</summary>
+    public string ClassConfirmText => _classConfirmText.Text;
+
+    /// <summary>Кнопки вопроса о смене класса. Для проверок скриптом.</summary>
+    public Button ClassConfirmButton => _classConfirmButton;
+
+    public Button ClassCancelButton => _classCancelButton;
 
     public override void _Ready()
     {
@@ -82,7 +116,8 @@ public partial class CampScreen : Control
 
         HeroProfile profile = _session.Profile;
         RestockShopIfDue(profile);
-        var texts = new ItemDatabaseTexts(_itemDatabase);
+        // Названия классов для подсказки и строки отказа — из данных классов (HeroClassDef.DisplayName).
+        var texts = new ItemDatabaseTexts(_itemDatabase, _session.Classes);
         _inventory.Setup(profile, texts);
         _stats.Setup(profile);
         SetupShop(profile, texts);
@@ -97,9 +132,14 @@ public partial class CampScreen : Control
         _tierSelect.ItemSelected += OnTierSelected;
         _runButton.Pressed += OnRunPressed;
         _menuButton.Pressed += OnMenuPressed;
+        _classSelect.ItemSelected += OnClassSelected;
+        _classConfirmButton.Pressed += OnClassConfirmPressed;
+        _classCancelButton.Pressed += OnClassCancelPressed;
 
         _currentTab = _tabs.CurrentTab;
+        _classConfirmPanel.Visible = false;
         FillTiers(profile);
+        FillClasses(profile);
 
         // Вход в лагерь — в том числе возврат из захода: сохранение автоматическое (DESIGN.md, 10).
         // Новый ассортимент магазина уже в профиле и попадает в файл этой же записью.
@@ -169,6 +209,74 @@ public partial class CampScreen : Control
     {
         if (!_session.TrySelectRun(_level.Id, tier))
             GD.PushError($"{Name}: ступень {tier} уровня {_level.Id} не открыта, выбор не изменён.");
+    }
+
+    // Классы в порядке данных; выбран текущий класс героя.
+    private void FillClasses(HeroProfile profile)
+    {
+        _classSelect.Clear();
+        foreach (HeroClassDef def in _session.Classes)
+        {
+            if (def != null)
+                _classSelect.AddItem(def.Title, (int)def.Class);
+        }
+
+        SelectCurrentClass(profile);
+    }
+
+    // Select не шлёт ItemSelected: возврат списка к текущему классу не запускает смену.
+    private void SelectCurrentClass(HeroProfile profile) =>
+        _classSelect.Select(_classSelect.GetItemIndex((int)profile.Class));
+
+    private void OnClassSelected(long index)
+    {
+        var target = (HeroClass)_classSelect.GetItemId((int)index);
+        HeroProfile profile = _session.Profile;
+        if (target == profile.Class)
+            return;
+
+        _pendingClass = target;
+        string name = _session.FindClass(target)?.Title ?? target.ToString();
+        _classConfirmText.Text = string.Format(_classConfirmFormat, name);
+        _classConfirmPanel.Visible = true;
+        _classCancelButton.GrabFocus();
+    }
+
+    private void OnClassConfirmPressed()
+    {
+        _classConfirmPanel.Visible = false;
+        if (_pendingClass is not { } target)
+            return;
+        _pendingClass = null;
+
+        HeroProfile profile = _session.Profile;
+        int needed = profile.ClassChangeSpaceNeeded(target);
+        _stats.DiscardDraft();
+        ClassChangeResult result = profile.TryChangeClass(target, _session.Catalog);
+        SelectCurrentClass(profile);
+        if (result == ClassChangeResult.Changed)
+        {
+            // Смена класса — действие игрока, как надеть предмет: игра сохраняется сразу. Оружие и щит переложены,
+            // поэтому звук тот же, что у переноса предмета (экран экипировки при смене класса сигналов не шлёт).
+            SaveProfile();
+            _sound?.Play(SoundIds.ItemMove);
+            return;
+        }
+
+        _status.Text = result switch
+        {
+            ClassChangeResult.BackpackFull => string.Format(_classBackpackFullFormat, needed),
+            ClassChangeResult.SameClass => _classSameText,
+            _ => string.Format(_classUnknownFormat, target),
+        };
+        _status.Visible = true;
+    }
+
+    private void OnClassCancelPressed()
+    {
+        _classConfirmPanel.Visible = false;
+        _pendingClass = null;
+        SelectCurrentClass(_session.Profile);
     }
 
     private void OnAllocationApplied(int points) => QueueSave();

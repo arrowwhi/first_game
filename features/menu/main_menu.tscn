@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="4_settings"]
 [ext_resource type="PackedScene" path="res://features/menu/settings/controls_hint.tscn" id="5_controls"]
 
-[node name="MainMenu" type="Control" node_paths=PackedStringArray("_continueButton", "_newGameButton", "_quitButton", "_message", "_confirmPanel", "_confirmButton", "_cancelButton", "_settingsButton", "_controlsButton", "_settings", "_controls", "_center")]
+[node name="MainMenu" type="Control" node_paths=PackedStringArray("_continueButton", "_newGameButton", "_quitButton", "_message", "_confirmPanel", "_confirmButton", "_cancelButton", "_settingsButton", "_controlsButton", "_settings", "_controls", "_center", "_classPanel", "_classButtons", "_classBackButton")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -27,10 +27,17 @@ _center = NodePath("Center")
 _controlsButton = NodePath("Center/Box/Buttons/Controls")
 _settings = NodePath("SettingsScreen")
 _controls = NodePath("ControlsHint")
+_classPanel = NodePath("ClassPanel")
+_classButtons = NodePath("ClassPanel/Center/Panel/Box/Classes")
+_classBackButton = NodePath("ClassPanel/Center/Panel/Box/Back")
 _corruptedFormat = "Сохранение повреждено и не загрузилось. Файл не удалён, он отложен: {0}. Прогресс начнётся заново."
 _notMovedFormat = "Сохранение не загрузилось, и отложить файл не удалось: {0} Новая игра запишет поверх него."
 _newerVersionText = "Сохранение сделано более новой версией игры, эта версия его не прочитает. Прогресс сохраняться не будет, файл не тронут. Обновите игру или начните новую игру: тогда старый файл будет отложен рядом."
 _warningsFormat = "Сохранение загружено, но часть данных устарела и пропущена (замечаний: {0})."
+_classConvertedText = "Сохранение переведено на классы героя: герой продолжает с классом «{0}»."
+_classUnknownText = "Класс в сохранении не распознан: герой продолжает с классом «{0}»."
+_foreignMovedText = "Оружие и щит, которые классу не подходят, перенесены в рюкзак."
+_backpackOverflowText = "Рюкзак переполнен: освободите место в лагере."
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -165,6 +172,57 @@ text = "Да, начать заново"
 custom_minimum_size = Vector2(180, 44)
 layout_mode = 2
 text = "Отмена"
+
+[node name="ClassPanel" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="ClassPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="ClassPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="ClassPanel/Center" instance=ExtResource("3_panel")]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+Title = "Выбор класса"
+
+[node name="Box" type="VBoxContainer" parent="ClassPanel/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Hint" type="Label" parent="ClassPanel/Center/Panel/Box"]
+layout_mode = 2
+text = "Кем начать? Класс можно сменить в лагере между заходами."
+autowrap_mode = 3
+
+[node name="Classes" type="VBoxContainer" parent="ClassPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Back" type="Button" parent="ClassPanel/Center/Panel/Box"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Назад"
 
 [node name="SettingsScreen" parent="." instance=ExtResource("4_settings")]
 visible = false

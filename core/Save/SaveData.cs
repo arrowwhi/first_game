@@ -16,8 +16,17 @@ namespace Game.Core.Save;
 // В C++ это были бы простые struct с публичными полями (std::optional там, где поле может отсутствовать).
 public sealed class SaveData
 {
-    /// <summary>Текущая версия формата. Растёт при несовместимом изменении схемы.</summary>
-    public const int CurrentVersion = 1;
+    /// <summary>
+    /// Текущая версия формата. Растёт при несовместимом изменении схемы.
+    /// <list type="bullet">
+    /// <item>1 — до классов героя.</item>
+    /// <item>2 — класс героя и классы с выданным стартовым набором (<see cref="HeroSave.Class"/>,
+    /// <see cref="HeroSave.StartingKitsGiven"/>, DESIGN.md, 6.6). Версия 1 читается и переводится на ходу
+    /// (<see cref="SaveMapper.Restore"/>): герой становится классом по умолчанию, чужое оружие уходит в рюкзак.
+    /// Поэтому старая сборка версию 2 не читает: она открыла бы героя-лучника с луком как воина без класса.</item>
+    /// </list>
+    /// </summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>Версия формата. Обязательное поле.</summary>
     public int? Version { get; set; }
@@ -79,6 +88,19 @@ public sealed class HeroSave
 
     /// <summary>Разложенные очки по основным характеристикам.</summary>
     public List<AllocatedSave>? Allocated { get; set; }
+
+    /// <summary>
+    /// Класс героя числом <c>HeroClass</c>, с версии 2. Нет поля (версия 1) — класс по умолчанию из правил.
+    /// У профиля без класса (правила без классов) поле не пишется.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Class { get; set; }
+
+    /// <summary>
+    /// Классы числами <c>HeroClass</c>, которым стартовый набор уже выдан, с версии 2. Нет поля при чтении версии 1 —
+    /// выдан классу по умолчанию: герой до классов начинал с его набором.
+    /// </summary>
+    public List<int>? StartingKitsGiven { get; set; }
 }
 
 /// <summary>Сколько очков разложено в одну основную характеристику.</summary>

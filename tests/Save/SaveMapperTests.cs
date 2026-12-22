@@ -137,14 +137,8 @@ public class SaveMapperTests
     [Fact]
     public void RoundTrip_CreateNew_StartingItemsAndShopStock_NoWarnings()
     {
-        var rules = new ProfileRules(SaveTestData.Stats, Levels, Difficulty, backpackCapacity: 6,
-            [
-                new StartingItem(EquipSlot.Weapon1, TestItems.Sword.Id, Rarity.Common, 1),
-                new StartingItem(EquipSlot.Weapon2, TestItems.Bow.Id, Rarity.Common, 1),
-                new StartingItem(EquipSlot.Shield, TestItems.Shield.Id, Rarity.Common, 1),
-            ],
-            SaveTestData.Shop, Prices);
-        HeroProfile original = HeroProfile.CreateNew(rules, Catalog);
+        ProfileRules rules = ClassRules;
+        HeroProfile original = HeroProfile.CreateNew(rules, Catalog, HeroClass.Warrior);
         original.RestockShop(StockSource(), new Random(7));
         Assert.NotEmpty(original.Shop!.Stock);
 
@@ -159,6 +153,8 @@ public class SaveMapperTests
         foreach (EquipSlot slot in new[] { EquipSlot.Weapon1, EquipSlot.Weapon2, EquipSlot.Shield })
             AssertSameItem(original.Equipment.Get(slot), loaded.Equipment.Get(slot));
         Assert.True(loaded.Equipment.IsShieldActive);
+        Assert.Equal(HeroClass.Warrior, loaded.Class);
+        Assert.Equal([HeroClass.Warrior], loaded.StartingKitsGiven);
         Assert.Equal(original.Shop.Stock.Count, loaded.Shop!.Stock.Count);
         for (int i = 0; i < original.Shop.Stock.Count; i++)
             AssertSameItem(original.Shop.Stock[i], loaded.Shop.Stock[i]);
@@ -375,7 +371,7 @@ public class SaveMapperTests
     }
 
     [Fact]
-    public void Restore_BackpackFull_ItemSkipped()
+    public void Restore_BackpackOverCapacity_ItemsKept()
     {
         SaveData data = Minimal();
         // Вместимость рюкзака в тестовых правилах — 6.
@@ -387,9 +383,12 @@ public class SaveMapperTests
 
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data);
 
-        Assert.Equal(6, profile.Backpack.Count);
+        // Предметы игрока не пропадают: всё лишнее ложится сверх вместимости, новые не кладутся, пока не освободится место.
+        Assert.Equal(8, profile.Backpack.Count);
+        Assert.Equal("boots", profile.Backpack.Items[7].Base.Id);
+        Assert.False(profile.Backpack.TryAdd(TestItems.Make(TestItems.Amulet)));
         Assert.Equal(
-            [SaveWarningKind.BackpackFull, SaveWarningKind.EquipSlotRejected, SaveWarningKind.BackpackFull],
+            [SaveWarningKind.BackpackOverflow, SaveWarningKind.EquipSlotRejected, SaveWarningKind.BackpackOverflow],
             Kinds(warnings));
     }
 

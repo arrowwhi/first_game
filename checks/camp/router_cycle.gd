@@ -42,7 +42,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = dir + "/save.json"
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	if mode == "camp":
 		change_scene_to_file("res://features/camp/camp_screen.tscn")
 		await frames(60)

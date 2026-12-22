@@ -127,6 +127,10 @@ public static class ItemTextFormat
             ? OrId(texts?.NamedName(namedId), namedId)
             : OrId(texts?.BaseName(item.Base.Id), item.Base.Id);
 
+    /// <summary>Название класса героя: от поставщика (<see cref="IItemTextSource.ClassName"/>), без него — имя числа.</summary>
+    public static string ClassName(HeroClass heroClass, IItemTextSource? texts) =>
+        OrId(texts?.ClassName(heroClass), heroClass.ToString());
+
     /// <summary>Название бонуса: от поставщика, без него — Id бонуса.</summary>
     public static string AffixName(AffixRoll affix, IItemTextSource? texts) =>
         OrId(texts?.AffixName(affix.AffixId), affix.AffixId);

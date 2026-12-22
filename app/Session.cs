@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Save;
 using Game.Items;
@@ -69,6 +70,15 @@ public partial class Session : Node
 
     /// <summary>Правила профиля из <c>profile_rules.tres</c>. Не <c>null</c> после <c>_Ready</c>.</summary>
     public ProfileRules ProfileRules { get; private set; } = null!;
+
+    /// <summary>
+    /// Классы героя из правил, в порядке данных: имена для выбора класса в меню и в лагере (DESIGN.md, 6.6).
+    /// Не <c>null</c> после <c>_Ready</c>.
+    /// </summary>
+    public IReadOnlyList<HeroClassDef> Classes => _profileRules.Classes;
+
+    /// <summary>Ресурс класса по номеру; <c>null</c> — такого класса нет в правилах.</summary>
+    public HeroClassDef? FindClass(HeroClass heroClass) => _profileRules.FindClass(heroClass);
 
     /// <summary>Справочник баз и бонусов предметов для загрузки. Не <c>null</c> после <c>_Ready</c>.</summary>
     public IItemCatalog Catalog { get; private set; } = null!;
@@ -177,20 +187,25 @@ public partial class Session : Node
         if (HasSave)
             Load();
         else
-            NewGame();
+            NewGame(ProfileRules.DefaultClass);
     }
 
     /// <summary>
-    /// Новый профиль: уровень 1, надеты стартовые предметы правил, рюкзак пуст, открыта ступень 1. Выбор захода сбрасывается. На диск не пишет:
-    /// файл появится при первом <see cref="Save"/>.
+    /// Новый профиль выбранного класса (DESIGN.md, 6.6): уровень 1, надет стартовый набор класса, рюкзак пуст,
+    /// открыта ступень 1. Выбор захода сбрасывается. На диск не пишет: файл появится при первом <see cref="Save"/>.
     /// <para>
     /// ЧЕРНОВИК. Если запись запрещена (<see cref="IsSaveBlocked"/>), это и есть явное «начать заново»: файл новой
     /// версии откладывается рядом, как повреждённый (<c>save.corrupt-&lt;время&gt;.json</c>), и запрет снимается.
     /// Не удалось отложить — запрет остаётся, чтобы следующий <see cref="Save"/> не затёр файл.
     /// </para>
     /// </summary>
-    public void NewGame()
+    /// <param name="heroClass">Класс героя; есть в правилах профиля.</param>
+    /// <exception cref="ArgumentException">Класса нет в правилах профиля.</exception>
+    public void NewGame(HeroClass heroClass)
     {
+        if (ProfileRules.FindClass(heroClass) is null)
+            throw new ArgumentException($"Session: класса {heroClass} нет в правилах профиля.", nameof(heroClass));
+
         if (_blockedSavePath is { } blocked)
         {
             if (!File.Exists(blocked))
@@ -202,8 +217,8 @@ public partial class Session : Node
             }
         }
 
-        // Новый герой — со стартовыми предметами из правил (меч и лук), лагерь сразу показывает их надетыми.
-        ReplaceProfile(HeroProfile.CreateNew(ProfileRules, Catalog));
+        // Новый герой — со стартовым набором класса, лагерь сразу показывает его надетым.
+        ReplaceProfile(HeroProfile.CreateNew(ProfileRules, Catalog, heroClass));
     }
 
     /// <summary>
@@ -365,7 +380,8 @@ public partial class Session : Node
         }
 
         LastLoad = SessionLoadResult.Failed(error, message, copyPath);
-        ReplaceProfile(HeroProfile.CreateNew(ProfileRules, Catalog));
+        // Запасной профиль — класса по умолчанию: игрок не выбирал класс, файл просто не прочитался.
+        ReplaceProfile(HeroProfile.CreateNew(ProfileRules, Catalog, ProfileRules.DefaultClass));
         EmitSignal(SignalName.LoadFailed, (int)error, message);
         return LastLoad;
     }

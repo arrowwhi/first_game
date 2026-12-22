@@ -16,7 +16,7 @@ godot-mono --path . res://features/dev_tools/shop_screen_test.tscn
 2. Даёт `_startGold` (300) золота.
 3. Кладёт в рюкзак по необычному предмету уровня `_itemLevel` (1) на каждую базу из `_backpackBases` (лук, кольчуга, кожаные сапоги, амулет, посох) и надевает обычные из `_equippedBases` (меч, железный шлем), чтобы подсказка показывала сравнение. Предметы собирает [[ItemGenerator]] на зерне `_seed` (2026) из `data/items/item_database.tres` ([[ItemDatabaseDef]]).
 4. Ассортимент нового профиля пуст, поэтому сцена сразу заполняет его — так же, как лагерь при входе: `profile.RestockShop(new ShopStockSource(db.BaseSpecs(), db.AffixesFor), rng)` ([[ShopStockSource]]). Открыта только ступень 1, поэтому товары уровня 1.
-5. Вызывает `ShopScreen.Setup(profile, new ItemDatabaseTexts(db))` и подписывается на `ItemBought` и `ItemSold`: вместо сохранения пишет строку состояния.
+5. Вызывает `ShopScreen.Setup(profile, new ItemDatabaseTexts(db, profileRules.Classes))` и подписывается на `ItemBought` и `ItemSold`: вместо сохранения пишет строку состояния.
 
 Внизу кнопки «Обновить ассортимент» (как лагерь после захода; тот же `Random`, поэтому каждый раз новый ассортимент) и «Дать золото +500» (`_goldStep`) и строка состояния.
 

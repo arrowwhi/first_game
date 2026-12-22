@@ -4,6 +4,11 @@ namespace Game.Core.Items;
 /// Рюкзак: найденные и снятые предметы (DESIGN.md, 6.3 и 9). Список без пустых ячеек: предметы идут подряд,
 /// удаление сдвигает следующие. Один экземпляр (по ссылке) лежит в рюкзаке не больше одного раза.
 /// Отказ (рюкзак полон, предмет уже лежит) возвращается как <c>false</c> и ничего не меняет.
+/// <para>
+/// Предметов может быть больше вместимости: так загрузка сохранения кладёт снятое чужое оружие, когда места нет
+/// (<see cref="AddOverflow"/>), чтобы предмет не пропал. Пока <see cref="Count"/> не меньше <see cref="Capacity"/>,
+/// <see cref="TryAdd"/> отказывает; убирать, переставлять и надевать предметы можно как обычно.
+/// </para>
 /// </summary>
 public sealed class Backpack
 {
@@ -33,6 +38,9 @@ public sealed class Backpack
     public int Count => _items.Count;
 
     public bool IsFull => _items.Count >= Capacity;
+
+    /// <summary>Сколько предметов ещё помещается; 0, если рюкзак полон или переполнен.</summary>
+    public int FreeSlots => Math.Max(0, Capacity - _items.Count);
 
     /// <summary>Предметы по порядку ячеек. Вид только для чтения, как const std::vector& наружу.</summary>
     public IReadOnlyList<ItemInstance> Items => _view;
@@ -130,6 +138,18 @@ public sealed class Backpack
     {
         CheckIndex(index);
         _items[index] = item;
+        Changed?.Invoke();
+    }
+
+    // Кладёт предмет в конец, даже если рюкзак полон: Count станет больше Capacity. Только для загрузки сохранения,
+    // где снятое чужое оружие иначе пропало бы. Повтор экземпляра по-прежнему запрещён.
+    internal void AddOverflow(ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (Contains(item))
+            throw new InvalidOperationException("Этот экземпляр уже лежит в рюкзаке.");
+
+        _items.Add(item);
         Changed?.Invoke();
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Stats;
 using Game.Shared;
@@ -17,7 +18,7 @@ namespace Game.Camp;
 /// и <see cref="StatRow"/>, полоска опыта, кнопки. По сигналам строк и кнопок экран зовёт черновик, по событиям
 /// модели (<see cref="HeroLevel.ExperienceChanged"/>, <see cref="HeroLevel.LeveledUp"/>,
 /// <see cref="HeroLevel.PointsChanged"/>, <see cref="StatBlock.Changed"/>, <see cref="AllocationDraft.Changed"/>)
-/// перерисовывает всё. Числа предпросмотра считает Core (<see cref="AllocationDraft.Preview"/>), экран их только пишет.
+/// перерисовывает всё. По <see cref="HeroProfile.ClassChanged"/> черновик пересоздаётся: очки вернулись. Числа предпросмотра считает Core (<see cref="AllocationDraft.Preview"/>), экран их только пишет.
 /// </para>
 /// <para>
 /// Контракт для лагеря: модель приходит через <see cref="Setup"/>. <c>Session</c> экран не читает и не сохраняет:
@@ -178,6 +179,7 @@ public partial class StatsScreen : Control
         level.LeveledUp += OnLeveledUp;
         level.PointsChanged += Refresh;
         _profile.Stats.Changed += OnStatChanged;
+        _profile.ClassChanged += OnClassChanged;
         _draft.Changed += Refresh;
         _subscribed = true;
     }
@@ -192,11 +194,20 @@ public partial class StatsScreen : Control
         level.LeveledUp -= OnLeveledUp;
         level.PointsChanged -= Refresh;
         _profile.Stats.Changed -= OnStatChanged;
+        _profile.ClassChanged -= OnClassChanged;
         _draft.Changed -= Refresh;
         _subscribed = false;
     }
 
     private void OnLeveledUp(int level) => Refresh();
+
+    // Смена класса вернула все разложенные очки (DESIGN.md, 6.6): прежний черновик считался от другой раскладки,
+    // поэтому он пересоздаётся пустым, как при новом профиле.
+    private void OnClassChanged(HeroClass heroClass)
+    {
+        if (_profile is not null)
+            Setup(_profile);
+    }
 
     private void OnStatChanged(StatId stat) => Refresh();
 

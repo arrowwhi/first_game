@@ -61,7 +61,7 @@ public partial class InventoryScreenTest : Control
 
     public override void _Ready()
     {
-        _texts = new ItemDatabaseTexts(_database);
+        _texts = new ItemDatabaseTexts(_database, _profileRules.Classes);
         _signalsFormat = _signals.Text;
 
         // Экран — дочерний узел сцены и живёт столько же: отписываться от его сигналов не нужно.

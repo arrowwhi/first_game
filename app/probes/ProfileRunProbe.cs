@@ -20,7 +20,8 @@ public partial class ProfileRunProbe : RefCounted
     private static Session S(Node any) => any.GetNode<Session>("/root/Session");
     private static HeroProfile P(Node any) => S(any).Profile;
 
-    public void NewGame(Node any) => S(any).NewGame();
+    // Новая игра классом (число HeroClass: 1 — воин, 2 — лучник, 3 — маг).
+    public void NewGame(Node any, int heroClass) => S(any).NewGame((HeroClass)heroClass);
     public string SavePath(Node any) => S(any).SavePath;
     public string LastSaveError(Node any) => S(any).LastSaveError ?? "";
 

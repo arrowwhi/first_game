@@ -44,7 +44,7 @@ public partial class BalanceDataProbe : RefCounted
     public const string SnapshotPath = "res://tests/Balance/balance_data.json";
 
     /// <summary>Версия формата снимка: меняется вместе с полями, расчёт сверяет её при чтении.</summary>
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     /// <summary>
     /// Пишет снимок (<paramref name="check"/> = false) или сравнивает его с данными (true).
@@ -133,12 +133,20 @@ public partial class BalanceDataProbe : RefCounted
             },
             ["prices"] = PricesJson(profile.Prices!),
             ["backpackCapacity"] = profile.BackpackCapacity,
-            ["startingItems"] = new JsonArray(profile.StartingItems.Select(s => (JsonNode)new JsonObject
+            // Классы героя (шаг 13): стартовый набор у каждого класса свой; версия 2 снимка.
+            ["defaultClass"] = profile.DefaultClass.ToString(),
+            ["ownClassItemChance"] = profile.OwnClassItemChance,
+            ["classes"] = new JsonArray(profile.Classes.Select(c => (JsonNode)new JsonObject
             {
-                ["slot"] = s.Slot.ToString(),
-                ["baseId"] = s.BaseId,
-                ["rarity"] = s.Rarity.ToString(),
-                ["level"] = s.Level,
+                ["class"] = c.Class.ToString(),
+                ["hasShieldSlot"] = c.HasShieldSlot,
+                ["startingItems"] = new JsonArray(c.StartingItems.Select(s => (JsonNode)new JsonObject
+                {
+                    ["slot"] = s.Slot.ToString(),
+                    ["baseId"] = s.BaseId,
+                    ["rarity"] = s.Rarity.ToString(),
+                    ["level"] = s.Level,
+                }).ToArray()),
             }).ToArray()),
             ["heroShield"] = new JsonObject
             {
@@ -288,6 +296,7 @@ public partial class BalanceDataProbe : RefCounted
                 ["armor"] = b.Armor,
                 ["shieldDurability"] = b.ShieldDurability,
                 ["blockAngle"] = b.BlockAngle,
+                ["heroClass"] = b.HeroClass.ToString(),
                 ["affixPool"] = new JsonArray(database.AffixesFor(b).Select(s => (JsonNode)s.Id).ToArray()),
             });
         }

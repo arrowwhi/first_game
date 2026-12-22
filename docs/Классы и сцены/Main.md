@@ -16,7 +16,7 @@ tags: [класс, сцена]
 В `_Ready` (дети к этому моменту уже готовы):
 
 1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`, и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
-   Берёт профиль (`ResolveProfile`: `Session.Profile`, без автозагрузки — `HeroProfile.CreateNew` по `_defaultProfileRules`) и подключает героя к нему: `_profileBinder.Setup(_hero, profile, _itemDatabase)` ([[HeroProfileBinder]], [[Герой на профиле]]). До HUD и панели: связка меняет оружие и щит героя.
+   Берёт профиль (`ResolveProfile`: `Session.Profile`, без автозагрузки — `HeroProfile.CreateNew` по `_defaultProfileRules` с классом по умолчанию `DefaultClass`) и подключает героя к нему: `_profileBinder.Setup(_hero, profile, _itemDatabase)` ([[HeroProfileBinder]], [[Герой на профиле]]). До HUD и панели: связка меняет оружие и щит героя.
    Передаёт заходу ступень сложности (`SetupTier`, шаг 11, см. ниже). До HUD: он показывает номер ступени при подключении к заходу.
 2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
 3. Подключает HUD к заходу: `_hud.SetupRun(_run)` (вместе с ним — экран выбора способности [[AbilityChoiceScreen]]), к мане героя: `_hud.SetupMana(_hero.Mana)` ([[ManaBar]]) и к способностям захода: `_hud.SetupAbilities(_run.Abilities)` ([[AbilitySlotsBar]]), если они есть, и включает кнопку «В лагерь» на панели исхода: `_hud.SetCampAvailable(true)`.
@@ -41,7 +41,7 @@ tags: [класс, сцена]
 
 ### Добыча захода (шаг 9)
 
-`SetupLoot` вызывает `LootController.Setup` ([[LootController]]): цель — герой, его `Health` и `Stats`, узел `Pickups`, база предметов и карта добычи, ступень захода `_run.Tier` (с шага 11; та же, что у врагов) и её параметры [[TierSpec]] (пол редкости и множитель золота, [[Ступень в добыче]]), зерно, свободные ячейки рюкзака профиля (`Capacity − Count`). Затем:
+`SetupLoot` вызывает `LootController.Setup` ([[LootController]]): цель — герой, его `Health` и `Stats`, узел `Pickups`, база предметов и карта добычи, ступень захода `_run.Tier` (с шага 11; та же, что у врагов) и её параметры [[TierSpec]] (пол редкости и множитель золота, [[Ступень в добыче]]), зерно, свободные ячейки рюкзака профиля (`Backpack.FreeSlots`), класс героя и шанс своего класса `OwnClassItemChance` (шаг 13, «чаще своё», [[Классы героя]]). Затем:
 
 - `_hud.SetupLoot(_loot)` — HUD показывает золото, подбор и усиления ([[HudRoot]]);
 - `_run.EnemyDied += _loot.DropFor` — смерть врага ведёт к броску и раскладке добычи (метод подписан на сигнал напрямую: сигнатуры совпадают);

@@ -125,6 +125,12 @@ public partial class LootController : Node
     /// <summary>Ступень сложности захода: уровень выпадающих предметов.</summary>
     public int Tier { get; private set; } = 1;
 
+    /// <summary>Класс героя этого захода: по нему база предмета выбирается «чаще своё». None — без предпочтения.</summary>
+    public HeroClass HeroClass { get; private set; } = HeroClass.None;
+
+    /// <summary>Доля своего класса среди классовых предметов этого захода.</summary>
+    public float OwnClassChance { get; private set; }
+
     /// <summary>Множитель золота ступени захода; 1 — без множителя (Setup без параметров ступени).</summary>
     public float GoldMultiplier => _tierLoot?.GoldMultiplier ?? 1f;
 
@@ -214,6 +220,12 @@ public partial class LootController : Node
     /// </summary>
     /// <param name="tier">Номер ступени: уровень предметов, не меньше 1.</param>
     /// <param name="tierLoot">Параметры той же ступени из правил ступеней.</param>
+    /// <param name="heroClass">
+    /// Класс героя на этот заход (DESIGN.md, 6.6): база выпавшего предмета выбирается «чаще своё»
+    /// (<see cref="LootRoller.PickBase(IReadOnlyList{ItemBaseSpec}, HeroClass, float, Random)"/>).
+    /// <see cref="HeroClass.None"/> — без предпочтения, как до классов. Класс в заходе не меняется: его меняют в лагере.
+    /// </param>
+    /// <param name="ownClassChance">Доля своего класса среди классовых предметов, в [0, 1] (<c>ProfileRules.OwnClassItemChance</c>).</param>
     public void Setup(
         Node3D target,
         HealthComponent heroHealth,
@@ -224,11 +236,15 @@ public partial class LootController : Node
         int tier,
         TierSpec tierLoot,
         ulong seed,
-        int freeBackpackSlots)
+        int freeBackpackSlots,
+        HeroClass heroClass = HeroClass.None,
+        float ownClassChance = 0f)
     {
         if (tierLoot == null)
             GD.PushError($"{Name}: Setup без параметров ступени {tier}: пол редкости и множитель золота не применяются.");
         SetupCore(target, heroHealth, heroStats, pickupsRoot, database, lootMap, tier, tierLoot, seed, freeBackpackSlots);
+        HeroClass = heroClass;
+        OwnClassChance = Math.Clamp(ownClassChance, 0f, 1f);
     }
 
     private void SetupCore(
@@ -269,6 +285,8 @@ public partial class LootController : Node
         _runLoot = new RunLoot(Math.Max(0, freeBackpackSlots));
         GoldCollected = 0;
         _warnedNoNamed = false;
+        HeroClass = HeroClass.None;
+        OwnClassChance = 0f;
 
         BuildBuffs();
         IsSetUp = ValidateSetup();
@@ -303,7 +321,7 @@ public partial class LootController : Node
         ItemInstance? item = null;
         if (drop.ItemRarity is { } rarity)
         {
-            ItemBaseSpec itemBase = LootRoller.PickBase(_database!.BaseSpecs(), _rng);
+            ItemBaseSpec itemBase = LootRoller.PickBase(_database!.BaseSpecs(), HeroClass, OwnClassChance, _rng);
             item = ItemGenerator.Generate(itemBase, Tier, rarity, _database.AffixesFor(itemBase), _rng);
         }
 

@@ -30,7 +30,7 @@ public class SaveSerializerTests
 
         string json = SaveSerializer.ToJson(data);
 
-        Assert.Contains("\"version\": 1", json);
+        Assert.Contains("\"version\": 2", json);
         Assert.Contains("\"unspentPoints\"", json);
         Assert.Contains("\"activeWeapon\": 2", json);
         Assert.Contains("\"baseId\": \"sword\"", json);
@@ -123,7 +123,7 @@ public class SaveSerializerTests
     }
 
     [Theory]
-    [InlineData("""{ "version": 2, "hero": { "level": 1, "experience": 0, "unspentPoints": 0 }, "gold": 0 }""")]
+    [InlineData("""{ "version": 3, "hero": { "level": 1, "experience": 0, "unspentPoints": 0 }, "gold": 0 }""")]
     // У новой версии схема может отличаться: поля другого типа не мешают узнать версию.
     [InlineData("""{ "version": 99, "hero": 5, "profiles": [] }""")]
     public void FromJson_NewerVersion_Unsupported(string json)

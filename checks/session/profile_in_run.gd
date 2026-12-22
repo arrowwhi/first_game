@@ -192,9 +192,10 @@ func run() -> void:
 	user_save_existed = FileAccess.file_exists(user_save)
 
 	print("== Стартовый набор: новая игра")
-	probe.NewGame(root)
-	ok(probe.Item(root, W1).begins_with("sword/L1/Common[]") and probe.Item(root, W2).begins_with("bow/L1/Common[]"),
-		"новый профиль: меч и лук, уровень 1, обычные, без бонусов: %s | %s" % [probe.Item(root, W1), probe.Item(root, W2)])
+	probe.NewGame(root, 1)  # воин (HeroClass.Warrior)
+	# Шаг 13: стартовый набор воина — меч и щит, второе место оружия пусто (лук — у лучника).
+	ok(probe.Item(root, W1).begins_with("sword/L1/Common[]") and probe.Item(root, W2) == "",
+		"новый профиль воина: меч уровня 1, обычный, без бонусов, второе место пусто: %s | %s" % [probe.Item(root, W1), probe.Item(root, W2)])
 	ok(probe.Item(root, SHIELD) == "wooden_shield/L1/Common[]" and probe.ShieldActive(root), "стартовый деревянный щит L1 Common надет, бонусы щита действуют: %s" % probe.Item(root, SHIELD))
 	ok(probe.BackpackCount(root) == 0, "рюкзак пуст")
 
@@ -206,11 +207,12 @@ func run() -> void:
 	var hud: Node = scene.get_node("HudRoot")
 	var toast: Node = hud.get_node("%LootToast")
 	var shield: Node = hero.Shield
-	ok(hero.GetWeapon(0) != null and hero.GetWeapon(0).Def.Id == "sword" and hero.GetWeapon(1) != null and hero.GetWeapon(1).Def.Id == "bow",
-		"герой в заходе с мечом и луком")
+	ok(hero.GetWeapon(0) != null and hero.GetWeapon(0).Def.Id == "sword" and hero.GetWeapon(1) == null,
+		"герой в заходе с мечом, второй слот пуст")
 	ok(hero.ActiveSlot == 0 and probe.ActiveWeapon(root) == W1, "в руках слот 1, активное место профиля Weapon1")
-	ok(is_equal_approx(hero.GetWeapon(0).Damage, probe.ItemDamage(root, W1)) and is_equal_approx(hero.GetWeapon(1).Damage, probe.ItemDamage(root, W2)),
-		"урон оружия = урон предмета: меч %s, лук %s" % [hero.GetWeapon(0).Damage, hero.GetWeapon(1).Damage])
+	var dmg_start: float = probe.ItemDamage(root, W1)
+	ok(is_equal_approx(hero.GetWeapon(0).Damage, dmg_start),
+		"урон оружия = урон предмета: меч %s" % hero.GetWeapon(0).Damage)
 	ok(probe.StatsDiff(hero, root) == "", "характеристики героя = профиля (экран лагеря): %s" % probe.StatsDiff(hero, root))
 	ok(is_equal_approx(hero.Stats.GetStat(STRENGTH), 10.0), "Сила 10 из level_rules.tres")
 
@@ -252,7 +254,7 @@ func run() -> void:
 	ok(r.begins_with("надет") and probe.Item(root, W1).begins_with("sword/L5/Rare"), "отладка: надет редкий меч ур. 5 (%s)" % r)
 	ok(probe.BackpackIds(root) == "sword", "прежний меч ушёл в рюкзак: %s" % probe.BackpackIds(root))
 	var dmg5: float = hero.GetWeapon(0).Damage
-	ok(is_equal_approx(dmg5, probe.ItemDamage(root, W1)) and dmg5 > probe.ItemDamage(root, W2), "урон меча ур. 5 = %s (предмет %s)" % [dmg5, probe.ItemDamage(root, W1)])
+	ok(is_equal_approx(dmg5, probe.ItemDamage(root, W1)) and dmg5 > dmg_start, "урон меча ур. 5 = %s (предмет %s)" % [dmg5, probe.ItemDamage(root, W1)])
 	ok(probe.StatsDiff(hero, root) == "", "бонусы меча на герое = профиль: %s" % probe.StatsDiff(hero, root))
 	r = panel.CreateItemCommand(sword, COMMON, 1, 0)
 	await frames(2)
@@ -281,14 +283,19 @@ func run() -> void:
 	block(false)
 	await frames(5)
 	var with_shield: float = hero.Stats.GetStat(SHIELD_DURABILITY)
+	# Шаг 13: лук воину не надеть, во второе место отладкой кладётся второй меч. Щит без меча в руках
+	# проверяют раздел «Пустые слоты оружия» и тесты Core (Equipment).
+	r = panel.CreateItemCommand(sword, COMMON, 2, 1)
+	await frames(2)
+	ok(r.begins_with("надет") and probe.Item(root, W2).begins_with("sword/L2/Common") and hero.GetWeapon(1) != null, "отладка: второй меч во втором месте (%s)" % r)
 	hero.SwapWeapon()
 	await frames(2)
-	ok(hero.ActiveSlot == 1 and probe.ActiveWeapon(root) == W2 and not probe.ShieldActive(root), "лук в руках: активное место Weapon2, бонусы щита в профиле выключены")
-	ok(hero.Stats.GetStat(SHIELD_DURABILITY) < with_shield and not shield.Available, "с луком бонусы щита пропали: %s → %s, щит недоступен" % [with_shield, hero.Stats.GetStat(SHIELD_DURABILITY)])
-	ok(probe.StatsDiff(hero, root) == "", "с луком характеристики совпадают: %s" % probe.StatsDiff(hero, root))
+	ok(hero.ActiveSlot == 1 and probe.ActiveWeapon(root) == W2 and probe.ShieldActive(root), "второй меч в руках: активное место Weapon2, бонусы щита в профиле действуют")
+	ok(is_equal_approx(hero.Stats.GetStat(SHIELD_DURABILITY), with_shield) and shield.Available, "со вторым мечом прочность щита та же: %s, щит доступен" % hero.Stats.GetStat(SHIELD_DURABILITY))
+	ok(probe.StatsDiff(hero, root) == "", "со вторым мечом характеристики совпадают: %s" % probe.StatsDiff(hero, root))
 	hero.SwapWeapon()
 	await frames(2)
-	ok(is_equal_approx(hero.Stats.GetStat(SHIELD_DURABILITY), with_shield) and shield.Available and probe.ShieldActive(root), "меч снова в руках: бонусы щита вернулись (%s)" % hero.Stats.GetStat(SHIELD_DURABILITY))
+	ok(is_equal_approx(hero.Stats.GetStat(SHIELD_DURABILITY), with_shield) and shield.Available and probe.ShieldActive(root), "первый меч снова в руках: бонусы щита на месте (%s)" % hero.Stats.GetStat(SHIELD_DURABILITY))
 	r = panel.UnequipCommand(SHIELD)
 	await frames(2)
 	ok(r.begins_with("снят") and not shield.IsEquipped and probe.BackpackIds(root).ends_with("wooden_shield"), "щит снят в рюкзак: %s" % r)
@@ -384,8 +391,8 @@ func run() -> void:
 	ok(shield.IsEquipped and probe.ShieldActive(root), "щит надет, бонусы щита действуют")
 	hero.SwapWeapon()
 	await frames(2)
-	ok(not probe.ShieldActive(root) and is_equal_approx(hero.Stats.GetStat(STRENGTH), probe.ProfileStat(root, STRENGTH) + 2.0),
-		"смена на лук при надетом щите: бонусы щита выключены, Сила героя %s = профиль + 2" % hero.Stats.GetStat(STRENGTH))
+	ok(probe.ActiveWeapon(root) == W2 and probe.ShieldActive(root) and is_equal_approx(hero.Stats.GetStat(STRENGTH), probe.ProfileStat(root, STRENGTH) + 2.0),
+		"смена на второй меч при надетом щите: бонусы щита действуют, Сила героя %s = профиль + 2" % hero.Stats.GetStat(STRENGTH))
 	hero.SwapWeapon()
 	await frames(2)
 	ok(probe.ShieldActive(root) and is_equal_approx(hero.Stats.GetStat(STRENGTH), probe.ProfileStat(root, STRENGTH) + 2.0),
@@ -496,10 +503,10 @@ func run() -> void:
 	ok(r.begins_with("надет") and all_three.call(), "новые сапоги (пересчёт зеркала): скорость %s = профиль %s + прибавка ускорения, крит %s = профиль + 0,05" % [hero.Stats.GetStat(MOVE_SPEED), probe.ProfileStat(root, MOVE_SPEED), hero.Stats.GetStat(CRIT)])
 	hero.SwapWeapon()
 	await frames(2)
-	ok(all_three.call() and not probe.ShieldActive(root), "лук в руках (бонусы щита выключены): усиление и способность на месте")
+	ok(all_three.call() and probe.ActiveWeapon(root) == W2, "второй меч в руках: усиление и способность на месте")
 	hero.SwapWeapon()
 	await frames(2)
-	ok(all_three.call() and probe.ShieldActive(root), "меч в руках (бонусы щита включены): усиление и способность на месте")
+	ok(all_three.call() and probe.ActiveWeapon(root) == W1 and probe.ShieldActive(root), "первый меч в руках (бонусы щита включены): усиление и способность на месте")
 	probe.AddExperience(root, 1000)
 	probe.Allocate(root, AGILITY, 1)
 	await frames(1)

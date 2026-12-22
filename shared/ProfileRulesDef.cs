@@ -7,11 +7,11 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Правила профиля героя одним ресурсом: характеристики, уровни, ступени сложности, вместимость рюкзака и магазин
-/// (размер ассортимента, веса редкостей, цены).
+/// Правила профиля героя одним ресурсом: характеристики, уровни, ступени сложности, вместимость рюкзака, классы героя
+/// и магазин (размер ассортимента, веса редкостей, цены).
 /// Экземпляр лежит в data/progression/. В Core уходит через <see cref="ToSpec"/> как <see cref="ProfileRules"/>.
-/// Читает его автозагрузка <c>Session</c>: из этих правил она создаёт новый профиль (со стартовыми предметами,
-/// <see cref="HeroProfile.CreateNew"/>) и восстанавливает сохранение.
+/// Читает его автозагрузка <c>Session</c>: из этих правил она создаёт новый профиль выбранного класса
+/// (со стартовым набором класса, <see cref="HeroProfile.CreateNew"/>) и восстанавливает сохранение.
 /// </summary>
 [GlobalClass]
 public partial class ProfileRulesDef : Resource
@@ -35,24 +35,27 @@ public partial class ProfileRulesDef : Resource
     /// <summary>Цены магазина.</summary>
     [Export] public PriceRulesDef? Prices { get; set; }
 
-    // Стартовые предметы нового героя: Id баз, а не ссылки на ItemBaseDef — shared/ не видит фичу предметов
-    // (CLAUDE.md, правило 2 зависимостей). Базу по Id находит справочник предметов при создании профиля.
-    /// <summary>Id базы оружия в первом слоте; пусто — слот пуст.</summary>
-    [ExportGroup("Стартовые предметы")]
-    [Export] public string StartingWeapon1 { get; set; } = "";
-
-    /// <summary>Id базы оружия во втором слоте; пусто — слот пуст.</summary>
-    [Export] public string StartingWeapon2 { get; set; } = "";
+    /// <summary>
+    /// Классы героя (DESIGN.md, 6.6) в порядке показа: так их перечисляют выбор класса в меню и переключатель в лагере.
+    /// Стартовый набор у каждого класса свой (<see cref="HeroClassDef"/>).
+    /// </summary>
+    [ExportGroup("Классы")]
+    [Export] public Godot.Collections.Array<HeroClassDef> Classes { get; set; } = new();
 
     /// <summary>
-    /// Id базы стартового щита; пусто — щита нет. DESIGN.md, раздел 5: из защитных инструментов на старте только щит.
+    /// Класс по умолчанию: им открывается сохранение до классов и он же у профиля при прямом запуске сцены без
+    /// <c>Session</c>. В .tres хранится числом (<see cref="HeroClass"/>).
     /// </summary>
-    [Export] public string StartingShield { get; set; } = "";
+    [Export] public HeroClass DefaultClass { get; set; } = HeroClass.Warrior;
 
-    /// <summary>Редкость стартовых предметов. В .tres хранится числом (<see cref="Rarity"/>).</summary>
+    /// <summary>Доля своего класса среди классовых предметов добычи и магазина, в [0, 1] (ЧЕРНОВИК: 0,7).</summary>
+    [Export] public float OwnClassItemChance { get; set; } = 0.7f;
+
+    /// <summary>Редкость стартовых предметов всех классов. В .tres хранится числом (<see cref="Rarity"/>).</summary>
+    [ExportGroup("Стартовые предметы")]
     [Export] public Rarity StartingRarity { get; set; } = Rarity.Common;
 
-    /// <summary>Уровень стартовых предметов, не меньше 1.</summary>
+    /// <summary>Уровень стартовых предметов всех классов, не меньше 1.</summary>
     [Export] public int StartingItemLevel { get; set; } = 1;
 
     /// <summary>
@@ -74,20 +77,33 @@ public partial class ProfileRulesDef : Resource
         if (Prices == null)
             throw new InvalidOperationException($"{ResourcePath}: не задан Prices.");
 
-        return new ProfileRules(Stats.ToSpec(), Levels.ToSpec(), Difficulty.ToSpec(), BackpackCapacity, StartingItems(),
-            Shop.ToSpec(), Prices.ToSpec());
+        return new ProfileRules(Stats.ToSpec(), Levels.ToSpec(), Difficulty.ToSpec(), BackpackCapacity, ClassSpecs(),
+            DefaultClass, OwnClassItemChance, Shop.ToSpec(), Prices.ToSpec());
     }
 
-    // Пустой Id — слота нет в списке. Неверная редкость или уровень — исключение конструктора StartingItem.
-    private List<StartingItem> StartingItems()
+    /// <summary>Класс из списка по номеру; <c>null</c> — такого нет. Имя класса для интерфейса берут отсюда.</summary>
+    public HeroClassDef? FindClass(HeroClass heroClass)
     {
-        var items = new List<StartingItem>();
-        if (!string.IsNullOrWhiteSpace(StartingWeapon1))
-            items.Add(new StartingItem(EquipSlot.Weapon1, StartingWeapon1, StartingRarity, StartingItemLevel));
-        if (!string.IsNullOrWhiteSpace(StartingWeapon2))
-            items.Add(new StartingItem(EquipSlot.Weapon2, StartingWeapon2, StartingRarity, StartingItemLevel));
-        if (!string.IsNullOrWhiteSpace(StartingShield))
-            items.Add(new StartingItem(EquipSlot.Shield, StartingShield, StartingRarity, StartingItemLevel));
-        return items;
+        foreach (HeroClassDef def in Classes)
+        {
+            if (def != null && def.Class == heroClass)
+                return def;
+        }
+
+        return null;
+    }
+
+    // Пустой элемент списка — ошибка данных: ProfileRules его не примет.
+    private List<HeroClassSpec> ClassSpecs()
+    {
+        var specs = new List<HeroClassSpec>();
+        foreach (HeroClassDef def in Classes)
+        {
+            if (def == null)
+                throw new InvalidOperationException($"{ResourcePath}: пустой элемент в Classes.");
+            specs.Add(def.ToSpec(StartingRarity, StartingItemLevel));
+        }
+
+        return specs;
     }
 }

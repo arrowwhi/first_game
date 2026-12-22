@@ -99,6 +99,9 @@ public sealed class ItemInstance
 
     public ItemSlot Slot => Base.Slot;
 
+    /// <summary>Класс героя базы (<see cref="ItemBaseSpec.HeroClass"/>); <see cref="Items.HeroClass.None"/> — любой.</summary>
+    public HeroClass HeroClass => Base.HeroClass;
+
     /// <summary>Тип оружия; <c>null</c> у всего, что не оружие.</summary>
     public WeaponType? WeaponType => Base.WeaponType;
 

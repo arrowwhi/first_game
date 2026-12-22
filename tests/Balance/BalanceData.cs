@@ -21,7 +21,7 @@ internal sealed record BalanceLootTable(string Id, int Experience, LootTableSpec
 /// </summary>
 internal sealed class BalanceData
 {
-    public const int SupportedVersion = 1;
+    public const int SupportedVersion = 2;
 
     private BalanceData()
     {
@@ -94,12 +94,17 @@ internal sealed class BalanceData
         JsonElement pr = root.GetProperty("prices");
         var prices = new PriceRules(I(pr, "basePrice"), F(pr, "levelGrowth"), Rarities(pr.GetProperty("rarityMultipliers")), F(pr, "sellFraction"));
 
-        var startingItems = root.GetProperty("startingItems").EnumerateArray()
-            .Select(s => new StartingItem(E<EquipSlot>(s, "slot"), S(s, "baseId"), E<Rarity>(s, "rarity"), I(s, "level")))
+        // Классы героя (шаг 13, версия 2 снимка): у каждого класса свой стартовый набор.
+        var classes = root.GetProperty("classes").EnumerateArray()
+            .Select(c => new HeroClassSpec(E<HeroClass>(c, "class"), c.GetProperty("hasShieldSlot").GetBoolean(),
+                c.GetProperty("startingItems").EnumerateArray()
+                    .Select(s => new StartingItem(E<EquipSlot>(s, "slot"), S(s, "baseId"), E<Rarity>(s, "rarity"), I(s, "level")))
+                    .ToList()))
             .ToList();
 
         var profile = new ProfileRules(new StatRules(derived), levels, new DifficultyRules(tiers), I(root, "backpackCapacity"),
-            startingItems, new ShopRules(I(shop, "stockSize"), Rarities(shop.GetProperty("rarityWeights"))), prices);
+            classes, E<HeroClass>(root, "defaultClass"), F(root, "ownClassItemChance"),
+            new ShopRules(I(shop, "stockSize"), Rarities(shop.GetProperty("rarityWeights"))), prices);
 
         JsonElement cb = root.GetProperty("combat");
         var combat = new CombatRules(F(cb, "armorConstant"), F(cb, "critMultiplier"));
@@ -116,7 +121,8 @@ internal sealed class BalanceData
         {
             WeaponType? weaponType = b.GetProperty("weaponType").ValueKind == JsonValueKind.Null ? null : E<WeaponType>(b, "weaponType");
             var spec = new ItemBaseSpec(S(b, "id"), E<ItemSlot>(b, "slot"), F(b, "levelGrowth"), weaponType, F(b, "damage"),
-                F(b, "attackSpeed"), F(b, "range"), F(b, "armor"), F(b, "shieldDurability"), F(b, "blockAngle"));
+                F(b, "attackSpeed"), F(b, "range"), F(b, "armor"), F(b, "shieldDurability"), F(b, "blockAngle"),
+                E<HeroClass>(b, "heroClass"));
             bases.Add(spec);
             pools[spec.Id] = b.GetProperty("affixPool").EnumerateArray().Select(x => affixes[x.GetString()!]).ToArray();
         }

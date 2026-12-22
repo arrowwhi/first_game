@@ -4,7 +4,7 @@
 [ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="3_row"]
 
-[node name="ItemTooltip" type="PanelContainer" node_paths=PackedStringArray("_name", "_info", "_named", "_properties", "_affixesTitle", "_affixes", "_price", "_compare", "_compareTitle", "_compareRows", "_compareStatsTitle", "_compareStats")]
+[node name="ItemTooltip" type="PanelContainer" node_paths=PackedStringArray("_name", "_info", "_named", "_heroClass", "_properties", "_affixesTitle", "_affixes", "_price", "_compare", "_compareTitle", "_compareRows", "_compareStatsTitle", "_compareStats")]
 visible = false
 top_level = true
 custom_minimum_size = Vector2(260, 0)
@@ -15,6 +15,7 @@ script = ExtResource("1_tooltip")
 _name = NodePath("Box/Name")
 _info = NodePath("Box/Info")
 _named = NodePath("Box/Named")
+_heroClass = NodePath("Box/HeroClass")
 _properties = NodePath("Box/Properties")
 _affixesTitle = NodePath("Box/AffixesTitle")
 _affixes = NodePath("Box/Affixes")
@@ -25,6 +26,7 @@ _compareRows = NodePath("Box/Compare/CompareRows")
 _compareStatsTitle = NodePath("Box/Compare/CompareStatsTitle")
 _compareStats = NodePath("Box/Compare/CompareStats")
 _rowScene = ExtResource("3_row")
+_heroClassFormat = "Класс: {0}"
 
 [node name="Box" type="VBoxContainer" parent="."]
 layout_mode = 2
@@ -43,6 +45,12 @@ theme_type_variation = &"DimLabel"
 visible = false
 layout_mode = 2
 text = "Именной"
+
+[node name="HeroClass" type="Label" parent="Box"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Класс"
 
 [node name="MainSeparator" type="HSeparator" parent="Box"]
 layout_mode = 2

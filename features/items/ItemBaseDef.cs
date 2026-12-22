@@ -33,6 +33,12 @@ public partial class ItemBaseDef : Resource
     [Export] public ItemSlot Slot { get; set; } = ItemSlot.Weapon;
 
     /// <summary>
+    /// Класс героя, который может это надеть (DESIGN.md, 6.6): обязателен у оружия и щита, у брони и амулета
+    /// <see cref="Core.Items.HeroClass.None"/> (0). В .tres хранится числом (<see cref="Core.Items.HeroClass"/>).
+    /// </summary>
+    [Export] public HeroClass HeroClass { get; set; } = HeroClass.None;
+
+    /// <summary>
     /// Рост за уровень: число на уровне L равно <c>число × (1 + рост × (L − 1))</c>. Растут урон, броня
     /// и значения бонусов предмета; скорость атаки и дальность не растут.
     /// </summary>
@@ -54,7 +60,7 @@ public partial class ItemBaseDef : Resource
 
     /// <summary>
     /// Запись для Core. Неверная комбинация полей (оружие без <see cref="Weapon"/>, <see cref="Weapon"/> у брони,
-    /// щит без <see cref="Shield"/> или прочности, броня у амулета, отрицательный рост) даёт исключение конструктора <see cref="ItemBaseSpec"/>: своей проверки здесь нет.
+    /// щит без <see cref="Shield"/> или прочности, броня у амулета, отрицательный рост, оружие без класса или класс у брони) даёт исключение конструктора <see cref="ItemBaseSpec"/>: своей проверки здесь нет.
     /// </summary>
     // ?. и ?? — как «weapon ? weapon->Damage : 0» в C++: при пустом Weapon в запись уходят null и нули,
     // и конструктор сам решает, допустимо ли это для слота.
@@ -68,5 +74,6 @@ public partial class ItemBaseDef : Resource
         range: Weapon?.Range ?? 0f,
         armor: Armor,
         shieldDurability: ShieldDurability,
-        blockAngle: Shield?.BlockAngle ?? 0f);
+        blockAngle: Shield?.BlockAngle ?? 0f,
+        heroClass: HeroClass);
 }

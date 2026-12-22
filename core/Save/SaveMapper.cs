@@ -37,6 +37,8 @@ public static class SaveMapper
                     .OrderBy(pair => pair.Key)
                     .Select(pair => new AllocatedSave { Stat = (int)pair.Key, Points = pair.Value })
                     .ToList(),
+                Class = profile.Class == HeroClass.None ? null : (int)profile.Class,
+                StartingKitsGiven = profile.StartingKitsGiven.Order().Select(c => (int)c).ToList(),
             },
             Gold = profile.Wallet.Amount,
             // Ключи по порядку, чтобы одинаковый профиль давал одинаковый файл.
@@ -64,12 +66,22 @@ public static class SaveMapper
     /// <item>У предмета есть Id именного, а такого именного нет в справочнике — предмет пропущен
     /// (<see cref="SaveWarningKind.NamedItemMissing"/>). Есть — база и бонусы берутся из сохранения, как у обычного.</item>
     /// <item>Нет бонуса в данных или он неверен — пропущен только бонус, предмет остаётся.</item>
-    /// <item>Место экипировки неизвестно, не принимает предмет или уже занято — предмет идёт в конец рюкзака;
-    /// если там нет места, он пропущен.</item>
+    /// <item>Место экипировки неизвестно, не принимает предмет или уже занято — предмет идёт в конец рюкзака.</item>
+    /// <item>Рюкзак полон (вместимость уменьшили, сняли чужое оружие) — предмет всё равно ложится в рюкзак сверх
+    /// вместимости с <see cref="SaveWarningKind.BackpackOverflow"/>: предметы игрока при загрузке не пропадают.</item>
     /// <item>Разложенные очки в неизвестную или неосновную характеристику — запись пропущена.</item>
     /// <item>Ступень выше последней в правилах — снижена до последней; ступень меньше 1 или пустой Id уровня — пропущены.</item>
     /// <item>Товар магазина — по тем же правилам, что предмет рюкзака. Сверх <c>ShopRules.StockSize</c> или у правил без
     /// магазина — пропущен. Нет поля <c>shopStock</c> — ассортимент пуст.</item>
+    /// <item>Класс героя (версия 2). Нет поля (версия 1) — <see cref="SaveWarningKind.ClassMissing"/>, неизвестный
+    /// номер — <see cref="SaveWarningKind.UnknownClass"/>; в обоих случаях класс выводится из надетого: класс оружия
+    /// в активном месте, затем в другом месте оружия, затем класс щита, иначе <see cref="ProfileRules.DefaultClass"/>
+    /// (<see cref="InferClass"/>). Выбранному классу записан выданный стартовый набор: второй раз он не выдаётся.
+    /// Разложенные очки при этом не сбрасываются.
+    /// Неизвестный номер в списке выданных наборов пропускается с <see cref="SaveWarningKind.StartingKitUnknown"/>.
+    /// У правил без классов класс и наборы из файла не читаются: профиль без класса.</item>
+    /// <item>Оружие или щит, которые класс не принимает (лук у воина после перевода версии 1, щит у лучника), — в конец
+    /// рюкзака с <see cref="SaveWarningKind.ForeignItemUnequipped"/>.</item>
     /// </list>
     /// Опыт сверх стоимости уровня не ошибка: он поднимает уровень так же, как начисление в игре.
     /// Сначала раскладывается рюкзак, затем экипировка: предметы, не вставшие на место, оказываются после рюкзачных.
@@ -136,7 +148,8 @@ public static class SaveMapper
 
         DifficultyTiers tiers = new(rules.Difficulty, RestoreTiers(data.Tiers, rules.Difficulty, warnings));
         List<ItemInstance> shopStock = RestoreShopStock(data.ShopStock, rules, catalog, warnings);
-        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers, shopStock);
+        HeroClass heroClass = RestoreClass(heroSave, data.Equipment, rules, catalog, warnings, out HashSet<HeroClass> kitsGiven);
+        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers, shopStock, heroClass, kitsGiven);
 
         // IReadOnlyList<T> ковариантен: список ItemSave читается как список ItemSave?, элемент в JSON может быть null.
         IReadOnlyList<ItemSave?> backpack = data.Backpack ?? [];
@@ -203,6 +216,106 @@ public static class SaveMapper
         return allocated;
     }
 
+    // Класс героя и выданные наборы. У правил без классов — None и пустой набор, поля файла не читаются.
+    private static HeroClass RestoreClass(
+        HeroSave heroSave,
+        EquipmentSave? equipment,
+        ProfileRules rules,
+        IItemCatalog catalog,
+        List<SaveWarning> warnings,
+        out HashSet<HeroClass> kitsGiven)
+    {
+        kitsGiven = new HashSet<HeroClass>();
+        if (!rules.HasClasses)
+            return HeroClass.None;
+
+        foreach (int number in heroSave.StartingKitsGiven ?? [])
+        {
+            if (rules.FindClass((HeroClass)number) is null)
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.StartingKitUnknown,
+                    $"Стартовый набор выдан классу {number}, а такого класса нет: запись пропущена."));
+                continue;
+            }
+
+            kitsGiven.Add((HeroClass)number);
+        }
+
+        // Без класса в файле (версия 1) или с неизвестным классом класс выводится из надетого: игрок, который бегал
+        // с посохом, остаётся магом и не теряет оружие в руках. Набор выбранного класса считается выданным: до классов
+        // герой начинал с оружием, а при порче файла второй бесплатный набор не нужен.
+        if (heroSave.Class is not { } classNumber)
+        {
+            (HeroClass inferred, string source) = InferClass(equipment, rules, catalog);
+            warnings.Add(new SaveWarning(
+                SaveWarningKind.ClassMissing,
+                $"Класс героя не записан (сохранение до классов): взят класс {inferred} ({source})."));
+            kitsGiven.Add(inferred);
+            return inferred;
+        }
+
+        // Число приводится к перечислению без проверки, как static_cast в C++; FindClass отсекает и неизвестные числа.
+        var heroClass = (HeroClass)classNumber;
+        if (rules.FindClass(heroClass) is null)
+        {
+            (HeroClass inferred, string source) = InferClass(equipment, rules, catalog);
+            warnings.Add(new SaveWarning(
+                SaveWarningKind.UnknownClass,
+                $"Класса героя {classNumber} нет в правилах: взят класс {inferred} ({source})."));
+            kitsGiven.Add(inferred);
+            return inferred;
+        }
+
+        return heroClass;
+    }
+
+    /// <summary>
+    /// Класс героя по надетому, когда в файле его нет или он неизвестен: класс оружия в активном месте
+    /// (<c>activeWeapon</c>; не место оружия или нет поля — <see cref="EquipSlot.Weapon1"/>), если место пусто или
+    /// предмет не опознан (загрузка его не восстановит: нет базы, неверный уровень или редкость, исчезнувший именной;
+    /// у базы нет класса из правил) — в другом месте оружия, затем класс
+    /// щита, иначе <see cref="ProfileRules.DefaultClass"/>. Возвращает класс и откуда он взят (для текста предупреждения).
+    /// </summary>
+    private static (HeroClass Class, string Source) InferClass(EquipmentSave? equipment, ProfileRules rules, IItemCatalog catalog)
+    {
+        var active = equipment?.ActiveWeapon is { } number && Enum.IsDefined((EquipSlot)number) && ((EquipSlot)number).IsWeapon()
+            ? (EquipSlot)number
+            : EquipSlot.Weapon1;
+        EquipSlot other = active == EquipSlot.Weapon1 ? EquipSlot.Weapon2 : EquipSlot.Weapon1;
+
+        foreach ((EquipSlot slot, string source) in new[]
+                 {
+                     (active, "по оружию в руках"),
+                     (other, "по второму оружию"),
+                     (EquipSlot.Shield, "по щиту"),
+                 })
+        {
+            if (ClassOfSlot(equipment, slot, rules, catalog) is { } found)
+                return (found, source);
+        }
+
+        return (rules.DefaultClass, "класс по умолчанию: оружия и щита нет");
+    }
+
+    // Класс предмета, который загрузка поставит на это место: первая запись места, чей предмет восстанавливается
+    // (RestoreEquipment ставит на место первый восстановленный, следующие уходят в рюкзак). Опознан ли предмет,
+    // решает тот же RestoreItem, что и при загрузке (уровень, редкость, именной, база); его предупреждения здесь
+    // выбрасываются, загрузка запишет их сама. null — такого предмета нет или у него нет класса из правил.
+    private static HeroClass? ClassOfSlot(EquipmentSave? equipment, EquipSlot slot, ProfileRules rules, IItemCatalog catalog)
+    {
+        foreach (EquippedSave? entry in equipment?.Slots ?? [])
+        {
+            if (entry?.Slot != (int)slot || RestoreItem(entry.Item, "", catalog, []) is not { } item)
+                continue;
+            if (!slot.Accepts(item.Slot) || item.HeroClass == HeroClass.None || rules.FindClass(item.HeroClass) is null)
+                return null;
+            return item.HeroClass;
+        }
+
+        return null;
+    }
+
     private static Dictionary<string, int> RestoreTiers(
         Dictionary<string, int>? saved,
         DifficultyRules rules,
@@ -254,6 +367,16 @@ public static class SaveMapper
             if (RestoreItem(entry?.Item, where, catalog, warnings) is not { } item)
                 continue;
 
+            // Чужое оружие или щит не теряются: в рюкзак, при нехватке места — сверх вместимости.
+            if (Equipment.ClassRefusal(item, equipment.Class, equipment.HasShieldSlot) != EquipRefusal.None)
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.ForeignItemUnequipped,
+                    $"Предмет {item.Base.Id} ({where}): класс {equipment.Class} его не принимает, предмет отправлен в рюкзак."));
+                AddToBackpack(profile.Backpack, item, where, warnings);
+                continue;
+            }
+
             var slot = (EquipSlot)(entry!.Slot ?? 0);
             if (!Enum.IsDefined(slot))
             {
@@ -274,7 +397,19 @@ public static class SaveMapper
             }
         }
 
-        if (saved?.ActiveWeapon is not { } activeNumber)
+        RestoreActiveWeapon(saved?.ActiveWeapon, equipment, warnings);
+
+        // Руки не остаются пустыми, если во втором месте есть оружие: активное место пусто, потому что чужое оружие
+        // ушло в рюкзак, или потому что так записано (старое сохранение, где оружие было только во втором месте).
+        // В игре герой сам берёт второе оружие, когда в активном месте пусто (Hero.SetWeaponInSlot).
+        EquipSlot other = equipment.ActiveWeapon == EquipSlot.Weapon1 ? EquipSlot.Weapon2 : EquipSlot.Weapon1;
+        if (equipment.ActiveWeaponItem is null && equipment.Get(other) is not null)
+            equipment.SetActiveWeapon(other);
+    }
+
+    private static void RestoreActiveWeapon(int? saved, Equipment equipment, List<SaveWarning> warnings)
+    {
+        if (saved is not { } activeNumber)
             return;
 
         var active = (EquipSlot)activeNumber;
@@ -321,14 +456,17 @@ public static class SaveMapper
         return stock;
     }
 
+    // Кладёт предмет в рюкзак; полный рюкзак не отказывает: предмет ложится сверх вместимости (Backpack.AddOverflow),
+    // чтобы предмет игрока не пропал (вместимость уменьшили, чужое оружие сняли при переводе версии 1).
     private static void AddToBackpack(Backpack backpack, ItemInstance item, string where, List<SaveWarning> warnings)
     {
-        if (!backpack.TryAdd(item))
-        {
-            warnings.Add(new SaveWarning(
-                SaveWarningKind.BackpackFull,
-                $"Предмет {item.Base.Id} ({where}) не поместился в рюкзак: пропущен."));
-        }
+        if (backpack.TryAdd(item))
+            return;
+
+        backpack.AddOverflow(item);
+        warnings.Add(new SaveWarning(
+            SaveWarningKind.BackpackOverflow,
+            $"Предмет {item.Base.Id} ({where}) лёг в рюкзак сверх вместимости: {backpack.Count} из {backpack.Capacity}."));
     }
 
     // null — предмет пропущен, причина записана в warnings.
