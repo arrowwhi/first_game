@@ -7,9 +7,10 @@
 [sub_resource type="BoxShape3D" id="BoxShape3D_swing"]
 size = Vector3(2, 1.6, 1.5)
 
-[node name="MeleeWeapon" type="Node3D" node_paths=PackedStringArray("_hitbox")]
+[node name="MeleeWeapon" type="Node3D" node_paths=PackedStringArray("_hitbox", "_hitShape")]
 script = ExtResource("1_weapon")
 _hitbox = NodePath("HitboxComponent")
+_hitShape = NodePath("HitboxComponent/CollisionShape3D")
 
 [node name="HitboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_origin")]
 collision_layer = 0
