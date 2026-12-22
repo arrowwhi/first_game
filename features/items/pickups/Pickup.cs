@@ -60,6 +60,9 @@ public partial class Pickup : Area3D
     /// <summary>Id базы предмета; пусто — не предмет. Для проверок скриптом: GDScript не видит <see cref="ItemInstance"/>.</summary>
     public string ItemBaseId => Item?.Base.Id ?? "";
 
+    /// <summary>Id именного предмета; пусто — не предмет или обычный предмет. Для проверок скриптом.</summary>
+    public string ItemNamedId => Item?.NamedId ?? "";
+
     /// <summary>Число редкости предмета (<see cref="Rarity"/>); 0 — не предмет. Для проверок скриптом.</summary>
     public int ItemRarity => Item != null ? (int)Item.Rarity : 0;
 
