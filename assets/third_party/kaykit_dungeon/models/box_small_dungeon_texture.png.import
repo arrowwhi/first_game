@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddnc8aleho56n"
 path.s3tc="res://.godot/imported/box_small_dungeon_texture.png-647281bcffa8f7297edd4020c221a26f.s3tc.ctex"
+path.etc2="res://.godot/imported/box_small_dungeon_texture.png-647281bcffa8f7297edd4020c221a26f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/third_party/kaykit_dungeon/models/box_small_dungeon_texture.png"
-dest_files=["res://.godot/imported/box_small_dungeon_texture.png-647281bcffa8f7297edd4020c221a26f.s3tc.ctex"]
+dest_files=["res://.godot/imported/box_small_dungeon_texture.png-647281bcffa8f7297edd4020c221a26f.s3tc.ctex", "res://.godot/imported/box_small_dungeon_texture.png-647281bcffa8f7297edd4020c221a26f.etc2.ctex"]
 
 [params]
 
