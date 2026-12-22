@@ -12,7 +12,7 @@ namespace Game.App;
 public partial class SettingsProbe : Node
 {
     public void SetPath(string path) => GameSettings.FilePath = path;
-    public string GetPath() => GameSettings.FilePath;
+    public string SettingsPath() => GameSettings.FilePath;
     public void LoadSettings() => GameSettings.Load();
     public bool IsLoaded() => GameSettings.IsLoaded;
     public float Volume(string bus) => GameSettings.GetVolume(bus);
