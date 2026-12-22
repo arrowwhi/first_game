@@ -7,6 +7,16 @@
 [ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="5_stats"]
 [ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="6_hero_rules"]
 [ext_resource type="Resource" path="res://data/stats/enemy_stat_rules.tres" id="7_enemy_rules"]
+[ext_resource type="Script" path="res://features/weapons/ProjectileTestWeapon.cs" id="8_weapon"]
+[ext_resource type="Script" path="res://features/weapons/WeaponDef.cs" id="9_weapon_def"]
+
+[sub_resource type="Resource" id="Resource_test_weapon"]
+script = ExtResource("9_weapon_def")
+Id = "projectile_test_weapon"
+Type = 2
+Damage = 15.0
+AttackSpeed = 1.0
+Range = 15.0
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -65,7 +75,7 @@ height = 1.8
 height = 1.8
 radius = 0.4
 
-[node name="ProjectileTest" type="Node3D" node_paths=PackedStringArray("_muzzle", "_shooterStats", "_shooterHealth", "_targetHealth", "_targetStats", "_aimTarget", "_wallPoint", "_enemyMuzzle", "_info")]
+[node name="ProjectileTest" type="Node3D" node_paths=PackedStringArray("_muzzle", "_shooterStats", "_shooterHealth", "_targetHealth", "_targetStats", "_aimTarget", "_wallPoint", "_enemyMuzzle", "_info", "_weapon")]
 script = ExtResource("1_test")
 _projectileScene = ExtResource("2_projectile")
 _muzzle = NodePath("Shooter/Muzzle")
@@ -79,6 +89,7 @@ _aimTarget = NodePath("TargetA")
 _wallPoint = NodePath("Wall/AimPoint")
 _enemyMuzzle = NodePath("EnemyMuzzle")
 _info = NodePath("Hud/Info")
+_weapon = NodePath("Shooter/TestWeapon")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -140,6 +151,11 @@ Stats = NodePath("../StatsComponent")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Shooter/HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CapsuleShape3D_shooter")
+
+[node name="TestWeapon" type="Node3D" parent="Shooter"]
+script = ExtResource("8_weapon")
+_projectileScene = ExtResource("2_projectile")
+_def = SubResource("Resource_test_weapon")
 
 [node name="EnemyMuzzle" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -10)

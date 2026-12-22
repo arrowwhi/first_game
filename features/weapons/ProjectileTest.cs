@@ -7,7 +7,8 @@ namespace Game.Weapons;
 
 /// <summary>
 /// Тестовая сцена снаряда: стрелок с зоной получения урона героя, мишени врагов, стена.
-/// Клавиши: 1 — выстрел в мишень, 2 — в стену (за ней мишень), 3 — мимо всего, 4 — «вражеский» выстрел в стрелка.
+/// Клавиши: 1 — выстрел в мишень, 2 — в стену (за ней мишень), 3 — мимо всего, 4 — «вражеский» выстрел в стрелка,
+/// 5 — выстрел в мишень через оружие стрелка (Weapon.SpawnProjectile).
 /// Открытые методы — для проверки без окна. В игру не входит.
 /// </summary>
 public partial class ProjectileTest : Node3D
@@ -44,6 +45,9 @@ public partial class ProjectileTest : Node3D
 
     [Export] private Label _info = null!;
 
+    /// <summary>Оружие стрелка: стреляет снарядами через Weapon.SpawnProjectile.</summary>
+    [Export] private ProjectileTestWeapon _weapon = null!;
+
     [Export] private float _damage = 15f;
     [Export] private float _speed = 20f;
     [Export] private float _range = 15f;
@@ -59,6 +63,9 @@ public partial class ProjectileTest : Node3D
         _shooterStats.Setup(_shooterRules.ToSpec(), 0f, _shooterAgility, 0f, 0f);
         foreach (StatsComponent stats in _targetStats)
             stats.Setup(_targetRules.ToSpec(), 0f, 0f, 0f, 0f);
+
+        _weapon.SetWielder(_shooterStats);
+        _weapon.ProjectileParent = this;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -73,12 +80,13 @@ public partial class ProjectileTest : Node3D
             case Key.Key2: FireAtWall(); break;
             case Key.Key3: FireMiss(); break;
             case Key.Key4: FireAtShooter(); break;
+            case Key.Key5: FireWithWeapon(); break;
         }
     }
 
     public override void _Process(double delta)
     {
-        var text = new StringBuilder("1 — в мишень, 2 — в стену, 3 — мимо, 4 — «враг» в стрелка\n");
+        var text = new StringBuilder("1 — в мишень, 2 — в стену, 3 — мимо, 4 — «враг» в стрелка, 5 — оружием в мишень\n");
         for (int i = 0; i < _targetHealth.Count; i++)
         {
             HealthComponent health = _targetHealth[i];
@@ -119,6 +127,9 @@ public partial class ProjectileTest : Node3D
     public Projectile FireAtWall() => FireFromMuzzle(_wallPoint.GlobalPosition, Layers.EnemyHurtbox);
 
     public Projectile FireMiss() => Fire(_muzzle.GlobalPosition, _missDirection, _speed, _range, Layers.EnemyHurtbox);
+
+    /// <summary>Выстрел оружием стрелка в мишень A. Возвращает, начата ли атака.</summary>
+    public bool FireWithWeapon() => _weapon.TryAttack(_aimTarget.GlobalPosition);
 
     /// <summary>Выстрел с маской HeroHurtbox: так стрелял бы враг. Летит через мишени в стрелка.</summary>
     public Projectile FireAtShooter()
