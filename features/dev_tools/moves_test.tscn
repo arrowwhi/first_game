@@ -1,0 +1,124 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/MovesTest.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
+[ext_resource type="PackedScene" path="res://features/dev_tools/test_turret.tscn" id="4_turret"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="5_skeleton"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="6_hud"]
+[ext_resource type="PackedScene" path="res://features/dev_tools/debug_panel.tscn" id="7_panel"]
+
+[ext_resource type="Resource" path="res://data/moves/shield_block.tres" id="8_shield_move"]
+[ext_resource type="Resource" path="res://data/moves/dodge_roll.tres" id="9_dodge_move"]
+[ext_resource type="Resource" path="res://data/moves/barrier.tres" id="10_barrier_move"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/magic_weapon.tscn" id="11_staff_scene"]
+[ext_resource type="Resource" path="res://data/weapons/meteor_staff.tres" id="12_staff_def"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.42, 0.45, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+material = SubResource("StandardMaterial3D_floor")
+size = Vector2(30, 30)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(30, 1, 30)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.5, 0.45, 0.42, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+material = SubResource("StandardMaterial3D_wall")
+size = Vector3(1, 2, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(1, 2, 8)
+
+[node name="MovesTest" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_frontTurret", "_backTurret", "_skeleton", "_debugPanel")]
+script = ExtResource("1_test")
+_shieldMove = ExtResource("8_shield_move")
+_dodgeMove = ExtResource("9_dodge_move")
+_barrierMove = ExtResource("10_barrier_move")
+_staffScene = ExtResource("11_staff_scene")
+_staffDef = ExtResource("12_staff_def")
+_hero = NodePath("Hero")
+_hud = NodePath("HudRoot")
+_frontTurret = NodePath("FrontTurret")
+_backTurret = NodePath("BackTurret")
+_skeleton = NodePath("SkeletonMinion")
+_debugPanel = NodePath("DebugPanel")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Hero" parent="." instance=ExtResource("2_hero")]
+
+[node name="Wall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1, 0)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Wall"]
+mesh = SubResource("BoxMesh_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wall"]
+shape = SubResource("BoxShape3D_wall")
+
+[node name="FrontTurret" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8)
+_target = NodePath("../Hero")
+
+[node name="BackTurret" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
+_target = NodePath("../Hero")
+
+[node name="SkeletonMinion" parent="." instance=ExtResource("5_skeleton")]
+process_mode = 4
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0)
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("3_camera")]
+_target = NodePath("../Hero")
+
+[node name="HudRoot" parent="." instance=ExtResource("6_hud")]
+
+[node name="Hint" type="Label" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -1100.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 48.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "1 — щит, 2 — перекат, 3 — барьер; ПКМ — приём, F/G — турели, T — автострельба, H — удар по площади, R — оживить"
+horizontal_alignment = 2
+
+[node name="DebugPanel" parent="." instance=ExtResource("7_panel")]
