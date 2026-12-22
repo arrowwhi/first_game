@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ArcherDef" format=3]
+
+[ext_resource type="Script" path="res://features/enemies/archer/ArcherDef.cs" id="1_def"]
+[ext_resource type="Resource" path="res://data/stats/enemy_stat_rules.tres" id="2_rules"]
+[ext_resource type="PackedScene" path="res://features/weapons/projectiles/projectile.tscn" id="3_projectile"]
+
+[resource]
+script = ExtResource("1_def")
+ProjectileScene = ExtResource("3_projectile")
+ProjectileSpeed = 13.0
+ProjectileRange = 20.0
+ShotPause = 1.2
+Id = "skeleton_archer"
+DisplayName = "Скелет-стрелок"
+Strength = 0.0
+Agility = 0.0
+Intelligence = 0.0
+Endurance = 1.0
+StatRules = ExtResource("2_rules")
+TurnSpeed = 540.0
+AttackRange = 12.0
+PreferredRange = 8.0
+MinRange = 4.5
+AttackDamage = 12.0
+AttackWindup = 0.9
+AttackActiveTime = 0.2
+AttackCooldown = 0.5
+KnockbackSpeed = 6.0
+HitStunDuration = 0.3
