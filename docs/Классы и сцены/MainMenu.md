@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # MainMenu
 
-Главное меню: «Продолжить», «Новая игра», «Выход» и сообщение о файле сохранения. Класс `Game.Menu.MainMenu : Control`, файлы `features/menu/MainMenu.cs` и `features/menu/main_menu.tscn`. Стартовая сцена игры (`run/main_scene` в `project.godot`). Класса `Menu` нет: так назван последний сегмент пространства имён (`CLAUDE.md`, правило имён 4).
+Главное меню: «Продолжить», «Новая игра», «Настройки», «Управление», «Выход» и сообщение о файле сохранения. Класс `Game.Menu.MainMenu : Control`, файлы `features/menu/MainMenu.cs` и `features/menu/main_menu.tscn`. Стартовая сцена игры (`run/main_scene` в `project.godot`). Класса `Menu` нет: так назван последний сегмент пространства имён (`CLAUDE.md`, правило имён 4).
 
 Корневой скрипт экрана и его презентер (MVP, `CLAUDE.md`, «Интерфейс»): модель — автозагрузка [[Session]], вид — кнопки и надписи сцены, переходы — через [[SceneRouter]]. На диск меню не пишет: сохраняет [[CampScreen]] при входе. Место в цикле игры: [[Цикл игры]].
 
@@ -20,11 +20,15 @@ MainMenu (Control, тема ui_theme.tres)
 │     └─ Buttons (VBoxContainer, 320 px)
 │        ├─ Continue (Button)     «Продолжить»
 │        ├─ NewGame (Button)      «Новая игра»
+│        ├─ Settings (Button)     «Настройки» (шаг 12)
+│        ├─ Controls (Button)     «Управление» (шаг 12)
 │        └─ Quit (Button)         «Выход»
 └─ ConfirmPanel (Control)         вопрос перед новой игрой, скрыт
    ├─ Dim (ColorRect)             затемнение, ловит щелчки
    └─ Center → Panel (TitledPanel «Новая игра»)
       └─ Box: Question (Label), Buttons: Confirm «Да, начать заново», Cancel «Отмена»
+├─ SettingsScreen                 экран настроек [[SettingsScreen]], скрыт
+└─ ControlsHint                   подсказка управления [[ControlsHint]], скрыта
 ```
 
 Ссылки на узлы — `[Export]`-поля группы «Узлы». Тексты сообщений — `[Export]`-поля группы «Тексты», значения записаны в `main_menu.tscn`.
@@ -37,9 +41,15 @@ MainMenu (Control, тема ui_theme.tres)
 | «Новая игра» | всегда | есть файл (`HasSave`, в том числе файл новой версии) — открывает вопрос; нет — сразу `Session.NewGame()` и лагерь |
 | «Да, начать заново» | в вопросе | `Session.NewGame()` и лагерь. Файл перепишет лагерь при входе; файл новой версии `NewGame()` откладывает рядом и снимает запрет записи |
 | «Отмена» | в вопросе | закрывает вопрос, ничего не меняет |
+| «Настройки» | всегда | скрывает `Center` (заголовок и кнопки меню, чтобы Tab и Enter не попадали на них под экраном) и зовёт `SettingsScreen.Open()`; экран закрывается сам («Назад», Esc), `Center` снова виден, фокус возвращается на кнопку |
+| «Управление» | всегда | `ControlsHint.Open()`; так же |
 | «Выход» | всегда | `GetTree().Quit()` |
 
 Фокус получает «Продолжить», если она видна, иначе «Новая игра»: кнопки нажимаются с клавиатуры. Пока [[SceneRouter]] выполняет переход (`IsChanging`), повторные нажатия ничего не делают.
+
+## Настройки игры (шаг 12)
+
+Первым делом в `_Ready` меню зовёт `GameSettings.EnsureLoaded()`: меню — стартовая сцена, поэтому громкость, окно и клавиши из `user://settings.cfg` применяются здесь ([[Настройки и файл settings.cfg]]).
 
 ## Сообщения о файле
 
@@ -72,4 +82,5 @@ MainMenu (Control, тема ui_theme.tres)
 
 - Модель: [[Session]], [[Session#SessionLoadResult|SessionLoadResult]] (итог загрузки), [[SaveError]].
 - Переходы: [[SceneRouter]], лагерь [[CampScreen]].
+- Настройки: [[GameSettings]], [[SettingsScreen]], [[ControlsHint]].
 - Виджеты: [[TitledPanel]], тема из [[Общие виджеты интерфейса]].

@@ -16,6 +16,7 @@ namespace Game.App;
 /// со скриптом C# (<c>*Def</c>) уходят из кеша и возвращаются в него, и на этом ловится гонка движка
 /// «Handle is not initialized» (CLAUDE.md, «Проверено на шаге 7»).
 /// </para>
+/// <para>Шаг 12: перед сменой сцены снимает паузу дерева (уход из захода через меню паузы).</para>
 /// </summary>
 public partial class SceneRouter : Node
 {
@@ -80,6 +81,9 @@ public partial class SceneRouter : Node
             return;
 
         PackedScene? scene = Preload(path);
+        // Новый экран не начинается на паузе: меню паузы захода снимает её и само, уходя из дерева, но экраны
+        // меню и лагеря на паузе не работали бы вовсе, поэтому здесь ещё раз, перед каждой сменой.
+        GetTree().Paused = false;
         Error error = scene is null ? Error.FileNotFound : GetTree().ChangeSceneToPacked(scene);
         // Очередь освобождается сразу: старой сцены уже нет в дереве, новая войдёт в него в конце кадра,
         // и просить следующий переход она будет уже из своих обработчиков.

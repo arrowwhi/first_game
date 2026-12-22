@@ -19,7 +19,9 @@ tags: [класс]
 | `SwapWeapon` | `swap_weapon` (X) |
 | `Ability1` | `ability_1` (Q) |
 | `Ability2` | `ability_2` (E) |
+| `Pause` | `pause` (Esc), меню паузы ([[Пауза]]) |
 | `ToggleDebugPanel` | `toggle_debug_panel` (F3 или `` ` ``; на Mac F3 перехватывает система, если не включены стандартные F-клавиши) |
+| `UiAccept`, `UiCancel`, `UiFocusNext`, `UiFocusPrev` | встроенные действия интерфейса Godot `ui_accept`, `ui_cancel`, `ui_focus_next`, `ui_focus_prev`: их нет в `[input]` `project.godot`, клавиши задаёт движок. `UiCancel` закрывает меню паузы и его подэкраны, остальные — клавиши, которые нельзя назначить игровым действиям ([[GameSettings]]) |
 
 ## Почему `static readonly`, а не `const`
 
@@ -30,8 +32,6 @@ tags: [класс]
 ## Связи
 
 - Сами действия и клавиши описаны в заметке [[Ввод]].
-- Используют [[Hero]], [[DebugPanel]] и [[RunAbilitiesController]] (Q/E).
+- Используют [[Hero]], [[DebugPanel]], [[RunAbilitiesController]] (Q/E), [[PauseMenu]], [[SettingsScreen]] и [[ControlsHint]] (`Pause`).
 
-## Что добавится
-
-Действие `pause` появится вместе с механикой, которой оно нужно.
+Какие из действий игрок может переназначить, задаёт `GameSettings.RebindableActions` ([[GameSettings]]).
