@@ -1,6 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/dev_tools/DebugPanel.cs" id="1_panel"]
+[ext_resource type="Script" path="res://features/weapons/WeaponDef.cs" id="2_weapon_def"]
+[ext_resource type="Resource" path="res://data/weapons/sword.tres" id="3_sword"]
+[ext_resource type="Resource" path="res://data/weapons/bow.tres" id="4_bow"]
+[ext_resource type="Resource" path="res://data/weapons/staff.tres" id="5_staff"]
+[ext_resource type="Resource" path="res://data/weapons/meteor_staff.tres" id="6_meteor"]
 
 [sub_resource type="Theme" id="Theme_panel"]
 default_font_size = 15
@@ -25,6 +30,7 @@ corner_radius_bottom_left = 6
 process_mode = 3
 layer = 10
 script = ExtResource("1_panel")
+_weaponChoices = Array[ExtResource("2_weapon_def")]([ExtResource("3_sword"), ExtResource("4_bow"), ExtResource("5_staff"), ExtResource("6_meteor")])
 
 [node name="Panel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -79,3 +85,18 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 text = "Последний удар: —"
+
+[node name="WeaponsSeparator" type="HSeparator" parent="Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="WeaponsHeader" type="Label" parent="Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+text = "Оружие (X — сменить)"
+
+[node name="WeaponRows" type="VBoxContainer" parent="Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2

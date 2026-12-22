@@ -9,13 +9,14 @@
 [ext_resource type="Resource" path="res://data/levels/level_01/level_01.tres" id="7_level"]
 [ext_resource type="PackedScene" path="res://features/dev_tools/debug_panel.tscn" id="8_debug_panel"]
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_enemiesRoot", "_heroStart", "_debugPanel")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_enemiesRoot", "_heroStart", "_projectilesRoot", "_debugPanel")]
 script = ExtResource("1_main")
 _hero = NodePath("Hero")
 _hud = NodePath("HudRoot")
 _run = NodePath("Run")
 _enemiesRoot = NodePath("Enemies")
 _heroStart = NodePath("Arena01/HeroStart")
+_projectilesRoot = NodePath("Projectiles")
 _debugPanel = NodePath("DebugPanel")
 
 [node name="Arena01" parent="." instance=ExtResource("2_arena")]
@@ -23,6 +24,8 @@ _debugPanel = NodePath("DebugPanel")
 [node name="Hero" parent="." instance=ExtResource("3_hero")]
 
 [node name="Enemies" type="Node3D" parent="."]
+
+[node name="Projectiles" type="Node3D" parent="."]
 
 [node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_camera")]
 _target = NodePath("../Hero")

@@ -66,7 +66,7 @@ godot-mono --path . features/weapons/projectile_test.tscn
 
 ## ProjectileTestWeapon
 
-Тестовое оружие сцены: `Game.Weapons.ProjectileTestWeapon : Weapon`, файл `features/weapons/ProjectileTestWeapon.cs`, своей сцены нет. Каждый `TryAttack(aimPoint)` — один снаряд по горизонтали в сторону точки через `SpawnProjectile`; задержки нет, `IsBusy` всегда `false`. Нужно, чтобы проверить путь «оружие → снаряд → `HitLanded` оружия» до появления лука. Настройки: `_projectileScene`, `_projectileSpeed` (20 м/с), `_muzzleHeight` (1,2 м). В игру не входит.
+Тестовое оружие сцены: `Game.Weapons.ProjectileTestWeapon : Weapon`, файл `features/weapons/ProjectileTestWeapon.cs`, своей сцены нет. Каждый `TryAttack(in WeaponAim aim)` — один снаряд по горизонтали в сторону `aim.AimPoint` через `SpawnProjectile`; задержки нет, `IsBusy` всегда `false`. Нужно, чтобы проверить путь «оружие → снаряд → `HitLanded` оружия» до появления лука. Настройки: `_projectileScene`, `_projectileSpeed` (20 м/с), `_muzzleHeight` (1,2 м). В игру не входит.
 
 ## Связи
 

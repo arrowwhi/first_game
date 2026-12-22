@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/enemies/warrior/skeleton_warrior.tscn" id="1_warrior"]
+[ext_resource type="Resource" path="res://data/enemies/elite_warrior.tres" id="2_def"]
+[ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="3_hitbox"]
+[ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="4_rules"]
+[ext_resource type="Script" path="res://features/enemies/elite/DashState.cs" id="5_dash"]
+[ext_resource type="Script" path="res://features/enemies/elite/DashChaseState.cs" id="6_dash_chase"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.65
+height = 3.1
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.7
+height = 3.1
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
+size = Vector3(2.3, 1.8, 1.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dash"]
+size = Vector3(1.8, 1.8, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_telegraph"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.25, 0.1, 0.55)
+disable_receive_shadows = true
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_telegraph"]
+material = SubResource("StandardMaterial3D_telegraph")
+size = Vector2(1.8, 1)
+
+[node name="EliteWarrior" instance=ExtResource("1_warrior")]
+_def = ExtResource("2_def")
+
+[node name="CollisionShape3D" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="CollisionShape3D" parent="HurtboxComponent" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="HitboxComponent" parent="." index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -1.4)
+
+[node name="CollisionShape3D" parent="HitboxComponent" index="0"]
+shape = SubResource("BoxShape3D_hitbox")
+
+[node name="NavigationAgent3D" parent="." index="4"]
+height = 3.1
+radius = 0.65
+
+[node name="Idle" parent="StateMachine" index="0" node_paths=PackedStringArray("_next")]
+_next = NodePath("../DashChase")
+
+[node name="MeleeAttack" parent="StateMachine" index="2" node_paths=PackedStringArray("_next")]
+_next = NodePath("../DashChase")
+
+[node name="HitStun" parent="StateMachine" index="4" node_paths=PackedStringArray("_next")]
+_next = NodePath("../DashChase")
+
+[node name="DashChase" type="Node" parent="StateMachine" node_paths=PackedStringArray("_attack", "_dash")]
+script = ExtResource("6_dash_chase")
+_attack = NodePath("../MeleeAttack")
+_dash = NodePath("../Dash")
+
+[node name="Dash" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next", "_hitbox", "_telegraph")]
+script = ExtResource("5_dash")
+_next = NodePath("../DashChase")
+_hitbox = NodePath("../../DashHitbox")
+_telegraph = NodePath("../../DashTelegraph")
+
+[node name="Model" parent="." index="7"]
+transform = Transform3D(-1.3, 0, 0, 0, 1.3, 0, 0, 0, -1.3, 0, 0, 0)
+
+[node name="DashHitbox" type="Area3D" parent="." node_paths=PackedStringArray("AttackerStats", "_origin")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -1)
+collision_layer = 0
+collision_mask = 8
+monitoring = false
+monitorable = false
+script = ExtResource("3_hitbox")
+WeaponType = 1
+CombatRules = ExtResource("4_rules")
+AttackerStats = NodePath("../StatsComponent")
+_origin = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DashHitbox"]
+shape = SubResource("BoxShape3D_dash")
+
+[node name="DashTelegraph" type="MeshInstance3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_telegraph")
