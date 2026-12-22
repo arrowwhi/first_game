@@ -40,6 +40,10 @@ public class SaveMapperTests
         Assert.True(profile.Backpack.TryAdd(Generate(TestItems.Boots, 1, Rarity.Uncommon, rng)));
         Assert.True(profile.Backpack.TryAdd(Generate(TestItems.Staff, 3, Rarity.Common, rng)));
         Assert.True(profile.Backpack.TryAdd(Generate(TestItems.Sword, 1, Rarity.Epic, rng)));
+
+        // Ассортимент на высшей ступени (3 на level_01), затем один товар куплен: в сохранении два из трёх.
+        profile.RestockShop(StockSource(), new Random(777));
+        Assert.Equal(PurchaseResult.Bought, profile.Shop!.TryBuy(profile.Shop.Stock[1], profile.Wallet, profile.Backpack));
         return profile;
     }
 
@@ -64,6 +68,10 @@ public class SaveMapperTests
         for (int i = 0; i < expected.Backpack.Count; i++)
             AssertSameItem(expected.Backpack.Items[i], actual.Backpack.Items[i]);
 
+        Assert.Equal(expected.Shop!.Stock.Count, actual.Shop!.Stock.Count);
+        for (int i = 0; i < expected.Shop.Stock.Count; i++)
+            AssertSameItem(expected.Shop.Stock[i], actual.Shop.Stock[i]);
+
         Assert.Equal(TestItems.Snapshot(expected.Stats), TestItems.Snapshot(actual.Stats));
     }
 
@@ -80,10 +88,12 @@ public class SaveMapperTests
         Assert.Equal(3, result.Value.HeroLevel.Level);
         Assert.Equal(EquipSlot.Weapon2, result.Value.Equipment.ActiveWeapon);
         Assert.False(result.Value.Equipment.IsShieldActive);
-        Assert.Equal(4, result.Value.Backpack.Count);
+        Assert.Equal(5, result.Value.Backpack.Count);
         Assert.Equal(
             [Rarity.Rare, Rarity.Uncommon, Rarity.Common, Rarity.Epic],
-            result.Value.Backpack.Items.Select(i => i.Rarity));
+            result.Value.Backpack.Items.Take(4).Select(i => i.Rarity));
+        Assert.Equal(2, result.Value.Shop!.Stock.Count);
+        Assert.All(result.Value.Shop.Stock, item => Assert.Equal(3, item.Level));
         Assert.Equal(new Dictionary<string, int> { [Level1] = 3, [Level2] = 2 }, result.Value.Tiers.HighestByLevel);
         // Восстановленный профиль сохраняется в тот же текст: ничего не потеряно и не добавлено.
         Assert.Equal(json, SaveSerializer.ToJson(SaveMapper.Capture(result.Value)));
@@ -120,6 +130,95 @@ public class SaveMapperTests
         Assert.Equal(1, result.Value.HeroLevel.Level);
         Assert.Equal(0, result.Value.Backpack.Count);
         Assert.Empty(result.Value.Tiers.HighestByLevel);
+        Assert.Empty(result.Value.Shop!.Stock);
+    }
+
+    [Fact]
+    public void Capture_ShopStockInOrder_WithoutShopEmptyList()
+    {
+        var profile = new HeroProfile(Rules);
+        profile.RestockShop(StockSource(), new Random(5));
+
+        SaveData data = SaveMapper.Capture(profile);
+
+        Assert.Equal(profile.Shop!.Stock.Select(i => i.Base.Id), data.ShopStock!.Select(s => s.BaseId));
+        Assert.Equal(profile.Shop.Stock.Select(i => (int)i.Rarity), data.ShopStock!.Select(s => s.Rarity!.Value));
+        Assert.Empty(SaveMapper.Capture(new HeroProfile(RulesWithoutShop)).ShopStock!);
+    }
+
+    [Fact]
+    public void Restore_OldFileWithoutShopStock_EmptyStock_NoWarnings()
+    {
+        // Файл, записанный до появления магазина: поля shopStock нет вовсе.
+        const string oldJson = """
+            {
+              "version": 1,
+              "hero": { "level": 2, "experience": 10, "unspentPoints": 3, "allocated": [] },
+              "gold": 250,
+              "tiers": { "level_01": 2 },
+              "equipment": { "slots": [], "activeWeapon": 1 },
+              "backpack": [ { "baseId": "sword", "level": 1, "rarity": 1, "affixes": [] } ]
+            }
+            """;
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(oldJson);
+        Assert.True(read.IsSuccess, read.ErrorMessage);
+        Assert.Null(read.Value.ShopStock);
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(read.Value);
+
+        Assert.NotNull(profile.Shop);
+        Assert.Empty(profile.Shop.Stock);
+        Assert.Equal(1, profile.Backpack.Count);
+        Assert.Equal(250, profile.Wallet.Amount);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void Restore_ShopStockStale_Skipped_OthersKept()
+    {
+        SaveData data = Minimal();
+        data.ShopStock =
+        [
+            ItemSave("sword", (int)Rarity.Rare, 2, (Strength.Id, 3f)),
+            ItemSave("removed_base"),
+            ItemSave("helmet", 99),
+            ItemSave("amulet", (int)Rarity.Common, 1, ("removed_affix", 1f)),
+        ];
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data);
+
+        Assert.Equal(["sword", "amulet"], profile.Shop!.Stock.Select(i => i.Base.Id));
+        Assert.Empty(profile.Shop.Stock[1].Affixes);
+        Assert.Equal(0, profile.Backpack.Count);
+        Assert.Equal(
+            [SaveWarningKind.ItemBaseMissing, SaveWarningKind.RarityUnknown, SaveWarningKind.AffixMissing],
+            Kinds(warnings));
+        Assert.All(warnings, w => Assert.Contains("магазин", w.Message));
+    }
+
+    [Fact]
+    public void Restore_ShopStockOverSize_ExtraDropped()
+    {
+        SaveData data = Minimal();
+        data.ShopStock = [ItemSave("sword"), ItemSave("bow"), ItemSave("staff"), ItemSave("helmet"), ItemSave("boots")];
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data);
+
+        Assert.Equal(["sword", "bow", "staff"], profile.Shop!.Stock.Select(i => i.Base.Id));
+        Assert.Equal([SaveWarningKind.ShopStockDropped, SaveWarningKind.ShopStockDropped], Kinds(warnings));
+    }
+
+    [Fact]
+    public void Restore_ShopStockWithoutShopRules_Dropped()
+    {
+        SaveData data = Minimal();
+        data.ShopStock = [ItemSave("sword")];
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, RulesWithoutShop, Catalog);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Null(result.Value.Shop);
+        Assert.Equal([SaveWarningKind.ShopStockDropped], Kinds(result.Warnings));
     }
 
     [Fact]
@@ -329,6 +428,7 @@ public class SaveMapperTests
         Assert.Equal(0, profile.Backpack.Count);
         Assert.Empty(profile.Tiers.HighestByLevel);
         Assert.Equal(EquipSlot.Weapon1, profile.Equipment.ActiveWeapon);
+        Assert.Empty(profile.Shop!.Stock);
         Assert.Empty(warnings);
     }
 

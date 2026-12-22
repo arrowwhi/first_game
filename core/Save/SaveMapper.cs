@@ -52,6 +52,8 @@ public static class SaveMapper
                 ActiveWeapon = (int)equipment.ActiveWeapon,
             },
             Backpack = profile.Backpack.Items.Select(CaptureItem).ToList(),
+            // Профиль без магазина пишет пустой список: поле есть всегда, как у рюкзака.
+            ShopStock = (profile.Shop?.Stock ?? []).Select(CaptureItem).ToList(),
         };
     }
 
@@ -64,6 +66,8 @@ public static class SaveMapper
     /// если там нет места, он пропущен.</item>
     /// <item>Разложенные очки в неизвестную или неосновную характеристику — запись пропущена.</item>
     /// <item>Ступень выше последней в правилах — снижена до последней; ступень меньше 1 или пустой Id уровня — пропущены.</item>
+    /// <item>Товар магазина — по тем же правилам, что предмет рюкзака. Сверх <c>ShopRules.StockSize</c> или у правил без
+    /// магазина — пропущен. Нет поля <c>shopStock</c> — ассортимент пуст.</item>
     /// </list>
     /// Опыт сверх стоимости уровня не ошибка: он поднимает уровень так же, как начисление в игре.
     /// Сначала раскладывается рюкзак, затем экипировка: предметы, не вставшие на место, оказываются после рюкзачных.
@@ -129,7 +133,8 @@ public static class SaveMapper
             return Corrupted($"Всего очков {totalPoints}: свободные вместе с разложенными не помещаются в int.");
 
         DifficultyTiers tiers = new(rules.Difficulty, RestoreTiers(data.Tiers, rules.Difficulty, warnings));
-        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers);
+        List<ItemInstance> shopStock = RestoreShopStock(data.ShopStock, rules, catalog, warnings);
+        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers, shopStock);
 
         // IReadOnlyList<T> ковариантен: список ItemSave читается как список ItemSave?, элемент в JSON может быть null.
         IReadOnlyList<ItemSave?> backpack = data.Backpack ?? [];
@@ -279,6 +284,38 @@ public static class SaveMapper
         warnings.Add(new SaveWarning(
             SaveWarningKind.ActiveWeaponInvalid,
             $"Активное оружие {activeNumber} — не место для оружия: взято {EquipSlot.Weapon1}."));
+    }
+
+    // Товары по порядку; устаревшие пропускаются, как предметы рюкзака. Магазин принимает не больше StockSize.
+    private static List<ItemInstance> RestoreShopStock(
+        IReadOnlyList<ItemSave?>? saved,
+        ProfileRules rules,
+        IItemCatalog catalog,
+        List<SaveWarning> warnings)
+    {
+        var stock = new List<ItemInstance>();
+        IReadOnlyList<ItemSave?> entries = saved ?? [];
+        int capacity = rules.Shop?.StockSize ?? 0;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            string where = $"магазин, товар {i}";
+            if (RestoreItem(entries[i], where, catalog, warnings) is not { } item)
+                continue;
+
+            if (stock.Count >= capacity)
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.ShopStockDropped,
+                    rules.HasShop
+                        ? $"Товар {item.Base.Id} ({where}): в ассортименте уже {capacity}, больше не помещается, пропущен."
+                        : $"Товар {item.Base.Id} ({where}): у правил профиля нет магазина, пропущен."));
+                continue;
+            }
+
+            stock.Add(item);
+        }
+
+        return stock;
     }
 
     private static void AddToBackpack(Backpack backpack, ItemInstance item, string where, List<SaveWarning> warnings)

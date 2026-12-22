@@ -41,6 +41,12 @@ public enum SaveWarningKind
 
     /// <summary>Активное оружие указывает не на место для оружия: взято <c>Weapon1</c>.</summary>
     ActiveWeaponInvalid = 12,
+
+    /// <summary>
+    /// Товар магазина не поместился: товаров больше <c>ShopRules.StockSize</c> (размер уменьшили) или у правил
+    /// нет магазина. Товар пропущен.
+    /// </summary>
+    ShopStockDropped = 13,
 }
 
 /// <summary>Одно предупреждение загрузки: вид и текст для журнала (что и где лежало).</summary>

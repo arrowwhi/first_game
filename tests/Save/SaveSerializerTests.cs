@@ -26,6 +26,7 @@ public class SaveSerializerTests
         data.Tiers = new Dictionary<string, int> { ["Level_01"] = 2 };
         data.Equipment = new EquipmentSave { ActiveWeapon = 2 };
         data.Backpack = [ItemSave("sword", 3, 2, ("strength", 1.5f))];
+        data.ShopStock = [ItemSave("bow")];
 
         string json = SaveSerializer.ToJson(data);
 
@@ -34,6 +35,7 @@ public class SaveSerializerTests
         Assert.Contains("\"activeWeapon\": 2", json);
         Assert.Contains("\"baseId\": \"sword\"", json);
         Assert.Contains("\"affixId\": \"strength\"", json);
+        Assert.Contains("\"shopStock\": [", json);
         // Ключи словаря ступеней — Id уровней, политика имён их не трогает.
         Assert.Contains("\"Level_01\": 2", json);
     }
@@ -49,6 +51,7 @@ public class SaveSerializerTests
         Assert.Null(result.Value.Backpack);
         Assert.Null(result.Value.Tiers);
         Assert.Null(result.Value.Equipment);
+        Assert.Null(result.Value.ShopStock);
     }
 
     [Fact]
