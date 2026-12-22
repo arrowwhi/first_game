@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Game.Core.Combat;
+using Game.Core.Stats;
 using Godot;
 
 namespace Game.Shared;
@@ -6,25 +8,53 @@ namespace Game.Shared;
 /// <summary>
 /// Зона атаки. Каждое включение бьёт каждую попавшую в неё HurtboxComponent не больше одного раза.
 /// Слоя у зоны нет, маску выставляет сцена владельца: Layers.EnemyHurtbox у атак героя, Layers.HeroHurtbox у атак врагов.
+/// Урон считает DamageCalculator: урон оружия, характеристики атакующего и цели, правила боя.
 /// </summary>
 [GlobalClass]
 public partial class HitboxComponent : Area3D
 {
-    [Signal] public delegate void HitLandedEventHandler(HurtboxComponent target);
+    /// <summary>Урон нанесён: сколько снято (после брони) и был ли удар критическим.</summary>
+    [Signal] public delegate void HitLandedEventHandler(HurtboxComponent target, float damage, bool isCritical);
 
+    /// <summary>Урон оружия: до усиления характеристикой, крита и брони.</summary>
     [Export] public float Damage { get; set; } = 10f;
+
+    /// <summary>Тип оружия: какая характеристика атакующего усиливает урон. В .tres хранится числом.</summary>
+    [Export] public WeaponType WeaponType { get; set; } = WeaponType.Melee;
+
+    /// <summary>Числа формулы урона. Без них зона бьёт сырым Damage и один раз предупреждает об этом.</summary>
+    [Export] public CombatRulesDef? CombatRules { get; set; }
+
+    /// <summary>Характеристики атакующего. Если не заданы, атакующий считается без усиления и крита.</summary>
+    [Export] public StatsComponent? AttackerStats { get; set; }
+
+    /// <summary>Зерно генератора крита; 0 — случайное. Для воспроизводимых проверок.</summary>
+    [Export] private int _critSeed;
 
     /// <summary>Атакующий: от его позиции считается отброс. Если не задан, берётся позиция самой зоны.</summary>
     // Тип с ? — ссылка, которая может быть null; без ? компилятор предупреждает о null (аналог T* против T& в C++).
     [Export] private Node3D? _origin;
 
+    // Блок «без характеристик» для атакующего или цели без StatsComponent: все значения 0.
+    // static readonly — один объект на всю программу, как static const в C++. Его никто не меняет.
+    private static readonly StatBlock NeutralStats = new(new StatRules(new Dictionary<StatId, DerivedStatRule>()));
+
     // HashSet — хеш-множество, как std::unordered_set в C++. Сравнивает узлы по ссылке.
     private readonly HashSet<HurtboxComponent> _alreadyHit = new();
 
     private bool _active;
+    private System.Random _rng = new();
+    private bool _warnedNoRules;
+
+    // Запись правил для Core и ресурс, из которого она сделана: пересоздаётся, если ресурс подменили.
+    private Game.Core.Combat.CombatRules? _rulesSpec;
+    private CombatRulesDef? _rulesSpecSource;
 
     public override void _Ready()
     {
+        if (_critSeed != 0)
+            _rng = new System.Random(_critSeed);
+
         CollisionLayer = 0;
         // Monitoring и Monitorable нельзя менять, пока движок рассылает сигналы входа и выхода зон, а узел может
         // появиться как раз из такого обработчика (враг или снаряд по сигналу Died). SetDeferred откладывает
@@ -52,6 +82,12 @@ public partial class HitboxComponent : Area3D
         // Если зона уже была включена, движок не пришлёт AreaEntered по тем, кто внутри:
         // их подберёт обход GetOverlappingAreas в следующем физическом кадре.
         SetPhysicsProcess(true);
+    }
+
+    /// <summary>Перезапускает генератор крита с этим зерном: дальше последовательность критов повторяема.</summary>
+    public void SetCritSeed(int seed)
+    {
+        _rng = new System.Random(seed);
     }
 
     /// <summary>Выключает зону. Удары прекращаются сразу, даже до конца кадра.</summary>
@@ -88,7 +124,37 @@ public partial class HitboxComponent : Area3D
             return;
 
         Vector3 source = _origin?.GlobalPosition ?? GlobalPosition;
-        if (hurtbox.TakeHit(Damage, source))
-            EmitSignalHitLanded(hurtbox);
+        (float damage, bool isCritical) = ComputeDamage(hurtbox);
+        if (hurtbox.TakeHit(damage, source))
+            EmitSignalHitLanded(hurtbox, damage, isCritical);
+    }
+
+    // Кортеж (float, bool) — как std::pair<float, bool>, только с именами полей и разбором в переменные.
+    private (float Damage, bool IsCritical) ComputeDamage(HurtboxComponent hurtbox)
+    {
+        if (CombatRules == null)
+        {
+            if (!_warnedNoRules)
+            {
+                GD.PushWarning($"{Name}: не задан CombatRules, урон идёт без формулы: {Damage}.");
+                _warnedNoRules = true;
+            }
+            return (Damage, false);
+        }
+
+        if (_rulesSpec == null || _rulesSpecSource != CombatRules)
+        {
+            _rulesSpec = CombatRules.ToSpec();
+            _rulesSpecSource = CombatRules;
+        }
+
+        DamageResult result = DamageCalculator.Calculate(
+            Damage,
+            WeaponType,
+            AttackerStats?.Block ?? NeutralStats,
+            hurtbox.Stats?.Block ?? NeutralStats,
+            _rulesSpec,
+            _rng);
+        return (result.Amount, result.IsCritical);
     }
 }

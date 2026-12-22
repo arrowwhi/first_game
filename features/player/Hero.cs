@@ -1,3 +1,4 @@
+using Game.Core.Stats;
 using Game.Shared;
 using Game.Weapons;
 using Godot;
@@ -7,12 +8,14 @@ namespace Game.Player;
 /// <summary>
 /// Герой: бег на WASD, поворот к курсору, удар мечом по ЛКМ, смешивание анимаций по скорости.
 /// Здоровье в дочернем HealthComponent; на нуле герой умирает и шлёт Died.
+/// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон меча.
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
     [Signal] public delegate void DiedEventHandler();
 
-    [Export] private float _moveSpeed = 6f;
+    /// <summary>Стартовые основные характеристики и правила производных.</summary>
+    [Export] private HeroDef _def = null!;
 
     /// <summary>Во сколько раз падает скорость бега во время замаха.</summary>
     [Export] private float _attackMoveFactor = 0.4f;
@@ -26,12 +29,16 @@ public partial class Hero : CharacterBody3D
     /// <summary>Скорость сглаживания параметра смешивания анимаций, 1/с. Больше — резче.</summary>
     [Export] private float _blendSmoothing = 10f;
 
-    /// <summary>Множитель скорости клипа удара: клип длиной ~1,07 с должен уложиться в замах оружия.</summary>
+    /// <summary>
+    /// Множитель скорости клипа удара при скорости атаки 1: клип длиной ~1,07 с должен уложиться в замах оружия.
+    /// Итоговая скорость клипа — этот множитель × скорость атаки.
+    /// </summary>
     [Export] private float _attackAnimSpeed = 2.1f;
 
     [Export] private AnimationTree _animationTree = null!;
     [Export] private MeleeWeapon _weapon = null!;
     [Export] private HealthComponent _health = null!;
+    [Export] private StatsComponent _stats = null!;
 
     private static readonly StringName BlendPositionParam = "parameters/Move/blend_position";
     private static readonly StringName AttackRequestParam = "parameters/Attack/request";
@@ -43,16 +50,29 @@ public partial class Hero : CharacterBody3D
     private Vector2 _blendPosition;
     private bool _isDead;
 
+    // Нажатие attack дошло до _UnhandledInput (его не забрал интерфейс), и кнопка ещё держится.
+    private bool _attackHeld;
+
     /// <summary>Здоровье героя: для полоски HP и всего, что слушает HealthChanged и Died.</summary>
     // Свойство только для чтения через =>: снаружи можно взять компонент, но не подменить ссылку.
     public HealthComponent Health => _health;
+
+    /// <summary>Характеристики героя: читать итог, менять базы основных, вешать модификаторы.</summary>
+    public StatsComponent Stats => _stats;
 
     public bool IsDead => _isDead;
 
     public override void _Ready()
     {
         AddToGroup(Groups.Hero);
-        _animationTree.Set(AttackSpeedParam, _attackAnimSpeed);
+
+        if (_def?.StatRules == null)
+            GD.PushError($"{Name}: не задан HeroDef (_def) или его StatRules. Характеристики героя нулевые.");
+        else
+            _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
+        _weapon.SetWielder(_stats);
+        ApplyAttackSpeed();
+
         // Узел перехода стартует без выбранного состояния и тогда ничего не выводит: выбираем «жив» явно.
         _animationTree.Set(LifeRequestParam, LifeAliveState);
 
@@ -61,6 +81,16 @@ public partial class Hero : CharacterBody3D
         _weapon.SwingStarted += OnSwingStarted;
         _health.Died += OnHealthDied;
         _health.HealthChanged += OnHealthChanged;
+        // Блок характеристик — объект компонента-ребёнка и живёт столько же: отписка не нужна.
+        _stats.Block.Changed += OnStatChanged;
+    }
+
+    // Нажатие ловится здесь, а не опросом Input: щелчок, который забрала кнопка интерфейса, сюда не доходит
+    // и удара не даёт. Input.IsActionPressed видит кнопку мыши зажатой в любом случае.
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed(InputActions.Attack))
+            _attackHeld = true;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -70,8 +100,13 @@ public partial class Hero : CharacterBody3D
         // Сначала прицел, потом удар: замах уходит туда, куда указывал курсор в кадре нажатия.
         AimAtScreenPoint(GetViewport().GetMousePosition());
         // Удержание ЛКМ бьёт повторно: оружие само откажет, пока идёт замах или задержка.
-        if (Input.IsActionPressed(InputActions.Attack))
+        // Флаг снимается после попытки удара: короткий щелчок, отпущенный до этого кадра, всё равно бьёт.
+        if (_attackHeld)
+        {
             TryAttack();
+            if (!Input.IsActionPressed(InputActions.Attack))
+                _attackHeld = false;
+        }
         Move(dt);
         UpdateAnimation(dt);
     }
@@ -124,7 +159,8 @@ public partial class Hero : CharacterBody3D
             ? Vector2.Zero
             : Input.GetVector(InputActions.MoveLeft, InputActions.MoveRight, InputActions.MoveUp, InputActions.MoveDown);
 
-        float speed = _weapon.IsSwinging ? _moveSpeed * _attackMoveFactor : _moveSpeed;
+        float moveSpeed = MoveSpeed;
+        float speed = _weapon.IsSwinging ? moveSpeed * _attackMoveFactor : moveSpeed;
 
         Vector3 velocity = Velocity;
         velocity.X = input.X * speed;
@@ -143,11 +179,28 @@ public partial class Hero : CharacterBody3D
         // Скорость в осях героя: X — вправо, Y — вперёд (локальная −Z).
         Vector3 local = GlobalBasis.Inverse() * Velocity;
         // При нулевой скорости бега делить нельзя: 0/0 даёт NaN, а Lerp от NaN уже не восстановится.
-        Vector2 target = _moveSpeed > 0f ? new Vector2(local.X, -local.Z) / _moveSpeed : Vector2.Zero;
+        float moveSpeed = MoveSpeed;
+        Vector2 target = moveSpeed > 0f ? new Vector2(local.X, -local.Z) / moveSpeed : Vector2.Zero;
 
         // Экспоненциальное сглаживание: доля пути за кадр не зависит от частоты кадров.
         _blendPosition = _blendPosition.Lerp(target, 1f - Mathf.Exp(-_blendSmoothing * dt));
         _animationTree.Set(BlendPositionParam, _blendPosition);
+    }
+
+    // Скорость бега из характеристик, м/с. Читается каждый кадр: модификатор действует сразу. Отрицательная — ноль.
+    private float MoveSpeed => Mathf.Max(_stats.Block.Get(StatId.MoveSpeed), 0f);
+
+    private void OnStatChanged(StatId id)
+    {
+        if (id == StatId.AttackSpeed)
+            ApplyAttackSpeed();
+    }
+
+    // Оружие само считает не положительную скорость за 1, клип берёт ту же итоговую скорость.
+    private void ApplyAttackSpeed()
+    {
+        _weapon.AttackSpeed = _stats.Block.Get(StatId.AttackSpeed);
+        _animationTree.Set(AttackSpeedParam, _attackAnimSpeed * _weapon.AttackSpeed);
     }
 
     private void OnSwingStarted()

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="CombatRulesDef" format=3]
+
+[ext_resource type="Script" path="res://shared/CombatRulesDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "combat_rules"
+ArmorConstant = 100.0
+CritMultiplier = 2.0

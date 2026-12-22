@@ -6,7 +6,8 @@ namespace Game.Weapons;
 /// <summary>
 /// Оружие ближнего боя: замах, короткое окно, когда зона атаки включена, и задержка между ударами.
 /// Ставится в начало координат владельца, бьёт вперёд по его локальной −Z. О владельце не знает:
-/// владелец вызывает TryAttack и слушает SwingStarted/SwingEnded.
+/// владелец вызывает TryAttack и слушает SwingStarted/SwingEnded, а свои характеристики передаёт через SetWielder.
+/// Все тайминги заданы для скорости атаки 1 и делятся на AttackSpeed.
 /// </summary>
 public partial class MeleeWeapon : Node3D
 {
@@ -15,7 +16,7 @@ public partial class MeleeWeapon : Node3D
 
     [Export] private HitboxComponent _hitbox = null!;
 
-    /// <summary>От начала замаха до включения зоны атаки, с.</summary>
+    /// <summary>От начала замаха до включения зоны атаки, с (при скорости атаки 1).</summary>
     [Export] private float _windupTime = 0.1f;
 
     /// <summary>Сколько зона атаки остаётся включённой, с.</summary>
@@ -33,8 +34,31 @@ public partial class MeleeWeapon : Node3D
     private bool _hitboxActivated;
     private bool _hitboxOn;
     private bool _enabled = true;
+    private float _attackSpeed = 1f;
 
     public bool IsSwinging => _swingElapsed >= 0f;
+
+    /// <summary>
+    /// Скорость атаки: во сколько раз быстрее идут замах, окно удара и задержка. 2 — всё вдвое короче.
+    /// Не положительное значение считается за 1. Изменение посреди замаха действует с этого кадра.
+    /// </summary>
+    public float AttackSpeed
+    {
+        get => _attackSpeed;
+        set => _attackSpeed = value > 0f ? value : 1f;
+    }
+
+    /// <summary>Характеристики того, кто держит оружие: от них зависит урон удара (усиление, крит).</summary>
+    public void SetWielder(StatsComponent stats)
+    {
+        _hitbox.AttackerStats = stats;
+    }
+
+    /// <summary>Зерно генератора крита у зоны атаки: для воспроизводимых проверок.</summary>
+    public void SetCritSeed(int seed)
+    {
+        _hitbox.SetCritSeed(seed);
+    }
 
     public override void _Ready()
     {
@@ -82,9 +106,11 @@ public partial class MeleeWeapon : Node3D
 
     // Таймеры ведутся здесь по delta, а не через SceneTreeTimer или Tween: так ход удара зависит
     // только от числа физических кадров и одинаков в игре и в проверке без окна.
+    // Время замаха и задержки идёт в «секундах при скорости 1»: delta умножается на скорость атаки.
+    // Это то же, что делить все тайминги на AttackSpeed, но смена скорости посреди замаха не даёт скачка.
     public override void _PhysicsProcess(double delta)
     {
-        float dt = (float)delta;
+        float dt = (float)delta * _attackSpeed;
 
         if (_cooldownLeft > 0f)
             _cooldownLeft = Mathf.Max(_cooldownLeft - dt, 0f);

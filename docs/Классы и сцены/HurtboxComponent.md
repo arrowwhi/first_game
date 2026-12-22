@@ -11,6 +11,7 @@ tags: [класс, компонент]
 | Что | Значение | Кто задаёт |
 |---|---|---|
 | `_health` (`[Export]`) | узел [[HealthComponent]] владельца | сцена владельца |
+| `Stats` (`[Export]`, открытое, может быть пустым) | узел [[StatsComponent]] владельца | сцена владельца |
 | слой | `HeroHurtbox` (4) у героя, `EnemyHurtbox` (5) у врагов | сцена владельца, константы в [[Layers]] |
 | маска | 0 | компонент в `_Ready` |
 | `Monitoring` / `Monitorable` | `false` / `true` | компонент в `_Ready`, через `SetDeferred` |
@@ -19,7 +20,9 @@ tags: [класс, компонент]
 
 ## Методы
 
-- `bool TakeHit(float damage, Vector3 sourcePosition)` — если владелец мёртв или `damage <= 0`, ничего не делает и возвращает `false`. Иначе `_health.TakeDamage(damage)`, сигнал `HitTaken` и `true`. Вызывает [[HitboxComponent]]; по результату она решает, слать ли `HitLanded`.
+- `bool TakeHit(float damage, Vector3 sourcePosition)` — если владелец мёртв или `damage <= 0`, ничего не делает и возвращает `false`. Иначе `_health.TakeDamage(damage)`, сигнал `HitTaken` и `true`. `damage` — готовый урон: броню и прочее зона атаки уже учла. Вызывает [[HitboxComponent]]; по результату она решает, слать ли `HitLanded`. Напрямую, мимо формулы, зовут отладочные щелчки [[EnemySandbox]].
+
+`Stats` зона сама не читает: это характеристики цели для зоны атаки, оттуда берётся броня ([[Расчёт урона]]). Пустое поле — цель без брони.
 
 ## Сигналы
 
