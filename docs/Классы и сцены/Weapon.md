@@ -16,7 +16,7 @@ tags: [класс]
 |---|---|---|
 | `MeleeWeapon` | `features/weapons/melee/melee_weapon.tscn` | [[MeleeWeapon]] |
 | `RangedWeapon` | `features/weapons/ranged/` | план: ветка дальнобойного оружия |
-| `MagicWeapon` | `features/weapons/magic/` | план: ветка магического оружия |
+| `MagicWeapon` | `features/weapons/magic/magic_weapon.tscn` | [[MagicWeapon]] |
 
 Наследник обязан реализовать `IsBusy`, `TryAttack(Vector3)` и `Cancel()`; переопределяет `Setup`, если у его [[WeaponDef]] есть свои поля.
 
@@ -52,7 +52,7 @@ tags: [класс]
 
 - ближний бой бьёт вперёд по взгляду владельца и точку не смотрит;
 - дальнобойное (план) стреляет в её сторону по горизонтали;
-- магия по площади (план) бьёт в неё, опустив на пол.
+- магия: наводящийся снаряд вылетает в её сторону по горизонтали, удар по площади бьёт в неё, опустив на пол и подтянув на `Range` ([[Магическое оружие]]).
 
 ## Для наследников (`protected`)
 

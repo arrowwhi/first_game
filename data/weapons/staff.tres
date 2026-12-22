@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MagicWeaponDef" format=3]
+
+[ext_resource type="Script" path="res://features/weapons/magic/MagicWeaponDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/magic_weapon.tscn" id="2_scene"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/homing_projectile.tscn" id="3_projectile"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/props/staff.gltf" id="4_model"]
+
+[resource]
+script = ExtResource("1_def")
+Form = 0
+CastTime = 0.2
+ProjectileScene = ExtResource("3_projectile")
+ProjectileSpeed = 12.0
+TurnSpeed = 4.0
+SeekRadius = 10.0
+SeekAngle = 60.0
+Id = "staff"
+Type = 3
+Damage = 18.0
+AttackSpeed = 1.2
+Range = 18.0
+Model = ExtResource("4_model")
+WeaponScene = ExtResource("2_scene")
+AttackAnimation = &"Spellcast_Shoot"
