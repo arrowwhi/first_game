@@ -4,16 +4,26 @@ using Godot;
 namespace Game.Enemies;
 
 /// <summary>
-/// Числа одного вида врага: характеристики, движение, удар, отклик на попадание.
+/// Числа одного вида врага: характеристики, движение, дистанции, атака, отклик на попадание.
 /// Здоровье, скорость бега, броня и скорость атаки — характеристики: их считает StatBlock по StatRules и основным.
 /// Экземпляры лежат в data/enemies/, сцена врага получает свой через поле _def у Enemy.
 /// Во время игры только читается: ресурс общий для всех врагов этого вида.
+/// Числа, нужные одному виду врага (скорость снаряда стрелка, радиус удара мага), — в наследнике
+/// в папке этого врага, как MeleeWeaponDef у WeaponDef: <c>ArcherDef : EnemyDef</c>.
 /// </summary>
+// Наследник ресурса работает как наследник класса в C++: поле _def типа EnemyDef примет и ArcherDef,
+// а в .tres записан скрипт конкретного наследника.
 [GlobalClass] // класс появляется в редакторе как тип ресурса: «Новый ресурс» → EnemyDef
 public partial class EnemyDef : Resource
 {
     /// <summary>Имя файла .tres без расширения. После появления сохранений не меняется.</summary>
     [Export] public string Id { get; set; } = "";
+
+    /// <summary>Имя для интерфейса: подпись полоски здоровья босса. Черновое поле, пока его никто не показывает.</summary>
+    [Export] public string DisplayName { get; set; } = "";
+
+    /// <summary>Босс: HUD показывает для него большую полоску здоровья с DisplayName. Черновое поле, шаг 7.</summary>
+    [Export] public bool IsBoss { get; set; }
 
     [ExportGroup("Характеристики")]
     [Export] public float Strength { get; set; }
@@ -28,12 +38,22 @@ public partial class EnemyDef : Resource
     [ExportGroup("Движение")]
     [Export] public float TurnSpeed { get; set; } = 720f;
 
-    /// <summary>Урон оружия врага: до усиления Силой, крита и брони цели (уходит в HitboxComponent.Damage).</summary>
-    [ExportGroup("Удар")]
-    [Export] public float AttackDamage { get; set; } = 10f;
-
-    /// <summary>Расстояние по горизонтали от центра врага до центра цели, с которого начинается удар, м.</summary>
+    /// <summary>Расстояние по горизонтали от центра врага до центра цели, с которого начинается атака, м.</summary>
+    [ExportGroup("Дистанция")]
     [Export] public float AttackRange { get; set; } = 1.4f;
+
+    /// <summary>
+    /// Держание дистанции (KeepDistanceState): ближе этого враг перестаёт подходить и стоит, м.
+    /// 0 — не держит дистанцию, идёт вплотную. Нужно стрелку и магу.
+    /// </summary>
+    [Export] public float PreferredRange { get; set; }
+
+    /// <summary>Держание дистанции: ближе этого враг отходит от цели, м. 0 — не отходит.</summary>
+    [Export] public float MinRange { get; set; }
+
+    /// <summary>Урон оружия врага: до усиления Силой, крита и брони цели (уходит в HitboxComponent.Damage).</summary>
+    [ExportGroup("Атака")]
+    [Export] public float AttackDamage { get; set; } = 10f;
 
     /// <summary>Замах: от начала удара до включения зоны атаки, с, при скорости атаки 1. Согласуется с анимацией удара.</summary>
     [Export] public float AttackWindup { get; set; } = 0.45f;
