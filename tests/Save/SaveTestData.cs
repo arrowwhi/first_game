@@ -41,6 +41,9 @@ internal static class SaveTestData
     /// <summary>Те же правила с тремя классами героя (<see cref="Progression.TestClasses"/>), воин по умолчанию.</summary>
     public static readonly ProfileRules ClassRules = Progression.TestClasses.Rules(Stats, Levels, Difficulty, 6, Shop, Prices);
 
+    /// <summary>Правила с тремя классами со своей стартовой базой (<see cref="Progression.TestClasses.WithBases"/>).</summary>
+    public static readonly ProfileRules ClassBaseRules = Progression.TestClasses.RulesWithBases(Stats, Levels, Difficulty, 6, Shop, Prices);
+
     /// <summary>Те же правила без магазина: так собирают профиль проверки, которым магазин не нужен.</summary>
     public static readonly ProfileRules RulesWithoutShop = new(Stats, Levels, Difficulty, backpackCapacity: 6);
 

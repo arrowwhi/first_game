@@ -260,4 +260,117 @@ public class HeroClassTests
 
         Assert.InRange(own / (double)classed, 0.66, 0.74);
     }
+
+    // ---------- Стартовая база характеристик класса ----------
+
+    // Производные от каждой основной: так видно, что база класса доходит до производных.
+    private static readonly StatRules BaseStats = new(new Dictionary<StatId, DerivedStatRule>
+    {
+        [StatId.MeleePower] = new(0f, StatId.Strength, 0.02f),
+        [StatId.RangedPower] = new(0f, StatId.Agility, 0.02f),
+        [StatId.MaxMana] = new(50f, StatId.Intelligence, 5f),
+        [StatId.MaxHealth] = new(100f, StatId.Endurance, 10f),
+    });
+
+    private static ProfileRules BaseRules(int backpackCapacity = 5) =>
+        TestClasses.RulesWithBases(BaseStats, Levels, Difficulty, backpackCapacity);
+
+    private static (float Str, float Agi, float Int, float End) Primaries(StatBlock stats) =>
+        (stats.Get(StatId.Strength), stats.Get(StatId.Agility), stats.Get(StatId.Intelligence), stats.Get(StatId.Endurance));
+
+    [Fact]
+    public void ClassSpec_BasePrimaries_CheckedAndCopied()
+    {
+        var bases = new Dictionary<StatId, float> { [StatId.Agility] = 10f };
+        var spec = new HeroClassSpec(HeroClass.Archer, false, [], bases);
+        bases[StatId.Agility] = 99f;
+        bases[StatId.Strength] = 5f;
+
+        Assert.Equal(10f, spec.BasePrimaries![StatId.Agility]);
+        Assert.False(spec.BasePrimaries.ContainsKey(StatId.Strength));
+        Assert.Equal(10f, spec.StartingPrimary(StatId.Agility, Levels));
+        // Не указанная основная у класса со своей базой — 0, а не база из правил уровней (там Сила 1).
+        Assert.Equal(0f, spec.StartingPrimary(StatId.Strength, Levels));
+        Assert.Throws<ArgumentException>(() => spec.StartingPrimary(StatId.MaxHealth, Levels));
+
+        // Без своей базы — общая из правил уровней.
+        Assert.Null(TestClasses.Archer.BasePrimaries);
+        Assert.Equal(1f, TestClasses.Archer.StartingPrimary(StatId.Strength, Levels));
+
+        Assert.Throws<ArgumentException>(() => new HeroClassSpec(HeroClass.Mage, false, [],
+            new Dictionary<StatId, float> { [StatId.MaxMana] = 10f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(HeroClass.Mage, false, [],
+            new Dictionary<StatId, float> { [StatId.Intelligence] = -1f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(HeroClass.Mage, false, [],
+            new Dictionary<StatId, float> { [StatId.Intelligence] = float.NaN }));
+    }
+
+    [Theory]
+    [InlineData(HeroClass.Warrior, 10f, 0f, 0f)]
+    [InlineData(HeroClass.Archer, 0f, 10f, 0f)]
+    [InlineData(HeroClass.Mage, 0f, 0f, 10f)]
+    public void CreateNew_BaseOfClass(HeroClass heroClass, float str, float agi, float intel)
+    {
+        HeroProfile profile = HeroProfile.CreateNew(BaseRules(), Catalog, heroClass);
+
+        Assert.Equal((str, agi, intel, 0f), Primaries(profile.Stats));
+        Assert.Equal(str, profile.StartingPrimary(StatId.Strength));
+        Assert.Equal(agi, profile.Stats.GetBase(StatId.Agility));
+        Assert.Equal(str * 0.02f, profile.Stats.Get(StatId.MeleePower), 5);
+        Assert.Equal(agi * 0.02f, profile.Stats.Get(StatId.RangedPower), 5);
+        Assert.Equal(50f + intel * 5f, profile.Stats.Get(StatId.MaxMana));
+        Assert.Equal(100f, profile.Stats.Get(StatId.MaxHealth));
+    }
+
+    [Fact]
+    public void ChangeClass_BaseFollowsClass_PointsReturned()
+    {
+        HeroProfile profile = HeroProfile.CreateNew(BaseRules(), Catalog, HeroClass.Warrior);
+        ItemInstance helmet = TestItems.Make(TestItems.Helmet, strength: 2f);
+        Assert.True(profile.Equipment.TryEquip(helmet, EquipSlot.Helmet, out _));
+        profile.HeroLevel.AddExperience(100);
+        Assert.True(profile.HeroLevel.TryAllocate(StatId.Strength, 3));
+        Assert.Equal((15f, 0f, 0f, 0f), Primaries(profile.Stats)); // 10 база + 3 очка + 2 шлема
+
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Archer, Catalog));
+
+        Assert.Equal((2f, 10f, 0f, 0f), Primaries(profile.Stats)); // шлем остался, база лучника
+        Assert.Equal(0.2f, profile.Stats.Get(StatId.RangedPower), 5);
+        Assert.Equal(3, profile.HeroLevel.UnspentPoints);
+
+        // Очков нет: база всё равно меняется вместе с классом.
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Mage, Catalog));
+        Assert.Equal((2f, 0f, 10f, 0f), Primaries(profile.Stats));
+        Assert.Equal(100f, profile.Stats.Get(StatId.MaxMana));
+
+        // Очки в новом классе ложатся поверх его базы.
+        Assert.True(profile.HeroLevel.TryAllocate(StatId.Intelligence, 2));
+        Assert.Equal(12f, profile.Stats.GetBase(StatId.Intelligence));
+
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Warrior, Catalog));
+        Assert.Equal((12f, 0f, 0f, 0f), Primaries(profile.Stats));
+        Assert.Equal(3, profile.HeroLevel.UnspentPoints);
+    }
+
+    [Fact]
+    public void ChangeClass_Refused_BaseUnchanged()
+    {
+        HeroProfile profile = HeroProfile.CreateNew(BaseRules(backpackCapacity: 1), Catalog, HeroClass.Warrior);
+        // Меч и щит в рюкзак на одну ячейку не лягут.
+        Assert.Equal(ClassChangeResult.BackpackFull, profile.TryChangeClass(HeroClass.Archer, Catalog));
+        Assert.Equal((10f, 0f, 0f, 0f), Primaries(profile.Stats));
+    }
+
+    [Fact]
+    public void ClassWithoutBase_AndRulesWithoutClasses_UseLevelRules()
+    {
+        // Классы из TestClasses своей базы не задают: Сила 1 из правил уровней у любого класса.
+        HeroProfile archer = New(HeroClass.Archer);
+        Assert.Equal((1f, 0f, 0f, 0f), Primaries(archer.Stats));
+
+        var noClasses = new HeroProfile(new ProfileRules(BaseStats, Levels, Difficulty));
+        Assert.Equal(HeroClass.None, noClasses.Class);
+        Assert.Equal((1f, 0f, 0f, 0f), Primaries(noClasses.Stats));
+        Assert.Equal(1f, noClasses.StartingPrimary(StatId.Strength));
+    }
 }

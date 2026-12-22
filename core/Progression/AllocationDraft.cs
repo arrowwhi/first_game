@@ -143,7 +143,8 @@ public sealed class AllocationDraft
 
     /// <summary>
     /// Характеристики героя, какими они станут после <see cref="TryApply"/>. Новый блок по правилам профиля:
-    /// базы основных записывает <see cref="HeroLevel.ApplyTo"/> (старт + применённые очки), к ним прибавляются
+    /// базы основных записывает <see cref="HeroLevel.ApplyTo(StatBlock, Func{StatId, float})"/> (база класса
+    /// <see cref="HeroProfile.StartingPrimary"/> + применённые очки), к ним прибавляются
     /// очки черновика, затем вешаются модификаторы надетых предметов — тех, что действуют сейчас
     /// (щит — только если <see cref="Equipment.IsShieldActive"/>). С пустым черновиком итоги совпадают
     /// с <see cref="HeroProfile.Stats"/>.
@@ -156,7 +157,7 @@ public sealed class AllocationDraft
     public StatBlock Preview()
     {
         var preview = new StatBlock(Profile.Rules.Stats);
-        Profile.HeroLevel.ApplyTo(preview);
+        Profile.HeroLevel.ApplyTo(preview, Profile.StartingPrimary);
         preview.Batch(() =>
         {
             foreach ((StatId primary, int points) in _pending)
