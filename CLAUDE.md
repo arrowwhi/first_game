@@ -82,6 +82,10 @@ godot-mono --headless --path . --import       # переимпортироват
 - Подписка `+=` на `[Signal]` C# хранится в источнике и при удалении подписчика не снимается: если источник живёт дольше, его сигнал вызывает удалённый объект (`ObjectDisposedException`). Когда источник может пережить подписчика (снаряд и его оружие), связь делается через `Connect(SignalName.X, Callable.From(метод))`: её движок рвёт сам при удалении подписчика.
 - `PhysicsRayQueryParameters3D` с `CollideWithAreas = true` находит зоны (`HurtboxComponent`), `HitFromInside = true` работает и для тел, и для зон: луч, начатый внутри формы, её не пропускает.
 - У `arrow.gltf` из KayKit остриё смотрит в −Y; чтобы стрела летела остриём в −Z, модель повёрнута на +90° вокруг X.
+- Таймер `float`, который убывает или растёт шагами `delta` при 60 кадрах/с, из-за округления не попадает точно в границу: цикл 1/1,2 с длился 51 кадр вместо 50. Оружие сравнивает время с допуском 1e-4 с (`RangedWeapon.TimeEpsilon`, `MagicWeapon.CooldownEpsilon`).
+- Наследованная сцена может заменить скрипт корня наследником класса (`homing_projectile.tscn` ставит `HomingProjectile` вместо `Projectile`); закрытые `[Export]`-поля базового класса, заданные в базовой сцене, продолжают работать. Узел базовой сцены в наследованной удалить нельзя, только скрыть (`visible = false`).
+- `[Export]`-ссылку у экземпляра сцены можно перенаправить на узел, добавленный в сцене-владельце: `node_paths=PackedStringArray("_weapon")` и `_weapon = NodePath("RangedWeapon")` у экземпляра героя. Так тестовая сцена даёт герою другое оружие без правки `hero.tscn`.
+- `GeometryInstance3D.Transparency` своя у каждого узла: эффект можно гасить, не меняя общий материал.
 
 ## Архитектура
 
@@ -110,11 +114,11 @@ game/
 ├─ features/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
-│  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/, magic/
+│  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] щит; [8] выбор способности, мана
-│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [6] тестовая турель; [9] отладочные команды
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] тестовая турель; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
@@ -124,7 +128,7 @@ game/
 │  ├─ heroes/                           [4] hero.tres
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
-│  ├─ weapons/                          [5] sword.tres
+│  ├─ weapons/                          [5] sword.tres, bow.tres, staff.tres, meteor_staff.tres
 │  ├─ abilities/                        [8]
 │  ├─ items/bases/  items/affixes/  loot/   [9]
 │  └─ items/named/  difficulty/         [11]
@@ -146,7 +150,7 @@ game/
 
 1. `core/` не ссылается ни на что, кроме стандартной библиотеки .NET.
 2. Направление: `app → features → shared → core`. Обратных ссылок нет. `data/` и `assets/` кода не содержат.
-3. Порядок фич: `weapons ← player, enemies ← abilities, items ← run ← hud, camp, menu, dev_tools`. Фича использует только то, что левее. `player` и `enemies` не упоминают классы друг друга, они общаются через компоненты из `shared/components/` и цель типа `Node3D`.
+3. Порядок фич: `weapons ← player, enemies ← abilities, items ← run ← hud, camp, menu, dev_tools`. Фича использует только то, что левее. `player` и `enemies` не упоминают классы друг друга, они общаются через компоненты из `shared/components/` и цель типа `Node3D`. Это касается и сцен: тестовая сцена, которой нужны герой или враги, лежит в самой правой из нужных фич или в `dev_tools/`, а не в `weapons/` (`ranged_weapon_test.tscn`, `magic_weapon_test.tscn`).
 4. Интерфейс зависит от игры, игра от интерфейса нет: в `player/`, `enemies/`, `weapons/`, `abilities/`, `items/`, `run/` нет `using Game.Hud`, `Game.Camp`, `Game.Menu`.
 5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`).
 6. Автозагрузки читают только корневые скрипты экранов (`RunController`, `CampScreen`, `MainMenu`). Компоненты, враги, оружие и способности к ним не обращаются.
