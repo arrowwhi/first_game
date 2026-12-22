@@ -82,5 +82,5 @@ tags: [класс, сцена]
 
 - Как летит и что останавливает: [[Снаряды]].
 - Кто запускает: [[Weapon]] (`SpawnProjectile`), лук [[RangedWeapon]].
-- Проверяется в [[ProjectileTest]] и [[RangedTest]].
+- Проверяется в [[ProjectileTest]] и [[RangedWeaponTest]].
 - Слои: [[Слои физики]].

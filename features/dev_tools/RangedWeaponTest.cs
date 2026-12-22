@@ -10,7 +10,7 @@ namespace Game.DevTools;
 /// Лежит в dev_tools/, потому что собирает героя и врагов вместе: weapons/ о них знать не может.
 /// Открытые методы — для проверки без окна. В игру не входит.
 /// </summary>
-public partial class RangedTest : Node3D
+public partial class RangedWeaponTest : Node3D
 {
     [Export] private Hero _hero = null!;
 

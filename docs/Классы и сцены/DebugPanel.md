@@ -67,5 +67,5 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 
 - Модели: [[StatsComponent]], [[Hero]] (`DamageDealt`).
 - Действие ввода: [[InputActions]] (`ToggleDebugPanel`), [[Ввод]].
-- Тестовые сцены: [[DebugPanelTest]], [[RangedTest]] (панель у героя с луком).
+- Тестовые сцены: [[DebugPanelTest]], [[RangedWeaponTest]] (панель у героя с луком).
 - Стоит в главной сцене [[Main]]: `Setup(hero.Stats, hero)`, со строкой удара (см. [[Отладочная панель]]).

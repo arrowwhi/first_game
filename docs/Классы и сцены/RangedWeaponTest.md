@@ -2,19 +2,19 @@
 tags: [класс, сцена]
 ---
 
-# RangedTest
+# RangedWeaponTest
 
-Тестовая сцена лука: герой с [[RangedWeapon]] вместо меча, мишени, стена, скелеты, отладочная панель. Класс `Game.DevTools.RangedTest` наследует `Node3D`. В игру не входит.
+Тестовая сцена лука: герой с [[RangedWeapon]] вместо меча, мишени, стена, скелеты, отладочная панель. Класс `Game.DevTools.RangedWeaponTest` наследует `Node3D`. В игру не входит.
 
-- Скрипт: `features/dev_tools/RangedTest.cs`
-- Сцена: `features/dev_tools/ranged_test.tscn`
+- Скрипт: `features/dev_tools/RangedWeaponTest.cs`
+- Сцена: `features/dev_tools/ranged_weapon_test.tscn`
 
 Лежит в `dev_tools/`, а не в `weapons/ranged/`: собирает героя (`player/`) и скелетов (`enemies/`), а `weapons/` о них знать не может (порядок фич в `CLAUDE.md`). `dev_tools/` стоит правее всех фич и может использовать любую.
 
 Запуск:
 
 ```bash
-godot-mono --path . features/dev_tools/ranged_test.tscn
+godot-mono --path . features/dev_tools/ranged_weapon_test.tscn
 ```
 
 ## Управление

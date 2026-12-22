@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://features/dev_tools/RangedTest.cs" id="1_test"]
+[ext_resource type="Script" path="res://features/dev_tools/RangedWeaponTest.cs" id="1_test"]
 [ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
 [ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
 [ext_resource type="Script" path="res://features/player/MeleeTestTarget.cs" id="4_target"]
@@ -63,7 +63,7 @@ height = 1.8
 height = 1.8
 radius = 0.4
 
-[node name="RangedTest" type="Node3D" node_paths=PackedStringArray("_hero", "_heroAnimationTree", "_projectiles", "_navigationRegion", "_spawnPoints")]
+[node name="RangedWeaponTest" type="Node3D" node_paths=PackedStringArray("_hero", "_heroAnimationTree", "_projectiles", "_navigationRegion", "_spawnPoints")]
 script = ExtResource("1_test")
 _hero = NodePath("Hero")
 _heroAnimationTree = NodePath("Hero/AnimationTree")
