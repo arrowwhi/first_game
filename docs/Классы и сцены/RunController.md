@@ -44,20 +44,20 @@ tags: [класс]
 | `WaveCleared(int wave, int totalWaves)` | убит последний враг волны, после `EnemiesRemainingChanged(0, total)` | уже `Intermission` или, если волна последняя, `Won` |
 | `IntermissionStarted(int nextWave, int totalWaves)` | после `WaveCleared`, если волна не последняя | `Intermission`, `CurrentWave == nextWave - 1` |
 | `RunWon()` | после `WaveCleared` последней волны | `Won` |
-| `RunLost()` | герой погиб | `Lost` |
+| `RunLost()` | герой погиб и дополнительных жизней не осталось: смертельный удар, перехваченный жизнью, `Hero.Died` не шлёт ([[Дополнительная жизнь и воскрешение]]) | `Lost` |
 | `AbilityChoiceRequested(int kind)` | начался выбор способности ([[AbilityChoiceKind]] числом): после `IntermissionStarted` и после `ChooseAbility`, если в очереди есть следующий | `Intermission`, `IsChoosingAbility`, варианты в `CurrentChoice` |
 | `AbilityChoicesFinished()` | очередь выборов перерыва кончилась после последнего `ChooseAbility`. Если выборов в перерыве не было, не приходит | `Intermission`, `IsChoosingAbility == false` |
 | `EnemyDied(string enemyId, Vector3 position)` | умер враг захода (шаг 9): `enemyId` — `Id` его [[EnemyDef]] (пустая строка, если узел не `Enemy` или без `Def`), `position` — где он умер | до `EnemiesRemainingChanged` этой смерти; приходит и после поражения |
 
 Порядок на старте волны: `WaveStarted(wave, total)` → `EnemiesRemainingChanged(n, n)`.
 
-Порядок на смерти врага: `EnemyDied(enemyId, position)`, затем `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
+Порядок на смерти врага: `EnemyDied(enemyId, position)`, затем событие боя «при убийстве» (`CombatEvents.RaiseEnemyKilled` с теми же аргументами, [[События боя захода]]), затем `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
 
-Порядок в перерыве: `IntermissionStarted(next, total)` → `AbilityChoiceRequested(kind)` → … → `AbilityChoicesFinished()`. Очередь выборов построена до `IntermissionStarted`: его обработчик уже видит `IsChoosingAbility`.
+Порядок в перерыве: лечение героя на `LevelDef.IntermissionHealFraction` от максимума (только после пройденной волны, не перед волной 1, [[Восстановление между волнами]]) → `IntermissionStarted(next, total)` → `AbilityChoiceRequested(kind)` → … → `AbilityChoicesFinished()`. Очередь выборов построена до `IntermissionStarted`: его обработчик уже видит `IsChoosingAbility`.
 
 Подписчик не должен рассчитывать, что перед `IntermissionStarted` всегда был `WaveCleared`: если перед волной 1 есть выбор, `StartRun` сначала открывает перерыв (`IntermissionStarted(1, total)`, `CurrentWave == 0`).
 
-После поражения новые враги не появляются, живые остаются. Если они умирают, `EnemiesRemainingChanged` продолжает приходить, но переходов из `Lost` нет. Когда появятся дополнительные жизни (`DESIGN.md`, раздел 4), `RunLost` будет приходить, когда жизни кончились; контракт не изменится.
+После поражения новые враги не появляются, живые остаются. Если они умирают, `EnemiesRemainingChanged` продолжает приходить, но переходов из `Lost` нет. Дополнительные жизни (шаг 8) контракт не изменили: пока жизнь есть, герой воскресает, `Hero.Died` не приходит и заход идёт дальше; `RunLost` приходит, когда жизни кончились.
 
 ### Свойства
 
@@ -96,7 +96,7 @@ tags: [класс]
 - у спаунера есть сцена маркера, её корень — `Node3D` (`WaveSpawner.CheckMarkerScene()`);
 - в уровне есть волны, ни одна ячейка `Waves` не пуста;
 - у каждой группы задана сцена врага, её корень — [[Enemy]], и у врага задан `EnemyDef` (`Enemy.Def != null`). Без `EnemyDef` враг стоит на месте и не шлёт `Died`, и волна не закончилась бы никогда. `Def` заполнен сразу после `Instantiate()`, поэтому копия сцены в дерево не добавляется: создаётся, проверяется и сразу удаляется (`Free`). Каждая сцена проверяется один раз;
-- `Count >= 0`, `StartDelay >= 0`, `SpawnInterval >= 0` у групп, `SpawnWarningTime >= 0` у уровня.
+- `Count >= 0`, `StartDelay >= 0`, `SpawnInterval >= 0` у групп, `SpawnWarningTime >= 0` и `IntermissionHealFraction >= 0` у уровня.
 
 ## Зависимости (`[Export]`)
 

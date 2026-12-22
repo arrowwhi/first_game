@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="HealOnKillDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/passive/HealOnKillDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+HealPerTake = 5.0
+Id = "heal_on_kill"
+DisplayName = "Лечение за убийство"
+Description = "Каждое убийство врага лечит героя на 5 здоровья."
+Kind = 1
+Weapon = 0
+MaxTakes = 3
+Weight = 1.0

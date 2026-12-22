@@ -5,7 +5,7 @@ namespace Game.Abilities;
 /// <summary>
 /// Огненный шар — применяемая способность: тратит ману, уходит на перезарядку и выпускает снаряд в точку прицела,
 /// который взрывается о врага, о стену или в точке прицела и бьёт всех врагов в радиусе (тип урона Magic,
-/// растёт от Интеллекта). Числа эффекта — здесь, как применять — <see cref="RunAbilitiesController"/>.
+/// растёт от Интеллекта). Числа эффекта — здесь, как применять — <see cref="FireballEffect"/>.
 /// </summary>
 [GlobalClass]
 public partial class FireballDef : AbilityDef
@@ -33,4 +33,8 @@ public partial class FireballDef : AbilityDef
 
     /// <summary>Сцена взрыва, корень — AreaStrike (удар по площади посоха, запускается без задержки).</summary>
     [Export] public PackedScene? ExplosionScene { get; set; }
+
+    /// <summary>Эффект на заход: применяемая для слота Q/E.</summary>
+    // override — как override в C++: реализация виртуального метода базового класса.
+    public override AbilityEffect CreateEffect() => new FireballEffect(this);
 }

@@ -4,7 +4,7 @@ tags: [класс, сцена]
 
 # FireballProjectile
 
-Снаряд огненного шара. Класс `Game.Abilities.FireballProjectile` наследует [[Projectile]], файл `features/abilities/FireballProjectile.cs`, сцена `features/abilities/fireball_projectile.tscn`. Как работает способность: [[Огненный шар]].
+Снаряд огненного шара. Класс `Game.Abilities.FireballProjectile` наследует [[Projectile]], файл `features/abilities/active/FireballProjectile.cs`, сцена `features/abilities/active/fireball_projectile.tscn`. Как работает способность: [[Огненный шар]].
 
 ## Что делает
 
@@ -36,5 +36,5 @@ FireballProjectile  Node3D, скрипт FireballProjectile.cs; _hitbox = Hitbox
 
 ## Связи
 
-- Запускает: [[RunAbilitiesController]] по Q/E.
+- Запускает: [[FireballEffect]] по Q/E (через [[RunAbilitiesController]]).
 - Числа: [[FireballDef]].

@@ -8,8 +8,9 @@ namespace Game.Abilities;
 /// Описание способности: что показать на карточке выбора и что нужно правилам выбора (вид, привязка к оружию,
 /// предел взятий, вес). Экземпляры лежат в data/abilities/, набор собирает <see cref="AbilityPoolDef"/>.
 /// В Core уходит через <see cref="ToSpec"/> как <see cref="AbilitySpec"/>. Во время игры только читается.
-/// Числа эффекта конкретной способности лежат в наследнике (<see cref="FireballDef"/>, <see cref="CritChanceDef"/>,
-/// <see cref="SplitArrowDef"/>): это данные, а не общая схема поведения — её пока нет (PLAN.md, шаг 8).
+/// Числа эффекта лежат в наследнике (<see cref="StatModifierAbilityDef"/>, <see cref="FireballDef"/>,
+/// <see cref="SplitArrowDef"/>, <see cref="HealOnKillDef"/>), а поведение — в объекте эффекта, который наследник
+/// создаёт на заход (<see cref="CreateEffect"/>). Сам ресурс состояния захода не хранит.
 /// </summary>
 // Наследники ресурса работают как наследники класса в C++: поле типа AbilityDef принимает и FireballDef,
 // а в .tres записан скрипт конкретного наследника.
@@ -58,4 +59,13 @@ public partial class AbilityDef : Resource
     /// <summary>Запись для Core. Неверные значения дают исключение конструктора <see cref="AbilitySpec"/>.</summary>
     public AbilitySpec ToSpec() =>
         new(Id, Kind, WeaponTypeOrNull, MaxTakes, Weight, string.IsNullOrWhiteSpace(Upgrades) ? null : Upgrades);
+
+    /// <summary>
+    /// Новый эффект способности на один заход (<see cref="AbilityEffect"/>). Зовёт <see cref="RunAbilitiesController"/>
+    /// при первом взятии. null — у способности нет эффекта: она берётся без действия (контроллер пишет предупреждение).
+    /// Применяемая обязана вернуть <see cref="ActiveAbilityEffect"/>.
+    /// </summary>
+    // virtual — как virtual в C++: наследник (FireballDef и другие) подменяет реализацию, а вызов через AbilityDef
+    // попадает в неё. Ресурс не абстрактный: Godot должен уметь создать AbilityDef сам (в редакторе, при загрузке).
+    public virtual AbilityEffect? CreateEffect() => null;
 }

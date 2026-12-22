@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Game.Core.Abilities;
 using Game.Core.Combat;
-using Game.Core.Stats;
 using Game.Player;
 using Game.Shared;
 using Game.Weapons;
@@ -12,15 +11,20 @@ namespace Game.Abilities;
 
 /// <summary>
 /// Способности одного захода: владеет <see cref="RunAbilities"/> (что взято и что в слотах Q и E), строит предложения
-/// по набору <see cref="AbilityPoolDef"/>, применяет эффекты взятых способностей к герою и по Q/E применяет
-/// способность слота (мана, перезарядка). Узел в run.tscn, дочерний RunController; RunController зовёт
+/// по набору <see cref="AbilityPoolDef"/>, держит эффекты взятых способностей (<see cref="AbilityEffect"/>) и по Q/E
+/// применяет способность слота (мана, перезарядка). Узел в run.tscn, дочерний RunController; RunController зовёт
 /// <see cref="Setup"/> до старта захода. Новый заход — перезагрузка сцены: всё состояние создаётся заново.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Эффекты сделаны «в лоб», без общей абстракции (CLAUDE.md, «Сознательно отложено»): что делать с каждой
-/// способностью, решает switch по типу её ресурса. Огненный шар — применяемая по Q/E, шанс крита — модификатор
-/// характеристики на каждое взятие, раздвоение стрелы — подписка на «при выстреле» (<see cref="RunCombatEvents"/>).
+/// Общая схема (docs: «Схема способностей»): что делает способность, знает её эффект, а не контроллер. При первом
+/// взятии контроллер просит у ресурса эффект (<see cref="AbilityDef.CreateEffect"/>), отдаёт ему контекст захода
+/// (<see cref="AbilityContext"/>) и хранит по Id; на каждое взятие зовёт <see cref="AbilityEffect.Take"/>.
+/// Эффекты подключены (<see cref="AbilityEffect.Attach"/>), пока контроллер в дереве: выход из дерева их отключает
+/// (отписки, снятие модификаторов), повторный вход подключает снова. Ветвлений по типу ресурса нет.
+/// </para>
+/// <para>
+/// Применяемая — <see cref="ActiveAbilityEffect"/>: общие проверки, мана и перезарядка здесь, «что сделать» — в эффекте.
 /// </para>
 /// <para>
 /// Слоты в открытых методах — числа 0 (Q) и 1 (E), чтобы их видел GDScript; в Core это <see cref="ActiveSlot"/>.
@@ -48,7 +52,6 @@ public partial class RunAbilitiesController : Node
     [Export] private AbilityPoolDef? _pool;
 
     private Hero? _hero;
-    private RunCombatEvents? _events;
     private Random _rng = new();
     private AbilityPool? _poolSpec;
 
@@ -59,15 +62,17 @@ public partial class RunAbilitiesController : Node
     // Dictionary — хеш-таблица, как std::unordered_map.
     private readonly Dictionary<string, AbilityDef> _defs = new();
 
+    // Эффекты взятых способностей по Id, в порядке первого взятия. Способность без эффекта (CreateEffect вернул null)
+    // сюда не попадает. List рядом со словарём — чтобы подключать и отключать в одном и том же порядке.
+    private readonly Dictionary<string, AbilityEffect> _effects = new();
+    private readonly List<AbilityEffect> _effectOrder = new();
+
+    // Контекст захода для эффектов: создаётся в Setup.
+    private AbilityContext? _context;
+
     // Перезарядка слотов, с: сколько осталось и сколько было всего (для доли на значке).
     private readonly float[] _cooldownLeft = new float[SlotCount];
     private readonly float[] _cooldownTotal = new float[SlotCount];
-
-    // Раздвоение стрелы взято: его числа. null — не взято.
-    private SplitArrowDef? _splitArrow;
-
-    // На ShotFired подписаны сейчас (между _EnterTree и _ExitTree после Setup).
-    private bool _subscribed;
 
     /// <summary>
     /// Можно ли применять способности по Q/E. RunController снимает флаг, когда заход окончен (победа или поражение).
@@ -117,32 +122,24 @@ public partial class RunAbilitiesController : Node
         }
 
         _hero = hero;
-        _events = events;
         _rng = rng;
-        Subscribe();
+        _context = new AbilityContext(hero, events, rng, this);
     }
 
     public override void _EnterTree()
     {
-        // Повторный вход в дерево: подписка снята в _ExitTree, восстанавливаем. До Setup подписываться не на что.
-        if (_events != null)
-            Subscribe();
+        // Повторный вход в дерево: эффекты отключены в _ExitTree, подключаем снова. При первом входе эффектов ещё нет.
+        foreach (AbilityEffect effect in _effectOrder)
+            effect.Attach();
     }
 
     public override void _ExitTree()
     {
-        // События захода держит RunController, а он может пережить этот узел: без отписки событие позвало бы удалённый объект.
-        if (_events != null && _subscribed)
-            _events.ShotFired -= OnShotFired;
-        _subscribed = false;
-    }
-
-    private void Subscribe()
-    {
-        if (_events == null || _subscribed)
-            return;
-        _events.ShotFired += OnShotFired;
-        _subscribed = true;
+        // События захода держит RunController, а он может пережить этот узел: без отписки событие позвало бы
+        // эффект, который уже не действует. Модификаторы эффекты снимают с героя сами. Обратный порядок — как
+        // деструкторы в C++: последним подключился — первым отключается.
+        for (int i = _effectOrder.Count - 1; i >= 0; i--)
+            _effectOrder[i].Detach();
     }
 
     // ---------- Предложения и взятие ----------
@@ -163,6 +160,9 @@ public partial class RunAbilitiesController : Node
 
     /// <summary>Ресурс способности набора по Id; null — такой нет.</summary>
     public AbilityDef? GetDef(string id) => _defs.GetValueOrDefault(id);
+
+    /// <summary>Эффект взятой способности по Id; null — не взята или без эффекта. Для HUD, проверок и тестовых сцен.</summary>
+    public AbilityEffect? GetEffect(string id) => _effects.GetValueOrDefault(id);
 
     /// <summary>Можно ли взять способность сейчас (предел, слоты, применяемая для усиления).</summary>
     public bool CanTake(string id) => _poolSpec != null && _poolSpec.TryGet(id, out AbilitySpec? spec) && _run.CanTake(spec);
@@ -192,7 +192,7 @@ public partial class RunAbilitiesController : Node
 
         _run.Take(spec);
         int times = _run.TimesTaken(id);
-        ApplyTakeEffect(def);
+        TakeEffect(def, times);
 
         EmitSignalAbilityTaken(id, times);
         if (_run.SlotOf(id) is { } slot)
@@ -200,27 +200,32 @@ public partial class RunAbilitiesController : Node
         return true;
     }
 
-    // Эффект одного взятия. switch по типу ресурса — как цепочка dynamic_cast в C++; общего интерфейса нет намеренно.
-    private void ApplyTakeEffect(AbilityDef def)
+    // Эффект одного взятия: при первом взятии создать (ресурс сам знает, какой у него эффект — виртуальный вызов,
+    // как в C++), отдать контекст и подключить, если контроллер в дереве; затем сообщить о взятии.
+    private void TakeEffect(AbilityDef def, int times)
     {
-        switch (def)
+        if (!_effects.TryGetValue(def.Id, out AbilityEffect? effect))
         {
-            case CritChanceDef crit:
-                // Модификатор на каждое взятие; источник — этот узел: снять все разом можно RemoveBySource(this).
-                // Новый заход — новая сцена и новый герой, так что снимать их сейчас не нужно.
-                _hero!.Stats.Block.AddModifier(new Modifier(StatId.CritChance, ModifierKind.Flat, crit.BonusPerTake, this));
-                break;
-            case SplitArrowDef split:
-                // Дальше работает по событию «при выстреле» (OnShotFired).
-                _splitArrow = split;
-                break;
-            case FireballDef:
-                // Применяемая: встала в слот, применяется по Q/E (TryUseSlot).
-                break;
-            default:
+            effect = def.CreateEffect();
+            if (effect == null)
+            {
                 GD.PushWarning($"{Name}: у способности {def.Id} ({def.GetType().Name}) нет эффекта, взята без действия.");
-                break;
+                return;
+            }
+            if (def.Kind == AbilityKind.Active && effect is not ActiveAbilityEffect)
+                GD.PushError($"{Name}: эффект применяемой {def.Id} — не ActiveAbilityEffect, по Q/E она не применится.");
+
+            effect.Bind(_context!);
+            _effects[def.Id] = effect;
+            _effectOrder.Add(effect);
+            // Сначала взятие, потом подключение: OnAttached вешает всё сразу за TimesTaken взятий.
+            effect.Take(times);
+            if (IsInsideTree())
+                effect.Attach();
+            return;
         }
+
+        effect.Take(times);
     }
 
     // ---------- Слоты Q и E ----------
@@ -246,12 +251,11 @@ public partial class RunAbilitiesController : Node
     }
 
     /// <summary>Цена слота в мане; 0 — слот пуст или способность без цены.</summary>
-    public float GetManaCost(int slot) => GetSlotDef(slot) switch
-    {
-        // switch-выражение по типу: как цепочка dynamic_cast, только возвращает значение.
-        FireballDef fireball => fireball.ManaCost,
-        _ => 0f,
-    };
+    public float GetManaCost(int slot) => GetSlotEffect(slot)?.ManaCost ?? 0f;
+
+    // Эффект применяемой в слоте; null — слот пуст или у способности нет эффекта применяемой.
+    private ActiveAbilityEffect? GetSlotEffect(int slot) =>
+        GetSlotDef(slot) is AbilityDef def ? _effects.GetValueOrDefault(def.Id) as ActiveAbilityEffect : null;
 
     /// <summary>Хватает ли маны на способность слота. Пустой слот — true (тратить нечего).</summary>
     public bool HasManaFor(int slot) => _hero == null || _hero.Mana.CanSpend(GetManaCost(slot));
@@ -290,83 +294,20 @@ public partial class RunAbilitiesController : Node
     {
         if (!Enabled || _hero == null || !IsInstanceValid(_hero) || _hero.IsDead)
             return false;
-        if (GetSlotDef(slot) is not AbilityDef def || _cooldownLeft[slot] > 0f)
+        if (GetSlotEffect(slot) is not ActiveAbilityEffect effect || _cooldownLeft[slot] > 0f)
             return false;
-
-        bool used = def switch
-        {
-            FireballDef fireball => TryCastFireball(fireball, slot),
-            _ => false,
-        };
-        if (used)
-            EmitSignalActiveUsed(slot, def.Id);
-        return used;
-    }
-
-    // ---------- Огненный шар ----------
-
-    private bool TryCastFireball(FireballDef def, int slot)
-    {
-        Hero hero = _hero!;
-        if (def.ProjectileScene == null || def.ExplosionScene == null)
-        {
-            GD.PushError($"{Name}: в {def.Id} не задана сцена снаряда или взрыва, шар не вылетит.");
+        if (!effect.CanActivate())
             return false;
-        }
 
         // Мана тратится, только если её хватает; иначе ничего не тратится и перезарядка не идёт.
-        if (!hero.Mana.TrySpend(def.ManaCost))
+        if (!_hero.Mana.TrySpend(effect.ManaCost))
             return false;
 
-        _cooldownTotal[slot] = def.Cooldown;
-        _cooldownLeft[slot] = def.Cooldown;
-
-        // Шар вылетает с оси героя на высоте прицела и летит по горизонтали в точку прицела, но не дальше MaxRange.
-        // Без прицела (курсор у ног) — вперёд по взгляду на всю дальность.
-        Vector3 feet = hero.GlobalPosition;
-        Vector3 origin = feet + Vector3.Up * hero.AimPlaneHeight;
-        Vector3 forward = -hero.GlobalBasis.Z;
-        forward.Y = 0f;
-        forward = forward.IsZeroApprox() ? Vector3.Forward : forward.Normalized();
-
-        Vector3 toTarget = hero.HasAim ? hero.AimPoint - origin : forward * def.MaxRange;
-        toTarget.Y = 0f;
-        float distance = toTarget.Length();
-        Vector3 direction = distance > 0.001f ? toTarget / distance : forward;
-        float range = Mathf.Min(distance, def.MaxRange);
-
-        // Туда же, куда оружие героя кладёт снаряды: узел мира, который переживает смену оружия.
-        Node parent = hero.ProjectileParent ?? GetTree().CurrentScene ?? GetTree().Root;
-        var projectile = def.ProjectileScene.Instantiate<FireballProjectile>();
-        projectile.SetupExplosion(def.ExplosionScene, parent, def.Radius, def.Damage, hero.Stats, feet.Y);
-        parent.AddChild(projectile);
-        projectile.Launch(new ProjectileLaunch
-        {
-            Position = origin,
-            Direction = direction,
-            Speed = def.Speed,
-            MaxRange = range,
-            // Сам снаряд не бьёт: урон один раз, от взрыва (см. FireballProjectile).
-            Damage = 0f,
-            WeaponType = WeaponType.Magic,
-            AttackerStats = hero.Stats,
-            TargetHurtboxMask = Layers.EnemyHurtbox,
-        });
+        _cooldownTotal[slot] = effect.Cooldown;
+        _cooldownLeft[slot] = effect.Cooldown;
+        effect.Activate();
+        EmitSignalActiveUsed(slot, effect.Def.Id);
         return true;
-    }
-
-    // ---------- Раздвоение стрелы ----------
-
-    private void OnShotFired(Weapon weapon, Projectile projectile)
-    {
-        // Только обычный выстрел дальнобойного оружия: вторая стрела ProjectileFired не шлёт и сюда не приходит.
-        // Тип оружия смотрим на каждом выстреле, поэтому смена на меч и обратно на лук ничего не ломает.
-        if (_splitArrow == null || weapon is not RangedWeapon ranged || weapon.Def?.Type != WeaponType.Ranged)
-            return;
-
-        float angle = Mathf.DegToRad(_splitArrow.SpreadDegrees);
-        Vector3 direction = projectile.Direction.Rotated(Vector3.Up, angle);
-        ranged.FireExtraProjectile(projectile.GlobalPosition, direction, _splitArrow.DamageFactor);
     }
 
     // ---------- Вспомогательное ----------

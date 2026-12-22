@@ -1,10 +1,12 @@
-[gd_resource type="Resource" script_class="CritChanceDef" format=3]
+[gd_resource type="Resource" script_class="StatModifierAbilityDef" format=3]
 
-[ext_resource type="Script" path="res://features/abilities/CritChanceDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://features/abilities/passive/StatModifierAbilityDef.cs" id="1_def"]
 
 [resource]
 script = ExtResource("1_def")
-BonusPerTake = 0.05
+Stat = 17
+ModifierKind = 1
+ValuePerTake = 0.05
 Id = "crit_chance"
 DisplayName = "Шанс крита"
 Description = "+5% к шансу критического удара любым оружием."
