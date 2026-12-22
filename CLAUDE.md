@@ -15,7 +15,8 @@
 dotnet build Game.csproj                      # собрать игру вместе с core/
 dotnet test tests/Game.Core.Tests.csproj      # модульные тесты логики, движок не нужен
 godot-mono --path . --editor                  # открыть редактор
-godot-mono --path .                           # запустить игру
+godot-mono --path .                           # запустить игру: главное меню
+godot-mono --path . res://app/main.tscn       # сразу заход, без меню и лагеря (на диск не пишет)
 godot-mono --headless --path . --quit-after 20   # запустить без окна и выйти: проверка, что сцена стартует
 godot-mono --headless --path . --import       # переимпортировать ресурсы после добавления файлов вне редактора
 ```
@@ -140,6 +141,13 @@ godot-mono --headless --path . --import       # переимпортироват
 - В окне `GetGlobalMousePosition()` читает системный курсор, синтетическая мышь скрипта `-s` его не двигает. Ячейку под курсором экран берёт по наведению.
 - Метод C# с параметром по умолчанию из GDScript с меньшим числом аргументов не вызывается: ошибка «Nonexistent function».
 - Тестовая сцена экрана лагеря строит профиль в памяти (`HeroProfile` из `profile_rules.tres`), `Session` и `user://save.json` не трогает. Экран получает модель через `Setup(profile, …)` и сообщает о подтверждённых изменениях сигналом; сохраняет корневой скрипт лагеря.
+- Смена сцены через `ChangeSceneToFile` при каждом переходе снова ловит гонку «Handle is not initialized» (`SwapGCHandleForType`, см. шаг 7): ресурсы `*Def` выгружаются и снова берутся из кеша. `SceneRouter` держит `PackedScene` экранов загруженными и переходит через `ChangeSceneToPacked`; 10 переходов «меню → лагерь → заход → лагерь → заход» подряд с `DOTNET_GCgen0size=0x4000` проходят чисто.
+- Порядок `[autoload]` важен: корень удаляет детей с конца, первая автозагрузка удаляется последней. `Session` стоит первой, чтобы собрать мусор .NET после удаления сцен и других автозагрузок.
+- Дерево не ставится на паузу: выбор способности, перерыв и панель исхода работают без `GetTree().Paused`. Действия `pause` в InputMap пока нет.
+- Сценарий `-s` переходит между экранами вызовами `SceneRouter` (`GoToCamp()` и т. п.) и ждёт 4 кадра: смена сцены отложена до конца кадра, новая сцена входит в дерево в конце того же кадра. Путь сохранения подменяется (`session.SavePath = ...` до первого экрана), так настоящий `user://save.json` не создаётся.
+- `current_scene.name` в GDScript — `StringName`: массив имён сравнивается с массивом строк только после `String(...)`.
+- Время записи файла для сравнения «файл не менялся» берётся через `System.IO.File.GetLastWriteTimeUtc` (точнее секунды); `FileAccess.get_modified_time` даёт секунды, и запись в ту же секунду неотличима.
+- Провал отложения повреждённого файла воспроизводится папкой только для чтения (`chmod 555`): переименование внутри неё запрещено, а чтение работает.
 
 ## Архитектура
 
@@ -161,7 +169,7 @@ game/
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
-├─ app/             [0] main.tscn, Main.cs; [10] автозагрузка Session (session.tscn, Session.cs, SessionLoadResult.cs), SceneRouter
+├─ app/             [0] main.tscn, Main.cs (корень захода); [10] автозагрузки Session (session.tscn, Session.cs, SessionLoadResult.cs) и SceneRouter (SceneRouter.cs, без сцены)
 ├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs, PriceRulesDef.cs, ShopRulesDef.cs
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult
 │  └─ ui/           [10] ItemCell.cs + item_cell.tscn, ItemDragData.cs, ItemTooltip.cs + item_tooltip.tscn, StatRow.cs + stat_row.tscn, TitledPanel.cs + titled_panel.tscn, GoldLabel.cs + gold_label.tscn, IItemTextSource.cs, ItemTextFormat.cs, UiColors.cs, ui_theme.tres
@@ -175,8 +183,8 @@ game/
 │  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs, archer_test.tscn, ArcherTest.cs, boss_test.tscn, BossTest.cs; [8] ability_test.tscn, AbilityTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs, shop_screen_test.tscn, ShopScreenTest.cs
 │  ├─ abilities/    [8] AbilityDef.cs и наследники (FireballDef.cs, CritChanceDef.cs, SplitArrowDef.cs), AbilityPoolDef.cs, RunAbilitiesController.cs (взятые способности захода, ввод Q/E), RunCombatEvents.cs (события боя захода), FireballProjectile.cs + fireball_projectile.tscn; подпапок пока нет
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов); [9] HeroProfileBinder.cs (связывает профиль с героем захода: характеристики, оружие и щит из экипировки)
-│  ├─ camp/         [10] camp.tscn, inventory/ (inventory_screen.tscn, InventoryScreen.cs — экран экипировки и рюкзака), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — экран характеристик и уровня), shop/
-│  └─ menu/         [10] main_menu.tscn; [12] settings/
+│  ├─ camp/         [10] camp.tscn + CampScreen.cs (лагерь: вкладки, ступень, переходы, сохранение), inventory/ (inventory_screen.tscn, InventoryScreen.cs — экипировка и рюкзак), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — характеристики и уровень), shop/ (shop_screen.tscn, ShopScreen.cs — магазин)
+│  └─ menu/         [10] main_menu.tscn, MainMenu.cs (стартовая сцена); [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
 │  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres, skeleton_archer.tres, skeleton_boss.tres
 │  ├─ heroes/                           [4] hero.tres
@@ -256,10 +264,10 @@ game/
 ### Автозагрузки
 
 1. Их не больше трёх, они лежат в `app/` и не содержат игровой логики.
-2. `Session` [10] — сцена `app/session.tscn`; правила профиля (`ProfileRulesDef`) и список предметов (`ItemDatabaseDef`) она получает через `[Export]`. Держит профиль (объект Core: герой, экипировка, рюкзак, золото, ступени сложности), выбор захода (уровень и ступень) и файл `user://save.json`. Сериализация находится в `core/Save/`. Запись идёт через временный файл с заменой; повреждённый файл не затирается, а откладывается рядом; файл более новой версии игры не трогается, и запись запрещена до новой игры. Запуск игры на диск ничего не пишет. При выходе `Session` удаляется последней и перед этим собирает мусор .NET (`FlushManagedGarbage`), пока серверы движка живы.
-3. `SceneRouter` [10] переключает экраны меню, лагеря и захода. Третье место зарезервировано под звук на шаге 12.
+2. `Session` [10] — сцена `app/session.tscn`; правила профиля (`ProfileRulesDef`) и список предметов (`ItemDatabaseDef`) она получает через `[Export]`. Держит профиль (объект Core: герой, экипировка, рюкзак, золото, ассортимент магазина, ступени сложности), выбор захода (уровень и ступень), флаг «заход сыгран» для обновления магазина и генератор ассортимента (`System.Random` с зерном при запуске игры), читает и пишет `user://save.json`. Сериализация находится в `core/Save/`. Запись идёт через временный файл с заменой; повреждённый файл не затирается, а откладывается рядом; файл более новой версии игры не трогается, и запись запрещена до новой игры. Запуск игры и заход на диск ничего не пишут: пишет только лагерь (при входе и после каждого изменения профиля). При выходе `Session` удаляется последней и перед этим собирает мусор .NET (`FlushManagedGarbage`), пока серверы движка живы; поэтому в `[autoload]` она стоит первой.
+3. `SceneRouter` [10] — скрипт `app/SceneRouter.cs` без сцены, в `[autoload]` после `Session`. Переключает экраны меню, лагеря и захода: сцены загружены один раз при запуске и держатся всё время игры, переход откладывается до конца кадра (`ChangeSceneToPacked`), второй запрос до его выполнения отбрасывается. Перезапуск захода идёт мимо него (перезагрузка текущей сцены). Третье место зарезервировано под звук на шаге 12.
 4. Глобальной шины событий нет. События боя («при выстреле», «при убийстве», «при блоке») принадлежат объекту захода, который создаёт `RunController` и передаёт через `Setup()`.
-5. Состоянием захода владеет `RunController` в `run.tscn`; `Session` держит только постоянный профиль. Профиль читает корневой скрипт `Main` и передаёт дальше через `Setup`: герой живёт на нём через `HeroProfileBinder`, опыт за убийства и добыча пишутся в него сразу. Модификаторы захода (усиления, способности, отладка) висят только на герое и в профиль не попадают. Сохраняет профиль лагерь, заход на диск не пишет.
+5. Состоянием захода владеет `RunController` в `run.tscn`; `Session` держит только постоянный профиль. Профиль читает корневой скрипт `Main` и передаёт дальше через `Setup`: герой живёт на нём через `HeroProfileBinder`, опыт за убийства, добыча и отметка пройденной ступени пишутся в него сразу, в памяти. Модификаторы захода (усиления, способности, отладка) висят только на герое и в профиль не попадают. На диск профиль записывает лагерь при возврате, заход не пишет.
 
 ### Интерфейс
 
