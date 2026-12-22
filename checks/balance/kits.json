@@ -28,13 +28,13 @@
       ],
       "stats": {
         "level": 1,
-        "weaponDamage": 20,
+        "weaponDamage": 24,
         "power": 0.19999999,
         "crit": 0.05,
         "attackSpeed": 1,
         "maxHealth": 100,
         "armor": 0,
-        "offense": 41.99999902844429,
+        "offense": 50.400000836849166,
         "toughness": 100
       }
     },
@@ -42,224 +42,10 @@
       "name": "sword_n3",
       "build": "Melee",
       "runs": 3,
-      "heroLevel": 9,
+      "heroLevel": 6,
       "allocation": {
-        "Strength": 12,
-        "Endurance": 12
-      },
-      "bought": 2,
-      "items": [
-        {
-          "slot": "Weapon1",
-          "baseId": "sword",
-          "level": 1,
-          "rarity": "Common",
-          "namedId": null,
-          "affixes": []
-        },
-        {
-          "slot": "Shield",
-          "baseId": "wooden_shield",
-          "level": 1,
-          "rarity": "Common",
-          "namedId": null,
-          "affixes": []
-        },
-        {
-          "slot": "Helmet",
-          "baseId": "iron_helmet",
-          "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "max_health",
-              "value": 8.876013
-            }
-          ]
-        },
-        {
-          "slot": "Chest",
-          "baseId": "chainmail",
-          "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "endurance",
-              "value": 1.0293937
-            }
-          ]
-        },
-        {
-          "slot": "Boots",
-          "baseId": "leather_boots",
-          "level": 1,
-          "rarity": "Epic",
-          "namedId": "courier_boots",
-          "affixes": [
-            {
-              "affixId": "move_speed",
-              "value": 0.08
-            },
-            {
-              "affixId": "agility",
-              "value": 4
-            },
-            {
-              "affixId": "attack_speed",
-              "value": 0.06
-            }
-          ]
-        }
-      ],
-      "stats": {
-        "level": 9,
-        "weaponDamage": 20,
-        "power": 0.44,
-        "crit": 0.05,
-        "attackSpeed": 1.0999999,
-        "maxHealth": 239.16995,
-        "armor": 15,
-        "offense": 55.43999611401545,
-        "toughness": 275.0454406738281
-      }
-    },
-    {
-      "name": "sword_n5",
-      "build": "Melee",
-      "runs": 5,
-      "heroLevel": 14,
-      "allocation": {
-        "Strength": 20,
-        "Endurance": 19
-      },
-      "bought": 6,
-      "items": [
-        {
-          "slot": "Weapon1",
-          "baseId": "sword",
-          "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "attack_speed",
-              "value": 0.049478345
-            }
-          ]
-        },
-        {
-          "slot": "Weapon2",
-          "baseId": "sword",
-          "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "crit_chance",
-              "value": 0.017438581
-            }
-          ]
-        },
-        {
-          "slot": "Shield",
-          "baseId": "wooden_shield",
-          "level": 1,
-          "rarity": "Rare",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "armor",
-              "value": 3.5882936
-            },
-            {
-              "affixId": "max_health",
-              "value": 9.496303
-            }
-          ]
-        },
-        {
-          "slot": "Helmet",
-          "baseId": "iron_helmet",
-          "level": 1,
-          "rarity": "Rare",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "max_health",
-              "value": 14.563271
-            },
-            {
-              "affixId": "armor",
-              "value": 3.5545974
-            }
-          ]
-        },
-        {
-          "slot": "Chest",
-          "baseId": "chainmail",
-          "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "endurance",
-              "value": 2.5477977
-            }
-          ]
-        },
-        {
-          "slot": "Boots",
-          "baseId": "leather_boots",
-          "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "agility",
-              "value": 2.2585375
-            }
-          ]
-        },
-        {
-          "slot": "Amulet",
-          "baseId": "amulet",
-          "level": 1,
-          "rarity": "Rare",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "agility",
-              "value": 2.6166039
-            },
-            {
-              "affixId": "intelligence",
-              "value": 2.1842148
-            }
-          ]
-        }
-      ],
-      "stats": {
-        "level": 14,
-        "weaponDamage": 20,
-        "power": 0.59999996,
-        "crit": 0.06743858,
-        "attackSpeed": 1.0982296,
-        "maxHealth": 339.53754,
-        "armor": 22.14289,
-        "offense": 62.522271832020074,
-        "toughness": 414.7209777832031
-      }
-    },
-    {
-      "name": "sword_n8",
-      "build": "Melee",
-      "runs": 8,
-      "heroLevel": 18,
-      "allocation": {
-        "Strength": 26,
-        "Endurance": 25
+        "Strength": 8,
+        "Endurance": 7
       },
       "bought": 4,
       "items": [
@@ -272,24 +58,7 @@
           "affixes": [
             {
               "affixId": "attack_speed",
-              "value": 0.04109203
-            }
-          ]
-        },
-        {
-          "slot": "Weapon2",
-          "baseId": "sword",
-          "level": 1,
-          "rarity": "Rare",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "strength",
-              "value": 1.4825739
-            },
-            {
-              "affixId": "crit_chance",
-              "value": 0.021393467
+              "value": 0.050515324
             }
           ]
         },
@@ -297,16 +66,12 @@
           "slot": "Shield",
           "baseId": "wooden_shield",
           "level": 1,
-          "rarity": "Rare",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "strength",
-              "value": 2.2018447
-            },
-            {
-              "affixId": "armor",
-              "value": 3.65313
+              "affixId": "max_health",
+              "value": 14.748945
             }
           ]
         },
@@ -314,29 +79,16 @@
           "slot": "Helmet",
           "baseId": "iron_helmet",
           "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "max_health",
-              "value": 10.871695
-            }
-          ]
-        },
-        {
-          "slot": "Chest",
-          "baseId": "chainmail",
-          "level": 1,
           "rarity": "Rare",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "armor",
-              "value": 2.8998363
+              "affixId": "max_health",
+              "value": 10.02339
             },
             {
-              "affixId": "endurance",
-              "value": 2.8457785
+              "affixId": "armor",
+              "value": 2.7562292
             }
           ]
         },
@@ -349,7 +101,277 @@
           "affixes": [
             {
               "affixId": "max_health",
-              "value": 10.037588
+              "value": 12.930992
+            }
+          ]
+        },
+        {
+          "slot": "Amulet",
+          "baseId": "amulet",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "strength",
+              "value": 1.0460268
+            },
+            {
+              "affixId": "intelligence",
+              "value": 1.9828699
+            }
+          ]
+        }
+      ],
+      "stats": {
+        "level": 6,
+        "weaponDamage": 24,
+        "power": 0.38092053,
+        "crit": 0.05,
+        "attackSpeed": 1.0505153,
+        "maxHealth": 207.70332,
+        "armor": 9.756229,
+        "offense": 60.92848205584965,
+        "toughness": 227.9673309326172
+      }
+    },
+    {
+      "name": "sword_n5",
+      "build": "Melee",
+      "runs": 5,
+      "heroLevel": 9,
+      "allocation": {
+        "Strength": 12,
+        "Endurance": 12
+      },
+      "bought": 4,
+      "items": [
+        {
+          "slot": "Weapon1",
+          "baseId": "sword",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "attack_speed",
+              "value": 0.054035112
+            },
+            {
+              "affixId": "crit_chance",
+              "value": 0.020446785
+            }
+          ]
+        },
+        {
+          "slot": "Weapon2",
+          "baseId": "sword",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "crit_chance",
+              "value": 0.018553946
+            },
+            {
+              "affixId": "strength",
+              "value": 2.0768604
+            }
+          ]
+        },
+        {
+          "slot": "Shield",
+          "baseId": "wooden_shield",
+          "level": 1,
+          "rarity": "Uncommon",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "armor",
+              "value": 3.4662876
+            }
+          ]
+        },
+        {
+          "slot": "Helmet",
+          "baseId": "iron_helmet",
+          "level": 1,
+          "rarity": "Uncommon",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "max_health",
+              "value": 10.533127
+            }
+          ]
+        },
+        {
+          "slot": "Chest",
+          "baseId": "chainmail",
+          "level": 1,
+          "rarity": "Uncommon",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "endurance",
+              "value": 2.8537364
+            }
+          ]
+        },
+        {
+          "slot": "Boots",
+          "baseId": "leather_boots",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "max_health",
+              "value": 10.672449
+            },
+            {
+              "affixId": "move_speed",
+              "value": 0.04820492
+            }
+          ]
+        },
+        {
+          "slot": "Amulet",
+          "baseId": "amulet",
+          "level": 1,
+          "rarity": "Uncommon",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "agility",
+              "value": 2.9950023
+            }
+          ]
+        }
+      ],
+      "stats": {
+        "level": 9,
+        "weaponDamage": 24,
+        "power": 0.4815372,
+        "crit": 0.08900073,
+        "attackSpeed": 1.0839851,
+        "maxHealth": 269.74295,
+        "armor": 18.466288,
+        "offense": 69.95584663574077,
+        "toughness": 319.554443359375
+      }
+    },
+    {
+      "name": "sword_n8",
+      "build": "Melee",
+      "runs": 8,
+      "heroLevel": 12,
+      "allocation": {
+        "Strength": 17,
+        "Endurance": 16
+      },
+      "bought": 7,
+      "items": [
+        {
+          "slot": "Weapon1",
+          "baseId": "sword",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "crit_chance",
+              "value": 0.024242274
+            },
+            {
+              "affixId": "attack_speed",
+              "value": 0.050384127
+            }
+          ]
+        },
+        {
+          "slot": "Weapon2",
+          "baseId": "sword",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "melee_power",
+              "value": 0.06601404
+            },
+            {
+              "affixId": "strength",
+              "value": 1.4439905
+            }
+          ]
+        },
+        {
+          "slot": "Shield",
+          "baseId": "wooden_shield",
+          "level": 1,
+          "rarity": "Uncommon",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "strength",
+              "value": 2.9601328
+            }
+          ]
+        },
+        {
+          "slot": "Helmet",
+          "baseId": "iron_helmet",
+          "level": 1,
+          "rarity": "Epic",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "armor",
+              "value": 3.3830552
+            },
+            {
+              "affixId": "intelligence",
+              "value": 1.1390086
+            },
+            {
+              "affixId": "max_health",
+              "value": 9.30945
+            }
+          ]
+        },
+        {
+          "slot": "Chest",
+          "baseId": "chainmail",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "armor",
+              "value": 3.1632185
+            },
+            {
+              "affixId": "endurance",
+              "value": 2.021452
+            }
+          ]
+        },
+        {
+          "slot": "Boots",
+          "baseId": "leather_boots",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "move_speed",
+              "value": 0.047403924
+            },
+            {
+              "affixId": "max_health",
+              "value": 11.39727
             }
           ]
         },
@@ -361,30 +383,30 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "endurance",
-              "value": 2.8865948
+              "affixId": "agility",
+              "value": 1.3238864
             },
             {
               "affixId": "strength",
-              "value": 1.3999188
+              "value": 1.9374335
             },
             {
-              "affixId": "agility",
-              "value": 2.7205544
+              "affixId": "endurance",
+              "value": 2.0970426
             }
           ]
         }
       ],
       "stats": {
-        "level": 18,
-        "weaponDamage": 20,
-        "power": 0.8216867,
-        "crit": 0.07139347,
-        "attackSpeed": 1.0682976,
-        "maxHealth": 428.233,
-        "armor": 21.552965,
-        "offense": 69.50142193509117,
-        "toughness": 520.5299072265625
+        "level": 12,
+        "weaponDamage": 24,
+        "power": 0.7328452,
+        "crit": 0.07424228,
+        "attackSpeed": 1.0636231,
+        "maxHealth": 321.89166,
+        "armor": 21.546272,
+        "offense": 79.19718136617303,
+        "toughness": 391.247314453125
       }
     },
     {
@@ -420,23 +442,31 @@
       "name": "bow_n3",
       "build": "Bow",
       "runs": 3,
-      "heroLevel": 9,
+      "heroLevel": 6,
       "allocation": {
-        "Agility": 12,
-        "Endurance": 12
+        "Agility": 8,
+        "Endurance": 7
       },
-      "bought": 2,
+      "bought": 0,
       "items": [
         {
           "slot": "Weapon1",
           "baseId": "bow",
           "level": 1,
+          "rarity": "Common",
+          "namedId": null,
+          "affixes": []
+        },
+        {
+          "slot": "Helmet",
+          "baseId": "iron_helmet",
+          "level": 1,
           "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "agility",
-              "value": 1.4671301
+              "affixId": "max_health",
+              "value": 14.428278
             }
           ]
         },
@@ -448,8 +478,8 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "armor",
-              "value": 2.323894
+              "affixId": "endurance",
+              "value": 2.4991994
             }
           ]
         },
@@ -457,57 +487,66 @@
           "slot": "Boots",
           "baseId": "leather_boots",
           "level": 1,
-          "rarity": "Epic",
-          "namedId": "courier_boots",
+          "rarity": "Uncommon",
+          "namedId": null,
           "affixes": [
             {
               "affixId": "move_speed",
-              "value": 0.08
-            },
-            {
-              "affixId": "agility",
-              "value": 4
-            },
-            {
-              "affixId": "attack_speed",
-              "value": 0.06
+              "value": 0.05765468
             }
           ]
         }
       ],
       "stats": {
-        "level": 9,
+        "level": 6,
         "weaponDamage": 16,
-        "power": 0.3493426,
+        "power": 0.16,
         "crit": 0.05,
-        "attackSpeed": 1.2346712,
-        "maxHealth": 220,
-        "armor": 13.3238945,
-        "offense": 41.98306081220301,
-        "toughness": 249.3125762939453
+        "attackSpeed": 1.08,
+        "maxHealth": 209.42027,
+        "armor": 15,
+        "offense": 31.57056036847111,
+        "toughness": 240.83331298828125
       }
     },
     {
       "name": "bow_n5",
       "build": "Bow",
       "runs": 5,
-      "heroLevel": 14,
+      "heroLevel": 9,
       "allocation": {
-        "Agility": 20,
-        "Endurance": 19
+        "Agility": 12,
+        "Endurance": 12
       },
-      "bought": 1,
+      "bought": 6,
       "items": [
         {
           "slot": "Weapon1",
+          "baseId": "bow",
+          "level": 1,
+          "rarity": "Rare",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "agility",
+              "value": 1.8885725
+            },
+            {
+              "affixId": "crit_chance",
+              "value": 0.029570112
+            }
+          ]
+        },
+        {
+          "slot": "Weapon2",
           "baseId": "bow",
           "level": 1,
           "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "crit_chance",
-              "value": 0.029320525
+              "affixId": "attack_speed",
+              "value": 0.051470585
             }
           ]
         },
@@ -515,37 +554,20 @@
           "slot": "Helmet",
           "baseId": "iron_helmet",
           "level": 1,
-          "rarity": "Rare",
+          "rarity": "Common",
           "namedId": null,
-          "affixes": [
-            {
-              "affixId": "max_health",
-              "value": 8.732694
-            },
-            {
-              "affixId": "armor",
-              "value": 2.1057954
-            }
-          ]
+          "affixes": []
         },
         {
           "slot": "Chest",
           "baseId": "chainmail",
           "level": 1,
-          "rarity": "Epic",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
               "affixId": "endurance",
-              "value": 2.4988823
-            },
-            {
-              "affixId": "armor",
-              "value": 3.2219596
-            },
-            {
-              "affixId": "max_health",
-              "value": 9.199459
+              "value": 1.948035
             }
           ]
         },
@@ -553,54 +575,59 @@
           "slot": "Boots",
           "baseId": "leather_boots",
           "level": 1,
-          "rarity": "Common",
+          "rarity": "Epic",
           "namedId": null,
-          "affixes": []
+          "affixes": [
+            {
+              "affixId": "max_health",
+              "value": 13.705639
+            },
+            {
+              "affixId": "move_speed",
+              "value": 0.040417314
+            },
+            {
+              "affixId": "agility",
+              "value": 2.3805032
+            }
+          ]
         },
         {
           "slot": "Amulet",
           "baseId": "amulet",
           "level": 1,
-          "rarity": "Epic",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
               "affixId": "endurance",
-              "value": 1.7756456
-            },
-            {
-              "affixId": "agility",
-              "value": 2.0046377
-            },
-            {
-              "affixId": "intelligence",
-              "value": 1.5924013
+              "value": 1.3288467
             }
           ]
         }
       ],
       "stats": {
-        "level": 14,
+        "level": 9,
         "weaponDamage": 16,
-        "power": 0.44009277,
-        "crit": 0.07932053,
-        "attackSpeed": 1.2200464,
-        "maxHealth": 350.67746,
-        "armor": 20.327755,
-        "offense": 45.51227097790581,
-        "toughness": 421.96234130859375
+        "power": 0.3253815,
+        "crit": 0.079570115,
+        "attackSpeed": 1.2141614,
+        "maxHealth": 266.47446,
+        "armor": 15,
+        "offense": 41.694562946845295,
+        "toughness": 306.44561767578125
       }
     },
     {
       "name": "bow_n8",
       "build": "Bow",
       "runs": 8,
-      "heroLevel": 18,
+      "heroLevel": 12,
       "allocation": {
-        "Agility": 26,
-        "Endurance": 25
+        "Agility": 17,
+        "Endurance": 16
       },
-      "bought": 5,
+      "bought": 8,
       "items": [
         {
           "slot": "Weapon1",
@@ -610,16 +637,16 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "ranged_power",
-              "value": 0.04569522
+              "affixId": "agility",
+              "value": 1.4008608
             },
             {
-              "affixId": "agility",
-              "value": 2.5731502
+              "affixId": "crit_chance",
+              "value": 0.018160664
             },
             {
               "affixId": "attack_speed",
-              "value": 0.05085867
+              "value": 0.054283053
             }
           ]
         },
@@ -631,12 +658,12 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "crit_chance",
-              "value": 0.029398106
+              "affixId": "ranged_power",
+              "value": 0.076263815
             },
             {
-              "affixId": "ranged_power",
-              "value": 0.07420539
+              "affixId": "agility",
+              "value": 1.7172458
             }
           ]
         },
@@ -644,24 +671,25 @@
           "slot": "Helmet",
           "baseId": "iron_helmet",
           "level": 1,
-          "rarity": "Common",
+          "rarity": "Uncommon",
           "namedId": null,
-          "affixes": []
+          "affixes": [
+            {
+              "affixId": "max_health",
+              "value": 12.12919
+            }
+          ]
         },
         {
           "slot": "Chest",
           "baseId": "chainmail",
           "level": 1,
-          "rarity": "Rare",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
               "affixId": "endurance",
-              "value": 2.187365
-            },
-            {
-              "affixId": "armor",
-              "value": 3.1685178
+              "value": 2.7409587
             }
           ]
         },
@@ -673,12 +701,12 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "move_speed",
-              "value": 0.046724252
+              "affixId": "max_health",
+              "value": 14.460455
             },
             {
-              "affixId": "agility",
-              "value": 2.0192704
+              "affixId": "move_speed",
+              "value": 0.054164365
             }
           ]
         },
@@ -686,26 +714,34 @@
           "slot": "Amulet",
           "baseId": "amulet",
           "level": 1,
-          "rarity": "Uncommon",
+          "rarity": "Epic",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "agility",
-              "value": 2.8148565
+              "affixId": "intelligence",
+              "value": 2.11594
+            },
+            {
+              "affixId": "max_mana",
+              "value": 5.9314804
+            },
+            {
+              "affixId": "endurance",
+              "value": 2.1965609
             }
           ]
         }
       ],
       "stats": {
-        "level": 18,
+        "level": 12,
         "weaponDamage": 16,
-        "power": 0.7880461,
-        "crit": 0.07939811,
-        "attackSpeed": 1.3849314,
-        "maxHealth": 371.87366,
-        "armor": 18.168518,
-        "offense": 64.15047675100475,
-        "toughness": 439.4375915527344
+        "power": 0.47862595,
+        "crit": 0.06816067,
+        "attackSpeed": 1.2554641,
+        "maxHealth": 335.96484,
+        "armor": 15,
+        "offense": 47.5894249353614,
+        "toughness": 386.35955810546875
       }
     },
     {
@@ -741,31 +777,23 @@
       "name": "staff_n3",
       "build": "Staff",
       "runs": 3,
-      "heroLevel": 9,
+      "heroLevel": 6,
       "allocation": {
-        "Intelligence": 12,
-        "Endurance": 12
+        "Intelligence": 8,
+        "Endurance": 7
       },
-      "bought": 2,
+      "bought": 3,
       "items": [
         {
           "slot": "Weapon1",
           "baseId": "staff",
           "level": 1,
-          "rarity": "Epic",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "intelligence",
-              "value": 1.8370142
-            },
-            {
-              "affixId": "crit_chance",
-              "value": 0.019583302
-            },
-            {
-              "affixId": "magic_power",
-              "value": 0.04488347
+              "affixId": "attack_speed",
+              "value": 0.049630105
             }
           ]
         },
@@ -778,7 +806,7 @@
           "affixes": [
             {
               "affixId": "attack_speed",
-              "value": 0.050243855
+              "value": 0.058711085
             }
           ]
         },
@@ -786,78 +814,82 @@
           "slot": "Helmet",
           "baseId": "iron_helmet",
           "level": 1,
-          "rarity": "Rare",
-          "namedId": null,
-          "affixes": [
-            {
-              "affixId": "intelligence",
-              "value": 1.8515272
-            },
-            {
-              "affixId": "armor",
-              "value": 3.1186433
-            }
-          ]
-        },
-        {
-          "slot": "Chest",
-          "baseId": "chainmail",
-          "level": 1,
           "rarity": "Common",
           "namedId": null,
           "affixes": []
         },
         {
-          "slot": "Boots",
-          "baseId": "leather_boots",
+          "slot": "Chest",
+          "baseId": "chainmail",
           "level": 1,
           "rarity": "Rare",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "agility",
-              "value": 1.1171901
+              "affixId": "armor",
+              "value": 2.1643987
             },
             {
-              "affixId": "move_speed",
-              "value": 0.035050265
+              "affixId": "max_health",
+              "value": 9.20369
+            }
+          ]
+        },
+        {
+          "slot": "Boots",
+          "baseId": "leather_boots",
+          "level": 1,
+          "rarity": "Uncommon",
+          "namedId": null,
+          "affixes": [
+            {
+              "affixId": "max_health",
+              "value": 12.696642
             }
           ]
         }
       ],
       "stats": {
-        "level": 9,
+        "level": 6,
         "weaponDamage": 18,
-        "power": 0.3586543,
-        "crit": 0.069583304,
-        "attackSpeed": 1.0614158,
-        "maxHealth": 220,
-        "armor": 18.118643,
-        "offense": 33.316768778812055,
-        "toughness": 259.86102294921875
+        "power": 0.16,
+        "crit": 0.05,
+        "attackSpeed": 1.1083412,
+        "maxHealth": 191.90033,
+        "armor": 17.164398,
+        "offense": 29.159127418261175,
+        "toughness": 224.8388671875
       }
     },
     {
       "name": "staff_n5",
       "build": "Staff",
       "runs": 5,
-      "heroLevel": 14,
+      "heroLevel": 9,
       "allocation": {
-        "Intelligence": 20,
-        "Endurance": 19
+        "Intelligence": 12,
+        "Endurance": 12
       },
-      "bought": 6,
+      "bought": 5,
       "items": [
         {
           "slot": "Weapon1",
           "baseId": "staff",
           "level": 1,
-          "rarity": "Uncommon",
+          "rarity": "Epic",
           "namedId": null,
           "affixes": [
             {
+              "affixId": "crit_chance",
+              "value": 0.01294659
+            },
+            {
+              "affixId": "attack_speed",
+              "value": 0.041561782
+            },
+            {
               "affixId": "magic_power",
-              "value": 0.06584062
+              "value": 0.051661186
             }
           ]
         },
@@ -865,12 +897,20 @@
           "slot": "Weapon2",
           "baseId": "staff",
           "level": 1,
-          "rarity": "Uncommon",
+          "rarity": "Epic",
           "namedId": null,
           "affixes": [
             {
               "affixId": "crit_chance",
-              "value": 0.029329175
+              "value": 0.024080746
+            },
+            {
+              "affixId": "attack_speed",
+              "value": 0.03389241
+            },
+            {
+              "affixId": "intelligence",
+              "value": 2.2605133
             }
           ]
         },
@@ -878,16 +918,12 @@
           "slot": "Helmet",
           "baseId": "iron_helmet",
           "level": 1,
-          "rarity": "Rare",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "armor",
-              "value": 2.9083943
-            },
-            {
               "affixId": "intelligence",
-              "value": 2.7138186
+              "value": 1.1860709
             }
           ]
         },
@@ -899,12 +935,12 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "armor",
-              "value": 3.4136815
+              "affixId": "endurance",
+              "value": 1.7126548
             },
             {
               "affixId": "max_health",
-              "value": 14.466505
+              "value": 11.147871
             }
           ]
         },
@@ -912,18 +948,9 @@
           "slot": "Boots",
           "baseId": "leather_boots",
           "level": 1,
-          "rarity": "Rare",
+          "rarity": "Common",
           "namedId": null,
-          "affixes": [
-            {
-              "affixId": "max_health",
-              "value": 8.48081
-            },
-            {
-              "affixId": "agility",
-              "value": 2.799284
-            }
-          ]
+          "affixes": []
         },
         {
           "slot": "Amulet",
@@ -933,38 +960,38 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "endurance",
-              "value": 1.2513448
+              "affixId": "agility",
+              "value": 2.6655655
             },
             {
-              "affixId": "agility",
-              "value": 2.457414
+              "affixId": "intelligence",
+              "value": 2.7326434
             }
           ]
         }
       ],
       "stats": {
-        "level": 14,
+        "level": 9,
         "weaponDamage": 18,
-        "power": 0.520117,
-        "crit": 0.07932918,
-        "attackSpeed": 1.052567,
-        "maxHealth": 325.46075,
-        "armor": 21.322075,
-        "offense": 37.30220110082569,
-        "toughness": 394.8557434082031
+        "power": 0.41524574,
+        "crit": 0.08702734,
+        "attackSpeed": 1.1021099,
+        "maxHealth": 248.27443,
+        "armor": 15,
+        "offense": 36.622755478539716,
+        "toughness": 285.5155944824219
       }
     },
     {
       "name": "staff_n8",
       "build": "Staff",
       "runs": 8,
-      "heroLevel": 18,
+      "heroLevel": 12,
       "allocation": {
-        "Intelligence": 26,
-        "Endurance": 25
+        "Intelligence": 17,
+        "Endurance": 16
       },
-      "bought": 8,
+      "bought": 4,
       "items": [
         {
           "slot": "Weapon1",
@@ -974,12 +1001,12 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "crit_chance",
-              "value": 0.022819117
+              "affixId": "attack_speed",
+              "value": 0.057746075
             },
             {
               "affixId": "intelligence",
-              "value": 2.3949924
+              "value": 2.8211389
             }
           ]
         },
@@ -991,12 +1018,12 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "magic_power",
-              "value": 0.0773851
+              "affixId": "attack_speed",
+              "value": 0.04902647
             },
             {
-              "affixId": "crit_chance",
-              "value": 0.020866353
+              "affixId": "intelligence",
+              "value": 2.1219587
             }
           ]
         },
@@ -1004,16 +1031,12 @@
           "slot": "Helmet",
           "baseId": "iron_helmet",
           "level": 1,
-          "rarity": "Rare",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
               "affixId": "max_health",
-              "value": 8.366531
-            },
-            {
-              "affixId": "intelligence",
-              "value": 2.7486033
+              "value": 14.729694
             }
           ]
         },
@@ -1021,20 +1044,12 @@
           "slot": "Chest",
           "baseId": "chainmail",
           "level": 1,
-          "rarity": "Epic",
+          "rarity": "Uncommon",
           "namedId": null,
           "affixes": [
             {
-              "affixId": "max_health",
-              "value": 14.432474
-            },
-            {
               "affixId": "endurance",
-              "value": 2.324359
-            },
-            {
-              "affixId": "armor",
-              "value": 2.2293878
+              "value": 2.9270444
             }
           ]
         },
@@ -1042,12 +1057,20 @@
           "slot": "Boots",
           "baseId": "leather_boots",
           "level": 1,
-          "rarity": "Uncommon",
-          "namedId": null,
+          "rarity": "Epic",
+          "namedId": "courier_boots",
           "affixes": [
             {
-              "affixId": "max_health",
-              "value": 13.899098
+              "affixId": "move_speed",
+              "value": 0.08
+            },
+            {
+              "affixId": "agility",
+              "value": 4
+            },
+            {
+              "affixId": "attack_speed",
+              "value": 0.06
             }
           ]
         },
@@ -1059,22 +1082,22 @@
           "namedId": null,
           "affixes": [
             {
-              "affixId": "endurance",
-              "value": 2.3316798
+              "affixId": "intelligence",
+              "value": 2.2243204
             }
           ]
         }
       ],
       "stats": {
-        "level": 18,
+        "level": 12,
         "weaponDamage": 18,
-        "power": 0.70025706,
-        "crit": 0.09368547,
-        "attackSpeed": 1,
-        "maxHealth": 433.25848,
-        "armor": 17.229387,
-        "offense": 40.166205452413,
-        "toughness": 507.90625
+        "power": 0.48334834,
+        "crit": 0.05,
+        "attackSpeed": 1.2067726,
+        "maxHealth": 304.00015,
+        "armor": 15,
+        "offense": 40.59865728877992,
+        "toughness": 349.60015869140625
       }
     }
   ]

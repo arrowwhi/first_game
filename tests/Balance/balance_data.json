@@ -102,7 +102,7 @@
   },
   "levels": {
     "baseCost": 100,
-    "costPerLevel": 50,
+    "costPerLevel": 150,
     "pointsPerLevel": 3,
     "startingPrimaries": {
       "Strength": 10,
@@ -193,7 +193,7 @@
     }
   },
   "prices": {
-    "basePrice": 100,
+    "basePrice": 80,
     "levelGrowth": 0.25,
     "sellFraction": 0.25,
     "rarityMultipliers": {
@@ -335,7 +335,7 @@
       "slot": "Weapon",
       "levelGrowth": 0.15,
       "weaponType": "Melee",
-      "damage": 20,
+      "damage": 24,
       "attackSpeed": 1.6666666,
       "range": 1.9,
       "armor": 0,
@@ -411,7 +411,7 @@
       "attackSpeed": 0,
       "range": 0,
       "armor": 0,
-      "shieldDurability": 10,
+      "shieldDurability": 30,
       "blockAngle": 120,
       "affixPool": [
         "max_health",

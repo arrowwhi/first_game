@@ -157,7 +157,7 @@ func _start():
 	scr.connect("ItemSold", func(p): sold.append(p))
 
 	print("== Числа данных")
-	ok(prices.BasePrice == 100 and is_equal_approx(prices.LevelGrowth, 0.25) and is_equal_approx(prices.SellFraction, 0.25), "price_rules: база 100, рост 0,25, продажа 0,25")
+	ok(prices.BasePrice == 80 and is_equal_approx(prices.LevelGrowth, 0.25) and is_equal_approx(prices.SellFraction, 0.25), "price_rules: база 80, рост 0,25, продажа 0,25")
 	ok(is_equal_approx(prices.CommonMultiplier, 1) and is_equal_approx(prices.UncommonMultiplier, 2) and is_equal_approx(prices.RareMultiplier, 4) and is_equal_approx(prices.EpicMultiplier, 8), "множители 1/2/4/8")
 	ok(load("res://data/progression/shop_rules.tres").StockSize == 6, "shop_rules: ассортимент 6")
 
