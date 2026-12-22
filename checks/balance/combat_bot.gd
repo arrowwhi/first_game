@@ -26,6 +26,7 @@ extends SceneTree
 # Запуск из корня (после dotnet build Game.csproj):
 #   HOME=/tmp/balance_home_1 godot-mono --headless --path . --fixed-fps 60 -s res://checks/balance/combat_bot.gd -- \
 #     --kit=sword_start --style=stand --tier=1 --seed=1 --out=/путь/result.json [--save=/путь/tmp_save.json]
+# С ключом --check это сценарий раннера checks/run.sh: заход доходит до победы, волны не упираются в предел времени.
 # Пачка прогонов — checks/balance/run_grid.sh. Результат — одна строка JSON в файле --out (дописывается).
 
 const SCENE := "res://app/main.tscn"
@@ -41,6 +42,8 @@ var tier := 1
 var seed_value := 1
 var out_path := ""
 var save_path := ""
+# --check: сценарий раннера checks/run.sh (один заход, PASS/FAIL и строка ИТОГ).
+var check_mode := false
 
 var rng := RandomNumberGenerator.new()
 var scene: Node
@@ -111,6 +114,7 @@ func _initialize() -> void:
 			"seed": seed_value = int(kv[1])
 			"out": out_path = kv[1]
 			"save": save_path = kv[1]
+	check_mode = OS.get_cmdline_user_args().has("--check")
 	if kit.begins_with("bow"):
 		weapon_kind = "bow"
 	elif kit.begins_with("staff"):
@@ -136,9 +140,10 @@ func run() -> void:
 	started_msec = Time.get_ticks_msec()
 	var session = root.get_node("Session")
 	if save_path == "":
-		save_path = OS.get_cache_dir().path_join("balance_bot_save.json")
+		var tmp := OS.get_environment("CHECKS_TMP")
+		save_path = (tmp if tmp != "" else OS.get_cache_dir()).path_join("balance_bot_save.json")
 	session.SavePath = save_path
-	var setup = load("res://app/BalanceKitSetup.cs").new()
+	var setup = load("res://app/probes/BalanceKitProbe.cs").new()
 	if not setup.Apply(session, ProjectSettings.globalize_path(KITS), kit, tier):
 		push_error("набор не применился: " + setup.Error)
 		quit(2)
@@ -350,6 +355,27 @@ func finish() -> void:
 		f.seek_end()
 		f.store_line(line)
 		f.close()
+	if check_mode:
+		var all_kills := true
+		var all_dealt := true
+		for w in waves:
+			all_kills = all_kills and w["kills"] > 0
+			all_dealt = all_dealt and w["hero_dps"] > 0.0
+		var got := 0.0
+		for v in dmg_by_source.values():
+			got += v
+		var checks := [
+			[waves.size() == 10 and rc.State == 3, "заход дошёл до победы: волн %d, состояние %d" % [waves.size(), rc.State]],
+			[timeouts == 0, "ни одна волна не упёрлась в предел %d с (тайм-аутов %d)" % [WAVE_TIME_LIMIT, timeouts]],
+			[all_kills and all_dealt, "на каждой волне есть убийства и урон героя"],
+			[got > 0.0 and deaths >= 0, "урон по герою учтён (%.0f), смертей %d" % [got, deaths]],
+		]
+		var fails := 0
+		for c in checks:
+			print(("PASS " if c[0] else "FAIL ") + c[1])
+			if not c[0]:
+				fails += 1
+		print("ИТОГ: проверок %d, провалов %d" % [checks.size(), fails])
 	hero = null
 	quit(0)
 

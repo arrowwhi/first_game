@@ -27,7 +27,7 @@ namespace Game.DevTools;
 /// Запуск — сценарий <c>checks/balance/export_balance_data.gd</c> (инструкция в нём). В игру не входит.
 /// </para>
 /// </summary>
-public partial class BalanceDataExport : RefCounted
+public partial class BalanceDataProbe : RefCounted
 {
     // Корневые ресурсы: из них по ссылкам доходим до всего остального (правила профиля → характеристики, уровни,
     // ступени, магазин, цены; база предметов → базы, бонусы, именные; карта добычи → таблицы; уровень → волны → враги).
@@ -61,7 +61,7 @@ public partial class BalanceDataExport : RefCounted
         // Неверные данные приходят исключениями из конструкторов записей Core.
         catch (Exception e)
         {
-            GD.PushError($"BalanceDataExport: данные не собрались: {e.GetType().Name}: {e.Message}");
+            GD.PushError($"BalanceDataProbe: данные не собрались: {e.GetType().Name}: {e.Message}");
             return 1;
         }
 
@@ -69,20 +69,20 @@ public partial class BalanceDataExport : RefCounted
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, json);
-            GD.Print($"BalanceDataExport: снимок записан в {path}");
+            GD.Print($"BalanceDataProbe: снимок записан в {path}");
             return 0;
         }
 
         if (!File.Exists(path))
         {
-            GD.PushError($"BalanceDataExport: снимка нет: {path}");
+            GD.PushError($"BalanceDataProbe: снимка нет: {path}");
             return 1;
         }
 
         string saved = File.ReadAllText(path).Replace("\r\n", "\n");
         if (saved == json)
         {
-            GD.Print("BalanceDataExport: снимок совпадает с данными");
+            GD.Print("BalanceDataProbe: снимок совпадает с данными");
             return 0;
         }
 
@@ -91,7 +91,8 @@ public partial class BalanceDataExport : RefCounted
         int line = 0;
         while (line < a.Length && line < b.Length && a[line] == b[line])
             line++;
-        GD.PushError($"BalanceDataExport: снимок расходится с данными, первая разница в строке {line + 1}: "
+        // Расхождение — не ошибка движка: сценарий печатает FAIL по коду возврата, строки ERROR в журнале не нужно.
+        GD.Print($"BalanceDataProbe: снимок расходится с данными, первая разница в строке {line + 1}: "
             + $"в снимке «{(line < a.Length ? a[line].Trim() : "<конец>")}», в данных «{(line < b.Length ? b[line].Trim() : "<конец>")}». "
             + "Перезапишите снимок: сценарий без ключа --check.");
         return 1;

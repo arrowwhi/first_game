@@ -6,6 +6,7 @@ extends SceneTree
 # Запуск из корня (HOME подменён, как у всех запусков Godot в checks/balance):
 #   HOME=/tmp/balance_home godot-mono --headless --path . -s res://checks/balance/summarize_combat.gd -- \
 #     --in=/путь/grid --out=/путь/combat.md
+# Без --in — самопроверка для checks/run.sh (см. self_test).
 #
 # «С зельями» — второй счёт бота: выпавшие зелья здоровья засчитаны сразу (верхняя оценка их пользы).
 # «Первая смерть» — волна первой «смерти» виртуального здоровья (11 — смертей не было), «смертей» — за заход,
@@ -21,6 +22,10 @@ func _initialize() -> void:
 			in_dir = a.substr(5)
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
+	if in_dir == "":
+		self_test()
+		quit(0)
+		return
 	var runs := load_runs()
 	var text := summarize(runs)
 	print(text)
@@ -29,6 +34,26 @@ func _initialize() -> void:
 		f.store_string(text)
 		f.close()
 	quit(0)
+
+# Без --in — сценарий раннера checks/run.sh: сводка двух выдуманных заходов одной точки даёт строку таблицы
+# с верными средними (первая смерть, смертей, время). Так сводка не ломается молча при правке формата бота.
+func self_test() -> void:
+	var runs := []
+	for i in 2:
+		var ws := []
+		for w in range(1, 11):
+			ws.append({"wave": w, "time": 10.0, "hero_dps": 20.0, "dmg_pre": 50.0, "dmg_post": 40.0, "hp_end": 0.5,
+				"deaths": (1 if w == 5 + i else 0), "killed_hp": 100.0})
+		runs.append({"kit": "bow_start", "style": "kite", "tier": 1, "seed": i + 1, "first_death_wave": 5 + i,
+			"deaths": 1, "first_death_wave_potions": 0, "deaths_potions": 0, "extra_lives": 0, "timeouts": 0,
+			"abilities": ["fireball"], "waves": ws})
+	var text := summarize(runs)
+	var row := "| 1 | bow | kite | start | 2 | 5.5 ± 0.7 | 1.0 ± 0.0 | 11.0 / 0.0 | 0.0 | 100.0 ± 0.0 |"
+	var ok := text.contains(row)
+	print(("PASS " if ok else "FAIL ") + "сводка двух заходов: строка «%s»" % row)
+	if not ok:
+		print(text)
+	print("ИТОГ: проверок 1, провалов %d" % (0 if ok else 1))
 
 func load_runs() -> Array:
 	var runs := []

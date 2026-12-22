@@ -15,7 +15,7 @@ internal sealed record BalanceLootTable(string Id, int Experience, LootTableSpec
 
 /// <summary>
 /// Числа баланса из снимка <c>tests/Balance/balance_data.json</c>, собранные обратно в записи Core.
-/// Снимок пишет проба <c>features/dev_tools/BalanceDataExport.cs</c> из настоящих <c>.tres</c> через <c>ToSpec()</c>
+/// Снимок пишет проба <c>features/dev_tools/probes/BalanceDataProbe.cs</c> из настоящих <c>.tres</c> через <c>ToSpec()</c>
 /// (запуск — <c>checks/balance/export_balance_data.gd</c>); здесь те же записи строятся теми же конструкторами,
 /// поэтому их проверки срабатывают и в расчёте.
 /// </summary>

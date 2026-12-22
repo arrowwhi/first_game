@@ -19,7 +19,7 @@ namespace Game.App;
 /// <c>Session.Save</c>, который проба не зовёт. Путь сохранения сценарий всё равно подменяет. В игру не входит.
 /// </para>
 /// </summary>
-public partial class BalanceKitSetup : RefCounted
+public partial class BalanceKitProbe : RefCounted
 {
     /// <summary>Уровень захода: ступени открываются и выбираются для него.</summary>
     private const string LevelId = "level_01";
@@ -43,7 +43,7 @@ public partial class BalanceKitSetup : RefCounted
             or InvalidDataException or System.Collections.Generic.KeyNotFoundException)
         {
             Error = $"{e.GetType().Name}: {e.Message}";
-            GD.PushError($"BalanceKitSetup: {Error}");
+            GD.PushError($"BalanceKitProbe: {Error}");
             return false;
         }
     }
