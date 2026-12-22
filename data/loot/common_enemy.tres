@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "common_enemy"
+Experience = 10
 GoldMin = 1
 GoldMax = 3
 HealthPotionChance = 0.05

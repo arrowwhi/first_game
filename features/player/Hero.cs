@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Core.Combat;
+using Game.Core.Progression;
 using Game.Core.Stats;
 using Game.Shared;
 using Game.Weapons;
@@ -15,8 +16,11 @@ namespace Game.Player;
 /// Два слота оружия: оба создаются из HeroDef.Weapon1/Weapon2 в _Ready и живут дочерними узлами Weapon1 и Weapon2,
 /// в руках одно (ActiveSlot), второе выключено. Клавиша swap_weapon (X) меняет их местами, SetWeaponInSlot заменяет оружие.
 /// Модель оружия в руке и клип атаки берутся из WeaponDef текущего оружия.
-/// Щит (дочерний Shield) поднимается, пока зажата ПКМ, и только с оружием ближнего боя: с ним герой идёт медленнее
-/// и не атакует, а удары спереди перехватывает щит через HurtboxComponent.Guard.
+/// Щит (дочерний Shield) поднимается, пока зажата ПКМ, и только если он надет и в руках оружие ближнего боя: с ним
+/// герой идёт медленнее и не атакует, а удары спереди перехватывает щит через HurtboxComponent.Guard.
+/// Без связки с профилем герой стоит на HeroDef: стартовые основные, пара оружия, щит из сцены. В заходе характеристики,
+/// оружие и щит задаёт связка HeroProfileBinder (фича items) через SetWeaponInSlot, Stats и Shield.SetDef.
+/// Оба слота пусты — атака ничего не делает (TryAttack возвращает false), ошибок нет.
 /// Мана в дочернем ManaComponent (максимум и восстановление из характеристик); тратят её способности захода.
 /// Выстрел снарядом любого оружия герой пересылает сигналом ShotFired — для способностей «при выстреле».
 /// </summary>
@@ -184,10 +188,17 @@ public partial class Hero : CharacterBody3D
     {
         AddToGroup(Groups.Hero);
 
-        if (_def?.StatRules == null)
-            GD.PushError($"{Name}: не задан HeroDef (_def) или его StatRules. Характеристики героя нулевые.");
+        // Основные по умолчанию — стартовые из правил уровней, как у нового профиля. В заходе их заменит связка с профилем.
+        if (_def?.StatRules == null || _def.Levels == null)
+        {
+            GD.PushError($"{Name}: не задан HeroDef (_def), его StatRules или Levels. Характеристики героя нулевые.");
+        }
         else
-            _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
+        {
+            LevelRules levels = _def.Levels.ToSpec();
+            _stats.Setup(_def.StatRules.ToSpec(), levels.StartingPrimary(StatId.Strength), levels.StartingPrimary(StatId.Agility),
+                levels.StartingPrimary(StatId.Intelligence), levels.StartingPrimary(StatId.Endurance));
+        }
         // Щит читает максимум прочности из характеристик, поэтому после их Setup; доступность выставит BindWeapon.
         _shield.Setup(_stats);
         _hurtbox.Guard = _shield;
@@ -547,7 +558,7 @@ public partial class Hero : CharacterBody3D
     // Делает оружие текущим. Прежнее останавливается (Cancel, Enabled = false) и теряет подписку на AttackStarted,
     // но подписка на HitLanded остаётся у каждого оружия героя: стрела, выпущенная до смены, всё равно даст DamageDealt.
     // Зовётся из _Ready, SwapWeapon и SetWeaponInSlot. null — в руках ничего.
-    // Щит доступен только с оружием ближнего боя: при смене на лук или посох он опускается и прячется.
+    // Щит доступен только с оружием ближнего боя (и если надет): при смене на лук или посох он опускается и прячется.
     private void BindWeapon(Weapon? weapon)
     {
         if (weapon != null && weapon == _boundWeapon)
@@ -566,7 +577,7 @@ public partial class Hero : CharacterBody3D
         _weapon = weapon;
         _boundWeapon = weapon;
         // ?. — обращение, только если слева не null: оружие без описания щит не открывает.
-        _shield.Available = weapon?.Def?.Type == WeaponType.Melee;
+        _shield.WeaponAllows = weapon?.Def?.Type == WeaponType.Melee;
         UpdateHandModels();
         if (weapon == null)
             return;

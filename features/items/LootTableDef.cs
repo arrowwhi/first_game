@@ -10,12 +10,21 @@ namespace Game.Items;
 /// <see cref="LootTableSpec"/>, бросает её <see cref="LootRoller"/>. Во время игры только читается.
 /// Веса заданы отдельными полями, а не словарём: так их проще править в инспекторе.
 /// Уровня предмета и длительности усиления здесь нет: уровень — ступень сложности, длительность задаёт тот, кто применяет усиление.
+/// Опыт за убийство (<see cref="Experience"/>) лежит здесь же: он тоже «что даёт этот вид монстра», а карта
+/// <see cref="LootTableMapDef"/> уже связывает врага с таблицей. В <see cref="LootTableSpec"/> опыт не попадает:
+/// бросок добычи его не касается, его читает <see cref="LootController.ExperienceFor"/>.
 /// </summary>
 [GlobalClass]
 public partial class LootTableDef : Resource
 {
     /// <summary>Имя файла .tres без расширения.</summary>
     [Export] public string Id { get; set; } = "";
+
+    /// <summary>
+    /// Опыт героя за убийство такого монстра, не меньше 0. ЧЕРНОВИК: обычный 10, элитный 50, босс 200 при стоимости
+    /// первого уровня 100 (data/progression/level_rules.tres): первый уровень — примерно за 10 обычных врагов.
+    /// </summary>
+    [Export] public int Experience { get; set; }
 
     [ExportGroup("Золото")]
     [Export] public int GoldMin { get; set; }

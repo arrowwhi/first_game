@@ -133,6 +133,38 @@ public class SaveMapperTests
         Assert.Empty(result.Value.Shop!.Stock);
     }
 
+    // Новая игра (стартовые предметы и магазин) → сохранить → загрузить: всё читается обратно без предупреждений.
+    [Fact]
+    public void RoundTrip_CreateNew_StartingItemsAndShopStock_NoWarnings()
+    {
+        var rules = new ProfileRules(SaveTestData.Stats, Levels, Difficulty, backpackCapacity: 6,
+            [
+                new StartingItem(EquipSlot.Weapon1, TestItems.Sword.Id, Rarity.Common, 1),
+                new StartingItem(EquipSlot.Weapon2, TestItems.Bow.Id, Rarity.Common, 1),
+                new StartingItem(EquipSlot.Shield, TestItems.Shield.Id, Rarity.Common, 1),
+            ],
+            SaveTestData.Shop, Prices);
+        HeroProfile original = HeroProfile.CreateNew(rules, Catalog);
+        original.RestockShop(StockSource(), new Random(7));
+        Assert.NotEmpty(original.Shop!.Stock);
+
+        string json = SaveSerializer.ToJson(SaveMapper.Capture(original));
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(json);
+        Assert.True(read.IsSuccess, read.ErrorMessage);
+        SaveResult<HeroProfile> result = SaveMapper.Restore(read.Value, rules, Catalog);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Empty(result.Warnings);
+        HeroProfile loaded = result.Value;
+        foreach (EquipSlot slot in new[] { EquipSlot.Weapon1, EquipSlot.Weapon2, EquipSlot.Shield })
+            AssertSameItem(original.Equipment.Get(slot), loaded.Equipment.Get(slot));
+        Assert.True(loaded.Equipment.IsShieldActive);
+        Assert.Equal(original.Shop.Stock.Count, loaded.Shop!.Stock.Count);
+        for (int i = 0; i < original.Shop.Stock.Count; i++)
+            AssertSameItem(original.Shop.Stock[i], loaded.Shop.Stock[i]);
+        Assert.Equal(0, loaded.Backpack.Count);
+    }
+
     [Fact]
     public void Capture_ShopStockInOrder_WithoutShopEmptyList()
     {

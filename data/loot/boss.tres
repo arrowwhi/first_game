@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "boss"
+Experience = 200
 GoldMin = 40
 GoldMax = 60
 HealthPotionChance = 0.5
