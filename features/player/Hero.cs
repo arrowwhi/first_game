@@ -752,6 +752,9 @@ public partial class Hero : CharacterBody3D
         // Полное здоровье и неуязвимость до сигнала: обработчик Revived видит уже воскресшего героя.
         _health.Restore();
         _health.InvulnerableFor(_def?.ReviveInvulnerability ?? 0f);
+        // Черновик, как при оживлении после смерти: полный, не пробитый, опущенный щит. Зажатая ПКМ поднимет его
+        // в следующем кадре.
+        _shield.Reset();
         _blinkTime = 0f;
         EmitSignalRevived(ExtraLivesLeft);
         return true;

@@ -24,7 +24,7 @@ tags: [модель, ресурс]
 
 | Файл | `Id` | Волны | `SpawnWarningTime` | `ActiveChoiceBeforeWaves` | `IntermissionHealFraction` |
 |---|---|---|---|---|---|
-| `data/levels/level_01/level_01.tres` | `level_01` | `wave_01` … `wave_10` из той же папки | 1 с | `[1, 4]` | 0,3 |
+| `data/levels/level_01/level_01.tres` | `level_01` | `wave_01` … `wave_10` из той же папки | 1 с | `[1, 4]` (не записан, умолчание из кода) | 0,3 |
 
 ## Кто читает
 
