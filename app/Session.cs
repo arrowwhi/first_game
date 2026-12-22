@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using Game.Core.Progression;
 using Game.Core.Save;
 using Game.Items;
@@ -105,6 +106,30 @@ public partial class Session : Node
     {
         _profileRules = profileRules;
         _itemDatabase = itemDatabase;
+    }
+
+    /// <summary>
+    /// Сколько миллисекунд ждать финализаторы .NET при выходе. Ожидание ограничено, чтобы выход не мог зависнуть.
+    /// </summary>
+    private const int ExitFinalizersTimeoutMs = 2000;
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete)
+            FlushManagedGarbage();
+    }
+
+    // Выход из игры. Автозагрузка — первый ребёнок корня, а корень удаляет детей с конца, поэтому Session
+    // удаляется последней: остальные узлы уже уничтожены, их обёртки C# стали мусором.
+    // Если сборка мусора .NET сама попадёт на разборку дерева, её поток финализаторов освободит ресурсы Godot
+    // (формы, сцены) уже после остановки физического сервера. Движок тогда пишет
+    // «RID allocations of type 'GodotShape3D' were leaked at exit», изредка падает на мьютексе.
+    // Поэтому мусор собирается здесь, пока серверы живы. На C++ это «дождаться фонового потока (join)
+    // раньше, чем разрушится то, чем он пользуется».
+    private static void FlushManagedGarbage()
+    {
+        GC.Collect();
+        Task.Run(GC.WaitForPendingFinalizers).Wait(ExitFinalizersTimeoutMs);
     }
 
     /// <summary>
