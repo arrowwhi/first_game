@@ -64,7 +64,7 @@ tags: [класс, сцена]
 | `BackpackFull()` | герой коснулся предмета, а места нет |
 | `BuffStarted(int kind, float duration)` | усиление началось или продлено; `duration` — сколько осталось теперь |
 | `BuffEnded(int kind)` | усиление кончилось или снято |
-| `ManaPotionPicked(float fraction)` | подобрано зелье маны; маны у героя пока нет (шаг 8), сигнал пока никто не слушает |
+| `ManaPotionPicked(float fraction)` | подобрано зелье маны; [[Main]] подписывает на него `ManaComponent.RestoreFraction` героя ([[Мана]]) |
 
 ## Методы и свойства
 

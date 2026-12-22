@@ -137,6 +137,21 @@ public partial class RangedWeapon : Weapon
         return forward.IsZeroApprox() ? Vector3.Forward : forward.Normalized();
     }
 
+    /// <summary>
+    /// Выпускает дополнительную стрелу: та же сцена, скорость, дальность, урон × damageFactor, тип и крит, что у обычного
+    /// выстрела, но из точки position в направлении direction (берётся горизонтальная часть). Цикл выстрела не трогает
+    /// и ProjectileFired не шлёт: вторая стрела раздвоения сама не раздваивается. Попадания приходят в HitLanded.
+    /// Возвращает снаряд; null — у оружия нет сцены снаряда или направление нулевое.
+    /// </summary>
+    public Projectile? FireExtraProjectile(Vector3 position, Vector3 direction, float damageFactor)
+    {
+        direction.Y = 0f;
+        if (_projectileScene == null || direction.IsZeroApprox())
+            return null;
+
+        return SpawnExtraProjectile(_projectileScene, position, direction.Normalized(), _projectileSpeed, damageFactor);
+    }
+
     private void Release()
     {
         if (_projectileScene == null)
