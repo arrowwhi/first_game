@@ -99,13 +99,14 @@ func run() -> void:
 	print("герой: броня %s, HP %s" % [hero.Stats.GetStat(ARMOR), hero.Health.MaxHealth])
 	if want("run"):
 		await check_run_wave(loot)
+	# Пределы времени — с запасом: ожидание кончается, как только каждый вид попал хоть раз. Воин в толпе волны 9
+	# на ступени 5 изредка не дотягивался до героя за 50 с, поэтому ждём до 120 с; так же для волны босса.
 	if want("kinds"):
-		await check_kinds(load(WAVE9), 60 * 50, ["skeleton_minion/melee", "skeleton_warrior/melee", "elite_warrior/melee", "skeleton_archer/arrow", "skeleton_mage/area"])
+		await check_kinds(load(WAVE9), 60 * 120, ["skeleton_minion/melee", "skeleton_warrior/melee", "elite_warrior/melee", "skeleton_archer/arrow", "skeleton_mage/area"])
 	if want("boss"):
-		await check_kinds(load(WAVE10), 60 * 70, ["skeleton_boss/melee", "skeleton_boss/area", "summoned:skeleton_minion/melee"])
-	# Рывок: враг один, в толпе до окна рывка он не доходит. Пределы времени с запасом: ожидание кончается
-	# на первом попадании, а рывок на ступени 5 изредка не успевал за 40 с (обход соседей в движке многопоточный,
-	# путь врага от прогона к прогону немного разный).
+		await check_kinds(load(WAVE10), 60 * 120, ["skeleton_boss/melee", "skeleton_boss/area", "summoned:skeleton_minion/melee"])
+	# Рывок: враг один, в толпе до окна рывка он не доходит. Рывок на ступени 5 изредка не успевал за 40 с
+	# (обход соседей в движке многопоточный, путь врага от прогона к прогону немного разный).
 	if want("dash"):
 		await check_kinds(single(ELITE), 60 * 90, ["elite_warrior/dash"])
 		kill_summoned = true
