@@ -25,6 +25,7 @@ tags: [класс]
 | `void Setup(StatsComponent stats, HealthComponent? health)` | подключить характеристики и здоровье, поставить полный запас |
 | `bool CanSpend(float amount)` | хватает ли маны |
 | `bool TrySpend(float amount)` | потратить; не хватает — `false`, ничего не тратится |
+| `void RestoreFraction(float fraction)` | вернуть долю максимума, не выше максимума (зелье маны: [[Main]] подписывает на `LootController.ManaPotionPicked`); отрицательная доля — ошибка |
 | `void Refill()` | полный запас |
 
 ## Сигналы
@@ -34,5 +35,5 @@ tags: [класс]
 ## Связи
 
 - Владелец: [[Hero]] (поле `_mana`, свойство `Mana`).
-- Тратит: [[RunAbilitiesController]] (огненный шар, [[Огненный шар]]).
+- Тратит: [[RunAbilitiesController]] (огненный шар, [[Огненный шар]]). Пополняет: зелье маны из добычи ([[LootController]] через [[Main]]).
 - Показывает: [[ManaBar]].

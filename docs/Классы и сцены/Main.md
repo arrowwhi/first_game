@@ -41,7 +41,8 @@ tags: [класс, сцена]
 
 - `_hud.SetupLoot(_loot)` — HUD показывает золото, подбор и усиления ([[HudRoot]]);
 - `_run.EnemyDied += _loot.DropFor` — смерть врага ведёт к броску и раскладке добычи (метод подписан на сигнал напрямую: сигнатуры совпадают);
-- `RunWon` и `RunLost` → `TransferLoot`.
+- `RunWon` и `RunLost` → `TransferLoot`;
+- `_loot.ManaPotionPicked += _hero.Mana.RestoreFraction` (шаг 8) — зелье маны возвращает долю максимума маны героя ([[Мана]]). Отписка в `_ExitTree`.
 
 `TransferLoot` забирает накопленное (`TakeRunLoot`, [[RunLoot]]) и кладёт золото в `Session.Profile.Wallet`, предметы в `Session.Profile.Backpack`. Вызывается при победе, при поражении, перед перезапуском (`OnRestartRequested`, для добычи, подобранной после победы) и в `_ExitTree`. Повторный вызов переносит только новое, поэтому ничего не теряется и не удваивается. `Session.Save()` не вызывается: на диск сохраняет лагерь (`DESIGN.md`, раздел 10). Подробно: [[Добыча с монстров]].
 
