@@ -14,7 +14,7 @@ tags: [класс]
 | призыв | в конце подготовки: круг скрыт, `Enemy.RequestSummon(SummonScene, SummonCount, центр, SummonRadius)`; центр — позиция босса на полу (`Y = 0`) |
 | `Recovery` | `SummonRecovery` (0,8 с): стойка, потом `_next` |
 
-`Enemy.RequestSummon` шлёт сигнал `SummonRequested` ([[Enemy]]). Создаёт врагов не босс, а тот, кто создал босса: заход (план, сборка), [[BossTest]] или [[EnemySandbox]]. Лимит одновременно живых призванных держит тоже он: босс их не считает.
+`Enemy.RequestSummon` шлёт сигнал `SummonRequested` ([[Enemy]]). Создаёт врагов не босс, а тот, кто создал босса: заход ([[WaveSpawner]], [[Призыв босса в заходе]]), [[BossTest]] или [[EnemySandbox]]. Лимит одновременно живых призванных держит тоже он: босс их не считает.
 
 ## Отсчёт
 

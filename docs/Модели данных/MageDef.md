@@ -30,7 +30,7 @@ tags: [модель, ресурс]
 |---|---|
 | `Id`, `DisplayName` | `skeleton_mage`, «Скелет-маг» |
 | Сила, Ловкость, Интеллект, Выносливость | 0, 0, 0, 0 |
-| `StatRules` | вложенный подресурс: копия `enemy_stat_rules.tres` с базой `MoveSpeed` 3,5 вместо 5 |
+| `StatRules`, `MoveSpeed`, `Armor` | общие `enemy_stat_rules.tres`, бег 3,5 м/с, броня 5 ([[EnemyDef]]) |
 | `TurnSpeed` | 540 °/с |
 | `AttackRange`, `PreferredRange`, `MinRange` | 9, 7, 4 м |
 | `AttackDamage` | 15 |

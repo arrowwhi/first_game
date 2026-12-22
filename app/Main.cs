@@ -16,6 +16,7 @@ namespace Game.App;
 /// к здоровью, щиту и слотам оружия героя и к заходу, запускает заход и по просьбе HUD перезапускает его перезагрузкой сцены.
 /// Снаряды и удары по площади оружия героя кладутся в узел Projectiles.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
+/// После поражения враги сами уходят в покой (Idle по смерти цели): их обработка не выключается.
 /// Подключает к характеристикам героя отладочную панель (F3 или `).
 /// Шаг 8: подключает к HUD ману героя и способности захода (значки Q/E, выбор способности в перерыве), зелье маны из добычи — к мане героя.
 /// Шаг 9: подключает добычу захода (LootController) к смертям врагов и к HUD, а накопленное за заход переносит
@@ -31,9 +32,6 @@ public partial class Main : Node3D
     [Export] private HudRoot _hud = null!;
     [Export] private RunController _run = null!;
     [Export] private DebugPanel _debugPanel = null!;
-
-    /// <summary>Родитель врагов захода. После поражения его обработка выключается.</summary>
-    [Export] private Node3D _enemiesRoot = null!;
 
     /// <summary>Точка, где встаёт герой. Узел из сцены арены.</summary>
     [Export] private Node3D _heroStart = null!;
@@ -93,7 +91,7 @@ public partial class Main : Node3D
         // Кнопка «В лагерь» на панели исхода: её сигнал слушает только Main, в тестовых сценах она скрыта.
         _hud.SetCampAvailable(true);
         // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
-        // Панель не зависит ни от паузы, ни от выключения Enemies после поражения: у неё process_mode = Always.
+        // Панель не зависит от паузы: у неё process_mode = Always.
         _debugPanel.Setup(_hero.Stats, _hero);
         _debugPanel.SetupProfile(_profile, _itemDatabase);
         _hud.SetupProgress(_profile.HeroLevel);
@@ -102,7 +100,6 @@ public partial class Main : Node3D
         _hud.RestartRequested += OnRestartRequested;
         _hud.CampRequested += OnCampRequested;
         _run.RunWon += OnRunWon;
-        _run.RunLost += OnRunLost;
 
         SetupLoot();
         // Шаг 8: зелье маны из добычи пополняет ману героя (группа метода, сигнатура совпадает: float).
@@ -116,7 +113,6 @@ public partial class Main : Node3D
         _hud.RestartRequested -= OnRestartRequested;
         _hud.CampRequested -= OnCampRequested;
         _run.RunWon -= OnRunWon;
-        _run.RunLost -= OnRunLost;
 
         // Сцену убирают (перезапуск, выход): подобранное за заход не должно пропасть.
         TransferLoot();
@@ -130,19 +126,6 @@ public partial class Main : Node3D
         _run.RunWon -= TransferLoot;
         _run.RunLost -= TransferLoot;
         _loot.ManaPotionPicked -= _hero.Mana.RestoreFraction;
-    }
-
-    private void OnRunLost()
-    {
-        // Черновое решение: после поражения враги замирают, чтобы под панелью «Поражение» не продолжался бой
-        // по телу героя. Новых врагов заход уже не создаёт (WaveSpawner.Stop до сигнала RunLost).
-        // Disabled выключает _Process и _PhysicsProcess у Enemies и всех его потомков, а их тела и зоны
-        // уходят из физики. Дерево целиком на паузу не ставится: HUD и камера работают как обычно.
-        // Запись отложена: смертельный удар обычно приходит из сигнала зоны (area_entered), пока движок
-        // рассылает события физики, а выключать в это время узлы с CollisionObject внутри нельзя — движок пишет
-        // ошибку и зону, которая шлёт сигнал, из физики не убирает. SetDeferred откладывает запись до конца кадра,
-        // как в HitboxComponent и HurtboxComponent (в C++ — лямбда в очереди главного цикла).
-        _enemiesRoot.SetDeferred(Node.PropertyName.ProcessMode, (int)ProcessModeEnum.Disabled);
     }
 
     private void OnRestartRequested()

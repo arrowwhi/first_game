@@ -4,7 +4,7 @@ tags: [класс]
 
 # DashState
 
-Рывок врага на цель. `Game.Enemies.DashState : EnemyState` ([[EnemyState]]), `[GlobalClass]`, файл `features/enemies/elite/DashState.cs`. Узел `StateMachine/Dash` в сцене [[EliteWarrior]]. Числа берёт из `Enemy.Def` через интерфейс [[IDashDef]], поэтому тот же класс стоит и у босса ([[SkeletonBoss]]). Как это выглядит в бою: [[Рывок врага]].
+Рывок врага на цель. `Game.Enemies.DashState : EnemyState` ([[EnemyState]]), `[GlobalClass]`, файл `features/enemies/state_machine/DashState.cs`. Узел `StateMachine/Dash` в сцене [[EliteWarrior]]. Числа берёт из `Enemy.Def` через интерфейс [[IDashDef]], поэтому тот же класс стоит и у босса ([[SkeletonBoss]]). Как это выглядит в бою: [[Рывок врага]].
 
 Не наследник [[EnemyAttackState]]: у шаблона атаки активная фаза кончается по времени, а бросок — по пути, о стену или упором, и отсчёт до следующей атаки там совмещён с паузой, а у рывка перезарядка (5 с) своя, отдельно от паузы (1,2 с).
 

@@ -4,7 +4,7 @@ tags: [модель]
 
 # IAreaAttackDef
 
-Числа удара по площади, которые читает [[AreaAttackState]]. Интерфейс C# `Game.Enemies.IAreaAttackDef`, файл `features/enemies/mage/IAreaAttackDef.cs`. Его реализует наследник [[EnemyDef]] врага, у которого есть такой удар: [[MageDef]] и [[BossDef]].
+Числа удара по площади, которые читает [[AreaAttackState]]. Интерфейс C# `Game.Enemies.IAreaAttackDef`, файл `features/enemies/state_machine/IAreaAttackDef.cs`. Его реализует наследник [[EnemyDef]] врага, у которого есть такой удар: [[MageDef]] и [[BossDef]].
 
 | Свойство | Единицы | Смысл |
 |---|---|---|

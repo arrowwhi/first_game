@@ -3,104 +3,7 @@
 [ext_resource type="Script" path="res://features/enemies/boss/BossDef.cs" id="1_def"]
 [ext_resource type="PackedScene" path="res://features/enemies/boss/boss_area_strike.tscn" id="4_area"]
 [ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="5_minion"]
-[ext_resource type="Script" path="res://shared/StatRulesDef.cs" id="3_rules"]
-[ext_resource type="Script" path="res://shared/DerivedStatRuleDef.cs" id="2_rule"]
-
-[sub_resource type="Resource" id="Resource_max_health"]
-script = ExtResource("2_rule")
-Stat = 10
-Base = 20.0
-Primary = 4
-PerPoint = 10.0
-
-[sub_resource type="Resource" id="Resource_health_regen"]
-script = ExtResource("2_rule")
-Stat = 11
-Base = 0.0
-Primary = 4
-PerPoint = 0.0
-
-[sub_resource type="Resource" id="Resource_max_mana"]
-script = ExtResource("2_rule")
-Stat = 12
-Base = 0.0
-Primary = 3
-PerPoint = 5.0
-
-[sub_resource type="Resource" id="Resource_mana_regen"]
-script = ExtResource("2_rule")
-Stat = 13
-Base = 0.0
-Primary = 3
-PerPoint = 0.1
-
-[sub_resource type="Resource" id="Resource_magic_power"]
-script = ExtResource("2_rule")
-Stat = 20
-Base = 0.0
-Primary = 3
-PerPoint = 0.02
-
-[sub_resource type="Resource" id="Resource_melee_power"]
-script = ExtResource("2_rule")
-Stat = 18
-Base = 0.0
-Primary = 1
-PerPoint = 0.02
-
-[sub_resource type="Resource" id="Resource_shield_durability"]
-script = ExtResource("2_rule")
-Stat = 21
-Base = 0.0
-Primary = 1
-PerPoint = 2.0
-
-[sub_resource type="Resource" id="Resource_ranged_power"]
-script = ExtResource("2_rule")
-Stat = 19
-Base = 0.0
-Primary = 2
-PerPoint = 0.02
-
-[sub_resource type="Resource" id="Resource_attack_speed"]
-script = ExtResource("2_rule")
-Stat = 16
-Base = 1.0
-Primary = 2
-PerPoint = 0.01
-
-[sub_resource type="Resource" id="Resource_armor"]
-script = ExtResource("2_rule")
-Stat = 14
-Base = 10.0
-Primary = 0
-PerPoint = 0.0
-
-[sub_resource type="Resource" id="Resource_move_speed"]
-script = ExtResource("2_rule")
-Stat = 15
-Base = 3.6
-Primary = 0
-PerPoint = 0.0
-
-[sub_resource type="Resource" id="Resource_crit_chance"]
-script = ExtResource("2_rule")
-Stat = 17
-Base = 0.0
-Primary = 0
-PerPoint = 0.0
-
-[sub_resource type="Resource" id="Resource_extra_lives"]
-script = ExtResource("2_rule")
-Stat = 22
-Base = 0.0
-Primary = 0
-PerPoint = 0.0
-
-[sub_resource type="Resource" id="Resource_stat_rules"]
-script = ExtResource("3_rules")
-Id = "skeleton_boss_stat_rules"
-Rules = Array[ExtResource("2_rule")]([SubResource("Resource_max_health"), SubResource("Resource_health_regen"), SubResource("Resource_max_mana"), SubResource("Resource_mana_regen"), SubResource("Resource_magic_power"), SubResource("Resource_melee_power"), SubResource("Resource_shield_durability"), SubResource("Resource_ranged_power"), SubResource("Resource_attack_speed"), SubResource("Resource_armor"), SubResource("Resource_move_speed"), SubResource("Resource_crit_chance"), SubResource("Resource_extra_lives")])
+[ext_resource type="Resource" path="res://data/stats/enemy_stat_rules.tres" id="2_rules"]
 
 [resource]
 script = ExtResource("1_def")
@@ -111,7 +14,9 @@ Strength = 0.0
 Agility = 0.0
 Intelligence = 0.0
 Endurance = 138.0
-StatRules = SubResource("Resource_stat_rules")
+StatRules = ExtResource("2_rules")
+MoveSpeed = 3.6
+Armor = 10.0
 TurnSpeed = 300.0
 AttackRange = 2.6
 AttackDamage = 30.0

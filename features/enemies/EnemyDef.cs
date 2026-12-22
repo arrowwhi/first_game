@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Game.Core.Stats;
 using Game.Shared;
 using Godot;
 
@@ -6,6 +8,8 @@ namespace Game.Enemies;
 /// <summary>
 /// Числа одного вида врага: характеристики, движение, дистанции, атака, отклик на попадание.
 /// Здоровье, скорость бега, броня и скорость атаки — характеристики: их считает StatBlock по StatRules и основным.
+/// Правила характеристик у всех врагов общие (data/stats/enemy_stat_rules.tres), а скорость бега и броня у каждого
+/// вида свои: поля <see cref="MoveSpeed"/> и <see cref="Armor"/> заменяют эти два правила (<see cref="BuildStatRules"/>).
 /// Экземпляры лежат в data/enemies/, сцена врага получает свой через поле _def у Enemy.
 /// Во время игры только читается: ресурс общий для всех врагов этого вида.
 /// Числа, нужные одному виду врага (скорость снаряда стрелка, радиус удара мага), — в наследнике
@@ -31,8 +35,17 @@ public partial class EnemyDef : Resource
     [Export] public float Intelligence { get; set; }
     [Export] public float Endurance { get; set; }
 
-    /// <summary>Как производные (здоровье, броня, скорость бега, скорость атаки…) считаются из основных.</summary>
+    /// <summary>
+    /// Как производные (здоровье, скорость атаки…) считаются из основных. Обычно общие правила врагов.
+    /// Правила MoveSpeed и Armor из них не действуют: их базы задают <see cref="MoveSpeed"/> и <see cref="Armor"/>.
+    /// </summary>
     [Export] public StatRulesDef? StatRules { get; set; }
+
+    /// <summary>Скорость бега, м/с: база характеристики MoveSpeed этого вида врага, без связи с основными.</summary>
+    [Export] public float MoveSpeed { get; set; } = 5f;
+
+    /// <summary>Броня: база характеристики Armor этого вида врага, без связи с основными.</summary>
+    [Export] public float Armor { get; set; } = 5f;
 
     /// <summary>Скорость поворота корпуса, градусы в секунду.</summary>
     [ExportGroup("Движение")]
@@ -70,4 +83,24 @@ public partial class EnemyDef : Resource
 
     /// <summary>Оглушение после попадания: враг отлетает и не действует, с. Прерывает замах.</summary>
     [Export] public float HitStunDuration { get; set; } = 0.25f;
+
+    /// <summary>
+    /// Правила характеристик для Core: правила <see cref="StatRules"/>, в которых базы MoveSpeed и Armor заменены
+    /// полями этого вида врага. Так у всех врагов один файл правил, а скорость и броня — в данных самого врага.
+    /// <see cref="StatRules"/> должен быть задан: его проверяет Enemy до вызова.
+    /// </summary>
+    public StatRules BuildStatRules()
+    {
+        StatRules shared = StatRules!.ToSpec();
+        var derived = new Dictionary<StatId, DerivedStatRule>();
+        // Enum.GetValues<T>() — все значения перечисления; в C++ такого нет, обычно пишут массив вручную.
+        foreach (StatId id in System.Enum.GetValues<StatId>())
+        {
+            if (id.IsDerived())
+                derived[id] = shared.For(id);
+        }
+        derived[StatId.MoveSpeed] = new DerivedStatRule(MoveSpeed);
+        derived[StatId.Armor] = new DerivedStatRule(Armor);
+        return new StatRules(derived);
+    }
 }

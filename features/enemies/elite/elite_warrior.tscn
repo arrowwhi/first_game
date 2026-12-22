@@ -4,8 +4,8 @@
 [ext_resource type="Resource" path="res://data/enemies/elite_warrior.tres" id="2_def"]
 [ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="3_hitbox"]
 [ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="4_rules"]
-[ext_resource type="Script" path="res://features/enemies/elite/DashState.cs" id="5_dash"]
-[ext_resource type="Script" path="res://features/enemies/elite/DashChaseState.cs" id="6_dash_chase"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/DashState.cs" id="5_dash"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/DashChaseState.cs" id="6_dash_chase"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.65

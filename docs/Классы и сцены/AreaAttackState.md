@@ -4,7 +4,7 @@ tags: [класс]
 
 # AreaAttackState
 
-Удар по площади врага: жест каста, затем круг-предупреждение [[AreaStrike]] в точке цели и через задержку удар. `Game.Enemies.AreaAttackState : EnemyAttackState` ([[EnemyAttackState]]), `[GlobalClass]`, файл `features/enemies/mage/AreaAttackState.cs`. Узел `StateMachine/AreaAttack` в [[SkeletonMage]].
+Удар по площади врага: жест каста, затем круг-предупреждение [[AreaStrike]] в точке цели и через задержку удар. `Game.Enemies.AreaAttackState : EnemyAttackState` ([[EnemyAttackState]]), `[GlobalClass]`, файл `features/enemies/state_machine/AreaAttackState.cs`. Узел `StateMachine/AreaAttack` в [[SkeletonMage]].
 
 ## Откуда числа
 

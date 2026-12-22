@@ -6,7 +6,8 @@ using Godot;
 namespace Game.DevTools;
 
 /// <summary>
-/// Тестовая сцена щита: герой, две турели (спереди и сзади), скелет для ближнего боя и HUD с полоской щита.
+/// Тестовая сцена щита: герой, две турели (спереди и сзади), скелет для ближнего боя и HUD с полоской щита
+/// и слотами оружия.
 /// Отладочные клавиши стреляют турелями, ставят скелета перед героем и оживляют героя. В игру не входит.
 /// </summary>
 public partial class ShieldTest : Node3D
@@ -30,6 +31,8 @@ public partial class ShieldTest : Node3D
         // Дети уже прошли _Ready: герой, турели, скелет и HUD готовы.
         _hud.Setup(_hero.Health);
         _hud.SetupShield(_hero.Shield);
+        // Строка слотов: видно, что в руках. Щит работает только с мечом.
+        _hud.SetupWeapons(_hero);
         // Скелет выключен в сцене (process_mode = Disabled), цель ему даём сразу.
         _skeleton.Setup(_hero);
         _debugPanel.Setup(_hero.Stats, _hero);

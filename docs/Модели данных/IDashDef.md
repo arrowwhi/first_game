@@ -4,7 +4,7 @@ tags: [модель]
 
 # IDashDef
 
-Числа рывка врага. Интерфейс `Game.Enemies.IDashDef`, файл `features/enemies/elite/IDashDef.cs`. Его реализует наследник [[EnemyDef]] врага с рывком: усиленный воин — [[EliteWarriorDef]], босс — [[BossDef]]. [[DashState]] берёт числа из `Enemy.Def` приведением к интерфейсу в `OnSetup`; если `Def` его не реализует — ошибка в журнале, рывок не начинается.
+Числа рывка врага. Интерфейс `Game.Enemies.IDashDef`, файл `features/enemies/state_machine/IDashDef.cs`. Его реализует наследник [[EnemyDef]] врага с рывком: усиленный воин — [[EliteWarriorDef]], босс — [[BossDef]]. [[DashState]] берёт числа из `Enemy.Def` приведением к интерфейсу в `OnSetup`; если `Def` его не реализует — ошибка в журнале, рывок не начинается.
 
 | Свойство | Единицы | Смысл |
 |---|---|---|
