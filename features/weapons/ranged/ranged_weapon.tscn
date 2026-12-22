@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/weapons/ranged/RangedWeapon.cs" id="1_weapon"]
+
+[node name="RangedWeapon" type="Node3D" node_paths=PackedStringArray("_muzzle")]
+script = ExtResource("1_weapon")
+_muzzle = NodePath("Muzzle")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 1, -0.8)
