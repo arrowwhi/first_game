@@ -76,6 +76,13 @@ godot-mono --headless --path . --import       # переимпортироват
 - Клавиши действий в `project.godot` заданы через `physical_keycode` (F3 = 4194334, `` ` `` = 96), несколько событий одного действия идут в `"events"` через запятую.
 - На Mac F3 по умолчанию забирает система (Mission Control), поэтому у `toggle_debug_panel` второе событие — `` ` ``. Это та же физическая клавиша, что «ё»: при фокусе на `LineEdit` или `TextEdit` панель её не перехватывает.
 
+Проверено на шаге 5:
+
+- Ресурс `*Def` со ссылкой `PackedScene` на сцену нельзя назначать полем в самой этой сцене: получается цикл `sword.tres` → `melee_weapon.tscn` → `sword.tres`, и загрузка падает с «Parse Error: Busy». `_def` задаёт тот, кто ставит сцену (у меча — экземпляр в `hero.tscn`).
+- Подписка `+=` на `[Signal]` C# хранится в источнике и при удалении подписчика не снимается: если источник живёт дольше, его сигнал вызывает удалённый объект (`ObjectDisposedException`). Когда источник может пережить подписчика (снаряд и его оружие), связь делается через `Connect(SignalName.X, Callable.From(метод))`: её движок рвёт сам при удалении подписчика.
+- `PhysicsRayQueryParameters3D` с `CollideWithAreas = true` находит зоны (`HurtboxComponent`), `HitFromInside = true` работает и для тел, и для зон: луч, начатый внутри формы, её не пропускает.
+- У `arrow.gltf` из KayKit остриё смотрит в −Y; чтобы стрела летела остриём в −Z, модель повёрнута на +90° вокруг X.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -103,7 +110,7 @@ game/
 ├─ features/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
-│  ├─ weapons/      [2] melee_weapon.tscn, MeleeWeapon.cs (удар мечом); [5] WeaponDef.cs, melee/, ranged/, magic/, projectiles/
+│  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/, magic/
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] щит; [8] выбор способности, мана
@@ -117,7 +124,7 @@ game/
 │  ├─ heroes/                           [4] hero.tres
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
-│  ├─ weapons/                          [5]
+│  ├─ weapons/                          [5] sword.tres
 │  ├─ abilities/                        [8]
 │  ├─ items/bases/  items/affixes/  loot/   [9]
 │  └─ items/named/  difficulty/         [11]
