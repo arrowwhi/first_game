@@ -21,6 +21,7 @@ run/full_run                          run/full_run.gd                           
 run/defeat_in_main                    run/defeat_in_main.gd                      301     long
 run/run_and_restart                   run/run_and_restart.gd                     111     long
 run/summon_victory                    run/summon_victory.gd                      83      -
+run/combat_events_relay               run/combat_events_relay.gd                 20      -
 
 abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
 abilities/ability_choice              abilities/ability_choice.gd                95      long
@@ -30,6 +31,8 @@ abilities/modifiers_survive_mirror    abilities/modifiers_survive_mirror.gd     
 abilities/active_abilities            abilities/active_abilities.gd              49      -
 abilities/active_abilities_in_run     abilities/active_abilities_in_run.gd       64      -
 abilities/actives_with_all_enemies    abilities/actives_with_all_enemies.gd      100     long
+abilities/weapon_abilities             abilities/weapon_abilities.gd              60      -
+abilities/weapon_abilities_in_run      abilities/weapon_abilities_in_run.gd       90      -
 
 items/loot_and_pickup                 items/loot_and_pickup.gd                   126     long
 items/loot_with_abilities             items/loot_with_abilities.gd               32      -

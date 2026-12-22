@@ -98,7 +98,7 @@ func run() -> void:
 	for d in pool.Abilities:
 		ids.append(d.Id)
 	# Правка под пачку 1 шага 8: набор из 29, первые 10 — прежние в том же порядке.
-	ok(ids.size() == 29 and ids.slice(0, 10) == ["fireball", "crit_chance", "split_arrow", "attack_speed", "max_health", "move_speed", "armor", "mana_regen", "heal_on_kill", "extra_life"], "набор (%d): %s" % [ids.size(), ids])
+	ok(ids.size() == 36 and ids.slice(0, 10) == ["fireball", "crit_chance", "split_arrow", "attack_speed", "max_health", "move_speed", "armor", "mana_regen", "heal_on_kill", "extra_life"], "набор (%d): %s" % [ids.size(), ids])
 	ok(def("extra_life").Weight < def("armor").Weight and def("extra_life").MaxTakes == 2, "доп. жизнь редкая: вес %s против %s, предел %d" % [def("extra_life").Weight, def("armor").Weight, def("extra_life").MaxTakes])
 	# Редкость в предложении: частота доп. жизни среди обычных выборов при свежем состоянии (взвешенная выборка Core).
 	ok(not lives.visible and hero.ExtraLivesLeft == 0, "на старте жизней нет, счётчик скрыт")

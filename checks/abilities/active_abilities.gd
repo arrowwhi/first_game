@@ -128,7 +128,7 @@ func run() -> void:
 	var ids := []
 	for d in pool.Abilities:
 		ids.append(d.Id)
-	ok(ids.size() == 29 and ids.slice(0, 10) == ["fireball", "crit_chance", "split_arrow", "attack_speed", "max_health", "move_speed", "armor", "mana_regen", "heal_on_kill", "extra_life"], "29 способностей, первые 10 прежние: %s" % [ids])
+	ok(ids.size() == 36 and ids.slice(0, 10) == ["fireball", "crit_chance", "split_arrow", "attack_speed", "max_health", "move_speed", "armor", "mana_regen", "heal_on_kill", "extra_life"], "36 способностей, первые 10 прежние: %s" % [ids])
 	var actives := []
 	var per_active := {}
 	for d in pool.Abilities:

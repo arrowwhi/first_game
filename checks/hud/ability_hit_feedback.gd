@@ -2,7 +2,9 @@ extends SceneTree
 # Шаг 12 после слияния PR #64: цифры и вспышки на ударах применяемых способностей.
 # Фаза A: вихрь клинков, ледяная волна, заморозка (замедление цифр не даёт).
 # Фаза B: лечение (HealEffect) и лечение за убийство — зелёные; огненный шар с горящей землёй — тики, предел.
-# Запуск: godot-mono --headless --path . --fixed-fps 60 -s ability_hit_feedback.gd
+# Фаза C (шаг 8, пачка 2): цифры на ударах способностей оружия — пробивание, рикошет, взрыв посоха,
+# цепная молния, возврат шипами (над атакующим); отбрасывание лишних цифр не даёт; пределы 40 надписей и 24 вспышки.
+# Запуск: godot-mono --headless --path . --fixed-fps 60 -s ability_hit_feedback.gd [-- --only=C]
 const SCENE := "res://app/main.tscn"
 const ENEMY_COLORS := [Color(1, 0.95, 0.85), Color(1, 0.72, 0.1)]
 const HEAL_COLOR := Color(0.35, 1, 0.4)
@@ -111,8 +113,182 @@ func use(id: String) -> bool:
 	hero.Mana.RestoreFraction(1.0)
 	return rc.Abilities.TryUseSlot(slot_of(id))
 
+var max_n := 0
+var max_fx := 0
+func track_limits() -> void:
+	max_n = maxi(max_n, fb.LiveNumberCount)
+	max_fx = maxi(max_fx, fb.LiveEffectCount)
+func wait_track(n: int) -> void:
+	for i in n:
+		await frames(1)
+		track_limits()
+# Надписи урона над этим врагом (по горизонтали в пределах 1,2 м).
+func labels_near(e, r := 1.2) -> int:
+	var n := 0
+	for l in labels_of(ENEMY_COLORS):
+		var d: Vector3 = l.global_position - e.global_position
+		d.y = 0
+		if d.length() < r: n += 1
+	return n
+# Враг-мишень: стоит, здоровье с запасом.
+func pin(e, pos: Vector3) -> void:
+	e.global_position = pos
+	e.set_physics_process(false)
+	e.Health.SetMaxHealth(100000.0)
+	e.Health.Restore()
+func park_all() -> void:
+	var i := 0
+	for e in alive():
+		pin(e, Vector3(-14 + 2.5 * i, 0, 14))
+		i += 1
+func shoot(point: Vector3) -> bool:
+	for i in 120:
+		hero.AimAtWorldPoint(point)
+		if hero.TryAttack(): return true
+		await frames(1)
+		track_limits()
+	return false
+
+func phase_c() -> void:
+	print("== Фаза C: способности оружия")
+	await start([], 3)
+	hero.global_position = Vector3.ZERO
+	hero.rotation = Vector3.ZERO
+	var es := alive()
+	ok(es.size() >= 6, "врагов для мишеней: %d" % es.size())
+	if es.size() < 6: return
+	park_all()
+	ok((rc.Abilities.TimesTaken("pierce") > 0 or rc.Abilities.Take("pierce")) and (rc.Abilities.TimesTaken("ricochet") > 0 or rc.Abilities.Take("ricochet")), "взяты пробивание и рикошет")
+	if hero.Weapon.Def.Id != "bow": hero.SwapWeapon()
+	await frames(2)
+	# Три в ряд, четвёртый сбоку от третьего: стрела пробивает двоих, бьёт третьего, отскакивает в четвёртого.
+	var row := [es[0], es[1], es[2], es[3]]
+	pin(row[0], Vector3(0.27, 0, -5))
+	pin(row[1], Vector3(0.27, 0, -7))
+	pin(row[2], Vector3(0.27, 0, -9))
+	pin(row[3], Vector3(3.3, 0, -10))
+	await frames(2)
+	await clear()
+	ok(await shoot(Vector3(0.27, 1, -20)), "выстрел из лука")
+	var seen := [0, 0, 0, 0]
+	for f in 60:
+		await frames(1)
+		track_limits()
+		for k in 4: seen[k] = maxi(seen[k], labels_near(row[k]))
+	ok(seen[0] >= 1 and seen[1] >= 1 and seen[2] >= 1, "пробивание: цифры над тремя в ряд %s" % [seen])
+	ok(seen[3] >= 1, "рикошет: цифра над четвёртым %s" % [seen])
+	park_all()
+	await frames(60)
+
+	print("   взрыв посоха и цепная молния")
+	hero.SetWeaponInSlot(1, load("res://data/weapons/staff.tres"))
+	await frames(1)
+	if hero.ActiveSlot != 1: hero.SwapWeapon()
+	await frames(2)
+	ok(hero.Weapon.Def.Id == "staff", "посох в руках")
+	ok(rc.Abilities.TimesTaken("magic_area") > 0 or rc.Abilities.Take("magic_area"), "взята увеличенная площадь")
+	var tgt = es[0]
+	var nb = es[1]
+	pin(tgt, Vector3(0, 0, -6))
+	pin(nb, Vector3(1.3, 0, -6))
+	await frames(2)
+	await clear()
+	ok(await shoot(Vector3(0, 1, -6)), "снаряд посоха")
+	var burst_seen := 0
+	for f in 120:
+		await frames(1)
+		track_limits()
+		burst_seen = maxi(burst_seen, labels_near(nb, 0.6))
+	ok(burst_seen >= 1, "взрыв: цифра над соседом, которого снаряд не бил (%d)" % burst_seen)
+	park_all()
+	await frames(30)
+	ok(rc.Abilities.TimesTaken("chain_lightning") > 0 or rc.Abilities.Take("chain_lightning"), "взята цепная молния")
+	var c0 = es[0]
+	var c1 = es[2]
+	var c2 = es[3]
+	pin(c0, Vector3(0, 0, -6))
+	pin(c1, Vector3(3.5, 0, -7.5))
+	pin(c2, Vector3(7, 0, -9))
+	await frames(2)
+	await clear()
+	ok(await shoot(Vector3(0, 1, -6)), "снаряд посоха для цепи")
+	var cs := [0, 0, 0]
+	for f in 120:
+		await frames(1)
+		track_limits()
+		cs[0] = maxi(cs[0], labels_near(c0))
+		cs[1] = maxi(cs[1], labels_near(c1))
+		cs[2] = maxi(cs[2], labels_near(c2))
+	ok(cs[0] >= 1 and cs[1] >= 1 and cs[2] >= 1, "цепная молния: цифры над всеми тремя %s" % [cs])
+	park_all()
+	await frames(60)
+
+	print("   отбрасывание и шипы")
+	hero.SwapWeapon()
+	await frames(2)
+	ok(hero.Weapon.Def.Id == "sword", "меч в руках")
+	ok(rc.Abilities.TimesTaken("knockback") > 0 or rc.Abilities.Take("knockback"), "взято отбрасывание")
+	var kb = es[4]
+	pin(kb, Vector3(0, 0, -1.6))
+	await frames(2)
+	await clear()
+	var hits := [0]
+	var cb := func(_d, _a, _c, _s): hits[0] += 1
+	kb.get_node("HurtboxComponent").connect("HitResolved", cb)
+	ok(await shoot(kb.global_position + Vector3(0, 1, 0)), "удар мечом")
+	var kmax := 0
+	for f in 40:
+		await frames(1)
+		track_limits()
+		kmax = maxi(kmax, labels_near(kb))
+	kb.get_node("HurtboxComponent").disconnect("HitResolved", cb)
+	ok(hits[0] == 1 and kmax == 1, "отбрасывание: один удар — одна цифра (ударов %d, надписей до %d)" % [hits[0], kmax])
+	park_all()
+	await frames(30)
+	ok(rc.Abilities.TimesTaken("shield_thorns") > 0 or rc.Abilities.Take("shield_thorns"), "взяты шипы")
+	var at = es[5]
+	at.global_position = Vector3(0, 0, -2.4)
+	at.set_physics_process(true)
+	at.Health.SetMaxHealth(100000.0)
+	at.Health.Restore()
+	hero.rotation = Vector3.ZERO
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	ev.pressed = true
+	ev.position = Vector2(900, 560)
+	ev.global_position = ev.position
+	Input.parse_input_event(ev)
+	await frames(5)
+	ok(hero.Shield.IsRaised, "щит поднят")
+	await clear()
+	var hp0: float = at.Health.Current
+	var thorn_label := 0
+	for f in 600:
+		await frames(1)
+		track_limits()
+		if at.Health.Current < hp0:
+			for k in 3:
+				await frames(1)
+				thorn_label = maxi(thorn_label, labels_near(at))
+			break
+	ok(at.Health.Current < hp0 and thorn_label >= 1, "шипы: атакующий ранен (%.1f), цифра над ним (%d)" % [hp0 - at.Health.Current, thorn_label])
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_RIGHT
+	up.pressed = false
+	up.position = Vector2(900, 560)
+	Input.parse_input_event(up)
+	await frames(2)
+	ok(max_n <= 40 and max_fx <= 24, "пределы: надписей до %d (≤ 40), вспышек до %d (≤ 24)" % [max_n, max_fx])
+
 func run() -> void:
 	root.size = Vector2i(1152, 648)
+	for a in OS.get_cmdline_user_args():
+		if a == "--only=C":
+			await phase_c()
+			print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
+			quit(1 if failures > 0 else 0)
+			return
 	print("== Фаза A: вихрь, ледяная волна, заморозка")
 	await start(["whirlwind", "ice_wave"], 4)
 	var crowd := near(2.9)
@@ -217,5 +393,7 @@ func run() -> void:
 	ok(max_labels <= 40, "надписей не больше предела 40: %d" % max_labels)
 	await frames(80)
 	ok(fb.LiveNumberCount == 0 and fb.LiveEffectCount == 0, "после огня надписей и вспышек нет: %d/%d" % [fb.LiveNumberCount, fb.LiveEffectCount])
+	keep_hero = true
+	await phase_c()
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
