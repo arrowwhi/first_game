@@ -31,15 +31,15 @@ public partial class StatsScreenTest : Control
     [Export] private Button _giveLevelButton = null!;
     [Export] private Label _status = null!;
 
-    /// <summary>Опыт при запуске: 250 по level_rules.tres — уровень 3 и 6 свободных очков.</summary>
+    /// <summary>Опыт при запуске: 350 по level_rules.tres (100 + 250) — уровень 3 и 6 свободных очков.</summary>
     [ExportGroup("Профиль")]
-    [Export] private int _startExperience = 250;
+    [Export] private int _startExperience = 350;
 
     /// <summary>Сколько свободных очков сразу применить в Выносливость: показать, что их экран не снимает.</summary>
     [Export] private int _startEndurance = 1;
 
     /// <summary>Сколько опыта даёт кнопка «Дать опыт».</summary>
-    [Export] private int _experienceStep = 150;
+    [Export] private int _experienceStep = 250;
 
     /// <summary>Id баз надетых предметов: оружие ближнего боя, щит, шлем.</summary>
     [Export] private string[] _equippedBases = ["sword", "wooden_shield", "iron_helmet"];

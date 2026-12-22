@@ -6,7 +6,7 @@
 script = ExtResource("1_def")
 Id = "level_rules"
 BaseCost = 100
-CostPerLevel = 50
+CostPerLevel = 150
 PointsPerLevel = 3
 Strength = 10.0
 Agility = 0.0

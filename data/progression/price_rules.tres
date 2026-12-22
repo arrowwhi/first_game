@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "price_rules"
-BasePrice = 100
+BasePrice = 80
 LevelGrowth = 0.25
 SellFraction = 0.25
 CommonMultiplier = 1.0

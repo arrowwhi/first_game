@@ -18,6 +18,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Снимок чисел баланса (tests/Balance): расчёт читает его рядом со сборкой. -->
+  <ItemGroup>
+    <None Update="Balance/balance_data.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\core\Game.Core.csproj" />
   </ItemGroup>

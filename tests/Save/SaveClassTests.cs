@@ -107,7 +107,7 @@ public class SaveClassTests
         data.Hero.UnspentPoints = 1;
         data.Equipment = new EquipmentSave
         {
-            Slots = equipped.Select(e => (EquippedSave?)new EquippedSave { Slot = (int)e.Slot, Item = ItemSave(e.BaseId) }).ToList(),
+            Slots = equipped.Select(e => new EquippedSave { Slot = (int)e.Slot, Item = ItemSave(e.BaseId) }).ToList(),
             ActiveWeapon = activeWeapon,
         };
         return data;

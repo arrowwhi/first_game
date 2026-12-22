@@ -12,4 +12,4 @@ HeroClass = 1
 LevelGrowth = 0.15
 Armor = 0.0
 Shield = ExtResource("2_shield")
-ShieldDurability = 10.0
+ShieldDurability = 30.0

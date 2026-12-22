@@ -37,14 +37,14 @@ tags: [модель, ресурс]
 
 | Файл (`Id`) | `DisplayName` | `Slot` | Главное свойство на уровне 1 | Уровень 10 |
 |---|---|---|---|---|
-| `sword` | Меч | 1 | `data/weapons/sword.tres`: урон 20 | урон 47 |
+| `sword` | Меч | 1 | `data/weapons/sword.tres`: урон 24 | урон 56,4 |
 | `bow` | Лук | 1 | `data/weapons/bow.tres`: урон 16 | урон 37,6 |
 | `staff` | Посох | 1 | `data/weapons/staff.tres`: урон 18 | урон 42,3 |
 | `meteor_staff` | Посох метеоров | 1 | `data/weapons/meteor_staff.tres`: урон 30 | урон 70,5 |
 | `iron_helmet` | Железный шлем | 3 | броня 4 | 9,4 |
 | `chainmail` | Кольчуга | 4 (нагрудник) | броня 8 | 18,8 |
 | `leather_boots` | Кожаные сапоги | 5 | броня 3 | 7,05 |
-| `wooden_shield` | Деревянный щит | 2 | `data/shields/hero_shield.tres`: угол 120°; прочность +10 | прочность +23,5, угол 120° |
+| `wooden_shield` | Деревянный щит | 2 | `data/shields/hero_shield.tres`: угол 120°; прочность +30 | прочность +70,5, угол 120° |
 | `amulet` | Амулет | 6 | нет | — |
 
 Классы баз (шаг 13, [[Классы героя]]): `sword` и `wooden_shield` — 1 (воин), `bow` — 2 (лучник), `staff` и `meteor_staff` — 3 (маг); броня и амулет — 0.
