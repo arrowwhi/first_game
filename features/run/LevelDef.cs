@@ -29,4 +29,10 @@ public partial class LevelDef : Resource
     /// </summary>
     // new() { 1, 4 } — инициализатор коллекции: создать массив и добавить элементы, как {1, 4} у std::vector.
     [Export] public Array<int> ActiveChoiceBeforeWaves { get; set; } = new() { 1, 4 };
+
+    /// <summary>
+    /// Какую долю максимума здоровья герой восстанавливает в перерыве после пройденной волны (DESIGN.md, 4): 0,3 — 30%.
+    /// Не выше максимума; перед волной 1 и после последней волны лечения нет. Не меньше 0.
+    /// </summary>
+    [Export] public float IntermissionHealFraction { get; set; } = 0.3f;
 }

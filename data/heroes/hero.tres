@@ -15,3 +15,4 @@ Endurance = 0.0
 StatRules = ExtResource("2_rules")
 Weapon1 = ExtResource("3_sword")
 Weapon2 = ExtResource("4_bow")
+ReviveInvulnerability = 2.5

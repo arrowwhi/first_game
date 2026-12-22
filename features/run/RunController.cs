@@ -40,7 +40,8 @@ namespace Game.Run;
 /// StartRun открывает перерыв перед ней (IntermissionStarted(1, total)) вместо волны 1.
 /// Игра на время выбора не на паузе: выбор идёт в перерыве, врагов нет. Без контроллера способностей
 /// выборов нет и всё идёт как раньше. Ещё контроллер создаёт события боя захода (RunCombatEvents) и пересылает в них
-/// Hero.ShotFired.
+/// Hero.ShotFired («при выстреле») и смерть врага захода («при убийстве»). В перерыве после пройденной волны герой
+/// восстанавливает Level.IntermissionHealFraction максимума здоровья (не перед волной 1).
 /// </para>
 /// </remarks>
 public partial class RunController : Node
@@ -78,8 +79,8 @@ public partial class RunController : Node
 
     /// <summary>
     /// Заход проигран: герой погиб. State == Lost. Новые враги после этого не появляются, живые остаются.
-    /// Когда появятся дополнительные жизни (DESIGN.md, раздел 4), сигнал будет приходить, когда жизни кончились;
-    /// контракт не изменится.
+    /// Дополнительная жизнь (DESIGN.md, раздел 4) смерть перехватывает: герой воскресает, Hero.Died не приходит,
+    /// и заход идёт дальше. Сигнал приходит, только когда жизней не осталось.
     /// </summary>
     [Signal] public delegate void RunLostEventHandler();
 
@@ -182,7 +183,7 @@ public partial class RunController : Node
     /// <summary>Способности захода; null — в этом заходе их нет.</summary>
     public RunAbilitiesController? Abilities => _abilities;
 
-    /// <summary>События боя захода («при выстреле»). Живут столько же, сколько контроллер.</summary>
+    /// <summary>События боя захода («при выстреле», «при убийстве»). Живут столько же, сколько контроллер.</summary>
     public RunCombatEvents CombatEvents => _combatEvents;
 
     /// <summary>Идёт выбор способности: есть варианты, ждём ChooseAbility.</summary>
@@ -363,6 +364,8 @@ public partial class RunController : Node
         // Если обработчик WaveCleared уже начал следующую волну, перерыв устарел.
         if (State == RunState.Intermission && CurrentWave == wave)
         {
+            // Шаг 8: восстановление между волнами — до сигнала, обработчик IntermissionStarted видит уже вылеченного героя.
+            HealForIntermission();
             // Очередь выборов строится до сигнала: обработчик IntermissionStarted уже видит IsChoosingAbility.
             QueueChoices(wave + 1);
             EmitSignalIntermissionStarted(wave + 1, TotalWaves);
@@ -459,7 +462,10 @@ public partial class RunController : Node
 
         // Шаг 9: сообщаем о смерти с Id и местом — по ним выпадает добыча. Враг ещё в дереве: Died приходит до удаления.
         // «enemy is Enemy e» — проверка типа с приведением, как dynamic_cast с проверкой на nullptr в C++.
-        EmitSignalEnemyDied(enemy is Enemy e && e.Def != null ? e.Def.Id : "", enemy.GlobalPosition);
+        string enemyId = enemy is Enemy e && e.Def != null ? e.Def.Id : "";
+        EmitSignalEnemyDied(enemyId, enemy.GlobalPosition);
+        // Шаг 8: то же — в события боя захода («при убийстве»), их слушают способности.
+        _combatEvents.RaiseEnemyKilled(enemyId, enemy.GlobalPosition);
 
         int wave = CurrentWave;
         EnemiesRemaining--;
@@ -468,6 +474,13 @@ public partial class RunController : Node
         // После поражения счётчик ещё уменьшается, но переходов из Lost нет.
         if (EnemiesRemaining == 0 && State == RunState.WaveInProgress && CurrentWave == wave)
             CompleteWave();
+    }
+
+    // Шаг 8: доля максимума здоровья героя в перерыве после пройденной волны. Heal сам не лечит мёртвого и выше максимума.
+    private void HealForIntermission()
+    {
+        if (_level.IntermissionHealFraction > 0f)
+            _hero.Health.Heal(_level.IntermissionHealFraction * _hero.Health.MaxHealth);
     }
 
     private void OnHeroDied()
@@ -585,6 +598,8 @@ public partial class RunController : Node
 
         if (_level != null && _level.SpawnWarningTime < 0f)
             errors.Add($"уровень {_level.Id}: SpawnWarningTime = {_level.SpawnWarningTime}, должно быть не меньше 0");
+        if (_level != null && !(_level.IntermissionHealFraction >= 0f))
+            errors.Add($"уровень {_level.Id}: IntermissionHealFraction = {_level.IntermissionHealFraction}, должно быть не меньше 0");
 
         if (errors.Count == 0)
             return true;

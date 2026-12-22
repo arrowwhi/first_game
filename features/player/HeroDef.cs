@@ -31,4 +31,10 @@ public partial class HeroDef : Resource
     [ExportGroup("Оружие")]
     [Export] public WeaponDef? Weapon1 { get; set; }
     [Export] public WeaponDef? Weapon2 { get; set; }
+
+    /// <summary>
+    /// Неуязвимость после воскрешения дополнительной жизнью, с (DESIGN.md, 4: 2–3 секунды). Урон в это время не проходит.
+    /// </summary>
+    [ExportGroup("Дополнительная жизнь")]
+    [Export] public float ReviveInvulnerability { get; set; } = 2.5f;
 }

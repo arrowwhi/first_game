@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace Game.Shared;
@@ -5,6 +6,8 @@ namespace Game.Shared;
 /// <summary>
 /// Запас здоровья владельца. Получает урон и лечение, сообщает об изменении и о смерти сигналами.
 /// Сам владельца не удаляет и анимаций не запускает: это решает тот, кто слушает Died.
+/// Шаг 8: неуязвимость на время (<see cref="InvulnerableFor"/>) и перехват смертельного урона (<see cref="DeathGuard"/>)
+/// для дополнительной жизни героя.
 /// </summary>
 [GlobalClass] // узел появляется в диалоге «Добавить узел» редактора как отдельный тип
 public partial class HealthComponent : Node
@@ -31,12 +34,21 @@ public partial class HealthComponent : Node
     public override void _Ready()
     {
         _current = MaxHealth;
+        // Кадры физики нужны только для отсчёта неуязвимости: включает их InvulnerableFor (в том числе до _Ready).
+        SetPhysicsProcess(IsInvulnerable);
     }
 
     /// <summary>Снимает здоровье не ниже нуля. На нуле один раз шлёт Died. Мёртвого и неположительный урон игнорирует.</summary>
     public void TakeDamage(float amount)
     {
         if (amount <= 0f || IsDead)
+            return;
+        // Шаг 8: во время неуязвимости урон не проходит, сигналов нет.
+        if (IsInvulnerable)
+            return;
+        // Шаг 8: смертельный удар сперва идёт перехватчику. Перехватил (сам вернул здоровье) — удар не применяется,
+        // ни HealthChanged с нулём, ни Died подписчики не видят.
+        if (Current - amount <= 0f && DeathGuard != null && DeathGuard())
             return;
 
         _current = Mathf.Max(Current - amount, 0f);
@@ -93,5 +105,49 @@ public partial class HealthComponent : Node
     {
         _current = MaxHealth;
         EmitSignalHealthChanged(Current, MaxHealth);
+    }
+
+    // ---------- Неуязвимость и перехват смерти (шаг 8) ----------
+
+    // Сколько секунд неуязвимости осталось. Отсчёт — по кадрам физики, как задержки оружия.
+    private float _invulnerableLeft;
+
+    /// <summary>
+    /// Перехватчик смертельного урона: зовётся в TakeDamage, когда удар довёл бы здоровье до нуля, до изменения
+    /// здоровья и до Died. Вернул true — удар перехвачен: здоровье он восстанавливает сам (обычно <see cref="Restore"/>
+    /// и <see cref="InvulnerableFor"/>), а сам удар не применяется. false — смерть как обычно. null — перехвата нет.
+    /// Задаёт владелец из кода (дополнительная жизнь героя).
+    /// </summary>
+    // Func<bool> — ссылка на функцию без аргументов, возвращающую bool, как std::function<bool()>. Не сигнал:
+    // сигналу нечего вернуть, а здесь нужен ответ «перехватил или нет» (так же устроен HurtboxComponent.Guard).
+    public Func<bool>? DeathGuard { get; set; }
+
+    /// <summary>Неуязвим: урон (<see cref="TakeDamage"/>) не проходит.</summary>
+    public bool IsInvulnerable => _invulnerableLeft > 0f;
+
+    /// <summary>Сколько секунд неуязвимости осталось; 0 — уязвим.</summary>
+    public float InvulnerableTimeLeft => _invulnerableLeft;
+
+    /// <summary>
+    /// Неуязвимость на <paramref name="seconds"/> секунд от текущего момента. Уже идущую не укорачивает.
+    /// Не положительное время ничего не делает. Лечение и Restore во время неуязвимости работают.
+    /// </summary>
+    public void InvulnerableFor(float seconds)
+    {
+        if (seconds <= 0f)
+            return;
+        _invulnerableLeft = Mathf.Max(_invulnerableLeft, seconds);
+        SetPhysicsProcess(true);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        _invulnerableLeft -= (float)delta;
+        // Допуск на сумму float-шагов delta, как у перезарядок: 2,5 с при 60 кадрах — ровно 150 кадров.
+        if (_invulnerableLeft <= 1e-4f)
+        {
+            _invulnerableLeft = 0f;
+            SetPhysicsProcess(false);
+        }
     }
 }
