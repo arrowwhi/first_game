@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://features/items/LootTableEntryDef.cs" id="2_entry"]
 [ext_resource type="Resource" path="res://data/loot/common_enemy.tres" id="3_common"]
 [ext_resource type="Resource" path="res://data/loot/elite_enemy.tres" id="4_elite"]
+[ext_resource type="Resource" path="res://data/loot/boss.tres" id="5_boss"]
 
 [sub_resource type="Resource" id="Resource_skeleton_minion"]
 script = ExtResource("2_entry")
@@ -30,8 +31,13 @@ script = ExtResource("2_entry")
 EnemyId = "skeleton_archer"
 Table = ExtResource("3_common")
 
+[sub_resource type="Resource" id="Resource_skeleton_boss"]
+script = ExtResource("2_entry")
+EnemyId = "skeleton_boss"
+Table = ExtResource("5_boss")
+
 [resource]
 script = ExtResource("1_map")
 Id = "loot_map"
-Entries = Array[ExtResource("2_entry")]([SubResource("Resource_skeleton_minion"), SubResource("Resource_skeleton_warrior"), SubResource("Resource_elite_warrior"), SubResource("Resource_skeleton_mage"), SubResource("Resource_skeleton_archer")])
+Entries = Array[ExtResource("2_entry")]([SubResource("Resource_skeleton_minion"), SubResource("Resource_skeleton_warrior"), SubResource("Resource_elite_warrior"), SubResource("Resource_skeleton_mage"), SubResource("Resource_skeleton_archer"), SubResource("Resource_skeleton_boss")])
 DefaultTable = ExtResource("3_common")
