@@ -68,21 +68,30 @@ public partial class ClassProbe : RefCounted
 
     /// <summary>
     /// Пишет в <paramref name="path"/> сохранение версии 1 (до классов) из текущего профиля: без полей
-    /// <c>class</c> и <c>startingKitsGiven</c>, со вторым местом оружия «лук» (у героя до шага 13 были меч и лук)
-    /// и активным вторым местом. Возвращает текст файла.
+    /// <c>class</c> и <c>startingKitsGiven</c>, места оружия — базы <paramref name="weapon1"/> и <paramref name="weapon2"/>
+    /// (пусто — место пусто; до шага 13 герой начинал с мечом и луком), активное место <paramref name="active"/>
+    /// (число EquipSlot). Остальное надетое (щит, броня) — как в профиле. Возвращает текст файла.
     /// </summary>
-    public string WriteVersion1(Session s, string path)
+    public string WriteVersion1(Session s, string path, string weapon1, string weapon2, int active)
     {
         SaveData data = SaveMapper.Capture(P(s));
         data.Version = 1;
         data.Hero!.Class = null;
         data.Hero.StartingKitsGiven = null;
-        data.Equipment!.Slots!.Add(new EquippedSave
+        var slots = data.Equipment!.Slots!
+            .Where(e => e?.Slot != (int)EquipSlot.Weapon1 && e?.Slot != (int)EquipSlot.Weapon2)
+            .ToList();
+        foreach ((EquipSlot slot, string baseId) in new[] { (EquipSlot.Weapon1, weapon1), (EquipSlot.Weapon2, weapon2) })
         {
-            Slot = (int)EquipSlot.Weapon2,
-            Item = new ItemSave { BaseId = "bow", Level = 2, Rarity = (int)Rarity.Rare, Affixes = [] },
-        });
-        data.Equipment.ActiveWeapon = (int)EquipSlot.Weapon2;
+            if (baseId != "")
+                slots.Add(new EquippedSave
+                {
+                    Slot = (int)slot,
+                    Item = new ItemSave { BaseId = baseId, Level = 2, Rarity = (int)Rarity.Rare, Affixes = [] },
+                });
+        }
+        data.Equipment.Slots = slots;
+        data.Equipment.ActiveWeapon = active;
         string json = SaveSerializer.ToJson(data);
         File.WriteAllText(path, json);
         return json;

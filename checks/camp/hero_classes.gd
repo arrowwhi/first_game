@@ -6,8 +6,9 @@ extends SceneTree
 #      отказ при полном рюкзаке с текстом.
 #   3. Инвентарь: чужое оружие не надевается (текст причины), подсказка с классом и цветом, у лучника слот щита
 #      выключен и щит не надевается.
-#   4. Сохранение версии 1 (до классов) → воин: лук снят в рюкзак; с полным рюкзаком — сверх вместимости, видно
-#      в инвентаре и магазине; лагерь переписывает файл версией 2, перезагрузка без потерь.
+#   4. Сохранение версии 1 (до классов): класс по оружию в руках. Меч в руках → воин, лук снят в рюкзак; с полным
+#      рюкзаком — сверх вместимости, видно в инвентаре и магазине; лагерь переписывает файл версией 2, перезагрузка
+#      без потерь. Посох в руках и лук → маг: лук и щит в рюкзаке, очки не сброшены, меню называет мага, в заходе посох.
 #   5. Заход каждым классом: оружие в руке, X при пустом втором месте, ПКМ поднимает щит только у воина,
 #      добыча знает класс; доля своего класса среди классовых предметов добычи около шанса из profile_rules.tres.
 # Проба: app/probes/ClassProbe.cs. Настоящий user://save.json не трогается: путь Session подменён.
@@ -110,6 +111,7 @@ func run() -> void:
 	await inventory_refusals()
 	await old_save_version1(false)
 	await old_save_version1(true)
+	await old_save_version1_mage()
 	for cls in [WARRIOR, ARCHER, MAGE]:
 		await run_as_class(cls)
 
@@ -275,9 +277,10 @@ func old_save_version1(full: bool) -> void:
 	if full:
 		probe.FillBag(session)
 	var bag_before: int = probe.BagCount(session)
-	var json: String = probe.WriteVersion1(session, path)
+	# До классов герой начинал с мечом и луком; в руках меч — класс по нему: воин, лук снимается в рюкзак.
+	var json: String = probe.WriteVersion1(session, path, "sword", "bow", W1)
 	var parsed = JSON.parse_string(json)
-	ok(parsed != null and parsed["version"] == 1 and not parsed["hero"].has("class"), "%s: файл версии 1 без класса, лук во втором месте" % tag)
+	ok(parsed != null and parsed["version"] == 1 and not parsed["hero"].has("class"), "%s: файл версии 1 без класса, меч в руках, лук во втором месте" % tag)
 	session.NewGame(MAGE)
 	var load_result: String = probe.DoLoad(session)
 	print("  загрузка: ", load_result)
@@ -292,7 +295,7 @@ func old_save_version1(full: bool) -> void:
 
 	# Меню говорит о переводе своими словами: ничего не пропало, рюкзак переполнен — только при полном.
 	var menu: Node = await go(router.GoToMainMenu)
-	var expected_message := "Сохранение переведено на классы героя: герой продолжает с классом «%s». Оружие и щит, которые классу не подходят, перенесены в рюкзак." % class_title(rules.DefaultClass)
+	var expected_message := "Сохранение переведено на классы героя: герой продолжает с классом «%s». Оружие и щит, которые классу не подходят, перенесены в рюкзак." % class_title(WARRIOR)
 	if full:
 		expected_message += " Рюкзак переполнен: освободите место в лагере."
 	ok(menu.MessageText == expected_message, "%s: сообщение меню: %s" % [tag, menu.MessageText])
@@ -310,6 +313,39 @@ func old_save_version1(full: bool) -> void:
 	var again: String = probe.DoLoad(session)
 	ok(again == "ok=True error= warnings=" + ("BackpackOverflow" if full else "") and probe.BagCount(session) == count,
 		"%s: перезагрузка без потерь: %s" % [tag, again])
+
+# Сохранение версии 1 героя, который бегал с посохом (в руках) и луком: класс берётся по оружию в руках — маг.
+func old_save_version1_mage() -> void:
+	print("== 4b. Сохранение версии 1 с посохом в руках → маг")
+	var path := fresh_save("v1_mage")
+	session.NewGame(WARRIOR)
+	probe.LevelUpAndAllocate(session)
+	var unspent: int = probe.Unspent(session)
+	var strength: float = probe.Strength(session)
+	var json: String = probe.WriteVersion1(session, path, "staff", "bow", W1)
+	var parsed = JSON.parse_string(json)
+	ok(parsed != null and parsed["version"] == 1 and parsed["equipment"]["activeWeapon"] == W1, "файл версии 1: посох в первом месте (в руках), лук во втором, щит")
+	session.NewGame(ARCHER)
+	var load_result: String = probe.DoLoad(session)
+	print("  загрузка: ", load_result)
+	ok(load_result.begins_with("ok=True") and load_result.contains("ClassMissing") and load_result.contains("ForeignItemUnequipped"), "загружено с переводом на классы: " + load_result)
+	ok(probe.Class(session) == MAGE and probe.Kit(session) == "Weapon1=staff" and probe.ActiveWeapon(session) == W1,
+		"маг, в руках посох: %s" % probe.Kit(session))
+	var bag: Array = Array(probe.Bag(session).split(","))
+	ok(bag.has("bow") and bag.has("wooden_shield") and not bag.has("staff"), "лук и щит в рюкзаке: %s" % probe.Bag(session))
+	ok(probe.Unspent(session) == unspent and is_equal_approx(probe.Strength(session), strength), "очки при переводе не сброшены")
+	var menu: Node = await go(router.GoToMainMenu)
+	ok(menu.MessageText.begins_with("Сохранение переведено на классы героя: герой продолжает с классом «%s»." % class_title(MAGE)),
+		"сообщение меню называет мага: " + menu.MessageText)
+	var main: Node = await go(router.GoToRun)
+	var rc: Node = main.get_node("Run")
+	while rc.IsChoosingAbility:
+		rc.ChooseAbility(rc.CurrentChoice[0].Id)
+		await frames(1)
+	var hero: Node3D = main.get_node("Hero")
+	ok(hero.Weapon != null and hero.Weapon == hero.GetWeapon(0) and hero.GetWeapon(0).Def.Id == "staff" and hero.GetWeapon(1) == null,
+		"в заходе в руках посох, второй слот пуст")
+	ok(not hero.Shield.IsEquipped, "щита у мага нет")
 
 # ---------- 5. Заход классом ----------
 

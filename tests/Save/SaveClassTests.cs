@@ -9,7 +9,7 @@ namespace Game.Core.Tests.Save;
 /// <summary>Класс героя в сохранении: версия 2 и перевод версии 1 (DESIGN.md, 6.6).</summary>
 public class SaveClassTests
 {
-    // Сохранение версии 1, как его писала игра до классов: стартовые меч, лук и щит, активное — второе место.
+    // Сохранение версии 1, как его писала игра до классов: стартовые меч, лук и щит, в руках меч.
     private const string Version1Json = """
         {
           "version": 1,
@@ -23,7 +23,7 @@ public class SaveClassTests
               { "slot": 2, "item": { "baseId": "bow", "level": 1, "rarity": 1, "affixes": [] } },
               { "slot": 3, "item": { "baseId": "shield", "level": 1, "rarity": 1, "affixes": [] } }
             ],
-            "activeWeapon": 2
+            "activeWeapon": 1
           },
           "backpack": BACKPACK,
           "shopStock": []
@@ -53,7 +53,7 @@ public class SaveClassTests
         Assert.Null(profile.Equipment.Get(EquipSlot.Weapon2));
         Assert.Equal("shield", profile.Equipment.Get(EquipSlot.Shield)!.Base.Id);
         Assert.Equal(["bow"], profile.Backpack.Items.Select(i => i.Base.Id));
-        // Активным было место лука: руки не остаются пустыми, в руках меч, щит действует.
+        // Класс — по мечу в руках; в руках он и остаётся, щит действует.
         Assert.Equal(EquipSlot.Weapon1, profile.Equipment.ActiveWeapon);
         Assert.True(profile.Equipment.IsShieldActive);
         // Остальное читается как раньше.
@@ -95,6 +95,84 @@ public class SaveClassTests
         // Рюкзак сверх вместимости пишется и читается целиком: «лишний» предмет не пропадает при следующей загрузке.
         Assert.Equal(7, again.Backpack.Count);
         Assert.Equal([SaveWarningKind.BackpackOverflow], Kinds(warnings));
+    }
+
+    // Сохранение без класса (версия 1) с заданным надетым: (место, база) по порядку и активное место.
+    private static SaveData Version1(int activeWeapon, params (EquipSlot Slot, string BaseId)[] equipped)
+    {
+        SaveData data = Minimal();
+        data.Version = 1;
+        data.Hero!.Allocated = [new AllocatedSave { Stat = 1, Points = 2 }];
+        data.Hero.Level = 3;
+        data.Hero.UnspentPoints = 1;
+        data.Equipment = new EquipmentSave
+        {
+            Slots = equipped.Select(e => (EquippedSave?)new EquippedSave { Slot = (int)e.Slot, Item = ItemSave(e.BaseId) }).ToList(),
+            ActiveWeapon = activeWeapon,
+        };
+        return data;
+    }
+
+    private static string Kit(HeroProfile profile) => string.Join(",",
+        Enum.GetValues<EquipSlot>().Where(s => profile.Equipment.Get(s) != null).Select(s => $"{s}={profile.Equipment.Get(s)!.Base.Id}"));
+
+    // Класс без поля в файле выводится из надетого (решение шага 13): оружие в руках, затем другое оружие, затем щит.
+    [Theory]
+    // Посох в руках, лук во втором — маг, лук в рюкзак.
+    [InlineData(1, "staff", "bow", "", HeroClass.Mage, "Weapon1=staff", "bow", 1)]
+    // Лук в руках, посох во втором — лучник, посох в рюкзак.
+    [InlineData(1, "bow", "staff", "", HeroClass.Archer, "Weapon1=bow", "staff", 1)]
+    // Меч и щит — воин, ничего не снято.
+    [InlineData(1, "sword", "", "shield", HeroClass.Warrior, "Weapon1=sword,Shield=shield", "", 1)]
+    // Активное место пусто, во втором лук — лучник, лук остаётся в руках.
+    [InlineData(1, "", "bow", "", HeroClass.Archer, "Weapon2=bow", "", 2)]
+    // Активное — второе место с посохом, в первом меч — маг, меч в рюкзак, посох в руках.
+    [InlineData(2, "sword", "staff", "", HeroClass.Mage, "Weapon2=staff", "sword", 2)]
+    // Оружия нет, щит надет — воин.
+    [InlineData(1, "", "", "shield", HeroClass.Warrior, "Shield=shield", "", 1)]
+    // Ничего не надето — класс по умолчанию (воин).
+    [InlineData(1, "", "", "", HeroClass.Warrior, "", "", 1)]
+    // Маг со щитом — щит в рюкзак.
+    [InlineData(1, "staff", "", "shield", HeroClass.Mage, "Weapon1=staff", "shield", 1)]
+    // Активный предмет не опознан (базы нет) — класс по второму оружию.
+    [InlineData(1, "no_such_base", "bow", "", HeroClass.Archer, "Weapon2=bow", "", 2)]
+    public void Version1_ClassFromEquipped(
+        int active, string weapon1, string weapon2, string shield,
+        HeroClass expected, string kit, string backpack, int activeAfter)
+    {
+        var equipped = new List<(EquipSlot, string)>();
+        if (weapon1 != "") equipped.Add((EquipSlot.Weapon1, weapon1));
+        if (weapon2 != "") equipped.Add((EquipSlot.Weapon2, weapon2));
+        if (shield != "") equipped.Add((EquipSlot.Shield, shield));
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(Version1(active, equipped.ToArray()), ClassRules);
+
+        Assert.Equal(expected, profile.Class);
+        Assert.Equal([expected], profile.StartingKitsGiven);
+        Assert.Equal(kit, Kit(profile));
+        Assert.Equal(backpack, string.Join(",", profile.Backpack.Items.Select(i => i.Base.Id)));
+        Assert.Equal((EquipSlot)activeAfter, profile.Equipment.ActiveWeapon);
+        Assert.Equal(SaveWarningKind.ClassMissing, warnings[0].Kind);
+        Assert.Contains(expected.ToString(), warnings[0].Message);
+        Assert.Equal(backpack != "", warnings.Any(w => w.Kind == SaveWarningKind.ForeignItemUnequipped));
+        // Разложенные очки при переводе не сбрасываются.
+        Assert.Equal(2, profile.HeroLevel.AllocatedTo(Game.Core.Stats.StatId.Strength));
+        Assert.Equal(1, profile.HeroLevel.UnspentPoints);
+    }
+
+    [Fact]
+    public void Version2_UnknownClass_ClassFromEquippedStaff()
+    {
+        SaveData data = Version1(1, (EquipSlot.Weapon1, "staff"));
+        data.Version = 2;
+        data.Hero!.Class = 42;
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data, ClassRules);
+
+        Assert.Equal(HeroClass.Mage, profile.Class);
+        Assert.Equal([HeroClass.Mage], profile.StartingKitsGiven);
+        Assert.Equal("Weapon1=staff", Kit(profile));
+        Assert.Equal([SaveWarningKind.UnknownClass], Kinds(warnings));
     }
 
     [Theory]
