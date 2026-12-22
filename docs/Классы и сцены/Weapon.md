@@ -60,24 +60,24 @@ tags: [класс]
 |---|---|
 | `StatsComponent? Wielder` | Характеристики владельца из `SetWielder`. |
 | `System.Random CritRandom` | Генератор крита оружия; передавать во все свои зоны (`HitboxComponent.SetCritRandom`) и снаряды. |
-| `void RelayHit(target, damage, isCritical)` | Переслать попадание своей зоны или снаряда в `HitLanded` оружия. Подписывать методом, не лямбдой. |
+| `void RelayHit(target, damage, isCritical)` | Переслать попадание своей зоны или снаряда в `HitLanded` оружия. На дочерние зоны — `+=`; на то, что может пережить оружие, — `Connect` (см. «Устройство»). |
 | `Node GetProjectileParent()` | `ProjectileParent`, иначе текущая сцена, иначе корень дерева. |
-| `Projectile SpawnProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed)` | Создаёт [[Projectile]] из сцены, кладёт в `GetProjectileParent()`, запускает с числами оружия (`Damage`, `Def.Type`, `Range` как дальность, `Wielder`, `TargetHurtboxMask`, `CritRandom`) и подписывает его `Hit` на `RelayHit`. Возвращает снаряд: его можно донастроить до ближайшего физического кадра. |
+| `Projectile SpawnProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed)` | Создаёт [[Projectile]] из сцены, кладёт в `GetProjectileParent()`, запускает с числами оружия (`Damage`, `Def.Type`, `Range` как дальность, `Wielder`, `TargetHurtboxMask`, `CritRandom`) и связывает его `Hit` с `RelayHit` через `Connect`. Возвращает снаряд: его можно донастроить до ближайшего физического кадра. |
 | `EmitSignalAttackStarted()`, `EmitSignalAttackEnded()` | Сигналы атаки; генерируются Godot из `[Signal]`. |
 
 ## Сигналы
 
 - `AttackStarted()` — атака начата. Владелец по нему запускает клип атаки.
 - `AttackEnded()` — атака кончилась сама или прервана.
-- `HitLanded(HurtboxComponent target, float damage, bool isCritical)` — урон нанесён любой зоной атаки или снарядом этого оружия. Повторяет `HitLanded` зоны ([[HitboxComponent]]) и `Hit` снаряда.
+- `HitLanded(HurtboxComponent target, float damage, bool isCritical)` — урон нанесён любой зоной атаки или снарядом этого оружия: приходит на каждый удар меча и на каждое попадание каждого снаряда, выпущенного через `SpawnProjectile`. Повторяет `HitLanded` зоны ([[HitboxComponent]]) и `Hit` снаряда с теми же аргументами. Если оружие удалили, пока снаряд летит, снаряд всё равно долетает и наносит урон, а сигнал оружия просто не приходит — без ошибок. [[Hero]] пересылает его дальше как `DamageDealt`.
 
 ## Устройство
 
-- `RelayHit` подписывается как метод, а не лямбда: делегат тогда ссылается на сам узел оружия, и Godot снимает подписку, если оружие удалят раньше летящего снаряда.
+- На свою зону атаки (дочерний узел) оружие подписывается обычным `+=`. На снаряд — движковой связью `Connect(Projectile.SignalName.Hit, Callable.From(RelayHit))`: снаряд может пережить оружие. Подписка `+=` на сигнал C# хранится внутри источника, и после удаления оружия вызов упал бы с `ObjectDisposedException` (проверено). У связи через `Connect` объект — само оружие, и движок рвёт её, когда оружие удаляют.
 - Защита от двойной настройки: флаг «настроено» ставит `Setup`, `_Ready` его проверяет. Иначе `_Ready` затёр бы `Damage`, записанный между `Setup` и добавлением в дерево.
 
 ## Связи
 
-- Числа: [[WeaponDef]]. Наследник: [[MeleeWeapon]]. Снаряд: [[Projectile]].
+- Числа: [[WeaponDef]]. Наследники: [[MeleeWeapon]], тестовый `ProjectileTestWeapon` ([[ProjectileTest]]). Снаряд: [[Projectile]].
 - Владелец: [[Hero]] ([[Оружие героя]]).
 - Путь урона: [[Урон через зоны]].
