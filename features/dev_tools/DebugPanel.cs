@@ -132,12 +132,16 @@ public partial class DebugPanel : CanvasLayer
         UnbindHitbox();
     }
 
-    // _Input, а не _UnhandledInput: _Input получает событие раньше интерфейса. Поле ввода в фокусе
-    // (будущие экраны лагеря) забирает нажатия клавиш, и до _UnhandledInput F3 бы не дошла.
+    // _Input, а не _UnhandledInput: _Input получает событие раньше интерфейса, и кнопка в фокусе
+    // или другой элемент интерфейса не перехватят переключение. Исключение — поле ввода текста, см. ниже.
     public override void _Input(InputEvent @event)
     {
         // Без повторов от зажатой клавиши: одно нажатие — одно переключение.
         if (!@event.IsActionPressed(InputActions.ToggleDebugPanel))
+            return;
+
+        // ` — та же физическая клавиша, что «ё»: в поле ввода текста она должна печататься, а не переключать панель.
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit)
             return;
 
         SetOpen(!_panel.Visible);
