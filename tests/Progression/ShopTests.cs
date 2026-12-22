@@ -1,3 +1,4 @@
+using System.Globalization;
 using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Stats;
@@ -132,14 +133,55 @@ public class ShopTests
         Assert.Equal(before, shop.Stock);
     }
 
-    [Fact]
-    public void Restock_Source_SameAsSlotPools_ForSameSeed()
-    {
-        // Перегрузка со словарём по слотам — обёртка над источником: тот же порядок обращений к rng.
-        var bySource = new Shop(Rules, Prices);
-        bySource.Restock(2, new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot)), new Random(Seed));
+    // Записанный заранее ассортимент для зерна AnchorSeed, уровня 2, правил AnchorRules и данных выше. Якорь порядка
+    // обращений к rng: база, редкость, затем бонусы — для каждого товара по очереди. Перестановка обращений или новое
+    // обращение сменит список. Зерно подобрано так, что есть все базы и редкости, товары без бонусов, с одним
+    // и с двумя (у меча — в разном порядке). Список меняется сознательно, только вместе с порядком генерации.
+    private const int AnchorSeed = 8;
 
-        Assert.Equal(Stocked(level: 2).Stock.Select(Print), bySource.Stock.Select(Print));
+    private static readonly string[] AnchorStock =
+    [
+        "amulet/2/Common/",
+        "helmet/2/Uncommon/max_health=8.52537",
+        "helmet/2/Uncommon/max_health=6.730423",
+        "sword/2/Rare/strength=2.489419,agility=1.1583751",
+        "sword/2/Epic/agility=2.006908,strength=2.8836398",
+        "helmet/2/Epic/max_health=9.194615",
+        "amulet/2/Rare/",
+        "amulet/2/Rare/",
+    ];
+
+    // Отпечаток с точными значениями бонусов: R — кратчайшая запись, которая читается обратно в то же число.
+    private static string ExactPrint(ItemInstance item) =>
+        $"{item.Base.Id}/{item.Level}/{item.Rarity}/"
+        + string.Join(",", item.Affixes.Select(a => $"{a.AffixId}={a.Value.ToString("R", CultureInfo.InvariantCulture)}"));
+
+    // Для якоря: восемь товаров всех редкостей, чтобы в списке были и предметы без бонусов, и с несколькими.
+    private static readonly ShopRules AnchorRules = new(8, new Dictionary<Rarity, float>
+    {
+        [Rarity.Common] = 1f,
+        [Rarity.Uncommon] = 1f,
+        [Rarity.Rare] = 1f,
+        [Rarity.Epic] = 1f,
+    });
+
+    [Fact]
+    public void Restock_Source_MatchesRecordedStock_ForFixedSeed()
+    {
+        var shop = new Shop(AnchorRules, Prices);
+        shop.Restock(2, new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot)), new Random(AnchorSeed));
+
+        Assert.Equal(AnchorStock, shop.Stock.Select(ExactPrint));
+    }
+
+    [Fact]
+    public void Restock_SlotPools_MatchesRecordedStock_ForFixedSeed()
+    {
+        // Перегрузка со словарём по слотам — обёртка над источником: тот же записанный ассортимент.
+        var shop = new Shop(AnchorRules, Prices);
+        shop.Restock(2, Bases, Pools, new Random(AnchorSeed));
+
+        Assert.Equal(AnchorStock, shop.Stock.Select(ExactPrint));
     }
 
     [Fact]
