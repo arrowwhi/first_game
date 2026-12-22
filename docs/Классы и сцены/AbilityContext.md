@@ -7,7 +7,8 @@ tags: [класс]
 Что эффекту способности нужно от захода. Запись `Game.Abilities.AbilityContext`, файл `features/abilities/AbilityContext.cs`:
 
 ```csharp
-public sealed record AbilityContext(Hero Hero, RunCombatEvents Events, Random Rng, Node Host)
+public sealed record AbilityContext(
+    Hero Hero, RunCombatEvents Events, Random Rng, Node Host, Func<string, AbilityEffect?> FindEffect)
 {
     public Node ProjectileParent { get; }
 }
@@ -21,6 +22,7 @@ public sealed record AbilityContext(Hero Hero, RunCombatEvents Events, Random Rn
 | `Events` | события боя захода ([[RunCombatEvents]]) |
 | `Rng` | генератор захода (`System.Random`), общий с предложениями выбора |
 | `Host` | узел-владелец эффектов — [[RunAbilitiesController]]: доступ к дереву сцены |
+| `FindEffect` | поиск эффекта другой взятой способности по Id; `null` — не взята или без эффекта. Это `RunAbilitiesController.GetEffect`, переданный как функция (`Func` — как `std::function`): усиление находит эффект своей применяемой, не зная контроллера ([[Усиления применяемых]]) |
 | `ProjectileParent` | куда класть снаряды способностей: `Hero.ProjectileParent`, иначе текущая сцена, иначе корень дерева |
 
 Создаёт [[RunAbilitiesController]] в `Setup` и отдаёт каждому эффекту через `AbilityEffect.Bind` ([[AbilityEffect]]). Схема: [[Схема способностей]].

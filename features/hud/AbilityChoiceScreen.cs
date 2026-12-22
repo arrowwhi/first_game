@@ -7,8 +7,8 @@ namespace Game.Hud;
 /// <summary>
 /// Экран выбора способности в перерыве захода, его презентер (CLAUDE.md, «Интерфейс»). Модель — RunController:
 /// по AbilityChoiceRequested экран показывает до трёх карточек (AbilityCard) из CurrentChoiceList, по Clicked карточки
-/// зовёт ChooseAbility, а по AbilityChoicesFinished, RunWon и RunLost прячется. Счётчики «взято N из M» читает
-/// из RunController.Abilities. Фокус на первой карточке: стрелки и Tab двигают его, ui_accept выбирает, мышь — щелчок.
+/// зовёт ChooseAbility, а по AbilityChoicesFinished, RunWon и RunLost прячется. Счётчики «взято N из M» и название
+/// применяемой, которую улучшает усиление, читает из RunController.Abilities. Фокус на первой карточке: стрелки и Tab двигают его, ui_accept выбирает, мышь — щелчок.
 /// Затемнение под карточками ловит щелчки, поэтому в игру (_UnhandledInput героя) они не проходят.
 /// </summary>
 public partial class AbilityChoiceScreen : Control
@@ -125,7 +125,9 @@ public partial class AbilityChoiceScreen : Control
             if (i < choice.Count)
             {
                 AbilityDef def = choice[i];
-                card.Display(def, abilities?.TimesTaken(def.Id) ?? 0);
+                // У усиления карточка показывает, чью применяемую оно улучшает: название берём из набора захода.
+                string? target = string.IsNullOrEmpty(def.Upgrades) ? null : abilities?.GetDef(def.Upgrades)?.DisplayName;
+                card.Display(def, abilities?.TimesTaken(def.Id) ?? 0, target);
             }
         }
 

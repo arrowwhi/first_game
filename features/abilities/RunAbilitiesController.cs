@@ -117,13 +117,17 @@ public partial class RunAbilitiesController : Node
 
         foreach (AbilityDef def in _pool.Abilities)
         {
-            if (def != null)
-                _defs[def.Id] = def;
+            if (def == null)
+                continue;
+            _defs[def.Id] = def;
+            if (def.DataError is { } error)
+                GD.PushError($"{Name}: в наборе {_pool.Id} способность {def.Id} с ошибкой данных: {error}");
         }
 
         _hero = hero;
         _rng = rng;
-        _context = new AbilityContext(hero, events, rng, this);
+        // Поиск эффекта по Id — тот же GetEffect: усиление находит эффект своей применяемой, не зная контроллера.
+        _context = new AbilityContext(hero, events, rng, this, GetEffect);
     }
 
     public override void _EnterTree()
