@@ -23,7 +23,7 @@ public sealed class ItemCatalog : IItemCatalog
 - `false` — такого Id нет в данных. Загрузка тогда пропускает предмет или бонус с предупреждением ([[SaveWarning]]).
 - `ItemCatalog` копирует списки в словари. Повторный Id — `ArgumentException`, `null` в списке — `ArgumentNullException`.
 
-Из ресурсов справочник собирает `ItemDatabaseDef.BuildCatalog()` ([[ItemDatabaseDef]]): готовый `ItemCatalog` со всеми базами и бонусами. Читать его при загрузке будет `Session` (шаг 10, план).
+Из ресурсов справочник собирает `ItemDatabaseDef.BuildCatalog()` ([[ItemDatabaseDef]]): готовый `ItemCatalog` со всеми базами и бонусами. Его собирает при запуске и читает при загрузке [[Session]].
 
 ## Тесты
 
