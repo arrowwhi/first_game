@@ -86,6 +86,8 @@ public partial class LootController : Node
 
     // Номер захода: отложенная раскладка добычи прошлого захода (см. DropFor) после Setup или ClearArena не появляется.
     private int _generation;
+    // Враги без строки в карте добычи, о которых уже предупредили: одно предупреждение на Id, а не на каждую смерть.
+    private readonly HashSet<string> _warnedUnmappedEnemies = new();
     private bool _buffsBuilt;
 
     /// <summary>Вызван ли <see cref="Setup"/>.</summary>
@@ -195,7 +197,12 @@ public partial class LootController : Node
             return;
         }
 
-        LootDrop drop = LootRoller.Roll(_lootMap!.TableFor(enemyId), _rng);
+        // Незнакомый враг (нет строки в карте) получает таблицу по умолчанию: игра не падает, а журнал предупреждает
+        // один раз — карту стоит дополнить. HashSet.Add вернёт false, если Id уже был (как insert().second в C++).
+        if (!_lootMap!.HasEntry(enemyId) && _warnedUnmappedEnemies.Add(enemyId))
+            GD.PushWarning($"{Name}: врага «{enemyId}» нет в карте добычи {_lootMap.Id}, у него таблица по умолчанию.");
+
+        LootDrop drop = LootRoller.Roll(_lootMap.TableFor(enemyId), _rng);
 
         ItemInstance? item = null;
         if (drop.ItemRarity is { } rarity)

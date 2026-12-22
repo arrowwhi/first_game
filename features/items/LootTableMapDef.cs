@@ -45,6 +45,17 @@ public partial class LootTableMapDef : Resource
     }
 
     /// <summary>
+    /// Есть ли у врага с этим Id своя строка в карте. Нет — <see cref="TableFor"/> даст таблицу по умолчанию:
+    /// так новый враг (стрелок, босс) работает и до записи в карту, а вызывающий может о нём предупредить.
+    /// </summary>
+    public bool HasEntry(string enemyId)
+    {
+        if (_byEnemy == null)
+            Build();
+        return enemyId != null && _byEnemy!.ContainsKey(enemyId);
+    }
+
+    /// <summary>
     /// Ошибки карты: пустая строка, пустой Id врага, строка без таблицы, повтор Id врага, нет таблицы по умолчанию.
     /// Пусто — карта верна. Числа самих таблиц здесь не проверяются.
     /// </summary>

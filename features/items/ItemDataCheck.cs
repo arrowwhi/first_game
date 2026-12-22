@@ -42,7 +42,8 @@ public partial class ItemDataCheck : Node
 
     /// <summary>
     /// Id врагов, которые сознательно получают таблицу по умолчанию и поэтому в карте не записаны.
-    /// Враг, которого нет ни в карте, ни здесь, — провал проверки: новый враг не должен молча получить чужую таблицу.
+    /// Враг, которого нет ни в карте, ни здесь, — предупреждение в сводке (не провал): новые враги приходят из своих
+    /// веток раньше, чем их запишут в карту, а в игре они получают таблицу по умолчанию.
     /// </summary>
     [Export] private string[] _enemiesOnDefaultTable = [];
 
@@ -56,6 +57,7 @@ public partial class ItemDataCheck : Node
     [Export] private int _lootRolls = 5000;
 
     private int _failures;
+    private int _warnings;
 
     public override void _Ready()
     {
@@ -66,6 +68,8 @@ public partial class ItemDataCheck : Node
         Step("Таблицы добычи", CheckLoot);
         Step("Карта добычи, подбор и усиления", CheckLootMapAndBuffs);
 
+        if (_warnings > 0)
+            GD.Print($"предупреждений: {_warnings}");
         GD.Print(_failures == 0 ? "ItemDataCheck: OK" : $"ItemDataCheck: провалов {_failures}");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -88,6 +92,14 @@ public partial class ItemDataCheck : Node
     {
         _failures++;
         GD.PushError($"ItemDataCheck: {message}");
+    }
+
+    // Предупреждение: в сводку и в журнал движка, но провалом не считается.
+    private void Warn(string message)
+    {
+        _warnings++;
+        GD.Print($"предупреждение: {message}");
+        GD.PushWarning($"ItemDataCheck: {message}");
     }
 
     private void Expect(bool condition, string message)
@@ -361,8 +373,8 @@ public partial class ItemDataCheck : Node
         }
     }
 
-    // Каждый враг из папки врагов либо записан в карте добычи, либо явно перечислен в _enemiesOnDefaultTable.
-    // Записи карты и списка по умолчанию ведут к существующим врагам: опечатка в Id тоже провал.
+    // Каждый враг из папки врагов должен быть записан в карте добычи или явно перечислен в _enemiesOnDefaultTable;
+    // если нет — предупреждение в сводке. Провалы: враг и в карте, и в списке; запись о несуществующем враге (опечатка).
     private void CheckLootMapCoversEnemies()
     {
         var enemyIds = new HashSet<string>();
@@ -387,10 +399,16 @@ public partial class ItemDataCheck : Node
 
         var mapped = new HashSet<string>(_lootMap.Entries.Where(e => e != null).Select(e => e.EnemyId));
         var onDefault = new HashSet<string>(_enemiesOnDefaultTable);
+        int unmapped = 0;
         foreach (string id in enemyIds.Order())
         {
-            Expect(mapped.Contains(id) || onDefault.Contains(id),
-                $"карта добычи: враг {id} не записан в карте и не перечислен в «по умолчанию сознательно».");
+            if (!mapped.Contains(id) && !onDefault.Contains(id))
+            {
+                unmapped++;
+                Warn($"карта добычи: враг {id} не записан в карте и не перечислен в «по умолчанию сознательно», " +
+                     "в игре у него таблица по умолчанию.");
+            }
+
             Expect(!(mapped.Contains(id) && onDefault.Contains(id)),
                 $"карта добычи: враг {id} и записан в карте, и перечислен в «по умолчанию сознательно».");
         }
@@ -399,7 +417,7 @@ public partial class ItemDataCheck : Node
             Fail($"карта добычи: враг {id} есть в карте или в списке по умолчанию, но его нет в {_enemiesDir}.");
 
         GD.Print($"враги в {_enemiesDir}: {enemyIds.Count}, в карте {enemyIds.Count(mapped.Contains)}, " +
-                 $"по умолчанию сознательно {enemyIds.Count(onDefault.Contains)}");
+                 $"по умолчанию сознательно {enemyIds.Count(onDefault.Contains)}, без записи {unmapped}");
     }
 
     private static string Percent(int part, int total) => total == 0 ? "—" : $"{100.0 * part / total:0.#}%";
