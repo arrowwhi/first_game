@@ -31,6 +31,14 @@ public partial class Shield : Node3D, IHitGuard
     [Signal] public delegate void AvailableChangedEventHandler(bool available);
 
     /// <summary>
+    /// Щит принял удар: сколько поглощено (больше 0), откуда удар, характеристики атакующего (null — неизвестен)
+    /// и тип его оружия числом WeaponType (0 — неизвестен). Источник события «при блоке» для способностей (шаг 8).
+    /// Неблокируемый удар (удар по площади) до щита не доходит и сигнала не даёт.
+    /// </summary>
+    // Тип оружия числом, а не WeaponType?: аргумент сигнала должен быть типом движка, а «может не быть» им не является.
+    [Signal] public delegate void BlockedEventHandler(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, int weaponType);
+
+    /// <summary>
     /// Числа щита. Пусто — щит не надет: не поднимается и не перехватывает удары. В заходе его задаёт
     /// связка с профилем через <see cref="SetDef"/> (ShieldDef надетого щита-предмета).
     /// </summary>
@@ -158,17 +166,27 @@ public partial class Shield : Node3D, IHitGuard
     /// Перехват удара для HurtboxComponent: поднятый, не пробитый, доступный щит принимает удар из сектора спереди.
     /// Урон сверх остатка прочности проходит в здоровье (черновик, см. ShieldState.Absorb).
     /// </summary>
-    public float Filter(float damage, Vector3 sourcePosition)
+    public float Filter(float damage, Vector3 sourcePosition) => FilterHit(damage, new HitSource(sourcePosition));
+
+    /// <summary>
+    /// То же, что <see cref="Filter"/>, с полным источником удара (его передаёт HurtboxComponent.TakeHitFrom).
+    /// Если щит что-то поглотил — сигнал <see cref="Blocked"/> с атакующим из источника.
+    /// </summary>
+    public float FilterHit(float damage, in HitSource source)
     {
         if (_state == null || !Available || !_state.IsRaised || _state.IsBroken)
             return damage;
 
         Vector3 facing = -GlobalBasis.Z;
-        Vector3 toSource = sourcePosition - GlobalPosition;
+        Vector3 toSource = source.Position - GlobalPosition;
         if (!_state.Rules.CanBlockFrom(facing.X, facing.Z, toSource.X, toSource.Z))
             return damage;
 
-        return _state.Absorb(damage);
+        float passed = _state.Absorb(damage);
+        float absorbed = damage - passed;
+        if (absorbed > 0f)
+            EmitSignalBlocked(absorbed, source.Position, source.Attacker, source.WeaponType is { } type ? (int)type : 0);
+        return passed;
     }
 
     public override void _PhysicsProcess(double delta)

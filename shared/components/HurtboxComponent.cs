@@ -61,6 +61,18 @@ public partial class HurtboxComponent : Area3D
     // Параметр со значением по умолчанию — как в C++: старые вызовы с двумя аргументами не меняются.
     public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false)
     {
+        return TakeHitFrom(damage, new HitSource(sourcePosition), unblockable);
+    }
+
+    /// <summary>
+    /// То же, что <see cref="TakeHitDetailed"/>, но с полным источником удара (<see cref="HitSource"/>): перехватчик
+    /// получает его через <see cref="IHitGuard.FilterHit"/> и знает, чей удар принял. Так бьёт зона атаки
+    /// (<see cref="HitboxComponent"/>); сигналы и итог те же.
+    /// </summary>
+    // in — передача по ссылке только для чтения, как const HitSource& в C++.
+    public HitResult TakeHitFrom(float damage, in HitSource source, bool unblockable = false)
+    {
+        Vector3 sourcePosition = source.Position;
         if (damage <= 0f || _health.IsDead)
             return default;
 
@@ -75,7 +87,7 @@ public partial class HurtboxComponent : Area3D
             else
             {
                 // Перехватчик не может ни добавить урон, ни вернуть отрицательный.
-                float passed = Mathf.Clamp(Guard.Filter(damage, sourcePosition), 0f, damage);
+                float passed = Mathf.Clamp(Guard.FilterHit(damage, source), 0f, damage);
                 absorbed = damage - passed;
                 if (absorbed > 0f)
                     EmitSignalHitBlocked(absorbed, sourcePosition);
