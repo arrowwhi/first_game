@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://features/items/pickups/Pickup.cs" id="1_pickup"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_touch"]
-radius = 0.45
+radius = 0.8
 
 [node name="Pickup" type="Area3D" node_paths=PackedStringArray("_visual")]
 collision_layer = 32
