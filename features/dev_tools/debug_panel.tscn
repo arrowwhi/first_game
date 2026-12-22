@@ -38,7 +38,6 @@ offset_top = 20.0
 offset_right = -20.0
 offset_bottom = 60.0
 grow_horizontal = 0
-mouse_filter = 0
 theme = SubResource("Theme_panel")
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
