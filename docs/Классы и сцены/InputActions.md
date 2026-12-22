@@ -15,7 +15,7 @@ tags: [класс]
 | `MoveUp` | `move_up` |
 | `MoveDown` | `move_down` |
 | `Attack` | `attack` |
-| `ToggleDebugPanel` | `toggle_debug_panel` |
+| `ToggleDebugPanel` | `toggle_debug_panel` (F3 или `` ` ``; на Mac F3 перехватывает система, если не включены стандартные F-клавиши) |
 
 ## Почему `static readonly`, а не `const`
 

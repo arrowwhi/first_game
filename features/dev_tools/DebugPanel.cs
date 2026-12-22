@@ -9,7 +9,7 @@ namespace Game.DevTools;
 
 /// <summary>
 /// Отладочная панель характеристик: все итоги блока характеристик, кнопки «−»/«+» у основных
-/// и урон последнего удара. Показывается и прячется действием toggle_debug_panel (F3), игру на паузу не ставит.
+/// и урон последнего удара. Показывается и прячется действием toggle_debug_panel (F3 или `), игру на паузу не ставит.
 /// По MVP панель — вид и презентер, модель — StatsComponent и HitboxComponent. Игра о панели не знает:
 /// панель берёт только компоненты из shared/, поэтому подключается к любому существу.
 /// </summary>
@@ -78,6 +78,10 @@ public partial class DebugPanel : CanvasLayer
     // из дерева подписок нет, а _stats и _hitbox помнят, к чему привязаться при возвращении (как в HudRoot).
     private StatsComponent? _boundStats;
     private HitboxComponent? _boundHitbox;
+
+    // Зона атаки, чей удар сейчас в строке «Последний удар». Переживает отписку при выходе из дерева:
+    // вернувшись с той же зоной, панель строку не сбрасывает.
+    private HitboxComponent? _lastHitSource;
 
     /// <summary>Открыта ли панель.</summary>
     public bool IsOpen => IsNodeReady() && _panel.Visible;
@@ -290,8 +294,12 @@ public partial class DebugPanel : CanvasLayer
         if (_boundHitbox != null)
             _boundHitbox.HitLanded += OnHitLanded;
 
-        // Прежний удар к новой зоне атаки не относится.
-        _lastHitLabel.Text = LastHitPrefix + NoValue;
+        // Прежний удар к новой зоне атаки не относится; та же зона (возврат в дерево, повторный Setup) строку сохраняет.
+        if (hitbox != _lastHitSource)
+        {
+            _lastHitSource = hitbox;
+            _lastHitLabel.Text = LastHitPrefix + NoValue;
+        }
     }
 
     private void UnbindHitbox()

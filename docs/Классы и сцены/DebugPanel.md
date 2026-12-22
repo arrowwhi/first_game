@@ -14,7 +14,7 @@ tags: [класс, сцена, интерфейс, отладка]
 DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 └─ %Panel (PanelContainer)        правый верхний угол, отступ 20 px, ширина 320 px, скрыта; mouse_filter = Stop
    └─ Content (VBoxContainer)
-      ├─ Title (Label)            «Характеристики (F3)»
+      ├─ Title (Label)            «Характеристики (F3 или `)»
       ├─ PrimaryHeader (Label)    «Основные»
       ├─ %PrimaryRows (VBoxContainer)   строки основных, создаются кодом
       ├─ DerivedHeader (Label)    «Производные»
@@ -48,7 +48,7 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 
 | Член | Что делает |
 |---|---|
-| `void Setup(StatsComponent stats, HitboxComponent? hitbox)` | Подключает модели из кода. Можно до добавления в дерево (тогда привяжет `_Ready`) и после; повторный вызов отписывает от прежних моделей и сбрасывает строку удара. |
+| `void Setup(StatsComponent stats, HitboxComponent? hitbox)` | Подключает модели из кода. Можно до добавления в дерево (тогда привяжет `_Ready`) и после; повторный вызов отписывает от прежних моделей; строку удара сбрасывает в «—» только при смене зоны атаки. |
 | `bool IsOpen` | Открыта ли панель. Для проверок. |
 
 ## Подписки
@@ -57,9 +57,9 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 |---|---|---|
 | [[StatsComponent]] | `StatsChanged(int statId)` | перечитывает одну строку |
 | [[HitboxComponent]] | `HitLanded(target, damage, isCritical)` | пишет «Последний удар: 23,24» или «… (крит)» |
-| ввод | `toggle_debug_panel` (F3) в `_Input` | открывает или закрывает; при открытии перечитывает все строки |
+| ввод | `toggle_debug_panel` (F3 или `` ` ``; на Mac F3 перехватывает система, если не включены стандартные F-клавиши) в `_Input` | открывает или закрывает; при открытии перечитывает все строки |
 
-Отписка в `_ExitTree` (с проверкой `IsInstanceValid`), повторная привязка в `_EnterTree` при возвращении в дерево — тот же приём, что у [[HudRoot]].
+Отписка в `_ExitTree` (с проверкой `IsInstanceValid`), повторная привязка в `_EnterTree` при возвращении в дерево — тот же приём, что у [[HudRoot]]. Строка «Последний удар» при возврате с той же зоной атаки сохраняется.
 
 ## Связи
 

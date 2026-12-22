@@ -117,7 +117,7 @@ offset_bottom = -20.0
 grow_vertical = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-text = "F3 — панель характеристик, ЛКМ — удар по мишени"
+text = "F3 или ` — панель характеристик, ЛКМ — удар по мишени"
 
 [node name="DebugPanel" parent="." node_paths=PackedStringArray("_stats", "_hitbox") instance=ExtResource("8_panel")]
 _stats = NodePath("../Hero/StatsComponent")
