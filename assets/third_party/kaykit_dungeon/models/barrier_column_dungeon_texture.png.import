@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjfg0bx4fp5r5"
 path.s3tc="res://.godot/imported/barrier_column_dungeon_texture.png-bbfbd07f602e7bb0d8718f192b3b1cae.s3tc.ctex"
+path.etc2="res://.godot/imported/barrier_column_dungeon_texture.png-bbfbd07f602e7bb0d8718f192b3b1cae.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/third_party/kaykit_dungeon/models/barrier_column_dungeon_texture.png"
-dest_files=["res://.godot/imported/barrier_column_dungeon_texture.png-bbfbd07f602e7bb0d8718f192b3b1cae.s3tc.ctex"]
+dest_files=["res://.godot/imported/barrier_column_dungeon_texture.png-bbfbd07f602e7bb0d8718f192b3b1cae.s3tc.ctex", "res://.godot/imported/barrier_column_dungeon_texture.png-bbfbd07f602e7bb0d8718f192b3b1cae.etc2.ctex"]
 
 [params]
 
