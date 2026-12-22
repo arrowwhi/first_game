@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "max_mana"
+DisplayName = "Мана"
 Stat = 12
 Kind = 1
 Min = 5.0

@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://shared/ui/StatRow.cs" id="1_row"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+
+[node name="StatRow" type="HBoxContainer" node_paths=PackedStringArray("_caption", "_value")]
+custom_minimum_size = Vector2(200, 0)
+mouse_filter = 2
+theme = ExtResource("2_theme")
+theme_override_constants/separation = 16
+script = ExtResource("1_row")
+_caption = NodePath("Caption")
+_value = NodePath("Value")
+
+[node name="Caption" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Value" type="Label" parent="."]
+layout_mode = 2
+horizontal_alignment = 2

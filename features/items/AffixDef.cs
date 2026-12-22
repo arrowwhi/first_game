@@ -16,6 +16,12 @@ public partial class AffixDef : Resource
     /// <summary>Имя файла .tres без расширения. Его пишет сохранение: после появления сохранений не меняется.</summary>
     [Export] public string Id { get; set; } = "";
 
+    /// <summary>
+    /// Короткое название для интерфейса («Сила», «Скорость атаки»). В отличие от <see cref="Id"/>, его можно
+    /// менять когда угодно: сохранение ссылается на Id, а не на название. Пустое — интерфейс покажет Id.
+    /// </summary>
+    [Export] public string DisplayName { get; set; } = "";
+
     /// <summary>Какую характеристику меняет. В .tres хранится числом (<see cref="StatId"/>).</summary>
     [Export] public StatId Stat { get; set; } = StatId.Strength;
 

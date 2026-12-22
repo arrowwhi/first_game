@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "move_speed"
+DisplayName = "Скорость бега"
 Stat = 15
 Kind = 2
 Min = 0.03
