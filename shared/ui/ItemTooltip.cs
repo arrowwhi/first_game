@@ -5,7 +5,7 @@ namespace Game.Shared;
 
 /// <summary>
 /// Подсказка предмета: название цветом редкости, тип, редкость и уровень, главные свойства, бонусы, цена
-/// и сравнение с надетым. Виджет: только показывает то, что ему передали, и ничего не считает сам —
+/// и сравнение с надетым. Бонусы и в описании, и в сравнении идут под подзаголовком «Бонусы», отдельно от главных свойств. Виджет: только показывает то, что ему передали, и ничего не считает сам —
 /// цену считает экран (<c>PriceRules</c>), сравнение — Core (<see cref="ItemComparison"/>).
 /// <para>
 /// Одна подсказка на экран: экран ставит её в свою сцену, подключает поставщика названий (<see cref="Setup"/>)
@@ -19,11 +19,14 @@ public partial class ItemTooltip : PanelContainer
     [Export] private Label _name = null!;
     [Export] private Label _info = null!;
     [Export] private Container _properties = null!;
+    [Export] private Label _affixesTitle = null!;
     [Export] private Container _affixes = null!;
     [Export] private StatRow _price = null!;
     [Export] private Control _compare = null!;
     [Export] private Label _compareTitle = null!;
     [Export] private Container _compareRows = null!;
+    [Export] private Label _compareStatsTitle = null!;
+    [Export] private Container _compareStats = null!;
 
     /// <summary>Сцена строки свойства, бонуса и сравнения (<c>stat_row.tscn</c>).</summary>
     [Export] private PackedScene _rowScene = null!;
@@ -60,7 +63,10 @@ public partial class ItemTooltip : PanelContainer
         Clear(_affixes);
         foreach (AffixRoll affix in item.Affixes)
             AddRow(_affixes, ItemTextFormat.AffixName(affix, _texts), ItemTextFormat.StatBonus(affix.Stat, affix.Kind, affix.Value));
+        // Бонус может менять ту же характеристику, что главное свойство (броня 4 и бонус «Броня +3»):
+        // подзаголовок «Бонусы» отделяет одно от другого.
         _affixes.Visible = item.Affixes.Count > 0;
+        _affixesTitle.Visible = _affixes.Visible;
 
         _price.Visible = price is not null;
         if (price is { } amount)
@@ -100,6 +106,7 @@ public partial class ItemTooltip : PanelContainer
     private void ShowComparison(ItemComparison? comparison)
     {
         Clear(_compareRows);
+        Clear(_compareStats);
         _compare.Visible = comparison is not null;
         if (comparison is null)
             return;
@@ -118,9 +125,14 @@ public partial class ItemTooltip : PanelContainer
         foreach (StatDelta delta in comparison.Stats)
         {
             int sign = ItemTextFormat.StatBonusSign(delta.Stat, delta.Kind, delta.Delta);
-            AddRow(_compareRows, ItemTextFormat.StatName(delta.Stat),
+            AddRow(_compareStats, ItemTextFormat.StatName(delta.Stat),
                 ItemTextFormat.StatBonus(delta.Stat, delta.Kind, delta.Delta), UiColors.Delta(this, sign));
         }
+
+        // Как в описании предмета: главные свойства сверху, бонусы под своим подзаголовком.
+        _compareRows.Visible = comparison.Properties.Count > 0;
+        _compareStats.Visible = comparison.Stats.Count > 0;
+        _compareStatsTitle.Visible = _compareStats.Visible;
     }
 
     private void AddRow(Container box, string caption, string value, Color? color = null)

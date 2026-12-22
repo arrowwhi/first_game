@@ -22,8 +22,14 @@ namespace Game.Shared;
 /// </summary>
 public partial class ItemCell : PanelContainer
 {
-    /// <summary>Нажатие левой кнопкой по доступной ячейке, пустой или с предметом.</summary>
+    /// <summary>
+    /// Щелчок левой кнопкой по доступной ячейке, пустой или с предметом: кнопку нажали и отпустили над этой ячейкой,
+    /// и перетаскивание не началось. Второй щелчок двойного щелчка <c>Clicked</c> не даёт, вместо него <see cref="DoubleClickedEventHandler"/>.
+    /// </summary>
     [Signal] public delegate void ClickedEventHandler(Variant address);
+
+    /// <summary>Двойной щелчок левой кнопкой по доступной ячейке. Приходит после <c>Clicked</c> первого щелчка.</summary>
+    [Signal] public delegate void DoubleClickedEventHandler(Variant address);
 
     /// <summary>На эту ячейку отпустили предмет из ячейки <paramref name="from"/>. Шлёт ячейка-цель.</summary>
     [Signal] public delegate void DroppedEventHandler(Variant from, Variant to);
@@ -46,6 +52,10 @@ public partial class ItemCell : PanelContainer
     private string _emptyHintText = "";
     private bool _selected;
     private bool _disabled;
+
+    // Кнопку нажали над этой ячейкой обычным (не двойным) нажатием, и перетаскивание с тех пор не начиналось:
+    // отпускание над ячейкой будет щелчком.
+    private bool _clickArmed;
 
     // Своя копия рамки из темы: у каждой ячейки свой цвет, а ресурс темы общий для всех (CLAUDE.md, «Данные», п. 3).
     private StyleBoxFlat? _frame;
@@ -132,11 +142,26 @@ public partial class ItemCell : PanelContainer
         if (_disabled)
             return;
 
-        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+            return;
+
+        if (button.Pressed)
         {
-            EmitSignal(SignalName.Clicked, Address);
-            AcceptEvent();
+            // Нажатие только «взводит» щелчок: если дальше начнётся перетаскивание, щелчка не будет.
+            _clickArmed = !button.DoubleClick;
+            if (button.DoubleClick)
+                EmitSignal(SignalName.DoubleClicked, Address);
         }
+        else
+        {
+            // Отпускание приходит той ячейке, где кнопку нажали, даже если курсор уже ушёл: проверяем, что он над ней.
+            bool inside = new Rect2(Vector2.Zero, Size).HasPoint(button.Position);
+            if (_clickArmed && inside)
+                EmitSignal(SignalName.Clicked, Address);
+            _clickArmed = false;
+        }
+
+        AcceptEvent();
     }
 
     public override Variant _GetDragData(Vector2 atPosition)
@@ -144,6 +169,7 @@ public partial class ItemCell : PanelContainer
         if (_disabled || _item == null)
             return default; // пустой Variant: перетаскивание не начинается
 
+        _clickArmed = false; // это перетаскивание, а не щелчок
         SetDragPreview(MakePreview());
         return new ItemDragData(Address, _item, this);
     }
@@ -167,6 +193,13 @@ public partial class ItemCell : PanelContainer
     private void OnMouseEntered() => EmitSignal(SignalName.HoverStarted, Address);
 
     private void OnMouseExited() => EmitSignal(SignalName.HoverEnded, Address);
+
+    public override void _Notification(int what)
+    {
+        // Перетаскивание, начатое любой ячейкой, отменяет взведённый щелчок и у этой.
+        if (what == NotificationDragBegin)
+            _clickArmed = false;
+    }
 
     // Состояние → узлы. Свойства могут меняться до _Ready (экран настраивает ячейку сразу после Instantiate),
     // тогда картинку соберёт сам _Ready.

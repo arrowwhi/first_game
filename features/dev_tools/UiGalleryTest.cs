@@ -77,6 +77,9 @@ public partial class UiGalleryTest : Control
     [Export] private float _epicPrice = 4f;
     [Export] private float _sellFraction = 0.25f;
 
+    /// <summary>Размер ассортимента магазина. Ассортимента в галерее нет: магазин нужен только для продажи.</summary>
+    [Export] private int _shopStockSize = 6;
+
     private readonly Dictionary<EquipSlot, ItemCell> _equipmentCells = new();
     private readonly List<ItemCell> _backpackCells = new();
     private readonly Dictionary<StatId, StatRow> _statRows = new();
@@ -86,7 +89,7 @@ public partial class UiGalleryTest : Control
     private Equipment _equipment = null!;
     private Backpack _backpack = null!;
     private Wallet _wallet = null!;
-    private PriceRules _prices = null!;
+    private Shop _shop = null!;
     private ItemDatabaseTexts _texts = null!;
     private Random _rng = null!;
 
@@ -123,7 +126,7 @@ public partial class UiGalleryTest : Control
         _equipment = new Equipment(_stats);
         _backpack = new Backpack();
         _wallet = new Wallet(_startGold);
-        _prices = new PriceRules(
+        var prices = new PriceRules(
             _basePrice,
             _priceLevelGrowth,
             new Dictionary<Rarity, float>
@@ -134,6 +137,9 @@ public partial class UiGalleryTest : Control
                 [Rarity.Epic] = _epicPrice,
             },
             _sellFraction);
+        // Веса редкостей ассортимента ни на что не влияют: в галерее ассортимент пуст.
+        var shopRules = new ShopRules(_shopStockSize, Enum.GetValues<Rarity>().ToDictionary(r => r, _ => 1f));
+        _shop = new Shop(shopRules, prices, Array.Empty<ItemInstance>());
         _rng = new Random(_seed);
 
         BuildCells();
@@ -180,10 +186,15 @@ public partial class UiGalleryTest : Control
             return false;
         }
 
-        int price = _prices.SellPrice(item);
+        // Продажу делает модель магазина: сначала золото, затем предмет уходит из рюкзака (события в том же порядке).
+        int price = _shop.SellPrice(item);
         _selected = null;
-        _backpack.Remove(item);
-        _wallet.Add(price);
+        if (!_shop.Sell(item, _wallet, _backpack))
+        {
+            _status.Text = $"Отказ: {Describe(item)} нет в рюкзаке.";
+            return false;
+        }
+
         _status.Text = $"Продан {Describe(item)} за {ItemTextFormat.Gold(price)}.";
         return true;
     }
@@ -203,7 +214,7 @@ public partial class UiGalleryTest : Control
         ItemComparison? comparison = address.X == EquipmentContainer
             ? null
             : ItemComparison.Compare(item, _equipment.Get(ComparisonSlot(item)));
-        _tooltip.ShowFor(item, comparison, _prices.SellPrice(item), "Продажа");
+        _tooltip.ShowFor(item, comparison, _shop.SellPrice(item), "Продажа");
         _tooltip.PlaceNear(cell.GetGlobalRect());
     }
 
@@ -240,6 +251,7 @@ public partial class UiGalleryTest : Control
     private void Listen(ItemCell cell)
     {
         cell.Clicked += OnCellClicked;
+        cell.DoubleClicked += OnCellDoubleClicked;
         cell.Dropped += OnCellDropped;
         cell.HoverStarted += OnCellHoverStarted;
         cell.HoverEnded += OnCellHoverEnded;
@@ -339,6 +351,15 @@ public partial class UiGalleryTest : Control
         _selected = ModelItem(clicked) != null && _selected != clicked ? clicked : null;
         RefreshSelection();
         _status.Text = _selected is { } s ? $"Выделен {Describe(ModelItem(s)!)}." : "Выделение снято.";
+    }
+
+    // Двойной щелчок экрану лагеря пригодится для «надеть/снять»; галерея только сообщает о нём, модель не меняет.
+    private void OnCellDoubleClicked(Variant address)
+    {
+        Vector2I clicked = address.AsVector2I();
+        _status.Text = ModelItem(clicked) is { } item
+            ? $"Двойной щелчок: {Describe(item)}."
+            : "Двойной щелчок по пустой ячейке.";
     }
 
     // Перенос по сигналу ячейки-цели: модель меняет ItemTransfer, ячейки перерисуются по событиям модели.

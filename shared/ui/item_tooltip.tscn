@@ -4,7 +4,7 @@
 [ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="3_row"]
 
-[node name="ItemTooltip" type="PanelContainer" node_paths=PackedStringArray("_name", "_info", "_properties", "_affixes", "_price", "_compare", "_compareTitle", "_compareRows")]
+[node name="ItemTooltip" type="PanelContainer" node_paths=PackedStringArray("_name", "_info", "_properties", "_affixesTitle", "_affixes", "_price", "_compare", "_compareTitle", "_compareRows", "_compareStatsTitle", "_compareStats")]
 visible = false
 top_level = true
 custom_minimum_size = Vector2(260, 0)
@@ -15,11 +15,14 @@ script = ExtResource("1_tooltip")
 _name = NodePath("Box/Name")
 _info = NodePath("Box/Info")
 _properties = NodePath("Box/Properties")
+_affixesTitle = NodePath("Box/AffixesTitle")
 _affixes = NodePath("Box/Affixes")
 _price = NodePath("Box/Price")
 _compare = NodePath("Box/Compare")
 _compareTitle = NodePath("Box/Compare/CompareTitle")
 _compareRows = NodePath("Box/Compare/CompareRows")
+_compareStatsTitle = NodePath("Box/Compare/CompareStatsTitle")
+_compareStats = NodePath("Box/Compare/CompareStats")
 _rowScene = ExtResource("3_row")
 
 [node name="Box" type="VBoxContainer" parent="."]
@@ -44,6 +47,11 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
+[node name="AffixesTitle" type="Label" parent="Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Бонусы"
+
 [node name="Affixes" type="VBoxContainer" parent="Box"]
 layout_mode = 2
 mouse_filter = 2
@@ -67,6 +75,16 @@ layout_mode = 2
 theme_type_variation = &"DimLabel"
 
 [node name="CompareRows" type="VBoxContainer" parent="Box/Compare"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="CompareStatsTitle" type="Label" parent="Box/Compare"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Бонусы"
+
+[node name="CompareStats" type="VBoxContainer" parent="Box/Compare"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2

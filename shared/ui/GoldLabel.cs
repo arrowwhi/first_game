@@ -38,8 +38,8 @@ public partial class GoldLabel : HBoxContainer
         }
     }
 
-    /// <summary>Текст суммы, как на экране. Для проверок скриптом.</summary>
-    public string Text => _amountLabel.Text;
+    /// <summary>Текст суммы, как на экране. До готовности узла — та же запись из <see cref="Amount"/>. Для проверок скриптом.</summary>
+    public string Text => IsNodeReady() ? _amountLabel.Text : ItemTextFormat.Gold(_amount);
 
     public override void _Ready()
     {
