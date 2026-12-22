@@ -56,6 +56,6 @@ public sealed record AbilitySpec
 | `Active` | 2 | встаёт в слот Q или E (см. [[RunAbilities]]) и тратит ману; за заход их ровно две |
 | `Upgrade` | 3 | усиление одной применяемой способности, указанной в `Upgrades` |
 
-## Что изменится
+## Откуда берётся
 
-План на шаг 8: ресурс `AbilityDef` в слое Godot будет отдавать эту запись через `ToSpec()`, экземпляры `.tres` лягут в `data/abilities/`.
+В игре запись отдаёт ресурс [[AbilityDef]] слоя Godot через `ToSpec()`; экземпляры `.tres` лежат в `data/abilities/`.

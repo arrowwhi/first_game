@@ -24,6 +24,13 @@ public abstract partial class Weapon : Node3D
     /// <summary>Урон нанесён любой зоной атаки или любым снарядом этого оружия: сколько снято и был ли крит.</summary>
     [Signal] public delegate void HitLandedEventHandler(HurtboxComponent target, float damage, bool isCritical);
 
+    /// <summary>
+    /// Обычная атака выпустила снаряд (SpawnProjectile): стрела лука, наводящийся снаряд посоха. Приходит сразу
+    /// после запуска, снаряд ещё в точке вылета. Дополнительные снаряды (SpawnExtraProjectile) его не шлют:
+    /// способность, которая отвечает на выстрел новым снарядом, не вызовет сама себя.
+    /// </summary>
+    [Signal] public delegate void ProjectileFiredEventHandler(Projectile projectile);
+
     /// <summary>Описание оружия. Можно задать в сцене или передать в Setup.</summary>
     // protected — как в C++: видно наследникам, но не снаружи.
     [Export] protected WeaponDef? _def;
@@ -187,6 +194,17 @@ public abstract partial class Weapon : Node3D
     /// </summary>
     protected Projectile SpawnProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed)
     {
+        Projectile projectile = SpawnExtraProjectile(scene, position, direction, speed, 1f);
+        EmitSignalProjectileFired(projectile);
+        return projectile;
+    }
+
+    /// <summary>
+    /// То же, что SpawnProjectile, но без сигнала ProjectileFired и с множителем урона: дополнительный снаряд
+    /// способности (вторая стрела раздвоения). Попадания так же приходят в HitLanded оружия.
+    /// </summary>
+    protected Projectile SpawnExtraProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed, float damageFactor)
+    {
         var projectile = scene.Instantiate<Projectile>();
         GetProjectileParent().AddChild(projectile);
         projectile.Launch(new ProjectileLaunch
@@ -195,7 +213,7 @@ public abstract partial class Weapon : Node3D
             Direction = direction,
             Speed = speed,
             MaxRange = Range,
-            Damage = Damage,
+            Damage = Damage * damageFactor,
             WeaponType = _def?.Type,
             AttackerStats = Wielder,
             TargetHurtboxMask = TargetHurtboxMask,

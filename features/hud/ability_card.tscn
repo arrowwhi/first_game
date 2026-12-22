@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/AbilityCard.cs" id="1_card"]
+
+[node name="AbilityCard" type="Button" node_paths=PackedStringArray("_titleLabel", "_descriptionLabel", "_takenLabel", "_kindLabel")]
+custom_minimum_size = Vector2(260, 220)
+offset_right = 260.0
+offset_bottom = 220.0
+script = ExtResource("1_card")
+_titleLabel = NodePath("Content/TitleLabel")
+_descriptionLabel = NodePath("Content/DescriptionLabel")
+_takenLabel = NodePath("Content/TakenLabel")
+_kindLabel = NodePath("Content/KindLabel")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_top = 12.0
+offset_right = -14.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+text = "Название"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="KindLabel" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.7, 0.75, 1)
+theme_override_font_sizes/font_size = 13
+text = "пассивная"
+horizontal_alignment = 1
+
+[node name="DescriptionLabel" type="Label" parent="Content"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Описание"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="TakenLabel" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.6, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Взято {0} из {1}"
+horizontal_alignment = 1

@@ -19,6 +19,12 @@ public static class InputActions
     /// <summary>Взять в руки оружие другого слота (X).</summary>
     public static readonly StringName SwapWeapon = "swap_weapon";
 
+    /// <summary>Применяемая способность в слоте Q (клавиша Q).</summary>
+    public static readonly StringName Ability1 = "ability_1";
+
+    /// <summary>Применяемая способность в слоте E (клавиша E).</summary>
+    public static readonly StringName Ability2 = "ability_2";
+
     /// <summary>Показать или скрыть отладочную панель (F3).</summary>
     public static readonly StringName ToggleDebugPanel = "toggle_debug_panel";
 }
