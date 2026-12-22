@@ -5,6 +5,7 @@ extends SceneTree
 # Запуск из корня репозитория: godot-mono [--headless] --path . --fixed-fps 60 -s <этот файл> [-- --shots=<папка>]
 # Проба: app/probes/CampProbe.cs. Настоящий user://save.json не трогается: автозагрузке Session подменяется
 # путь на временную папку прогона (CHECKS_TMP).
+const Mouse := preload("res://checks/common/mouse.gd")
 
 var base_dir := checks_tmp("camp")
 const STR := 1
@@ -99,16 +100,16 @@ func mouse_button(pos: Vector2, pressed: bool, double := false) -> void:
 	e.double_click = double
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = pressed
-	e.position = pos
-	e.global_position = pos
+	e.position = Mouse.to_window(root, pos)
+	e.global_position = e.position
 	if pressed:
 		e.button_mask = MOUSE_BUTTON_MASK_LEFT
 	Input.parse_input_event(e)
 
 func mouse_move(pos: Vector2) -> void:
 	var e := InputEventMouseMotion.new()
-	e.position = pos
-	e.global_position = pos
+	e.position = Mouse.to_window(root, pos)
+	e.global_position = e.position
 	Input.parse_input_event(e)
 
 # Двойной щелчок по центру узла, как в сценарии магазина.

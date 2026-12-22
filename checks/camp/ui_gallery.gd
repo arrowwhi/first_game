@@ -2,6 +2,7 @@ extends SceneTree
 
 # Проверка галереи общих виджетов. Запуск:
 # godot-mono [--headless] --path . --fixed-fps 60 -s <этот файл>
+const Mouse := preload("res://checks/common/mouse.gd")
 
 const EQ := 0
 const BP := 1
@@ -54,8 +55,8 @@ func mouse_button(pos: Vector2, pressed: bool, double := false):
 	e.double_click = double
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = pressed
-	e.position = pos
-	e.global_position = pos
+	e.position = Mouse.to_window(root, pos)
+	e.global_position = e.position
 	if pressed:
 		e.button_mask = MOUSE_BUTTON_MASK_LEFT
 	Input.parse_input_event(e)
@@ -67,8 +68,8 @@ func mouse_move(pos: Vector2, held: bool):
 	# Godot копит relative движений с зажатой кнопкой и начинает перетаскивание после 10 px.
 	e.relative = pos - last_mouse
 	last_mouse = pos
-	e.position = pos
-	e.global_position = pos
+	e.position = Mouse.to_window(root, pos)
+	e.global_position = e.position
 	if held:
 		e.button_mask = MOUSE_BUTTON_MASK_LEFT
 	Input.parse_input_event(e)

@@ -1,6 +1,9 @@
 extends SceneTree
 # Проверка лука (шаг 5) на features/dev_tools/ranged_test.tscn без окна.
-# godot-mono --headless --path . --fixed-fps 60 -s <этот файл>
+# Окно по умолчанию 1280×720, не равно базе интерфейса 1152×648: прицел мышью идёт через растяжение
+# (canvas_items + expand). Ключ --size=<Ш>x<В> задаёт другой размер окна (16:9 крупнее, 4:3).
+# godot-mono --headless --path . --fixed-fps 60 -s <этот файл> [-- --size=1920x1080]
+const Mouse := preload("res://checks/common/mouse.gd")
 
 var fails := 0
 var checks := 0
@@ -44,8 +47,8 @@ func aim_screen(world: Vector3) -> void:
 	var sp := cam.unproject_position(p)
 	last_sp = sp
 	var ev := InputEventMouseMotion.new()
-	ev.position = sp
-	ev.global_position = sp
+	ev.position = Mouse.to_window(root, sp)
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
 # Держит прицел на точке n кадров (камера едет за героем, экранную точку пересчитываем).
@@ -60,7 +63,7 @@ func lmb(pressed: bool) -> void:
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 	ev.pressed = pressed
-	ev.position = last_sp
+	ev.position = Mouse.to_window(root, last_sp)
 	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
@@ -108,7 +111,13 @@ func _initialize() -> void:
 
 func run() -> void:
 	physics_frame.connect(_on_physics)
-	root.size = Vector2i(1280, 720)
+	var size := Vector2i(1280, 720)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--size="):
+			var wh := arg.substr(7).split("x")
+			size = Vector2i(int(wh[0]), int(wh[1]))
+	root.size = size
+	print("окно ", root.size)
 	var packed: PackedScene = load("res://features/dev_tools/ranged_weapon_test.tscn")
 	scene = packed.instantiate()
 	scene._spawnOnReady = false

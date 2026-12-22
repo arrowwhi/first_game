@@ -1,6 +1,7 @@
 extends SceneTree
 # Новые сценарии слотов оружия (шаг 5): 1–4, 8, 9 на melee_test.tscn; 5–7 в главной сцене.
 # godot-mono --headless --path . --fixed-fps 60 -s weapon_slots.gd
+const Mouse := preload("res://checks/common/mouse.gd")
 
 var fails := 0
 var passes := 0
@@ -34,7 +35,7 @@ func rmb(pressed: bool) -> void:
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.button_mask = MOUSE_BUTTON_MASK_RIGHT if pressed else 0
 	ev.pressed = pressed
-	ev.position = Vector2(900, 500)
+	ev.position = Mouse.to_window(root, Vector2(900, 500))
 	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 

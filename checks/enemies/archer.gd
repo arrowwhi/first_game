@@ -2,6 +2,7 @@ extends SceneTree
 # Проверки скелета-стрелка (шаг 7) на archer_test.tscn. Запуск:
 # godot-mono --headless --path . --fixed-fps 60 -s <этот файл>
 # Пороги с запасом: обход соседей в движке многопоточный.
+const Mouse := preload("res://checks/common/mouse.gd")
 
 var fails := 0
 var checks := 0
@@ -34,15 +35,15 @@ func wait_until(cond: Callable, limit: int) -> bool:
 
 func mouse_right(pressed: bool) -> void:
 	var mv := InputEventMouseMotion.new()
-	mv.position = EMPTY
-	mv.global_position = EMPTY
+	mv.position = Mouse.to_window(root, EMPTY)
+	mv.global_position = mv.position
 	Input.parse_input_event(mv)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.button_mask = MOUSE_BUTTON_MASK_RIGHT if pressed else 0
 	ev.pressed = pressed
-	ev.position = EMPTY
-	ev.global_position = EMPTY
+	ev.position = Mouse.to_window(root, EMPTY)
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
 func _initialize() -> void:

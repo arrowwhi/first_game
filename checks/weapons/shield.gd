@@ -1,5 +1,6 @@
 extends SceneTree
 # Проверки шага 6 (щит). Запуск: godot-mono [--headless] --path . --fixed-fps 60 -s <файл> [-- --shots=<папка>]
+const Mouse := preload("res://checks/common/mouse.gd")
 var fails := 0
 var checks := 0
 var shots_dir := ""
@@ -25,16 +26,16 @@ func frames(n: int) -> void:
 
 func mouse(button: int, pressed: bool, pos: Vector2) -> void:
 	var mv := InputEventMouseMotion.new()
-	mv.position = pos
-	mv.global_position = pos
+	mv.position = Mouse.to_window(root, pos)
+	mv.global_position = mv.position
 	Input.parse_input_event(mv)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button
 	var mask := MOUSE_BUTTON_MASK_RIGHT if button == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_LEFT
 	ev.button_mask = mask if pressed else 0
 	ev.pressed = pressed
-	ev.position = pos
-	ev.global_position = pos
+	ev.position = Mouse.to_window(root, pos)
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
 func key(code: int) -> void:

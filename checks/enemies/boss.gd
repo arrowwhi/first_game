@@ -1,6 +1,7 @@
 extends SceneTree
 # Проверки ветки step-7-boss на boss_test.tscn. Запуск из корня репозитория:
 # godot-mono --headless --path . --fixed-fps 60 -s boss.gd [-- --only=<имя>]
+const Mouse := preload("res://checks/common/mouse.gd")
 
 const TEST := "res://features/dev_tools/boss_test.tscn"
 const ELITE := "res://features/enemies/elite/elite_warrior.tscn"
@@ -53,8 +54,8 @@ func mouse_move(pos: Vector2) -> void:
 		return
 	last_mouse = pos
 	var mv := InputEventMouseMotion.new()
-	mv.position = pos
-	mv.global_position = pos
+	mv.position = Mouse.to_window(root, pos)
+	mv.global_position = mv.position
 	Input.parse_input_event(mv)
 
 func mouse_button(button: int, pressed: bool, pos: Vector2) -> void:
@@ -63,8 +64,8 @@ func mouse_button(button: int, pressed: bool, pos: Vector2) -> void:
 	var mask := MOUSE_BUTTON_MASK_RIGHT if button == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_LEFT
 	ev.button_mask = mask if pressed else 0
 	ev.pressed = pressed
-	ev.position = pos
-	ev.global_position = pos
+	ev.position = Mouse.to_window(root, pos)
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
 # Наибольшая задержка готового приёма: шёл самый длинный приём (рывок или серия), потом пауза между приёмами,

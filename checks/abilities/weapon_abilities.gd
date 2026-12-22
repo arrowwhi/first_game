@@ -3,6 +3,7 @@ extends SceneTree
 # Шаг 8, пачка 2: способности оружия в ability_test.tscn.
 # Проба: features/dev_tools/probes/AbilityProbe.cs.
 # godot-mono --headless --path . --fixed-fps 60 -s <этот файл> [-- --shots=<папка>] [--only=<раздел>]
+const Mouse := preload("res://checks/common/mouse.gd")
 
 const SCENE := "res://features/dev_tools/ability_test.tscn"
 const NEW_IDS := ["wide_swing", "knockback", "shield_thorns", "pierce", "ricochet", "magic_area", "chain_lightning"]
@@ -406,8 +407,8 @@ func press_block(down: bool) -> void:
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.button_mask = MOUSE_BUTTON_MASK_RIGHT if down else 0
 	ev.pressed = down
-	ev.position = pos
-	ev.global_position = pos
+	ev.position = Mouse.to_window(root, pos)
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
 func sec_thorns() -> void:

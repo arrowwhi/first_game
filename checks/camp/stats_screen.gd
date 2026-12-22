@@ -3,6 +3,7 @@ extends SceneTree
 # Проверка экрана характеристик (features/camp/stats) на тестовой сцене features/dev_tools/stats_screen_test.tscn.
 # Запуск: godot-mono [--headless] --path . --fixed-fps 60 -s <этот файл>
 # Проба: features/dev_tools/probes/StatsScreenProbe.cs.
+const Mouse := preload("res://checks/common/mouse.gd")
 
 var out_dir := checks_tmp("shots") + "/"
 const SCENE := "res://features/dev_tools/stats_screen_test.tscn"
@@ -51,15 +52,15 @@ func click(btn: Control) -> void:
 	var pos: Vector2 = btn.get_global_rect().get_center()
 	ok(root.get_visible_rect().encloses(btn.get_global_rect()), "кнопка «%s» внутри окна: %s" % [btn.text, btn.get_global_rect()])
 	var m := InputEventMouseMotion.new()
-	m.position = pos
-	m.global_position = pos
+	m.position = Mouse.to_window(root, pos)
+	m.global_position = m.position
 	Input.parse_input_event(m)
 	for pressed in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.pressed = pressed
-		e.position = pos
-		e.global_position = pos
+		e.position = Mouse.to_window(root, pos)
+		e.global_position = e.position
 		if pressed:
 			e.button_mask = MOUSE_BUTTON_MASK_LEFT
 		Input.parse_input_event(e)

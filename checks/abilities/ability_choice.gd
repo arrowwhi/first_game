@@ -2,6 +2,7 @@ extends SceneTree
 
 # Шаг 8: выбор способностей в главной сцене, Q в бою, полный заход, перезапуск.
 # godot-mono [--headless] --path . --fixed-fps 60 -s <этот файл> [-- --shots=<папка>]
+const Mouse := preload("res://checks/common/mouse.gd")
 
 const SCENE := "res://app/main.tscn"
 var failures := 0
@@ -52,8 +53,8 @@ func click_at(pos: Vector2) -> void:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
 		ev.pressed = pressed
-		ev.position = pos
-		ev.global_position = pos
+		ev.position = Mouse.to_window(root, pos)
+		ev.global_position = ev.position
 		Input.parse_input_event(ev)
 		await process_frame
 		await physics_frame

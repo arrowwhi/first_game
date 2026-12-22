@@ -2,6 +2,7 @@ extends SceneTree
 # Проверки скелета-мага (шаг 7). Запуск:
 #   godot-mono --headless --path . --fixed-fps 60 -s <этот файл>
 # Сцена features/dev_tools/mage_test.tscn без автопоявления магов; маги ставятся скриптом.
+const Mouse := preload("res://checks/common/mouse.gd")
 var fails := 0
 var checks := 0
 var scene: Node
@@ -31,15 +32,15 @@ func wait_until(cond: Callable, max_frames: int) -> int:
 func mouse_right(pressed: bool) -> void:
 	var pos := Vector2(576, 560)
 	var mv := InputEventMouseMotion.new()
-	mv.position = pos
-	mv.global_position = pos
+	mv.position = Mouse.to_window(root, pos)
+	mv.global_position = mv.position
 	Input.parse_input_event(mv)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.button_mask = MOUSE_BUTTON_MASK_RIGHT if pressed else 0
 	ev.pressed = pressed
-	ev.position = pos
-	ev.global_position = pos
+	ev.position = Mouse.to_window(root, pos)
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 
 func state(e: Node) -> String:
