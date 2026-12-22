@@ -12,3 +12,7 @@ Stats = ExtResource("2_stats")
 Levels = ExtResource("3_levels")
 Difficulty = ExtResource("4_difficulty")
 BackpackCapacity = 20
+StartingWeapon1 = "sword"
+StartingWeapon2 = "bow"
+StartingRarity = 1
+StartingItemLevel = 1

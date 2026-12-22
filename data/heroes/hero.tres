@@ -4,14 +4,12 @@
 [ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="2_rules"]
 [ext_resource type="Resource" path="res://data/weapons/sword.tres" id="3_sword"]
 [ext_resource type="Resource" path="res://data/weapons/bow.tres" id="4_bow"]
+[ext_resource type="Resource" path="res://data/progression/level_rules.tres" id="5_levels"]
 
 [resource]
 script = ExtResource("1_def")
 Id = "hero"
-Strength = 10.0
-Agility = 0.0
-Intelligence = 0.0
-Endurance = 0.0
 StatRules = ExtResource("2_rules")
+Levels = ExtResource("5_levels")
 Weapon1 = ExtResource("3_sword")
 Weapon2 = ExtResource("4_bow")

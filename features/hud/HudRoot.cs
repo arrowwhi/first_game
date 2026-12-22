@@ -1,3 +1,4 @@
+using Game.Core.Progression;
 using Game.Items;
 using Game.Player;
 using Game.Run;
@@ -185,6 +186,7 @@ public partial class HudRoot : CanvasLayer
         UnbindRun();
         UnbindHealth();
         UnbindLoot();
+        UnbindProgress();
     }
 
     public override void _Process(double delta)
@@ -214,6 +216,8 @@ public partial class HudRoot : CanvasLayer
             BindHealth(_health);
         if (_loot != null)
             BindLoot(_loot);
+        if (_heroLevel != null)
+            BindProgress(_heroLevel);
     }
 
     // ---------- Здоровье ----------
@@ -471,6 +475,48 @@ public partial class HudRoot : CanvasLayer
         }
 
         _boundLoot = null;
+    }
+
+    // ---------- Уровень героя ----------
+
+    // Уровень героя — объект Core из профиля, живёт в автозагрузке дольше HUD: отписка в _ExitTree обязательна.
+    private HeroLevel? _heroLevel;
+    private HeroLevel? _boundHeroLevel;
+    // Уровень на момент прошлого сообщения: одно начисление может дать несколько уровней, очки считаются за все.
+    private int _shownLevel;
+
+    /// <summary>
+    /// Подключает уровень героя: на каждый новый уровень сообщение «Новый уровень N: +K очков».
+    /// Можно вызывать и до добавления в дерево, и после.
+    /// </summary>
+    public void SetupProgress(HeroLevel heroLevel)
+    {
+        _heroLevel = heroLevel;
+        if (IsNodeReady())
+            BindProgress(heroLevel);
+    }
+
+    private void BindProgress(HeroLevel heroLevel)
+    {
+        UnbindProgress();
+        _boundHeroLevel = heroLevel;
+        _shownLevel = heroLevel.Level;
+        // Событие C# (event Action<int>), а не сигнал Godot: подписка тем же +=, только источник — обычный объект.
+        _boundHeroLevel.LeveledUp += OnLeveledUp;
+    }
+
+    private void UnbindProgress()
+    {
+        if (_boundHeroLevel != null)
+            _boundHeroLevel.LeveledUp -= OnLeveledUp;
+        _boundHeroLevel = null;
+    }
+
+    private void OnLeveledUp(int level)
+    {
+        int points = (level - _shownLevel) * _boundHeroLevel!.Rules.PointsPerLevel;
+        _shownLevel = level;
+        _lootToast.ShowLevelUp(level, points);
     }
 
     // ---------- Кнопки ----------

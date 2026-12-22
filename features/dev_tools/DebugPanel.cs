@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Game.Core.Items;
+using Game.Core.Progression;
 using Game.Core.Stats;
+using Game.Items;
 using Game.Player;
 using Game.Shared;
 using Game.Weapons;
@@ -16,6 +19,12 @@ namespace Game.DevTools;
 /// По MVP панель — вид и презентер, модель — StatsComponent и герой (сигналы DamageDealt и WeaponsChanged,
 /// метод SetWeaponInSlot). Игра о панели не знает.
 /// Характеристики — компонент из shared/, поэтому подключаются к любому существу; удары — только героя.
+/// <para>
+/// Второе окно панели — предметы профиля (<see cref="SetupProfile"/>): создать предмет (база, редкость, уровень)
+/// генератором Core и надеть его или положить в рюкзак, снять предмет из места в рюкзак, надеть из рюкзака первый
+/// подходящий. Модель здесь — профиль (объекты Core); героя панель не трогает: его пересчитывает связка с профилем.
+/// Выбор оружия в слотах выше меняет только героя, не профиль: это отладка оружия, а не экипировка.
+/// </para>
 /// </summary>
 public partial class DebugPanel : CanvasLayer
 {
@@ -85,6 +94,31 @@ public partial class DebugPanel : CanvasLayer
     // Ширина кнопок «−»/«+»: узкие и одинаковые, чтобы столбец чисел не прыгал.
     private const float StepButtonWidth = 28f;
 
+    // ---------- Предметы профиля: поля ----------
+
+    /// <summary>Зерно генератора отладочных предметов. 0 — случайное при каждом запуске.</summary>
+    [Export] private int _itemSeed;
+
+    /// <summary>Наибольший уровень в поле «ур.». Только ограничение поля ввода.</summary>
+    [Export] private int _maxItemLevel = 50;
+
+    private HeroProfile? _profile;
+    private ItemDatabaseDef? _database;
+    private ItemDatabaseTexts? _texts;
+    private Random? _itemRng;
+    private Control _itemsPanel = null!;
+    private OptionButton _baseChoice = null!;
+    private OptionButton _rarityChoice = null!;
+    private SpinBox _levelSpin = null!;
+    private OptionButton _targetChoice = null!;
+    private OptionButton _slotChoice = null!;
+    private Label _itemStatus = null!;
+
+    // Куда класть созданный предмет: пункты списка «Куда».
+    private const int TargetSlot1 = 0;
+    private const int TargetSlot2 = 1;
+    private const int TargetBackpack = 2;
+
     private Control _panel = null!;
     private VBoxContainer _primaryRows = null!;
     private VBoxContainer _derivedRows = null!;
@@ -130,10 +164,27 @@ public partial class DebugPanel : CanvasLayer
             BindModels();
     }
 
+    /// <summary>
+    /// Подключает профиль и базу предметов для окна «Предметы профиля». Можно вызывать и до добавления в дерево,
+    /// и после, и повторно. Без профиля окно не показывается.
+    /// </summary>
+    public void SetupProfile(HeroProfile profile, ItemDatabaseDef database)
+    {
+        _profile = profile;
+        _database = database;
+        _texts = new ItemDatabaseTexts(database);
+        if (IsNodeReady())
+            FillBaseChoices();
+    }
+
     public override void _Ready()
     {
         // % — поиск по уникальному имени внутри этой сцены.
         _panel = GetNode<Control>("%Panel");
+        _itemsPanel = GetNode<Control>("%ItemsPanel");
+        _itemsPanel.Visible = false;
+        BuildItemRows(GetNode<VBoxContainer>("%ItemRows"));
+        FillBaseChoices();
         _primaryRows = GetNode<VBoxContainer>("%PrimaryRows");
         _derivedRows = GetNode<VBoxContainer>("%DerivedRows");
         _lastHitLabel = GetNode<Label>("%LastHitLabel");
@@ -181,6 +232,7 @@ public partial class DebugPanel : CanvasLayer
     private void SetOpen(bool open)
     {
         _panel.Visible = open;
+        _itemsPanel.Visible = open && _profile != null;
 
         // Setup характеристик сигнала не шлёт, а пока панель была закрыта, модель могли подменить:
         // при открытии перечитываем всё целиком.
@@ -367,6 +419,175 @@ public partial class DebugPanel : CanvasLayer
             _weaponChoiceButtons[slot].Select(index);
             _activeMarks[slot].Visible = hasHero && _boundHero!.Weapon != null && _boundHero.ActiveSlot == slot;
         }
+    }
+
+    // ---------- Предметы профиля ----------
+
+    // Три строки команд и строка итога. Имена узлов (Base, Rarity, Level, Target, Create, Slot, Unequip, EquipFirst,
+    // Status) — для проверок из GDScript.
+    private void BuildItemRows(VBoxContainer rows)
+    {
+        var createRow = new HBoxContainer { Name = "CreateRow" };
+        _baseChoice = NewChoice("Base");
+        _rarityChoice = NewChoice("Rarity");
+        foreach (Rarity rarity in Enum.GetValues<Rarity>())
+            _rarityChoice.AddItem(ItemTextFormat.RarityName(rarity));
+        _levelSpin = new SpinBox
+        {
+            Name = "Level",
+            MinValue = 1,
+            MaxValue = Math.Max(1, _maxItemLevel),
+            Value = 1,
+            TooltipText = "Уровень предмета",
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        createRow.AddChild(_baseChoice);
+        createRow.AddChild(_rarityChoice);
+        createRow.AddChild(new Label { Text = "ур." });
+        createRow.AddChild(_levelSpin);
+
+        var targetRow = new HBoxContainer { Name = "TargetRow" };
+        _targetChoice = NewChoice("Target");
+        _targetChoice.AddItem("надеть: оружие 1");
+        _targetChoice.AddItem("надеть: оружие 2");
+        _targetChoice.AddItem("в рюкзак");
+        targetRow.AddChild(_targetChoice);
+        targetRow.AddChild(NewButton("Create", "Создать", CreateItem));
+
+        var slotRow = new HBoxContainer { Name = "SlotRow" };
+        _slotChoice = NewChoice("Slot");
+        foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
+            _slotChoice.AddItem(ItemTextFormat.EquipSlotName(slot));
+        slotRow.AddChild(_slotChoice);
+        slotRow.AddChild(NewButton("Unequip", "Снять", UnequipSelected));
+        slotRow.AddChild(NewButton("EquipFirst", "Надеть из рюкзака", EquipFirstFromBackpack));
+
+        _itemStatus = new Label { Name = "Status", Text = NoValue, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+
+        rows.AddChild(createRow);
+        rows.AddChild(targetRow);
+        rows.AddChild(slotRow);
+        rows.AddChild(_itemStatus);
+    }
+
+    private static OptionButton NewChoice(string name) => new()
+    {
+        Name = name,
+        FocusMode = Control.FocusModeEnum.None,
+        SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+    };
+
+    // Action — вызываемый объект без аргументов, как std::function<void()>. Кнопка — дочерний узел панели: отписка не нужна.
+    private static Button NewButton(string name, string text, Action pressed)
+    {
+        var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.None };
+        button.Pressed += pressed;
+        return button;
+    }
+
+    // Список баз — в порядке ItemDatabaseDef.Bases (тот же порядок у BaseSpecs).
+    private void FillBaseChoices()
+    {
+        if (_baseChoice == null)
+            return;
+        _baseChoice.Clear();
+        if (_database == null)
+            return;
+        foreach (ItemBaseDef def in _database.Bases)
+            _baseChoice.AddItem(string.IsNullOrEmpty(def.DisplayName) ? def.Id : def.DisplayName);
+        if (_panel.Visible)
+            _itemsPanel.Visible = _profile != null;
+    }
+
+    /// <summary>
+    /// Команда «Создать» по выбранным базе, редкости, уровню и цели. Для проверок из GDScript: те же действия,
+    /// что у кнопок. <paramref name="target"/>: 0 — надеть в оружие 1, 1 — в оружие 2 (не оружие — в своё место),
+    /// 2 — в рюкзак. Возвращает текст итога (он же в строке Status).
+    /// </summary>
+    public string CreateItemCommand(int baseIndex, int rarity, int level, int target)
+    {
+        if (_profile == null || _database == null)
+            return Report("нет профиля");
+        IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
+        if (baseIndex < 0 || baseIndex >= bases.Count || !Enum.IsDefined((Rarity)rarity) || level < 1)
+            return Report("неверная база, редкость или уровень");
+
+        // Случайность только через свой Random с зерном (CLAUDE.md, «Слои», правило 6).
+        _itemRng ??= new Random(_itemSeed != 0 ? _itemSeed : Random.Shared.Next());
+        ItemBaseSpec itemBase = bases[baseIndex];
+        ItemInstance item = ItemGenerator.Generate(itemBase, level, (Rarity)rarity, _database.AffixesFor(itemBase), _itemRng);
+        string name = ItemLabel(item);
+
+        if (target == TargetBackpack)
+            return Report(_profile.Backpack.TryAdd(item) ? $"в рюкзаке: {name}" : $"рюкзак полон, {name} не создан");
+
+        EquipSlot slot = item.Slot == ItemSlot.Weapon
+            ? (target == TargetSlot2 ? EquipSlot.Weapon2 : EquipSlot.Weapon1)
+            : _profile.Equipment.PreferredSlot(item);
+        // Прежний предмет места уходит в рюкзак: проверяем место до надевания, чтобы ничего не потерять.
+        if (_profile.Equipment.Get(slot) != null && _profile.Backpack.IsFull)
+            return Report($"рюкзак полон, {name} не надет");
+        if (!_profile.Equipment.TryEquip(item, slot, out ItemInstance? previous))
+            return Report($"{name} не надевается в {ItemTextFormat.EquipSlotName(slot)}");
+        if (previous != null)
+            _profile.Backpack.TryAdd(previous);
+        return Report($"надет: {name} → {ItemTextFormat.EquipSlotName(slot)}");
+    }
+
+    /// <summary>Команда «Снять»: предмет места (число <see cref="EquipSlot"/>) в конец рюкзака. Для проверок из GDScript.</summary>
+    public string UnequipCommand(int slot)
+    {
+        if (_profile == null || !Enum.IsDefined((EquipSlot)slot))
+            return Report("нет профиля или места");
+        var equipSlot = (EquipSlot)slot;
+        ItemInstance? item = _profile.Equipment.Get(equipSlot);
+        if (item == null)
+            return Report($"{ItemTextFormat.EquipSlotName(equipSlot)}: пусто");
+        return Report(ItemTransfer.UnequipToBackpack(_profile.Equipment, _profile.Backpack, equipSlot)
+            ? $"снят в рюкзак: {ItemLabel(item)}"
+            : "рюкзак полон, не снят");
+    }
+
+    /// <summary>
+    /// Команда «Надеть из рюкзака»: первый предмет рюкзака, который подходит к месту (число <see cref="EquipSlot"/>).
+    /// Для проверок из GDScript.
+    /// </summary>
+    public string EquipFirstCommand(int slot)
+    {
+        if (_profile == null || !Enum.IsDefined((EquipSlot)slot))
+            return Report("нет профиля или места");
+        var equipSlot = (EquipSlot)slot;
+        Backpack backpack = _profile.Backpack;
+        for (int i = 0; i < backpack.Count; i++)
+        {
+            ItemInstance item = backpack.Items[i];
+            if (!equipSlot.Accepts(item.Slot))
+                continue;
+            return Report(ItemTransfer.EquipFromBackpack(_profile.Equipment, backpack, i, equipSlot)
+                ? $"надет из рюкзака: {ItemLabel(item)} → {ItemTextFormat.EquipSlotName(equipSlot)}"
+                : $"{ItemLabel(item)} не надевается");
+        }
+
+        return Report($"в рюкзаке нет предмета для места «{ItemTextFormat.EquipSlotName(equipSlot)}»");
+    }
+
+    private void CreateItem() =>
+        CreateItemCommand(_baseChoice.Selected, _rarityChoice.Selected + 1, (int)_levelSpin.Value, _targetChoice.Selected);
+
+    // Пункты списка мест идут по порядку EquipSlot, а числа EquipSlot начинаются с 1.
+    private void UnequipSelected() => UnequipCommand(_slotChoice.Selected + 1);
+
+    private void EquipFirstFromBackpack() => EquipFirstCommand(_slotChoice.Selected + 1);
+
+    private string ItemLabel(ItemInstance item) =>
+        $"{ItemTextFormat.ItemName(item, _texts)} "
+        + $"({ItemTextFormat.RarityName(item.Rarity)}, ур. {item.Level})";
+
+    private string Report(string text)
+    {
+        if (IsNodeReady())
+            _itemStatus.Text = text;
+        return text;
     }
 
     // ---------- Основные ----------

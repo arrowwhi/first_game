@@ -126,7 +126,7 @@ public partial class Session : Node
     }
 
     /// <summary>
-    /// Новый профиль: уровень 1, пусто, открыта ступень 1. Выбор захода сбрасывается. На диск не пишет:
+    /// Новый профиль: уровень 1, надеты стартовые предметы правил, рюкзак пуст, открыта ступень 1. Выбор захода сбрасывается. На диск не пишет:
     /// файл появится при первом <see cref="Save"/>.
     /// <para>
     /// ЧЕРНОВИК. Если запись запрещена (<see cref="IsSaveBlocked"/>), это и есть явное «начать заново»: файл новой
@@ -147,7 +147,8 @@ public partial class Session : Node
             }
         }
 
-        ReplaceProfile(new HeroProfile(ProfileRules));
+        // Новый герой — со стартовыми предметами из правил (меч и лук), лагерь сразу показывает их надетыми.
+        ReplaceProfile(HeroProfile.CreateNew(ProfileRules, Catalog));
     }
 
     /// <summary>
@@ -309,7 +310,7 @@ public partial class Session : Node
         }
 
         LastLoad = SessionLoadResult.Failed(error, message, copyPath);
-        ReplaceProfile(new HeroProfile(ProfileRules));
+        ReplaceProfile(HeroProfile.CreateNew(ProfileRules, Catalog));
         EmitSignal(SignalName.LoadFailed, (int)error, message);
         return LastLoad;
     }
