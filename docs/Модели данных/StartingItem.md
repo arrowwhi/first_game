@@ -19,7 +19,7 @@ public sealed record StartingItem
 
 - Проверки: место и редкость внутри перечислений, Id не пустой, уровень ≥ 1. Подходит ли база к месту, проверяет `CreateNew` по справочнику ([[IItemCatalog]]).
 - Бонусов у стартового предмета нет.
-- Откуда числа: [[ProfileRulesDef]] (`StartingWeapon1`, `StartingWeapon2`, `StartingRarity`, `StartingItemLevel`). Как используется: [[Герой на профиле]].
+- Откуда числа: [[ProfileRulesDef]] (`StartingWeapon1`, `StartingWeapon2`, `StartingShield`, `StartingRarity`, `StartingItemLevel`): меч, лук и деревянный щит. Щит на старте — `DESIGN.md`, раздел 5. Как используется: [[Герой на профиле]].
 
 ## Тесты
 

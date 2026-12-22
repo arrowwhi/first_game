@@ -18,6 +18,7 @@ tags: [модель, ресурс]
 | `Difficulty` | [[DifficultyRulesDef]]: ступени сложности |
 | `BackpackCapacity` | ячеек в рюкзаке, по умолчанию `Backpack.DefaultCapacity` (20); не меньше 1 |
 | `StartingWeapon1`, `StartingWeapon2` | группа «Стартовые предметы»: Id баз оружия в местах 1 и 2 у новой игры; пусто — место пустое |
+| `StartingShield` | Id базы стартового щита (место Shield); пусто — щита нет. `DESIGN.md`, раздел 5: из защитных инструментов на старте только щит |
 | `StartingRarity` | редкость стартовых предметов ([[Rarity]] числом), по умолчанию Common |
 | `StartingItemLevel` | уровень стартовых предметов, по умолчанию 1 |
 
@@ -34,6 +35,7 @@ tags: [модель, ресурс]
 | `Difficulty` | `data/difficulty/difficulty_rules.tres` |
 | `BackpackCapacity` | 20 (`DESIGN.md`, раздел 9) |
 | `StartingWeapon1`, `StartingWeapon2` | `sword`, `bow` (черновик шага 9: та же пара, что у героя по умолчанию в [[HeroDef]]) |
+| `StartingShield` | `wooden_shield` |
 | `StartingRarity`, `StartingItemLevel` | 1 (Common), 1 |
 
 ## Связи

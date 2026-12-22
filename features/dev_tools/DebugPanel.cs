@@ -592,10 +592,25 @@ public partial class DebugPanel : CanvasLayer
 
     // ---------- Основные ----------
 
+    // Правки основных при профиле: по одному Flat-модификатору на основную, источник — сама панель.
+    // Базы героя при профиле ведёт HeroStatsMirror и затирает их при каждом пересчёте (предмет, очки уровня),
+    // а чужие модификаторы он не трогает, поэтому правка панели переживает пересчёт.
+    private readonly Dictionary<StatId, Modifier> _primaryModifiers = new();
+
+    // Блок, на котором висят модификаторы из словаря: StatsComponent.Setup заменяет блок, и старые записи
+    // к новому блоку не относятся.
+    private StatBlock? _primaryModifiersBlock;
+
     private void ChangePrimary(StatId id, float delta)
     {
         if (!HasStats())
             return;
+
+        if (_profile != null)
+        {
+            ChangePrimaryModifier(id, delta);
+            return;
+        }
 
         float current = _boundStats!.Block.GetBase(id);
         float next = Mathf.Max(current + delta, 0f);
@@ -605,6 +620,40 @@ public partial class DebugPanel : CanvasLayer
         // Зависящие производные обновит сигнал StatsChanged. Строку самой основной перечитываем явно:
         // если модификатор держит итог на месте (×0), сигнала не будет, а база изменилась.
         _boundStats.SetPrimaryBase((int)id, next);
+        RefreshRow(id);
+    }
+
+    private void ChangePrimaryModifier(StatId id, float delta)
+    {
+        StatBlock block = _boundStats!.Block;
+        if (_primaryModifiersBlock != block)
+        {
+            _primaryModifiers.Clear();
+            _primaryModifiersBlock = block;
+        }
+
+        float current = _primaryModifiers.TryGetValue(id, out Modifier? old) ? old.Value : 0f;
+        // Как и без профиля, основная не уходит ниже нуля: прибавка не меньше −база.
+        float next = Mathf.Max(current + delta, -block.GetBase(id));
+        if (next == current)
+            return;
+
+        // Modifier — неизменяемая запись: «поменять значение» = снять старую и повесить новую, одной правкой.
+        block.Batch(() =>
+        {
+            if (old != null)
+                block.RemoveModifier(old);
+            if (next != 0f)
+            {
+                var modifier = new Modifier(id, ModifierKind.Flat, next, this);
+                block.AddModifier(modifier);
+                _primaryModifiers[id] = modifier;
+            }
+            else
+            {
+                _primaryModifiers.Remove(id);
+            }
+        });
         RefreshRow(id);
     }
 

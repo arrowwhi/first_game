@@ -37,6 +37,11 @@ public partial class ProfileRulesDef : Resource
     /// <summary>Id базы оружия во втором слоте; пусто — слот пуст.</summary>
     [Export] public string StartingWeapon2 { get; set; } = "";
 
+    /// <summary>
+    /// Id базы стартового щита; пусто — щита нет. DESIGN.md, раздел 5: из защитных инструментов на старте только щит.
+    /// </summary>
+    [Export] public string StartingShield { get; set; } = "";
+
     /// <summary>Редкость стартовых предметов. В .tres хранится числом (<see cref="Rarity"/>).</summary>
     [Export] public Rarity StartingRarity { get; set; } = Rarity.Common;
 
@@ -68,6 +73,8 @@ public partial class ProfileRulesDef : Resource
             items.Add(new StartingItem(EquipSlot.Weapon1, StartingWeapon1, StartingRarity, StartingItemLevel));
         if (!string.IsNullOrWhiteSpace(StartingWeapon2))
             items.Add(new StartingItem(EquipSlot.Weapon2, StartingWeapon2, StartingRarity, StartingItemLevel));
+        if (!string.IsNullOrWhiteSpace(StartingShield))
+            items.Add(new StartingItem(EquipSlot.Shield, StartingShield, StartingRarity, StartingItemLevel));
         return items;
     }
 }

@@ -132,7 +132,7 @@ public class HeroProfileCreateNewTests
     private static readonly DifficultyRules Difficulty = new([new TierSpec(1, 1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]);
 
     private static readonly Game.Core.Save.ItemCatalog Catalog = new(
-        [TestItems.Sword, TestItems.Bow, TestItems.Helmet], []);
+        [TestItems.Sword, TestItems.Bow, TestItems.Shield, TestItems.Helmet], []);
 
     private static ProfileRules RulesWith(params StartingItem[] items) => new(Stats, Levels, Difficulty, 5, items);
 
@@ -141,7 +141,8 @@ public class HeroProfileCreateNewTests
     {
         ProfileRules rules = RulesWith(
             new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
-            new StartingItem(EquipSlot.Weapon2, "bow", Rarity.Uncommon, 2));
+            new StartingItem(EquipSlot.Weapon2, "bow", Rarity.Uncommon, 2),
+            new StartingItem(EquipSlot.Shield, "shield", Rarity.Common, 1));
 
         HeroProfile profile = HeroProfile.CreateNew(rules, Catalog);
 
@@ -155,7 +156,14 @@ public class HeroProfileCreateNewTests
         Assert.Equal(2, bow.Level);
         Assert.Equal(Rarity.Uncommon, bow.Rarity);
         Assert.Empty(bow.Affixes);
+        ItemInstance shield = profile.Equipment.Get(EquipSlot.Shield)!;
+        Assert.Same(TestItems.Shield, shield.Base);
+        Assert.Equal(1, shield.Level);
+        Assert.Empty(shield.Affixes);
         Assert.Equal(EquipSlot.Weapon1, profile.Equipment.ActiveWeapon);
+        // Меч в активном месте — бонусы щита действуют сразу: прочность щита из предмета на характеристиках.
+        Assert.True(profile.Equipment.IsShieldActive);
+        Assert.Equal(50f, profile.Stats.Get(StatId.ShieldDurability), 3);
         Assert.Equal(0, profile.Backpack.Count);
         Assert.Equal(1, profile.HeroLevel.Level);
     }
@@ -173,6 +181,14 @@ public class HeroProfileCreateNewTests
         ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "axe", Rarity.Common, 1));
         var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
         Assert.Contains("axe", ex.Message);
+    }
+
+    [Fact]
+    public void CreateNew_ShieldInWeaponSlot_Throws()
+    {
+        ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "shield", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
+        Assert.Contains("shield", ex.Message);
     }
 
     [Fact]

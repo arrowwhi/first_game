@@ -14,5 +14,6 @@ Difficulty = ExtResource("4_difficulty")
 BackpackCapacity = 20
 StartingWeapon1 = "sword"
 StartingWeapon2 = "bow"
+StartingShield = "wooden_shield"
 StartingRarity = 1
 StartingItemLevel = 1
