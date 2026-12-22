@@ -6,11 +6,14 @@ namespace Game.Core.Progression;
 
 /// <summary>
 /// Правила, из которых собирается профиль героя (<see cref="HeroProfile"/>): характеристики, уровни,
-/// ступени сложности, вместимость рюкзака и магазин. Одни и те же правила нужны и новому профилю, и загрузке сохранения.
+/// ступени сложности, вместимость рюкзака, классы героя и магазин. Одни и те же правила нужны и новому профилю, и загрузке сохранения.
 /// <para>
 /// Магазин необязателен: правила магазина и цены передаются вместе или не передаются вовсе. Без них у профиля
 /// нет магазина (<see cref="HeroProfile.Shop"/> равен <c>null</c>) — так собирают профиль проверки, которым магазин
 /// не нужен. Игра берёт правила из <c>profile_rules.tres</c>, где магазин есть.
+/// </para>
+/// <para>
+/// Классы тоже необязательны по той же причине (<see cref="HasClasses"/>); в <c>profile_rules.tres</c> они есть.
 /// </para>
 /// </summary>
 // Класс, а не record: правила внутри — классы со словарями, и сравнение record по значению сравнило бы их по ссылке.
@@ -48,40 +51,64 @@ public sealed class ProfileRules
         BackpackCapacity = backpackCapacity;
         Shop = shop;
         Prices = prices;
-        StartingItems = Array.Empty<StartingItem>();
+        Classes = Array.Empty<HeroClassSpec>();
+        DefaultClass = HeroClass.None;
     }
 
-    /// <summary>Правила со стартовыми предметами нового героя (см. <see cref="HeroProfile.CreateNew"/>).</summary>
-    /// <param name="startingItems">Стартовые предметы; места не повторяются. Пустой список — герой начинает ни с чем.</param>
-    /// <exception cref="ArgumentNullException">Одно из правил, список или его элемент равен <c>null</c>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Вместимость меньше 1.</exception>
-    /// <exception cref="ArgumentException">Два стартовых предмета в одном месте или задано только одно из shop и prices.</exception>
-    // Отдельная перегрузка, а не новый необязательный параметр: так прежний конструктор остаётся тем же,
-    // и код, собранный против него, не ломается. : this(...) — вызов другого конструктора, как делегирование в C++11.
+    /// <summary>
+    /// Правила с классами героя (DESIGN.md, 6.6). Так их собирает игра: <c>ProfileRulesDef.ToSpec()</c>.
+    /// Стартовый набор у каждого класса свой (<see cref="HeroClassSpec.StartingItems"/>), общего набора нет.
+    /// </summary>
+    /// <param name="classes">Классы героя. Не пустой, классы не повторяются.</param>
+    /// <param name="defaultClass">
+    /// Класс по умолчанию: им открывается сохранение без класса (сделанное до классов) и он же у профиля,
+    /// созданного без выбора класса (прямой запуск сцены без <c>Session</c>). Есть в <paramref name="classes"/>.
+    /// </param>
+    /// <param name="ownClassItemChance">
+    /// Доля своего класса среди классовых предметов добычи и магазина, в [0, 1] (<see cref="LootRoller.PickBaseIndex"/>).
+    /// </param>
+    /// <exception cref="ArgumentNullException">Одно из правил, список классов или его элемент равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Вместимость меньше 1 или шанс вне [0, 1].</exception>
+    /// <exception cref="ArgumentException">
+    /// Классов нет, класс повторяется, класса по умолчанию нет в списке или задано только одно из shop и prices.
+    /// </exception>
+    // Отдельная перегрузка, а не новые необязательные параметры: правила без классов (тесты, которым классы не нужны)
+    // собираются прежним конструктором. : this(...) — вызов другого конструктора, как делегирование в C++11.
     public ProfileRules(
         StatRules stats,
         LevelRules levels,
         DifficultyRules difficulty,
         int backpackCapacity,
-        IEnumerable<StartingItem> startingItems,
+        IEnumerable<HeroClassSpec> classes,
+        HeroClass defaultClass,
+        float ownClassItemChance,
         ShopRules? shop = null,
         PriceRules? prices = null)
         : this(stats, levels, difficulty, backpackCapacity, shop, prices)
     {
-        ArgumentNullException.ThrowIfNull(startingItems);
+        ArgumentNullException.ThrowIfNull(classes);
+        if (!(ownClassItemChance >= 0f && ownClassItemChance <= 1f))
+            throw new ArgumentOutOfRangeException(nameof(ownClassItemChance), ownClassItemChance, "Шанс своего класса должен быть в [0, 1].");
 
         // Своя копия: правила не меняются, даже если вызывающий потом поправит свой список.
-        StartingItem[] items = startingItems.ToArray();
-        var slots = new HashSet<EquipSlot>();
-        foreach (StartingItem item in items)
+        HeroClassSpec[] list = classes.ToArray();
+        if (list.Length == 0)
+            throw new ArgumentException("Список классов пуст.", nameof(classes));
+        var seen = new HashSet<HeroClass>();
+        foreach (HeroClassSpec spec in list)
         {
-            if (item is null)
-                throw new ArgumentNullException(nameof(startingItems), "В списке стартовых предметов есть пустой элемент.");
-            if (!slots.Add(item.Slot))
-                throw new ArgumentException($"Два стартовых предмета в месте {item.Slot}.", nameof(startingItems));
+            if (spec is null)
+                throw new ArgumentNullException(nameof(classes), "В списке классов есть пустой элемент.");
+            if (!seen.Add(spec.Class))
+                throw new ArgumentException($"Класс {spec.Class} встречается в списке дважды.", nameof(classes));
         }
 
-        StartingItems = items;
+        if (!seen.Contains(defaultClass))
+            throw new ArgumentException($"Класса по умолчанию {defaultClass} нет в списке классов.", nameof(defaultClass));
+
+        Classes = list;
+        DefaultClass = defaultClass;
+        OwnClassItemChance = ownClassItemChance;
     }
 
     public StatRules Stats { get; }
@@ -92,8 +119,23 @@ public sealed class ProfileRules
 
     public int BackpackCapacity { get; }
 
-    /// <summary>Предметы, надетые на нового героя, в порядке данных. Без них — пустой список.</summary>
-    public IReadOnlyList<StartingItem> StartingItems { get; }
+    /// <summary>Классы героя в порядке данных. Пустой список — правила без классов (см. <see cref="HasClasses"/>).</summary>
+    public IReadOnlyList<HeroClassSpec> Classes { get; }
+
+    /// <summary>Класс по умолчанию; <see cref="HeroClass.None"/> у правил без классов.</summary>
+    public HeroClass DefaultClass { get; }
+
+    /// <summary>Доля своего класса среди классовых предметов добычи и магазина; 0 у правил без классов.</summary>
+    public float OwnClassItemChance { get; }
+
+    /// <summary>
+    /// Есть ли классы. Без них профиль героя без класса: экипировка принимает любое оружие и щит, смены класса нет.
+    /// Так собирают профили тестов, которым классы не нужны; игра всегда берёт правила с классами.
+    /// </summary>
+    public bool HasClasses => Classes.Count > 0;
+
+    /// <summary>Класс из списка по номеру; <c>null</c> — такого класса в правилах нет.</summary>
+    public HeroClassSpec? FindClass(HeroClass heroClass) => Classes.FirstOrDefault(c => c.Class == heroClass);
 
     /// <summary>Правила магазина; <c>null</c> — магазина нет.</summary>
     public ShopRules? Shop { get; }

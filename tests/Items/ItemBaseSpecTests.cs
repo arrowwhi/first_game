@@ -161,4 +161,22 @@ public class ItemBaseSpecTests
             new ItemBaseSpec("x", ItemSlot.Weapon, 0f, (WeaponType)99, 1f, 1f, 1f));
         Assert.Equal("weaponType", ex.ParamName);
     }
+
+    [Fact]
+    public void HeroClass_RequiredForWeaponAndShield_ForbiddenForOthers()
+    {
+        Assert.Equal(HeroClass.Warrior, TestItems.Sword.HeroClass);
+        Assert.Equal(HeroClass.None, TestItems.Helmet.HeroClass);
+        Assert.Equal(HeroClass.Archer, TestItems.Make(TestItems.Bow).HeroClass);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new ItemBaseSpec("x", ItemSlot.Weapon, 0f, WeaponType.Melee, 1f, 1f, 1f));
+        Assert.Equal("heroClass", ex.ParamName);
+        Assert.Equal("heroClass", Assert.Throws<ArgumentException>(() =>
+            new ItemBaseSpec("x", ItemSlot.Shield, 0f, shieldDurability: 1f, blockAngle: 90f)).ParamName);
+        Assert.Equal("heroClass", Assert.Throws<ArgumentException>(() =>
+            new ItemBaseSpec("x", ItemSlot.Chest, 0f, armor: 1f, heroClass: HeroClass.Mage)).ParamName);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new ItemBaseSpec("x", ItemSlot.Weapon, 0f, WeaponType.Melee, 1f, 1f, 1f, heroClass: (HeroClass)9));
+    }
 }

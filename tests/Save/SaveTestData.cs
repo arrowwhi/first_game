@@ -38,6 +38,9 @@ internal static class SaveTestData
 
     public static readonly ProfileRules Rules = new(Stats, Levels, Difficulty, backpackCapacity: 6, Shop, Prices);
 
+    /// <summary>Те же правила с тремя классами героя (<see cref="Progression.TestClasses"/>), воин по умолчанию.</summary>
+    public static readonly ProfileRules ClassRules = Progression.TestClasses.Rules(Stats, Levels, Difficulty, 6, Shop, Prices);
+
     /// <summary>Те же правила без магазина: так собирают профиль проверки, которым магазин не нужен.</summary>
     public static readonly ProfileRules RulesWithoutShop = new(Stats, Levels, Difficulty, backpackCapacity: 6);
 
@@ -108,9 +111,9 @@ internal static class SaveTestData
     };
 
     /// <summary>Восстанавливает и проверяет, что загрузка прошла.</summary>
-    public static (HeroProfile Profile, IReadOnlyList<SaveWarning> Warnings) RestoreOk(SaveData data)
+    public static (HeroProfile Profile, IReadOnlyList<SaveWarning> Warnings) RestoreOk(SaveData data, ProfileRules? rules = null)
     {
-        SaveResult<HeroProfile> result = SaveMapper.Restore(data, Rules, Catalog);
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, rules ?? Rules, Catalog);
         Assert.True(result.IsSuccess, result.ErrorMessage);
         return (result.Value, result.Warnings);
     }

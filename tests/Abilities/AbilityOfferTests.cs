@@ -1,5 +1,11 @@
 using Game.Core.Abilities;
 using Game.Core.Combat;
+using Game.Core.Items;
+using Game.Core.Progression;
+using Game.Core.Save;
+using Game.Core.Stats;
+using Game.Core.Tests.Items;
+using Game.Core.Tests.Progression;
 
 namespace Game.Core.Tests.Abilities;
 
@@ -308,5 +314,33 @@ public class AbilityOfferTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ByName(method)(Pool, new RunAbilities(), [], new Random(Seed), -1));
+    }
+
+    // Классы героя (DESIGN.md, 6.6): своего кода у выбора нет. В места для оружия встаёт только оружие класса,
+    // а фильтр «оружие этого типа надето» уже есть, поэтому лучнику не предлагаются способности меча, щита и посоха.
+    [Fact]
+    public void Archer_WithBow_NoMeleeShieldOrMagicAbilities()
+    {
+        AbilitySpec knockback = Bound("knockback", WeaponType.Melee);
+        AbilitySpec shieldThorns = Bound("shield_thorns", WeaponType.Melee);
+        var pool = new AbilityPool([CritChance, WideSwing, knockback, shieldThorns, SplitArrow, ChainLightning]);
+        ProfileRules rules = TestClasses.Rules(
+            new StatRules(new Dictionary<StatId, DerivedStatRule>()),
+            new LevelRules(100, 50, 3),
+            new DifficultyRules([new TierSpec(1, 1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]),
+            backpackCapacity: 5);
+        var catalog = new ItemCatalog([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield], []);
+        HeroProfile archer = HeroProfile.CreateNew(rules, catalog, HeroClass.Archer);
+        // Меч в рюкзаке лучника не надеть: в местах для оружия только лук.
+        Assert.False(archer.Equipment.CanEquip(TestItems.Make(TestItems.Sword), EquipSlot.Weapon2));
+        WeaponType[] weapons = new[] { EquipSlot.Weapon1, EquipSlot.Weapon2 }
+            .Select(archer.Equipment.Get)
+            .Where(item => item?.WeaponType is not null)
+            .Select(item => item!.WeaponType!.Value)
+            .ToArray();
+
+        IReadOnlyList<AbilitySpec> all = RegularAll(pool, new RunAbilities(), weapons);
+
+        AssertSameIds([CritChance, SplitArrow], all);
     }
 }

@@ -103,8 +103,8 @@ public sealed class Shop
     /// То же, что <see cref="Restock(int, ShopStockSource, Random)"/>, но редкость каждого предмета поднимается «полом»
     /// ступени (DESIGN.md, 9): лучшая из броска по <see cref="ShopRules.RarityWeights"/> и броска по
     /// <paramref name="rarityFloor"/> (<see cref="ItemGenerator.RaiseToFloor"/>), как у добычи с монстров.
-    /// Порядок обращений к <paramref name="rng"/> для каждого предмета: база, редкость, пол (если он может поднять
-    /// редкость), бонусы. Поэтому при поле «только обычный» ассортимент тот же, что без пола, при том же зерне.
+    /// Порядок обращений к <paramref name="rng"/> для каждого предмета: база (с классом — до трёх бросков),
+    /// редкость, пол (если он может поднять редкость), бонусы. Поэтому при поле «только обычный» ассортимент тот же, что без пола, при том же зерне.
     /// </summary>
     /// <param name="itemLevel">Уровень всех предметов, не меньше 1.</param>
     /// <param name="rarityFloor">
@@ -113,10 +113,22 @@ public sealed class Shop
     /// </param>
     /// <param name="source">Базы и наборы бонусов.</param>
     /// <param name="rng">Источник случайности.</param>
+    /// <param name="heroClass">
+    /// Класс героя на момент обновления: база выбирается «чаще своё» (<see cref="LootRoller.PickBaseIndex"/>, DESIGN.md, 6.6).
+    /// <see cref="HeroClass.None"/> — без предпочтения, база равновероятно и тем же расходом генератора, что до классов.
+    /// </param>
+    /// <param name="ownClassChance">Доля своего класса среди классовых предметов, в [0, 1]. Без класса не используется.</param>
     /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Все веса пола нулевые или набор бонусов неверен.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1 или вес пола неверен.</exception>
-    public void Restock(int itemLevel, IReadOnlyDictionary<Rarity, float> rarityFloor, ShopStockSource source, Random rng)
+    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1, вес пола неверен, класс вне перечисления или шанс вне [0, 1].</exception>
+    // Класс и шанс — необязательные параметры в конце: прежние вызовы компилируются и работают как были.
+    public void Restock(
+        int itemLevel,
+        IReadOnlyDictionary<Rarity, float> rarityFloor,
+        ShopStockSource source,
+        Random rng,
+        HeroClass heroClass = HeroClass.None,
+        float ownClassChance = 0f)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(itemLevel, 1);
         ArgumentNullException.ThrowIfNull(rarityFloor);
@@ -124,18 +136,29 @@ public sealed class Shop
         ArgumentNullException.ThrowIfNull(rng);
         // Проверка пола до первого броска: при неверных весах прежний ассортимент остаётся как был.
         ItemGenerator.CheckWeights(rarityFloor, nameof(rarityFloor));
+        if (!Enum.IsDefined(heroClass))
+            throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Неизвестный класс героя.");
+        if (!(ownClassChance >= 0f && ownClassChance <= 1f))
+            throw new ArgumentOutOfRangeException(nameof(ownClassChance), ownClassChance, "Шанс своего класса должен быть в [0, 1].");
 
-        RestockCore(itemLevel, rarityFloor, source, rng);
+        RestockCore(itemLevel, rarityFloor, source, rng, heroClass, ownClassChance);
     }
 
-    // Общее тело обеих перегрузок. rarityFloor == null — без пола, ровно как до его появления.
-    private void RestockCore(int itemLevel, IReadOnlyDictionary<Rarity, float>? rarityFloor, ShopStockSource source, Random rng)
+    // Общее тело всех перегрузок. rarityFloor == null — без пола, ровно как до его появления;
+    // heroClass == None — база равновероятно, одним броском, как до классов.
+    private void RestockCore(
+        int itemLevel,
+        IReadOnlyDictionary<Rarity, float>? rarityFloor,
+        ShopStockSource source,
+        Random rng,
+        HeroClass heroClass = HeroClass.None,
+        float ownClassChance = 0f)
     {
         // Новый ассортимент собирается целиком до замены: если генератор бросит, прежний останется.
         var fresh = new List<ItemInstance>(Rules.StockSize);
         for (int i = 0; i < Rules.StockSize; i++)
         {
-            int index = rng.Next(source.Bases.Count);
+            int index = LootRoller.PickBaseIndex(source.Bases, heroClass, ownClassChance, rng);
             Rarity rarity = ItemGenerator.RollRarity(Rules.RarityWeights, rng);
             if (rarityFloor != null)
                 rarity = ItemGenerator.RaiseToFloor(rarity, rarityFloor, rng);

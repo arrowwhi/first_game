@@ -575,4 +575,44 @@ public class ShopTests
         Assert.Throws<ArgumentOutOfRangeException>(() => shop.Restock(0, CommonOnlyFloor, source, new Random(Seed)));
         Assert.Equal(before, shop.Stock.Select(Print));
     }
+
+    // ---------- Класс героя: «чаще своё» (DESIGN.md, 6.6) ----------
+
+    [Fact]
+    public void Restock_WithHeroClass_OwnShareAmongClassed()
+    {
+        ItemBaseSpec[] bases = [Sword, Bow, Staff, Shield, Helmet, Amulet];
+        var source = new ShopStockSource(bases, _ => []);
+        var shop = new Shop(new ShopRules(10, new Dictionary<Rarity, float> { [Rarity.Common] = 1f }), Prices);
+        var rng = new Random(Seed);
+        int classed = 0;
+        int own = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            shop.Restock(1, CommonOnlyFloor, source, rng, HeroClass.Archer, 0.7f);
+            foreach (ItemInstance item in shop.Stock.Where(item => item.HeroClass != HeroClass.None))
+            {
+                classed++;
+                if (item.HeroClass == HeroClass.Archer)
+                    own++;
+            }
+        }
+
+        Assert.InRange(own / (double)classed, 0.66, 0.74);
+    }
+
+    [Fact]
+    public void Restock_WithoutHeroClass_SameStockAsBefore()
+    {
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        var plain = new Shop(Rules, Prices);
+        var byClass = new Shop(Rules, Prices);
+
+        plain.Restock(1, CommonOnlyFloor, source, new Random(Seed));
+        byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), HeroClass.None, 0.7f);
+
+        Assert.Equal(plain.Stock.Select(Print), byClass.Stock.Select(Print));
+        Assert.Throws<ArgumentOutOfRangeException>(() => byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), (HeroClass)9, 0.7f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), HeroClass.Mage, -0.1f));
+    }
 }
