@@ -11,6 +11,7 @@ namespace Game.Enemies;
 /// а Enemy даёт состояниям помощники: идти к точке по сетке, задать скорость, повернуться к цели, проиграть клип.
 /// Числа берёт из EnemyDef, характеристики (здоровье, броня, скорость бега и атаки) — из своего StatsComponent.
 /// Цель получает через Setup. Классов героя не знает: цель — любой Node3D, её здоровье — дочерний HealthComponent.
+/// Множители ступени сложности (шаг 11) принимает через SetDifficulty и вешает их модификаторами на свои характеристики.
 /// </summary>
 public partial class Enemy : CharacterBody3D
 {
@@ -72,6 +73,13 @@ public partial class Enemy : CharacterBody3D
     private HealthComponent? _subscribedHealth;
 
     private bool _isDead;
+
+    // Множители ступени сложности (SetDifficulty) и источник их модификаторов: по нему они снимаются разом.
+    // object — уникальный объект-метка: модификаторы сравнивают источник по ссылке, как указатели по адресу в C++.
+    private float _healthMultiplier = 1f;
+    private float _damageMultiplier = 1f;
+    private readonly object _difficultySource = new();
+    private bool _statsReady;
 
     // Автомат настроен (Setup вернул true). Без него враг стоит, а смерть и удары обходятся без состояний.
     private bool _machineReady;
@@ -156,6 +164,12 @@ public partial class Enemy : CharacterBody3D
         }
     }
 
+    /// <summary>Множитель здоровья ступени сложности (<see cref="SetDifficulty"/>); по умолчанию 1.</summary>
+    public float HealthMultiplier => _healthMultiplier;
+
+    /// <summary>Множитель урона ступени сложности (<see cref="SetDifficulty"/>); по умолчанию 1.</summary>
+    public float DamageMultiplier => _damageMultiplier;
+
     public StringName IdleAnimation => _idleAnimation;
     public StringName MoveAnimation => _moveAnimation;
     public StringName AttackAnimation => _attackAnimation;
@@ -173,6 +187,30 @@ public partial class Enemy : CharacterBody3D
         _targetHealth = FindHealth(target);
         if (IsInsideTree())
             SubscribeToTarget();
+    }
+
+    /// <summary>
+    /// Множители ступени сложности: здоровье и весь урон врага (ближний удар, рывок, удар по площади, стрелы).
+    /// Вешаются модификаторами на характеристики врага с одним источником: здоровье — процентом к MaxHealth
+    /// (<c>multiplier − 1</c>), урон — прибавкой к DamageBonus (<c>multiplier − 1</c>), которую формула урона
+    /// умножает на итог удара. Весь урон врага идёт через зоны с AttackerStats = его StatsComponent, поэтому множитель
+    /// доходит до каждой атаки без правки состояний. Звать до добавления в дерево (так делает заход): враг появится
+    /// с полным умноженным здоровьем. После _Ready тоже можно: прежние множители снимаются, полное здоровье остаётся полным.
+    /// Не положительное или бесконечное число — ошибка в журнале, множители не меняются.
+    /// </summary>
+    public void SetDifficulty(float healthMultiplier, float damageMultiplier)
+    {
+        if (!IsValidMultiplier(healthMultiplier) || !IsValidMultiplier(damageMultiplier))
+        {
+            GD.PushError($"{Name}: множители ступени {healthMultiplier}, {damageMultiplier} должны быть конечными "
+                + "и больше нуля, пропущено.");
+            return;
+        }
+
+        _healthMultiplier = healthMultiplier;
+        _damageMultiplier = damageMultiplier;
+        if (_statsReady)
+            ApplyDifficulty();
     }
 
     public override void _EnterTree()
@@ -205,6 +243,9 @@ public partial class Enemy : CharacterBody3D
         // Дети уже прошли _Ready (порядок: сначала дети, потом родитель). Setup создаёт блок характеристик
         // и ставит HealthComponent полное здоровье по характеристике MaxHealth. Скорость бега и броня — из EnemyDef.
         _stats.Setup(_def.BuildStatRules(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
+        _statsReady = true;
+        // Множители ступени — сразу после блока: рост MaxHealth прибавляется к текущему, здоровье остаётся полным.
+        ApplyDifficulty();
         _hitbox.Damage = _def.AttackDamage;
         _agent.MaxSpeed = MoveSpeed;
 
@@ -381,6 +422,24 @@ public partial class Enemy : CharacterBody3D
         if (_isDead || count <= 0)
             return;
         EmitSignalSummonRequested(scene, count, center, radius);
+    }
+
+    // ---------- Ступень сложности ----------
+
+    private static bool IsValidMultiplier(float value) => value > 0f && float.IsFinite(value);
+
+    // Снимает прежние модификаторы ступени и вешает новые. Множитель 1 модификатора не даёт: числа врага прежние.
+    private void ApplyDifficulty()
+    {
+        // Batch — одна правка: подписчики Changed узнают об итоге один раз.
+        _stats.Block.Batch(() =>
+        {
+            _stats.Block.RemoveBySource(_difficultySource);
+            if (_healthMultiplier != 1f)
+                _stats.Block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Percent, _healthMultiplier - 1f, _difficultySource));
+            if (_damageMultiplier != 1f)
+                _stats.Block.AddModifier(new Modifier(StatId.DamageBonus, ModifierKind.Flat, _damageMultiplier - 1f, _difficultySource));
+        });
     }
 
     // ---------- Смерть ----------
