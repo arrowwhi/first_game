@@ -1,0 +1,491 @@
+using System;
+using System.Collections.Generic;
+using Game.Menu;
+using Game.Shared;
+using Godot;
+
+namespace Game.App;
+
+/// <summary>
+/// Автозагрузка звука (PLAN.md, шаг 12; CLAUDE.md, «Автозагрузки»): проигрывает звуки событий и фоновую музыку
+/// из набора <see cref="SoundBankDef"/> (<c>data/audio/sound_bank.tres</c>). Игровой логики здесь нет: когда что
+/// звучит, решают те, кто знает о событии, а здесь только пулы плееров, пределы и смена музыки.
+/// <para>
+/// Кто просит звук. Корни экранов (<c>Main</c>, <c>CampScreen</c>, <c>MainMenu</c>) читают автозагрузку сами
+/// (правило 6 зависимостей). Слушатель боя захода (<c>RunSounds</c>) получает её от <c>Main</c> как
+/// <see cref="ISoundSink"/>. Щелчок и наведение кнопок, пример громкости ползунка «Звуки» автозагрузка слушает
+/// сама: цепляется к каждой кнопке (<see cref="BaseButton"/>), которая входит в дерево (<c>SceneTree.NodeAdded</c>).
+/// Игровые узлы к ней не обращаются.
+/// </para>
+/// <para>
+/// Пулы. Звуки интерфейса (<see cref="Play"/>) — плееры <see cref="AudioStreamPlayer"/>, работают и на паузе.
+/// Звуки мира (<see cref="PlayAt"/>) — <see cref="AudioStreamPlayer3D"/> в мировых координатах: слушатель — текущая
+/// камера окна, панораму считает движок; на паузе дерева они стоят (паузу им ставит автозагрузка). Затухания
+/// с расстоянием нет: камера высоко, и всё, что видно на экране, должно звучать ровно. Оба пула на шине <c>Sfx</c>.
+/// </para>
+/// <para>
+/// Пределы. У каждого звука набора — сколько его копий звучит одновременно (<see cref="SoundDef.MaxPolyphony"/>) и
+/// наименьший промежуток между повторами (<see cref="SoundDef.MinInterval"/>). Лишний запрос отбрасывается
+/// (<see cref="DroppedEventHandler">Dropped</see>), чужих плееров не занимает. Неизвестный Id — одно предупреждение
+/// на Id и тоже Dropped.
+/// </para>
+/// <para>
+/// Музыка — два плеера на шине <c>Music</c>: новый трек нарастает, прежний затихает (<see cref="PlayMusic"/>).
+/// Тот же трек повторно не перезапускается. На паузе дерева музыка плавно становится тише и возвращается после неё;
+/// громкость шин не трогается, ими владеют настройки.
+/// </para>
+/// Зарегистрирована сценой <c>app/sound.tscn</c>: набор приходит через <c>[Export]</c>. Третья автозагрузка, после
+/// <c>Session</c> и <c>SceneRouter</c>: корень дерева удаляет детей с конца, поэтому она уходит раньше них.
+/// </summary>
+public partial class Sound : Node, ISoundSink
+{
+    /// <summary>Путь узла автозагрузки в дереве: автозагрузки — дети корня с именем из <c>project.godot</c>.</summary>
+    public const string AutoloadPath = "/root/Sound";
+
+    /// <summary>
+    /// Метаданные ползунка (<see cref="Slider"/>): при отпускании, если значение изменилось, звучит пример
+    /// <see cref="SoundIds.UiClick"/>. Стоит у ползунка «Звуки» в <c>settings_screen.tscn</c>.
+    /// </summary>
+    public const string PreviewMeta = "sound_preview";
+
+    /// <summary>Метаданные кнопки: щелчок и наведение для неё не звучат.</summary>
+    public const string NoUiSoundMeta = "no_ui_sound";
+
+    // Сколько ждать при выходе из игры, пока поток звука уберёт остановленные звуки, мс: несколько шагов смешивания.
+    private const int ExitDrainMsec = 100;
+
+    /// <summary>Звук начал играть (или сменилась музыка). Для проверок скриптом.</summary>
+    [Signal] public delegate void PlayedEventHandler(StringName id);
+
+    /// <summary>Запрос отброшен: нет в наборе, предел одновременных, слишком частый повтор, пул занят. Для проверок.</summary>
+    [Signal] public delegate void DroppedEventHandler(StringName id);
+
+    [Export] private SoundBankDef _bank = null!;
+
+    /// <summary>Сколько звуков интерфейса может звучать одновременно, всех вместе.</summary>
+    [Export] private int _uiVoices = 8;
+
+    /// <summary>Сколько звуков мира может звучать одновременно, всех вместе.</summary>
+    [Export] private int _worldVoices = 24;
+
+    /// <summary>Сила панорамы звуков мира: 0 — по центру, 1 — полностью в сторону источника.</summary>
+    [Export] private float _panningStrength = 0.5f;
+
+    /// <summary>Время перекрёстного затухания при смене музыки, с.</summary>
+    [Export] private float _musicFadeTime = 1f;
+
+    /// <summary>Насколько тише музыка на паузе, дБ (отрицательное число).</summary>
+    [Export] private float _pausedMusicDb = -8f;
+
+    /// <summary>За сколько секунд музыка становится тише на паузе и возвращается после неё.</summary>
+    [Export] private float _pauseDuckTime = 0.3f;
+
+    // Состояние одного звука набора: когда звучал последний раз (для MinInterval).
+    private sealed class Entry
+    {
+        public Entry(SoundDef def)
+        {
+            Def = def;
+        }
+
+        public SoundDef Def { get; }
+        public bool HasPlayed;
+        public ulong LastPlayMsec;
+    }
+
+    // Dictionary — как std::unordered_map; StringName сравнивается по значению (интернированная строка).
+    private readonly Dictionary<StringName, Entry> _sounds = new();
+    private readonly Dictionary<StringName, SoundDef> _music = new();
+    // Id, о которых уже предупредили: одно предупреждение на Id, а не на каждый запрос.
+    private readonly HashSet<StringName> _warned = new();
+    private readonly Random _rng = new();
+
+    // Пулы: плеер, Id звука в нём и кадр, в котором он запущен. Массивы фиксированной длины, как std::vector после resize.
+    private AudioStreamPlayer[] _ui = Array.Empty<AudioStreamPlayer>();
+    private StringName?[] _uiIds = Array.Empty<StringName?>();
+    private ulong[] _uiFrames = Array.Empty<ulong>();
+    private AudioStreamPlayer3D[] _world = Array.Empty<AudioStreamPlayer3D>();
+    private StringName?[] _worldIds = Array.Empty<StringName?>();
+    private ulong[] _worldFrames = Array.Empty<ulong>();
+
+    // Музыка: два плеера; у каждого громкость трека, текущая доля (0–1, линейно) и куда она идёт.
+    private readonly AudioStreamPlayer[] _musicPlayers = new AudioStreamPlayer[2];
+    private readonly float[] _musicBaseDb = new float[2];
+    private readonly float[] _musicGain = new float[2];
+    private readonly float[] _musicTarget = new float[2];
+    private int _musicActive;
+    private StringName? _currentMusic;
+    private float _duckDb;
+    // Пауза дерева, под которую уже подстроены плееры мира.
+    private bool _worldPaused;
+
+    /// <summary>Id текущего фонового трека; пусто — музыки нет.</summary>
+    public StringName CurrentMusic => _currentMusic ?? new StringName();
+
+    /// <summary>Насколько сейчас приглушена музыка паузой, дБ: 0 вне паузы. Для проверок.</summary>
+    public float MusicDuckDb => _duckDb;
+
+    /// <summary>Громкость плеера текущего трека, дБ (с затуханием и паузой). Для проверок.</summary>
+    public float MusicVolumeDb => _musicPlayers[_musicActive]?.VolumeDb ?? -80f;
+
+    /// <summary>Сколько плееров звучит сейчас с этим Id. Для проверок.</summary>
+    public int ActiveVoices(StringName id) => CountVoices(id);
+
+    public override void _Ready()
+    {
+        // Щелчки меню паузы и музыка нужны и на паузе: сама автозагрузка не останавливается, стоят только плееры мира.
+        ProcessMode = ProcessModeEnum.Always;
+
+        BuildBank();
+        CreatePlayers();
+
+        // Кнопки, которые уже в дереве (обычно их нет: автозагрузки входят раньше стартовой сцены), и все будущие.
+        HookTree(GetTree().Root);
+        GetTree().NodeAdded += OnNodeAdded;
+    }
+
+    public override void _ExitTree()
+    {
+        // Дерево живёт дольше автозагрузки: подписку на него снимаем сами.
+        GetTree().NodeAdded -= OnNodeAdded;
+
+        // Автозагрузка уходит из дерева только при выходе из игры. Плеер, вышедший из дерева, свой звук только
+        // ставит на паузу и снимает его с аудиосервера лишь при удалении, а снятый звук уходит из списка сервера
+        // на следующем шаге смешивания в потоке звука. Удаление автозагрузки идёт перед самым закрытием аудиосервера:
+        // шаг смешивания может не успеть, и звук с его файлом останутся неосвобождёнными («ObjectDB instances were
+        // leaked», «resources still in use»; проверено на меню с музыкой). Поэтому все
+        // плееры останавливаются здесь (Stop работает и вне дерева), и главный поток ждёт несколько шагов смешивания.
+        foreach (Node child in GetChildren())
+        {
+            if (child is AudioStreamPlayer player)
+                player.Stop();
+            else if (child is AudioStreamPlayer3D player3D)
+                player3D.Stop();
+        }
+        OS.DelayMsec(ExitDrainMsec);
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        bool paused = GetTree().Paused;
+
+        // Пауза дерева: звуки мира стоят вместе с миром. Плеер с ProcessMode = Pausable сам звук не останавливает
+        // (проверено: на паузе позиция звука растёт), поэтому пауза ставится явно, при каждой смене.
+        if (paused != _worldPaused)
+        {
+            _worldPaused = paused;
+            foreach (AudioStreamPlayer3D player in _world)
+                player.StreamPaused = paused;
+        }
+
+        // Музыка на паузе плавно тише, после паузы так же возвращается.
+        float duckTarget = paused ? _pausedMusicDb : 0f;
+        float duckStep = _pauseDuckTime > 0f ? Mathf.Abs(_pausedMusicDb) * dt / _pauseDuckTime : float.MaxValue;
+        _duckDb = Mathf.MoveToward(_duckDb, duckTarget, duckStep);
+
+        float fadeStep = _musicFadeTime > 0f ? dt / _musicFadeTime : 1f;
+        for (int i = 0; i < _musicPlayers.Length; i++)
+        {
+            _musicGain[i] = Mathf.MoveToward(_musicGain[i], _musicTarget[i], fadeStep);
+            if (_musicGain[i] <= 0f && _musicTarget[i] <= 0f && _musicPlayers[i].Playing)
+                _musicPlayers[i].Stop();
+        }
+        ApplyMusicVolumes();
+    }
+
+    // ---------- Звуки ----------
+
+    /// <summary>Звук интерфейса: без места, играет и на паузе.</summary>
+    public void Play(StringName id) => Request(id, null);
+
+    /// <summary>Звук мира в мировой точке <paramref name="position"/>; на паузе дерева стоит вместе с миром.</summary>
+    public void PlayAt(StringName id, Vector3 position) => Request(id, position);
+
+    // Vector3? — значение «может не быть», как std::optional<Vector3> в C++: null — звук интерфейса.
+    private void Request(StringName id, Vector3? position)
+    {
+        if (!_sounds.TryGetValue(id, out Entry? entry) || entry.Def.Streams.Count == 0)
+        {
+            Warn(id, $"Sound: звука {id} нет в наборе {_bank?.Id}, запрос пропущен.");
+            EmitSignalDropped(id);
+            return;
+        }
+
+        SoundDef def = entry.Def;
+        ulong now = Time.GetTicksMsec();
+        if (entry.HasPlayed && now - entry.LastPlayMsec < (ulong)(def.MinInterval * 1000f))
+        {
+            EmitSignalDropped(id);
+            return;
+        }
+        if (CountVoices(id) >= def.MaxPolyphony)
+        {
+            EmitSignalDropped(id);
+            return;
+        }
+
+        int slot = position is null ? FreeSlot(_ui, _uiFrames) : FreeSlot(_world, _worldFrames);
+        if (slot < 0)
+        {
+            EmitSignalDropped(id);
+            return;
+        }
+
+        AudioStream stream = def.Streams[_rng.Next(def.Streams.Count)];
+        float pitch = 1f + def.PitchJitter * ((float)_rng.NextDouble() * 2f - 1f);
+        ulong frame = Engine.GetProcessFrames();
+        if (position is Vector3 at)
+        {
+            AudioStreamPlayer3D player = _world[slot];
+            player.Stream = stream;
+            player.VolumeDb = def.VolumeDb;
+            player.PitchScale = Mathf.Max(pitch, 0.01f);
+            player.GlobalPosition = at;
+            player.Play();
+            // Звук мира, запрошенный на паузе, ждёт её конца вместе с остальными.
+            player.StreamPaused = _worldPaused;
+            _worldIds[slot] = id;
+            _worldFrames[slot] = frame;
+        }
+        else
+        {
+            AudioStreamPlayer player = _ui[slot];
+            player.Stream = stream;
+            player.VolumeDb = def.VolumeDb;
+            player.PitchScale = Mathf.Max(pitch, 0.01f);
+            player.Play();
+            _uiIds[slot] = id;
+            _uiFrames[slot] = frame;
+        }
+
+        entry.HasPlayed = true;
+        entry.LastPlayMsec = now;
+        EmitSignalPlayed(id);
+    }
+
+    // Плеер занят, если звучит или запущен в этом кадре (Playing может стать true не сразу после Play).
+    private static bool IsBusy(bool playing, ulong startedFrame) =>
+        playing || (startedFrame != 0 && startedFrame == Engine.GetProcessFrames());
+
+    private int CountVoices(StringName id)
+    {
+        int count = 0;
+        for (int i = 0; i < _ui.Length; i++)
+        {
+            if (_uiIds[i] == id && IsBusy(_ui[i].Playing, _uiFrames[i]))
+                count++;
+        }
+        for (int i = 0; i < _world.Length; i++)
+        {
+            if (_worldIds[i] == id && IsBusy(_world[i].Playing, _worldFrames[i]))
+                count++;
+        }
+        return count;
+    }
+
+    // Обобщённый метод (как шаблон функции в C++): первый свободный плеер пула, −1 — все заняты.
+    private static int FreeSlot<TPlayer>(TPlayer[] players, ulong[] frames) where TPlayer : Node
+    {
+        for (int i = 0; i < players.Length; i++)
+        {
+            bool playing = players[i] switch
+            {
+                AudioStreamPlayer p => p.Playing,
+                AudioStreamPlayer3D p => p.Playing,
+                _ => false,
+            };
+            if (!IsBusy(playing, frames[i]))
+                return i;
+        }
+        return -1;
+    }
+
+    // ---------- Музыка ----------
+
+    /// <summary>
+    /// Включает фоновый трек <paramref name="id"/> (<see cref="SoundIds"/>): он нарастает, прежний затихает за
+    /// время перекрёстного затухания. Тот же трек, что играет сейчас, не перезапускается.
+    /// </summary>
+    public void PlayMusic(StringName id)
+    {
+        if (_currentMusic != null && _currentMusic == id)
+            return;
+        if (!_music.TryGetValue(id, out SoundDef? def) || def.Streams.Count == 0)
+        {
+            Warn(id, $"Sound: музыки {id} нет в наборе {_bank?.Id}, запрос пропущен.");
+            EmitSignalDropped(id);
+            return;
+        }
+
+        // Прежний трек затихает на своём плеере, новый начинается на другом с нуля.
+        _musicTarget[_musicActive] = 0f;
+        int next = 1 - _musicActive;
+        AudioStreamPlayer player = _musicPlayers[next];
+        player.Stop();
+        player.Stream = def.Streams[0];
+        _musicBaseDb[next] = def.VolumeDb;
+        _musicGain[next] = 0f;
+        _musicTarget[next] = 1f;
+        _musicActive = next;
+        _currentMusic = id;
+        ApplyMusicVolumes();
+        player.Play();
+        EmitSignalPlayed(id);
+    }
+
+    /// <summary>Плавно останавливает музыку.</summary>
+    public void StopMusic()
+    {
+        _musicTarget[_musicActive] = 0f;
+        _currentMusic = null;
+    }
+
+    private void ApplyMusicVolumes()
+    {
+        for (int i = 0; i < _musicPlayers.Length; i++)
+        {
+            // Затухание в линейной амплитуде, громкость в дБ: LinearToDb(0,5) ≈ −6 дБ. Ноль — тишина (−80 дБ).
+            float gainDb = _musicGain[i] > 0.0001f ? Mathf.LinearToDb(_musicGain[i]) : -80f;
+            _musicPlayers[i].VolumeDb = Mathf.Max(_musicBaseDb[i] + gainDb + _duckDb, -80f);
+        }
+    }
+
+    // ---------- Кнопки и ползунок ----------
+
+    private void HookTree(Node node)
+    {
+        OnNodeAdded(node);
+        foreach (Node child in node.GetChildren())
+            HookTree(child);
+    }
+
+    // Вызывается для каждого узла, вошедшего в дерево. Связь — Callable с методом этой автозагрузки: движок рвёт её
+    // сам, когда удаляется кнопка (источник) или автозагрузка (получатель), отписываться не нужно.
+    private void OnNodeAdded(Node node)
+    {
+        switch (node)
+        {
+            case BaseButton button when !button.HasMeta(NoUiSoundMeta):
+                var pressed = new Callable(this, MethodName.OnButtonPressed);
+                // Кнопку могли вынуть из дерева и вставить обратно: второй раз не подключаем.
+                if (button.IsConnected(BaseButton.SignalName.Pressed, pressed))
+                    return;
+                button.Connect(BaseButton.SignalName.Pressed, pressed);
+                // Наведению нужна сама кнопка (выключенная молчит): лямбда с захватом, как [this, button]{…} в C++.
+                // Такую связь движок рвёт только вместе с кнопкой, поэтому обработчик проверяет, жива ли автозагрузка.
+                button.Connect(Control.SignalName.MouseEntered, Callable.From(() => OnButtonHovered(button)));
+                break;
+
+            case Slider slider when slider.HasMeta(PreviewMeta):
+                var dragEnded = new Callable(this, MethodName.OnPreviewDragEnded);
+                if (!slider.IsConnected(Slider.SignalName.DragEnded, dragEnded))
+                    slider.Connect(Slider.SignalName.DragEnded, dragEnded);
+                break;
+        }
+    }
+
+    private void OnButtonPressed() => Play(SoundIds.UiClick);
+
+    // Фокус с клавиатуры не озвучивается: его ставят и сами экраны (GrabFocus при открытии), это был бы лишний звук.
+    private void OnButtonHovered(BaseButton button)
+    {
+        if (IsInstanceValid(this) && IsInstanceValid(button) && !button.Disabled)
+            Play(SoundIds.UiHover);
+    }
+
+    // Отпустили ползунок «Звуки»: пример на шине Sfx уже с новой громкостью (настройки применяют её по ValueChanged).
+    private void OnPreviewDragEnded(bool valueChanged)
+    {
+        if (valueChanged)
+            Play(SoundIds.UiClick);
+    }
+
+    // ---------- Сборка ----------
+
+    private void BuildBank()
+    {
+        if (_bank == null)
+        {
+            GD.PushError("Sound: не задан набор звуков (_bank в app/sound.tscn), звука не будет.");
+            return;
+        }
+
+        foreach (SoundDef def in _bank.Sounds)
+        {
+            if (Validate(def, "звук") && !_sounds.TryAdd(def.Id, new Entry(def)))
+                GD.PushError($"Sound: Id {def.Id} в наборе {_bank.Id} повторяется, взят первый.");
+        }
+        foreach (SoundDef def in _bank.Music)
+        {
+            if (Validate(def, "музыка") && !_music.TryAdd(def.Id, def))
+                GD.PushError($"Sound: Id музыки {def.Id} в наборе {_bank.Id} повторяется, взят первый.");
+        }
+    }
+
+    private bool Validate(SoundDef? def, string kind)
+    {
+        if (def == null || def.Id.IsEmpty)
+        {
+            GD.PushError($"Sound: в наборе {_bank.Id} {kind} без Id, пропущен.");
+            return false;
+        }
+        foreach (AudioStream? stream in def.Streams)
+        {
+            if (stream == null)
+            {
+                GD.PushError($"Sound: у {def.Id} в наборе {_bank.Id} пустой файл в Streams, пропущен.");
+                return false;
+            }
+        }
+        if (def.Streams.Count == 0)
+            GD.PushWarning($"Sound: у {def.Id} в наборе {_bank.Id} нет файлов, звучать не будет.");
+        return true;
+    }
+
+    private void CreatePlayers()
+    {
+        _ui = new AudioStreamPlayer[Mathf.Max(_uiVoices, 0)];
+        _uiIds = new StringName?[_ui.Length];
+        _uiFrames = new ulong[_ui.Length];
+        for (int i = 0; i < _ui.Length; i++)
+        {
+            _ui[i] = new AudioStreamPlayer { Name = $"Ui{i}", Bus = GameSettings.SfxBus, ProcessMode = ProcessModeEnum.Always };
+            AddChild(_ui[i]);
+        }
+
+        _world = new AudioStreamPlayer3D[Mathf.Max(_worldVoices, 0)];
+        _worldIds = new StringName?[_world.Length];
+        _worldFrames = new ulong[_world.Length];
+        for (int i = 0; i < _world.Length; i++)
+        {
+            // Без затухания с расстоянием и без приглушения верхов вдали (AttenuationFilterDb = 0): всё на экране
+            // звучит ровно. Панорама остаётся. Pausable: на паузе плеер не пересчитывает панораму; сам звук ставит
+            // на паузу _Process автозагрузки.
+            _world[i] = new AudioStreamPlayer3D
+            {
+                Name = $"World{i}",
+                Bus = GameSettings.SfxBus,
+                ProcessMode = ProcessModeEnum.Pausable,
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
+                AttenuationFilterDb = 0f,
+                MaxDistance = 0f,
+                PanningStrength = _panningStrength,
+            };
+            AddChild(_world[i]);
+        }
+
+        for (int i = 0; i < _musicPlayers.Length; i++)
+        {
+            _musicPlayers[i] = new AudioStreamPlayer { Name = $"Music{i}", Bus = GameSettings.MusicBus, ProcessMode = ProcessModeEnum.Always };
+            AddChild(_musicPlayers[i]);
+        }
+        ApplyMusicVolumes();
+    }
+
+    private void Warn(StringName id, string message)
+    {
+        if (_warned.Add(id))
+            GD.PushWarning(message);
+    }
+}
