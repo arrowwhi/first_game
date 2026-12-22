@@ -50,8 +50,9 @@ public partial class LootController : Node
     [Signal] public delegate void BuffEndedEventHandler(int kind);
 
     /// <summary>
-    /// Подобрано зелье маны: вернуть герою <paramref name="fraction"/> максимума маны. Маны у героя пока нет (шаг 8):
-    /// зелье подбирается всегда, а сигнал пока никто не слушает.
+    /// Подобрано зелье маны: вернуть герою <paramref name="fraction"/> максимума маны.
+    /// Зелье подбирается всегда, в том числе при полной мане. Ману восполняет подписчик: в игре это
+    /// <c>Main</c>, который связывает сигнал с <c>ManaComponent.RestoreFraction</c> героя.
     /// </summary>
     [Signal] public delegate void ManaPotionPickedEventHandler(float fraction);
 
