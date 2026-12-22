@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace Game.App;
@@ -8,6 +9,12 @@ namespace Game.App;
 /// <para>
 /// Зарегистрирована скриптом, без сцены: настраивать нечего, пути сцен — константы ниже.
 /// Читают её только корневые скрипты экранов (<c>MainMenu</c>, <c>CampScreen</c>, <c>Main</c>).
+/// </para>
+/// <para>
+/// Сцены меню, лагеря и захода загружаются один раз при запуске и держатся загруженными, пока работает игра:
+/// переход идёт через <c>ChangeSceneToPacked</c>. Если сцену при каждом переходе загружать заново, ресурсы
+/// со скриптом C# (<c>*Def</c>) уходят из кеша и возвращаются в него, и на этом ловится гонка движка
+/// «Handle is not initialized» (CLAUDE.md, «Проверено на шаге 7»).
 /// </para>
 /// </summary>
 public partial class SceneRouter : Node
@@ -21,6 +28,9 @@ public partial class SceneRouter : Node
     /// <summary>Заход — главная сцена захода в <c>app/</c>.</summary>
     public const string RunScene = "res://app/main.tscn";
 
+    // Загруженные сцены по пути. Словарь держит ссылки на PackedScene, поэтому они и их ресурсы не выгружаются.
+    private readonly Dictionary<string, PackedScene> _scenes = new();
+
     // Сцена, переход на которую уже стоит в очереди; null — очереди нет.
     private string? _pending;
 
@@ -29,6 +39,12 @@ public partial class SceneRouter : Node
 
     /// <summary>Сколько смен сцены выполнено с запуска. Для проверок скриптом.</summary>
     public int ChangeCount { get; private set; }
+
+    public override void _Ready()
+    {
+        foreach (string path in new[] { MainMenuScene, CampScene, RunScene })
+            Preload(path);
+    }
 
     public void GoToMainMenu() => GoTo(MainMenuScene);
 
@@ -50,7 +66,7 @@ public partial class SceneRouter : Node
         }
 
         _pending = scenePath;
-        // Обычно просят из обработчика кнопки, то есть посреди обработки ввода текущей сцены. ChangeSceneToFile
+        // Обычно просят из обработчика кнопки, то есть посреди обработки ввода текущей сцены. ChangeSceneToPacked
         // сразу вынимает текущую сцену из дерева, поэтому вызов откладывается до конца кадра (CallDeferred —
         // как лямбда в очереди главного цикла в C++).
         CallDeferred(MethodName.ApplyPending);
@@ -63,7 +79,8 @@ public partial class SceneRouter : Node
         if (path is null)
             return;
 
-        Error error = GetTree().ChangeSceneToFile(path);
+        PackedScene? scene = Preload(path);
+        Error error = scene is null ? Error.FileNotFound : GetTree().ChangeSceneToPacked(scene);
         // Очередь освобождается сразу: старой сцены уже нет в дереве, новая войдёт в него в конце кадра,
         // и просить следующий переход она будет уже из своих обработчиков.
         _pending = null;
@@ -74,5 +91,20 @@ public partial class SceneRouter : Node
         }
 
         ChangeCount++;
+    }
+
+    // Сцена из словаря; при первом обращении загружается и остаётся в нём. null — загрузить не удалось.
+    private PackedScene? Preload(string path)
+    {
+        if (_scenes.TryGetValue(path, out PackedScene? scene))
+            return scene;
+        scene = ResourceLoader.Load<PackedScene>(path);
+        if (scene is null)
+        {
+            GD.PushError($"SceneRouter: сцена {path} не загрузилась.");
+            return null;
+        }
+        _scenes[path] = scene;
+        return scene;
     }
 }
