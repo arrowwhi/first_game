@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/weapons/projectiles/Projectile.cs" id="1_projectile"]
+[ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="2_hitbox"]
+[ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="3_rules"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/props/arrow.gltf" id="4_arrow"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
+radius = 0.15
+
+[node name="Projectile" type="Node3D" node_paths=PackedStringArray("_hitbox")]
+script = ExtResource("1_projectile")
+_hitbox = NodePath("HitboxComponent")
+
+[node name="HitboxComponent" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 16
+monitoring = false
+monitorable = false
+script = ExtResource("2_hitbox")
+WeaponType = 2
+CombatRules = ExtResource("3_rules")
+MaxTargets = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxComponent"]
+shape = SubResource("SphereShape3D_hit")
+
+[node name="Model" parent="." instance=ExtResource("4_arrow")]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)

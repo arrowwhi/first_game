@@ -2,11 +2,12 @@
 
 [ext_resource type="Script" path="res://features/player/Hero.cs" id="1_hero"]
 [ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/characters/Knight.glb" id="2_knight"]
-[ext_resource type="PackedScene" path="res://features/weapons/melee_weapon.tscn" id="3_weapon"]
+[ext_resource type="PackedScene" path="res://features/weapons/melee/melee_weapon.tscn" id="3_weapon"]
 [ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="4_health"]
 [ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="5_hurtbox"]
 [ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="6_stats"]
 [ext_resource type="Resource" path="res://data/heroes/hero.tres" id="7_def"]
+[ext_resource type="Resource" path="res://data/weapons/sword.tres" id="8_sword"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 height = 2.4
@@ -143,5 +144,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CapsuleShape3D_hurtbox")
 
 [node name="MeleeWeapon" parent="." instance=ExtResource("3_weapon")]
+_def = ExtResource("8_sword")
 
 [editable path="Model"]

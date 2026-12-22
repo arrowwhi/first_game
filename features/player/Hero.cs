@@ -6,9 +6,10 @@ using Godot;
 namespace Game.Player;
 
 /// <summary>
-/// Герой: бег на WASD, поворот к курсору, удар мечом по ЛКМ, смешивание анимаций по скорости.
+/// Герой: бег на WASD, поворот к курсору, атака оружием по ЛКМ, смешивание анимаций по скорости.
 /// Здоровье в дочернем HealthComponent; на нуле герой умирает и шлёт Died.
-/// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон меча.
+/// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон оружия.
+/// Оружие — любой наследник Weapon: герой зовёт TryAttack с точкой прицела и слушает AttackStarted, не зная типа.
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
@@ -36,7 +37,7 @@ public partial class Hero : CharacterBody3D
     [Export] private float _attackAnimSpeed = 2.1f;
 
     [Export] private AnimationTree _animationTree = null!;
-    [Export] private MeleeWeapon _weapon = null!;
+    [Export] private Weapon _weapon = null!;
     [Export] private HealthComponent _health = null!;
     [Export] private StatsComponent _stats = null!;
 
@@ -49,6 +50,10 @@ public partial class Hero : CharacterBody3D
 
     private Vector2 _blendPosition;
     private bool _isDead;
+
+    // Последняя точка прицела в мире (на плоскости прицела) и есть ли она вообще: её получает оружие при атаке.
+    private Vector3 _aimPoint;
+    private bool _hasAimPoint;
 
     // Нажатие attack дошло до _UnhandledInput (его не забрал интерфейс), и кнопка ещё держится.
     private bool _attackHeld;
@@ -78,7 +83,7 @@ public partial class Hero : CharacterBody3D
 
         // Оружие и здоровье — дочерние узлы, живут столько же, сколько герой: отписка не нужна.
         // += на событии C# — подписка, как добавить обработчик в список (в C++ — std::vector<std::function>).
-        _weapon.SwingStarted += OnSwingStarted;
+        _weapon.AttackStarted += OnAttackStarted;
         _health.Died += OnHealthDied;
         _health.HealthChanged += OnHealthChanged;
         // Блок характеристик — объект компонента-ребёнка и живёт столько же: отписка не нужна.
@@ -111,22 +116,29 @@ public partial class Hero : CharacterBody3D
         UpdateAnimation(dt);
     }
 
-    /// <summary>Начинает удар оружием. Тот же путь, что и ЛКМ. Возвращает false, если удар не начат.</summary>
+    /// <summary>
+    /// Начинает атаку оружием в последнюю точку прицела. Тот же путь, что и ЛКМ. Возвращает false, если атака не начата.
+    /// Без прицела (курсор ещё ни разу не попал на плоскость) точка — впереди героя на дальности оружия.
+    /// </summary>
     public bool TryAttack()
     {
         if (_isDead)
             return false;
 
-        return _weapon.TryAttack();
+        Vector3 aimPoint = _hasAimPoint
+            ? _aimPoint
+            : GlobalPosition - GlobalBasis.Z * _weapon.Range + Vector3.Up * _aimPlaneHeight;
+        return _weapon.TryAttack(aimPoint);
     }
 
     /// <summary>
     /// Поворачивает героя к точке на высоте груди (_aimPlaneHeight над ногами), которая видна под экранной точкой.
-    /// Во время замаха и после смерти ничего не делает: удар идёт туда, куда герой смотрел при нажатии.
+    /// Запоминает эту точку как точку прицела для оружия; курсор ближе мёртвой зоны прицел сбрасывает.
+    /// Во время атаки и после смерти ничего не делает: атака идёт туда, куда герой смотрел при нажатии.
     /// </summary>
     public void AimAtScreenPoint(Vector2 screenPoint)
     {
-        if (_isDead || _weapon.IsSwinging)
+        if (_isDead || _weapon.IsBusy)
             return;
 
         Camera3D? camera = GetViewport().GetCamera3D();
@@ -143,7 +155,14 @@ public partial class Hero : CharacterBody3D
         Vector3 toPoint = point - GlobalPosition;
         toPoint.Y = 0f;
         if (toPoint.Length() < _aimDeadZone)
+        {
+            // Курсор у самых ног: взгляд прежний, оружие бьёт вперёд на свою дальность (см. TryAttack).
+            _hasAimPoint = false;
             return;
+        }
+
+        _aimPoint = point;
+        _hasAimPoint = true;
 
         // Перед героя — локальная −Z (соглашение Godot). Поворот на угол a вокруг Y
         // переводит −Z в (−sin a, 0, −cos a), отсюда a = atan2(−x, −z).
@@ -160,7 +179,7 @@ public partial class Hero : CharacterBody3D
             : Input.GetVector(InputActions.MoveLeft, InputActions.MoveRight, InputActions.MoveUp, InputActions.MoveDown);
 
         float moveSpeed = MoveSpeed;
-        float speed = _weapon.IsSwinging ? moveSpeed * _attackMoveFactor : moveSpeed;
+        float speed = _weapon.IsBusy ? moveSpeed * _attackMoveFactor : moveSpeed;
 
         Vector3 velocity = Velocity;
         velocity.X = input.X * speed;
@@ -203,7 +222,7 @@ public partial class Hero : CharacterBody3D
         _animationTree.Set(AttackSpeedParam, _attackAnimSpeed * _weapon.AttackSpeed);
     }
 
-    private void OnSwingStarted()
+    private void OnAttackStarted()
     {
         // Перечисление пишется в параметр дерева числом: Variant хранит его как int.
         _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
@@ -223,7 +242,7 @@ public partial class Hero : CharacterBody3D
     private void OnHealthDied()
     {
         _isDead = true;
-        // Выключение оружия прерывает текущий замах (зона атаки гаснет, приходит SwingEnded) и не даёт начать новый.
+        // Выключение оружия прерывает текущую атаку (у меча гаснет зона атаки, приходит AttackEnded) и не даёт начать новую.
         _weapon.Enabled = false;
 
         Vector3 velocity = Velocity;
