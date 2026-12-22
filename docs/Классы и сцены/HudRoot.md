@@ -63,12 +63,15 @@ HudRoot (CanvasLayer, process_mode = Always)
 | мана героя | — | `SetupMana(ManaComponent mana)` (так [[Main]] и [[AbilityTest]]): передаёт её [[ManaBar]] |
 | способности захода | — | `SetupAbilities(RunAbilitiesController abilities)` (так [[Main]] и [[AbilityTest]]): передаёт их [[AbilitySlotsBar]] |
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
+| уровень героя | — | `SetupProgress(HeroLevel heroLevel)` (так [[Main]]; объект Core из профиля) |
 
 `Setup`, `SetupRun`, `SetupShield` и `SetupWeapons` можно вызывать до добавления HUD в дерево и после.
 
 Строку слотов HUD так же только подключает: `SetupWeapons` передаёт героя в `WeaponSlotsBar.Setup`, а строка подписывается на `WeaponsChanged` сама. Щит HUD сам не слушает: `SetupShield` только передаёт его полоске [[ShieldBar]] (`ShieldBar.Setup`), а она подписывается, рисует и отписывается сама — маленькому элементу отдельный презентер не нужен (правило интерфейса 6 из `CLAUDE.md`). Без щита полоска скрыта, так в [[HudTest]] и [[RunHudTest]]. До `_Ready` модель только запоминается, а привязку делает `_Ready`: раньше узлы ещё не найдены. После `_Ready` привязка происходит сразу. Повторный `Setup` отписывает HUD от прежней модели.
 
 Метод для захода назван `SetupRun`, а не второй перегрузкой `Setup`: Godot регистрирует для вызовов из GDScript и через `Call` только одну перегрузку с данным именем. Вызов `hud.Setup(run)` из GDScript уходил в `Setup(HealthComponent)` и падал с `InvalidCastException`.
+
+Привязка уровня (шаг 9): HUD подписан на `HeroLevel.LeveledUp` (событие C#) и на каждый новый уровень зовёт `LootToast.ShowLevelUp(уровень, очки)`. Очки — разница с последним показанным уровнем × `PointsPerLevel`: одно большое начисление на два уровня даёт одно сообщение на каждый `LeveledUp` с правильной суммой. Отписка в `_ExitTree`: профиль живёт в автозагрузке дольше HUD. Сообщение уровня заменяет сообщение подбора в том же [[LootToast]] ([[Герой на профиле]]).
 
 Привязка добычи (шаг 9): методы виджетов подписаны на сигналы [[LootController]] напрямую, без своих обработчиков: `GoldChanged` → `GoldCounter.ShowGold`, `ItemPicked` → `LootToast.ShowItem`, `BackpackFull` → `LootToast.ShowBackpackFull`, `BuffStarted` → `BuffIcons.ShowBuff`, `BuffEnded` → `BuffIcons.HideBuff`. Начальное золото HUD читает сам (`GoldCollected`): `Setup` добычи мог прислать `GoldChanged` до подключения. Секунды усилений HUD каждый кадр в `_Process` берёт у модели (`LootController.BuffTimeLeft(kind)` для каждого вида из `BuffIcons.ShownKinds`) и передаёт в `BuffIcons.SetTimeLeft`: своего отсчёта у виджета нет, поэтому на паузе дерева число стоит вместе с таймером модели. Ссылка `hud → items` разрешена порядком фич. Виджеты: [[GoldCounter]], [[LootToast]], [[BuffIcons]].
 
@@ -124,7 +127,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 ## Связи
 
-- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]).
+- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
 - Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).

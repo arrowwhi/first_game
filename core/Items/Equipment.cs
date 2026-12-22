@@ -51,6 +51,23 @@ public sealed class Equipment
     /// <summary>Щит надет и его модификаторы сейчас действуют.</summary>
     public bool IsShieldActive => _items[Index(EquipSlot.Shield)] is { } shield && _applied.Contains(shield);
 
+    /// <summary>
+    /// Предметы, чьи модификаторы сейчас висят на характеристиках, в порядке мест: все надетые, кроме щита,
+    /// когда в руках не оружие ближнего боя. Новый массив при каждом вызове. По нему герой в заходе
+    /// повторяет модификаторы профиля на своём блоке (<c>HeroStatsMirror</c>).
+    /// </summary>
+    public IReadOnlyList<ItemInstance> ActiveItems()
+    {
+        var items = new List<ItemInstance>();
+        foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
+        {
+            if (_items[Index(slot)] is { } item && _applied.Contains(item))
+                items.Add(item);
+        }
+
+        return items.ToArray();
+    }
+
     /// <summary>Что лежит в месте; <c>null</c> — пусто.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Число вне <see cref="EquipSlot"/>.</exception>
     public ItemInstance? Get(EquipSlot slot) => _items[Index(slot)];

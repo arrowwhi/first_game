@@ -70,6 +70,7 @@ tags: [класс, сцена]
 
 - `ClearArena()` — убрать всё лежащее, в том числе отложенную раскладку.
 - `ClearBuffs()` — снять все усиления (на каждое `BuffEnded`).
+- `ExperienceFor(enemyId)` — опыт за убийство врага: поле `Experience` его таблицы ([[LootTableDef]], через `LootTableMapDef.TableDefFor`). До `Setup` — ошибка в журнале и 0. Начисляет опыт [[Main]] ([[Герой на профиле]]).
 - `TakeRunLoot()` → `RunLootTaken` — забрать накопленное и обнулить ([[RunLoot]]). Повторный вызов без нового подбора пуст. Подбирать после этого можно дальше (после победы), но предметов не больше, чем осталось места в рюкзаке профиля.
 - `IsSetUp`, `Seed`, `Tier`, `RunGold` (не забрано), `GoldCollected` (всё за заход), `RunItems`, `FreeItemSlots`, `BuffTimeLeft(kind)`.
 - Для проверок скриптом на GDScript: `GetPickups()` (массив Godot), `RunItemCount`, `GetRunItemIds()`.
@@ -89,4 +90,4 @@ tags: [класс, сцена]
 - Данные: [[LootTableMapDef]], [[LootTableDef]], [[PickupRulesDef]], [[BuffDef]], [[ItemDatabaseDef]].
 - Core: [[LootRoller]], [[ItemGenerator]], [[CoinSplit]], [[RunLoot]], [[BuffTimers]], [[BuffSpec]].
 - Объекты: [[Pickup]]. Подключение: [[Main]], [[HudRoot]], [[PickupSandbox]].
-- Механизмы: [[Добыча с монстров]], [[Временные усиления]].
+- Механизмы: [[Добыча с монстров]], [[Временные усиления]], [[Герой на профиле]] (опыт).

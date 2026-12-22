@@ -222,6 +222,27 @@ public partial class LootController : Node
         }).CallDeferred();
     }
 
+    /// <summary>
+    /// Опыт героя за убийство врага <paramref name="enemyId"/>: поле <see cref="LootTableDef.Experience"/> его таблицы
+    /// по той же карте, что и добыча. Начисляет опыт сборщик (<c>Main</c>), контроллер профиля не знает.
+    /// До <see cref="Setup"/> или с неверной картой — 0 и ошибка в журнале; отрицательное число в данных — 0.
+    /// </summary>
+    public int ExperienceFor(string enemyId)
+    {
+        if (!IsSetUp)
+        {
+            GD.PushError($"{Name}: ExperienceFor до Setup, опыт за врага {enemyId} не начислен.");
+            return 0;
+        }
+
+        int experience = _lootMap!.TableDefFor(enemyId).Experience;
+        if (experience >= 0)
+            return experience;
+
+        GD.PushError($"{Name}: отрицательный опыт {experience} в таблице врага «{enemyId}», начислено 0.");
+        return 0;
+    }
+
     /// <summary>Убирает с арены всё лежащее, в том числе добычу, которая ещё не появилась (отложена до конца кадра).</summary>
     public void ClearArena()
     {

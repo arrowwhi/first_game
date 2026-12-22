@@ -23,6 +23,7 @@ public sealed class Equipment
     public void SetActiveWeapon(EquipSlot slot);
     public bool TrySwap(EquipSlot a, EquipSlot b);
     public EquipSlot PreferredSlot(ItemInstance item);
+    public IReadOnlyList<ItemInstance> ActiveItems();
 
     public event Action<EquipSlot, ItemInstance?>? SlotChanged;
     public event Action<EquipSlot>? ActiveWeaponChanged;
@@ -43,6 +44,7 @@ public sealed class Equipment
 | `SetActiveWeapon(slot)` | сделать активным `Weapon1` или `Weapon2`, даже пустое |
 | `TrySwap(a, b)` | поменять местами содержимое двух мест (на деле — двух мест для оружия); одно может быть пустым |
 | `PreferredSlot(item)` | куда надеть предмет одним действием (двойной щелчок в лагере); ничего не меняет |
+| `ActiveItems()` | надетые предметы, чьи модификаторы сейчас действуют, в порядке мест: все, кроме щита без оружия ближнего боя в руках. Новый список на каждый вызов. Читает [[HeroStatsMirror]] (шаг 9) |
 
 Пара `bool TryXxx(..., out x)` — обычный приём .NET для операций, которые могут не получиться. `out`-параметр — второй результат метода, примерно как `T*&` в C++, который функция обязана заполнить.
 
@@ -76,4 +78,4 @@ public sealed class Equipment
 
 ## Что изменится
 
-План на шаг 9: экипировка героя будет применяться к его характеристикам в слое Godot, надевать пока можно отладочной командой. Экран лагеря с перетаскиванием сделан отдельно ([[InventoryScreen]], [[Экран экипировки и рюкзака]]); в лагерь и в сохранение он ещё не подключён (план шага 10).
+Сделано на шаге 9: экипировка профиля действует на героя в заходе через [[HeroStatsMirror]] и [[HeroProfileBinder]], надевать в заходе можно отладочными командами [[DebugPanel]] ([[Герой на профиле]]). Экран лагеря с перетаскиванием сделан отдельно ([[InventoryScreen]], [[Экран экипировки и рюкзака]]); в лагерь и в сохранение он ещё не подключён (план шага 10).
