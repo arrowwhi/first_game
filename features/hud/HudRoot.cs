@@ -1,3 +1,4 @@
+using Game.Player;
 using Game.Run;
 using Game.Shared;
 using Godot;
@@ -5,7 +6,7 @@ using Godot;
 namespace Game.Hud;
 
 /// <summary>
-/// Корень HUD и его презентер: здоровье героя, счётчик волны и врагов, стрелки на врагов за кадром,
+/// Корень HUD и его презентер: здоровье героя, прочность щита, счётчик волны и врагов, стрелки на врагов за кадром,
 /// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопкой перезапуска.
 /// Модели (HealthComponent и RunController) только читает; заход меняет единственным вызовом StartNextWave()
 /// по кнопке, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
@@ -22,6 +23,7 @@ public partial class HudRoot : CanvasLayer
     // HealthComponent? — ссылка, которая может быть null; без ? компилятор предупреждал бы о null (как T* против T& в C++).
     [Export] private HealthComponent? _health;
     [Export] private RunController? _run;
+    [Export] private Shield? _shield;
 
     private ProgressBar _healthBar = null!;
     private Label _healthLabel = null!;
@@ -31,6 +33,9 @@ public partial class HudRoot : CanvasLayer
     private Label _enemiesLabel = null!;
 
     private OffscreenArrows _arrows = null!;
+
+    // Полоска щита сама слушает щит и сама отписывается: HUD только передаёт ей модель.
+    private ShieldBar _shieldBar = null!;
 
     private Control _intermissionPanel = null!;
     private Label _intermissionLabel = null!;
@@ -82,6 +87,17 @@ public partial class HudRoot : CanvasLayer
             BindRun(run);
     }
 
+    /// <summary>
+    /// Подключает щит героя к полоске щита. Можно вызывать и до добавления в дерево, и после.
+    /// Без щита полоска скрыта.
+    /// </summary>
+    public void SetupShield(Shield shield)
+    {
+        _shield = shield;
+        if (IsNodeReady())
+            _shieldBar.Setup(shield);
+    }
+
     public override void _Ready()
     {
         // % — поиск по уникальному имени внутри этой сцены, не зависит от того, где узел лежит в дереве.
@@ -93,6 +109,9 @@ public partial class HudRoot : CanvasLayer
         _enemiesLabel = GetNode<Label>("%EnemiesLabel");
 
         _arrows = GetNode<OffscreenArrows>("%OffscreenArrows");
+        _shieldBar = GetNode<ShieldBar>("%ShieldBar");
+        if (_shield != null)
+            _shieldBar.Setup(_shield);
 
         _intermissionPanel = GetNode<Control>("%IntermissionPanel");
         _intermissionLabel = GetNode<Label>("%IntermissionLabel");

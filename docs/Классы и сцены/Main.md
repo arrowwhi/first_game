@@ -16,7 +16,7 @@ tags: [класс, сцена]
 В `_Ready` (дети к этому моменту уже готовы):
 
 1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`.
-2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`.
+2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, и к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]).
 3. Подключает HUD к заходу: `_hud.SetupRun(_run)`.
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя.
 4. Подписывается на `HudRoot.RestartRequested` и `RunController.RunLost`.

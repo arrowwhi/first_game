@@ -16,6 +16,12 @@ public partial class HitboxComponent : Area3D
     /// <summary>Урон нанесён: сколько снято (после брони) и был ли удар критическим.</summary>
     [Signal] public delegate void HitLandedEventHandler(HurtboxComponent target, float damage, bool isCritical);
 
+    /// <summary>
+    /// Удар целиком поглотил перехватчик цели (щит): до здоровья не дошло ничего, HitLanded не приходит.
+    /// Засчитывается в MaxTargets так же, как нанесённый удар. absorbed — сколько поглощено.
+    /// </summary>
+    [Signal] public delegate void HitAbsorbedEventHandler(HurtboxComponent target, float absorbed);
+
     /// <summary>Урон оружия: до усиления характеристикой, крита и брони.</summary>
     [Export] public float Damage { get; set; } = 10f;
 
@@ -29,9 +35,10 @@ public partial class HitboxComponent : Area3D
     [Export] public StatsComponent? AttackerStats { get; set; }
 
     /// <summary>
-    /// Сколько целей зона может задеть за одно включение; 0 — без ограничения. Считаются только нанесённые удары
-    /// (HitLanded): по мёртвой цели удар не засчитывается. На последнем засчитанном ударе зона выключается сама,
-    /// поэтому из двух целей, вошедших в один кадр, урон получает одна. Снаряд ставит 1.
+    /// Сколько целей зона может задеть за одно включение; 0 — без ограничения. Считаются нанесённые удары
+    /// (HitLanded) и поглощённые щитом целиком (HitAbsorbed): по мёртвой цели удар не засчитывается.
+    /// На последнем засчитанном ударе зона выключается сама, поэтому из двух целей, вошедших в один кадр,
+    /// удар получает одна. Снаряд ставит 1.
     /// </summary>
     [Export] public int MaxTargets { get; set; }
 
@@ -143,15 +150,23 @@ public partial class HitboxComponent : Area3D
 
         Vector3 source = _origin?.GlobalPosition ?? GlobalPosition;
         (float damage, bool isCritical) = ComputeDamage(hurtbox);
-        if (!hurtbox.TakeHit(damage, source))
+        HitResult result = hurtbox.TakeHitDetailed(damage, source);
+        if (!result.IsDealt && !result.IsFullyAbsorbed)
             return;
 
-        // Выключаем до сигнала: обработчик HitLanded может удалить владельца зоны (снаряд), а вторая цель
-        // этого же кадра уже не должна пройти проверку _active.
+        // Выключаем до сигнала: обработчик HitLanded или HitAbsorbed может удалить владельца зоны (снаряд),
+        // а вторая цель этого же кадра уже не должна пройти проверку _active.
         _landedCount++;
         if (MaxTargets > 0 && _landedCount >= MaxTargets)
             Deactivate();
-        EmitSignalHitLanded(hurtbox, damage, isCritical);
+
+        if (result.IsFullyAbsorbed)
+        {
+            EmitSignalHitAbsorbed(hurtbox, result.Absorbed);
+            return;
+        }
+        // В HitLanded — урон, дошедший до здоровья: при частичном блоке щитом это остаток, без щита — весь удар.
+        EmitSignalHitLanded(hurtbox, result.Dealt, isCritical);
     }
 
     // Кортеж (float, bool) — как std::pair<float, bool>, только с именами полей и разбором в переменные.
