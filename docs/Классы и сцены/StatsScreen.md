@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # StatsScreen
 
-Экран характеристик и уровня героя для лагеря. Класс `Game.Camp.StatsScreen` наследует `Control`, файлы `features/camp/stats/StatsScreen.cs` и `features/camp/stats/stats_screen.tscn`. Замысел: `DESIGN.md`, разделы 6.1–6.2. Самого лагеря (`camp.tscn`, `CampScreen`) пока нет: экран проверяется тестовой сценой [[StatsScreenTest]].
+Экран характеристик и уровня героя для лагеря. Класс `Game.Camp.StatsScreen` наследует `Control`, файлы `features/camp/stats/StatsScreen.cs` и `features/camp/stats/stats_screen.tscn`. Замысел: `DESIGN.md`, разделы 6.1–6.2. Самого лагеря (`camp_screen.tscn`, `CampScreen`) пока нет: экран проверяется тестовой сценой [[StatsScreenTest]].
 
 Экран построен по MVP (`CLAUDE.md`, «Интерфейс»):
 

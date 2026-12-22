@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # CampScreen
 
-Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Магазин», выбор ступени сложности, переходы в заход и в главное меню, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
+Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Магазин», выбор ступени сложности, переходы в заход и в главное меню, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp_screen.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
 
 Корневой скрипт экрана и его презентер (MVP, `CLAUDE.md`, «Интерфейс»). Модель — профиль героя ([[HeroProfile]]) из автозагрузки [[Session]]. Экраны вкладок получают его через `Setup` и сообщают об изменениях сигналами, а лагерь по каждому такому сигналу сохраняет игру. Сами экраны вкладок `Session` не читают (правило 6 зависимостей).
 
@@ -27,11 +27,11 @@ CampScreen (Control, тема ui_theme.tres)
    └─ StatusBar (MarginContainer) → Status (Label)   ошибка сохранения, скрыта, если всё сохранено
 ```
 
-Названия вкладок заданы метаданными детей `TabContainer` (`metadata/_tab_name` в `camp.tscn`), имена узлов остаются в PascalCase.
+Названия вкладок заданы метаданными детей `TabContainer` (`metadata/_tab_name` в `camp_screen.tscn`), имена узлов остаются в PascalCase.
 
 ## Настройки (`[Export]`)
 
-| Поле | В `camp.tscn` | Смысл |
+| Поле | В `camp_screen.tscn` | Смысл |
 |---|---|---|
 | `_level` | `data/levels/level_01/level_01.tres` | уровень захода; уровень пока один ([[LevelDef]]) |
 | `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
