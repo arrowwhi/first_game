@@ -98,6 +98,7 @@ internal sealed class EconomyModel
 /// Герой в расчёте силы экипировки: уровень и очки (правило раскладки ниже), надетые предметы, кошелёк, магазин.
 /// <para>
 /// Правила (простые и записаны в отчёте):
+/// герой одного класса: оружие (в обоих местах) только своего типа, щит только у мечника;
 /// очки — половина (с округлением вверх) в основную характеристику оружия сборки, остальное в Выносливость;
 /// надевание — жадно по местам, лучший предмет на место по оценке «атака × запас здоровья»;
 /// после захода всё ненадетое продаётся, затем магазин обновляется и покупается лучший по приросту оценки
@@ -122,20 +123,21 @@ internal sealed class HeroModel
         foreach (EquipSlot slot in SlotOrder)
             _equipped[slot] = null;
 
-        // Стартовый набор из правил профиля. Основное оружие сборки — в первом месте, второе — в другом.
+        // Герой одного класса (DESIGN.md, 6.6, шаг 13): из стартового набора профиля берётся только оружие своего типа
+        // и щит — только мечнику. Оружие другого типа в набор не попадает ни в какое место.
         foreach (StartingItem start in data.Profile.StartingItems)
         {
             data.Catalog.TryGetBase(start.BaseId, out ItemBaseSpec? b);
             var item = new ItemInstance(b!, start.Level, start.Rarity, []);
+            if (!Fits(item, start.Slot.IsWeapon() ? EquipSlot.Weapon1 : start.Slot))
+                continue;
             if (!start.Slot.IsWeapon())
                 _equipped[start.Slot] = item;
-            else if (item.Base.Id == MainBaseId)
+            else if (_equipped[EquipSlot.Weapon1] == null)
                 _equipped[EquipSlot.Weapon1] = item;
-            else
-                _equipped[EquipSlot.Weapon2] ??= item;
         }
 
-        // Посоха в стартовом наборе нет: обычный посох 1-го уровня в руки, лук не берётся (во втором месте меч).
+        // Посоха в стартовом наборе нет: магу — обычный посох 1-го уровня.
         if (_equipped[EquipSlot.Weapon1] == null)
         {
             data.Catalog.TryGetBase(MainBaseId, out ItemBaseSpec? b);
@@ -284,8 +286,10 @@ internal sealed class HeroModel
     {
         if (!slot.Accepts(item.Slot))
             return false;
-        // В руках всегда оружие сборки; второе место — любое оружие ради его бонусов.
-        return slot != EquipSlot.Weapon1 || item.Base.Id == MainBaseId;
+        // Щит — только мечнику; оружие в обоих местах — только своего типа (класс героя, шаг 13).
+        if (slot == EquipSlot.Shield)
+            return Build == Build.Melee;
+        return !slot.IsWeapon() || item.WeaponType == WeaponType;
     }
 
     private double BestScoreWith(ItemInstance item)
