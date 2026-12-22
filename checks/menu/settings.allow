@@ -1,0 +1,11 @@
+# Сценарий нарочно портит файл настроек: обрезанный файл и неверные значения по одному.
+# Ожидаются 1 ERROR (разбор обрезанного файла) и 8 WARNING (по одному на каждую порчу).
+^ERROR: ConfigFile parse error at .*/settings\.cfg:0: Unexpected EOF while parsing simple tag\.$
+^WARNING: GameSettings: файл .*/settings\.cfg не прочитан \(ParseError\), настройки по умолчанию\. Файл не изменён\.$
+^WARNING: GameSettings: громкость master не число, взята 100 %\.$
+^WARNING: GameSettings: display/vsync не true или false, взято True\.$
+^WARNING: GameSettings: размер окна 123×45 не из списка, взят 1152×648\.$
+^WARNING: GameSettings: клавиша действия move_up не распознана, оставлена клавиша по умолчанию\.$
+^WARNING: GameSettings: действие toggle_debug_panel нельзя переназначить, строка пропущена\.$
+^WARNING: GameSettings: клавиша действия move_down совпадает с клавишей move_up: все клавиши по умолчанию\.$
+^WARNING: GameSettings: клавиша действия attack совпадает с клавишей ui_accept: все клавиши по умолчанию\.$
