@@ -16,6 +16,9 @@ public static class InputActions
     /// <summary>Поднять щит, пока зажато (ПКМ). Работает только с оружием ближнего боя.</summary>
     public static readonly StringName Block = "block";
 
+    /// <summary>Взять в руки оружие другого слота (X).</summary>
+    public static readonly StringName SwapWeapon = "swap_weapon";
+
     /// <summary>Показать или скрыть отладочную панель (F3).</summary>
     public static readonly StringName ToggleDebugPanel = "toggle_debug_panel";
 }
