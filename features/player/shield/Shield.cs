@@ -185,7 +185,12 @@ public partial class Shield : Node3D, IHitGuard
         float passed = _state.Absorb(damage);
         float absorbed = damage - passed;
         if (absorbed > 0f)
-            EmitSignalBlocked(absorbed, source.Position, source.Attacker, source.WeaponType is { } type ? (int)type : 0);
+        {
+            // Атакующего могли удалить, пока его стрела летела: удалённый объект в сигнал движка не передать
+            // (упаковка в Variant бросит исключение), такой атакующий — «неизвестен».
+            StatsComponent? attacker = source.Attacker != null && IsInstanceValid(source.Attacker) ? source.Attacker : null;
+            EmitSignalBlocked(absorbed, source.Position, attacker, source.WeaponType is { } type ? (int)type : 0);
+        }
         return passed;
     }
 
