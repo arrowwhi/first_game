@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Game.Core.Items;
+using Game.Core.Progression;
 using Game.Core.Stats;
 using Game.Shared;
 using Godot;
@@ -21,6 +22,11 @@ namespace Game.Items;
 /// Порядок работы: <see cref="Setup"/> в начале захода, затем <see cref="DropFor"/> на каждую смерть, в конце
 /// <see cref="TakeRunLoot"/> (забрать накопленное). Повторный <see cref="Setup"/> начинает новый заход: убирает лежащее
 /// и снимает усиления; не забранное через <see cref="TakeRunLoot"/> при этом пропадает, поэтому забирать до него.
+/// </para>
+/// <para>
+/// Шаг 11: ступень сложности захода приходит в <see cref="Setup(Node3D, HealthComponent, StatsComponent, Node3D, ItemDatabaseDef, LootTableMapDef, int, TierSpec, ulong, int)"/>
+/// параметрами <see cref="TierSpec"/>: «пол» редкости (лучшая из броска по таблице врага и броска по весам ступени)
+/// и множитель золота. Автозагрузку контроллер не читает: ступень передаёт сборщик (<c>Main</c>).
 /// </para>
 /// </summary>
 public partial class LootController : Node
@@ -85,6 +91,10 @@ public partial class LootController : Node
     private ItemDatabaseDef? _database;
     private LootTableMapDef? _lootMap;
 
+    // Параметры ступени из Setup: пол редкости и множитель золота. null — без ступени (прежний Setup): пол
+    // «только обычный» и золото без множителя, добыча как до шага 11.
+    private TierSpec? _tierLoot;
+
     private Random _rng = new(0);
     private RunLoot _runLoot = new(0);
     private readonly BuffTimers _buffTimers = new();
@@ -108,6 +118,19 @@ public partial class LootController : Node
 
     /// <summary>Ступень сложности захода: уровень выпадающих предметов.</summary>
     public int Tier { get; private set; } = 1;
+
+    /// <summary>Множитель золота ступени захода; 1 — без множителя (Setup без параметров ступени).</summary>
+    public float GoldMultiplier => _tierLoot?.GoldMultiplier ?? 1f;
+
+    /// <summary>Есть ли у захода пол редкости ступени (Setup с параметрами ступени).</summary>
+    public bool HasRarityFloor => _tierLoot != null;
+
+    /// <summary>
+    /// Что выпало при последнем <see cref="DropFor"/>: золото уже с множителем ступени, редкость — с полом.
+    /// <c>null</c> — с последнего <see cref="Setup"/> бросков не было. Для проверок: по нему видно распределение
+    /// без раскладки на арене.
+    /// </summary>
+    public LootDrop? LastDrop { get; private set; }
 
     /// <summary>Золото, подобранное и ещё не забранное через <see cref="TakeRunLoot"/>.</summary>
     public int RunGold => _runLoot.Gold;
@@ -155,6 +178,10 @@ public partial class LootController : Node
     /// <param name="tier">Ступень сложности захода: уровень предметов, не меньше 1.</param>
     /// <param name="seed">Зерно: одинаковое зерно и одинаковые смерти дают одинаковую добычу.</param>
     /// <param name="freeBackpackSlots">Сколько ячеек рюкзака профиля свободно: столько предметов можно подобрать.</param>
+    /// <remarks>
+    /// Без параметров ступени: пол редкости «только обычный», золото без множителя. Так зовут тестовые сцены
+    /// и скрипты; заход зовёт перегрузку с <see cref="TierSpec"/>.
+    /// </remarks>
     public void Setup(
         Node3D target,
         HealthComponent heroHealth,
@@ -163,6 +190,50 @@ public partial class LootController : Node
         ItemDatabaseDef database,
         LootTableMapDef lootMap,
         int tier,
+        ulong seed,
+        int freeBackpackSlots)
+    {
+        SetupCore(target, heroHealth, heroStats, pickupsRoot, database, lootMap, tier, null, seed, freeBackpackSlots);
+    }
+
+    /// <summary>
+    /// То же, что <see cref="Setup(Node3D, HealthComponent, StatsComponent, Node3D, ItemDatabaseDef, LootTableMapDef, int, ulong, int)"/>,
+    /// плюс параметры ступени: редкость предмета поднимается полом <see cref="TierSpec.LootRarityWeights"/>
+    /// (<see cref="LootRoller.Roll(LootTableSpec, IReadOnlyDictionary{Rarity, float}, Random)"/>), золото каждого
+    /// броска умножается через <see cref="TierSpec.ScaleGold"/>.
+    /// <para>
+    /// Godot регистрирует для скриптов только методы с типами, которые он умеет передавать; <see cref="TierSpec"/> —
+    /// обычный класс C#, поэтому эта перегрузка видна только из C#, а скриптам GDScript остаётся прежняя.
+    /// </para>
+    /// </summary>
+    /// <param name="tier">Номер ступени: уровень предметов, не меньше 1.</param>
+    /// <param name="tierLoot">Параметры той же ступени из правил ступеней.</param>
+    public void Setup(
+        Node3D target,
+        HealthComponent heroHealth,
+        StatsComponent heroStats,
+        Node3D pickupsRoot,
+        ItemDatabaseDef database,
+        LootTableMapDef lootMap,
+        int tier,
+        TierSpec tierLoot,
+        ulong seed,
+        int freeBackpackSlots)
+    {
+        if (tierLoot == null)
+            GD.PushError($"{Name}: Setup без параметров ступени {tier}: пол редкости и множитель золота не применяются.");
+        SetupCore(target, heroHealth, heroStats, pickupsRoot, database, lootMap, tier, tierLoot, seed, freeBackpackSlots);
+    }
+
+    private void SetupCore(
+        Node3D target,
+        HealthComponent heroHealth,
+        StatsComponent heroStats,
+        Node3D pickupsRoot,
+        ItemDatabaseDef database,
+        LootTableMapDef lootMap,
+        int tier,
+        TierSpec? tierLoot,
         ulong seed,
         int freeBackpackSlots)
     {
@@ -184,6 +255,8 @@ public partial class LootController : Node
         _database = database;
         _lootMap = lootMap;
         Tier = tier;
+        _tierLoot = tierLoot;
+        LastDrop = null;
         Seed = seed;
         // System.Random принимает зерно int: смешиваем (XOR) две половины ulong, чтобы не терять старшие биты.
         _rng = new Random(unchecked((int)(seed ^ (seed >> 32))));
@@ -218,7 +291,8 @@ public partial class LootController : Node
         if (!_lootMap!.HasEntry(enemyId) && _warnedUnmappedEnemies.Add(enemyId))
             GD.PushWarning($"{Name}: врага «{enemyId}» нет в карте добычи {_lootMap.Id}, у него таблица по умолчанию.");
 
-        LootDrop drop = LootRoller.Roll(_lootMap.TableFor(enemyId), _rng);
+        LootDrop drop = RollFor(enemyId);
+        LastDrop = drop;
 
         ItemInstance? item = null;
         if (drop.ItemRarity is { } rarity)
@@ -251,6 +325,24 @@ public partial class LootController : Node
             if (generation == _generation && IsInstanceValid(this))
                 SpawnDrop(drop, item, named, position);
         }).CallDeferred();
+    }
+
+    // Бросок таблицы врага с полом редкости ступени и золото с множителем ступени. Без ступени — прежний бросок:
+    // и добыча, и расход генератора те же, что до шага 11. Со ступенью 1 (пол «только обычный», золото ×1) тоже те же:
+    // бросок пола делается, только если он может поднять редкость (ItemGenerator.RaiseToFloor).
+    // Золото умножается после броска, по каждой смерти отдельно, с округлением половины вверх (TierSpec.ScaleGold):
+    // выпавшее золото не меньше 1, а HUD, добыча захода и кошелёк профиля считают уже умноженные монеты.
+    private LootDrop RollFor(string enemyId)
+    {
+        LootTableSpec table = _lootMap!.TableFor(enemyId);
+        if (_tierLoot == null)
+            return LootRoller.Roll(table, _rng);
+
+        LootDrop drop = LootRoller.Roll(table, _tierLoot.LootRarityWeights, _rng);
+        int gold = _tierLoot.ScaleGold(drop.Gold);
+        return gold == drop.Gold
+            ? drop
+            : new LootDrop(gold, drop.HealthPotion, drop.ManaPotion, drop.Buff, drop.ItemRarity, drop.Named);
     }
 
     /// <summary>

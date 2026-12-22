@@ -15,7 +15,8 @@ namespace Game.Items;
 /// Проверочная сцена данных предметов: грузит базу предметов и таблицы добычи, проверяет, что из них строятся
 /// записи Core, генератор проходит по всем базам, редкостям и уровням, предметы переживают круг сохранения,
 /// а Id совпадают с именами файлов. Шаг 9: карта добычи по врагам, правила подбора и усиления из сцены добычи.
-/// Шаг 11: именные предметы (записи, уровни, круг сохранения, шанс в таблицах). Пишет сводку в журнал и выходит:
+/// Шаг 11: именные предметы (записи, уровни, круг сохранения, шанс в таблицах); ступени в добыче (пол редкости
+/// и множитель золота каждой ступени, сочетание с таблицами врагов и магазином). Пишет сводку в журнал и выходит:
 /// 0 — всё прошло, 1 — есть провалы.
 /// В игру не входит. Запуск: godot-mono --headless --path . res://features/items/item_data_check.tscn
 /// </summary>
@@ -58,6 +59,12 @@ public partial class ItemDataCheck : Node
     /// <summary>Сколько раз бросать каждую таблицу добычи.</summary>
     [Export] private int _lootRolls = 5000;
 
+    /// <summary>Правила ступеней сложности: пол редкости и множитель золота каждой ступени.</summary>
+    [Export] private DifficultyRulesDef _difficultyRules = null!;
+
+    /// <summary>Правила магазина: его веса редкостей сочетаются с полом высшей открытой ступени.</summary>
+    [Export] private ShopRulesDef _shopRules = null!;
+
     private int _failures;
     private int _warnings;
 
@@ -71,6 +78,7 @@ public partial class ItemDataCheck : Node
         Step("Карта добычи, подбор и усиления", CheckLootMapAndBuffs);
         Step("Именные предметы", CheckNamedItems);
         Step("Круг сохранения именных", CheckNamedSaveRoundTrip);
+        Step("Ступени в добыче", CheckTierLoot);
 
         if (_warnings > 0)
             GD.Print($"предупреждений: {_warnings}");
@@ -352,6 +360,124 @@ public partial class ItemDataCheck : Node
             "редкость предметов должна расти: обычный монстр < усиленный < босс.");
         Expect(averageGold[_commonTable] < averageGold[_eliteTable] && averageGold[_eliteTable] < averageGold[_bossTable],
             "золото должно расти: обычный монстр < усиленный < босс.");
+    }
+
+    // Ступени в добыче (шаг 11): правило «лучшая из двух» — редкость предмета равна более редкой из броска по таблице
+    // врага (или весам магазина) и броска по полу ступени, P(итог ≤ r) = Fтаблицы(r) × Fпола(r).
+    private void CheckTierLoot()
+    {
+        CheckIdsOf("правила ступеней", [_difficultyRules], d => d.Id);
+        CheckIdsOf("правила магазина", [_shopRules], d => d.Id);
+        // Неверные веса или множитель — исключение конструктора TierSpec, Step засчитает его провалом.
+        DifficultyRules rules = _difficultyRules.ToSpec();
+        ShopRules shop = _shopRules.ToSpec();
+        IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
+        LootTableDef[] tables = [_commonTable, _eliteTable, _bossTable];
+        Rarity[] rarities = Enum.GetValues<Rarity>();
+
+        // Пол ступени 1 «только обычный»: на первой ступени добыча такая же, как по одной таблице врага.
+        TierSpec first = rules.Tier(1);
+        if (rarities.Any(r => r > Rarity.Common && first.LootRarityWeights.GetValueOrDefault(r) > 0f))
+            Warn("ступень 1: в полу редкости есть не только обычный, добыча первой ступени лучше таблиц врагов.");
+
+        for (int tier = 1; tier <= rules.MaxTier; tier++)
+        {
+            TierSpec spec = rules.Tier(tier);
+            IReadOnlyDictionary<Rarity, float> floor = spec.LootRarityWeights;
+
+            if (tier > 1)
+            {
+                // Доминирование: P(пол ≤ r) на этой ступени не больше, чем на предыдущей, — пол не хуже.
+                TierSpec previous = rules.Tier(tier - 1);
+                foreach (Rarity r in rarities)
+                    Expect(Cdf(floor, r) <= Cdf(previous.LootRarityWeights, r) + 1e-9,
+                        $"ступень {tier}: пол редкости хуже ступени {tier - 1} на редкости {r}.");
+                if (spec.GoldMultiplier < previous.GoldMultiplier)
+                    Warn($"ступень {tier}: множитель золота {spec.GoldMultiplier} меньше, чем у ступени {tier - 1}.");
+            }
+
+            var rng = new Random(_seed + tier);
+            var lines = new List<string>();
+            var commonCdf = new Dictionary<Rarity, double>();
+            foreach (LootTableDef def in tables)
+            {
+                LootTableSpec table = def.ToSpec();
+
+                // Точные доли по формуле и доли по броскам того же правила.
+                var exact = new Dictionary<Rarity, double>();
+                double below = 0.0;
+                foreach (Rarity r in rarities)
+                {
+                    double atMost = Cdf(table.ItemRarityWeights, r) * Cdf(floor, r);
+                    exact[r] = atMost - below;
+                    below = atMost;
+                    if (def == _commonTable)
+                        commonCdf[r] = atMost;
+                    else
+                        Expect(atMost <= commonCdf[r] + 1e-9, $"ступень {tier}: {def.Id} хуже обычного врага на редкости {r}.");
+                }
+
+                var counts = new Dictionary<Rarity, int>();
+                for (int i = 0; i < _lootRolls; i++)
+                {
+                    Rarity r = ItemGenerator.RollRarityWithFloor(table.ItemRarityWeights, floor, rng);
+                    counts[r] = counts.GetValueOrDefault(r) + 1;
+                }
+
+                foreach (Rarity r in rarities)
+                {
+                    double share = counts.GetValueOrDefault(r) / (double)_lootRolls;
+                    Expect(Math.Abs(share - exact[r]) < 0.03,
+                        $"ступень {tier}, {def.Id}, {r}: по броскам {share:0.###}, по формуле {exact[r]:0.###}.");
+                }
+
+                // Полная цепочка, как в LootController.DropFor: бросок с полом, база, предмет уровня ступени.
+                for (int i = 0; i < _lootRolls / 10; i++)
+                {
+                    LootDrop drop = LootRoller.Roll(table, floor, rng);
+                    if (drop.ItemRarity is { } rarity)
+                    {
+                        ItemBaseSpec itemBase = LootRoller.PickBase(bases, rng);
+                        ItemGenerator.Generate(itemBase, rules.ItemLevelForTier(tier), rarity, _database.AffixesFor(itemBase), rng);
+                    }
+                }
+
+                // Золото: множитель ступени к каждому броску, выпавшее не пропадает.
+                double gold = 0.0;
+                for (int g = table.GoldMin; g <= table.GoldMax; g++)
+                {
+                    int scaled = spec.ScaleGold(g);
+                    Expect(g == 0 || scaled >= 1, $"ступень {tier}, {def.Id}: золото {g} после множителя стало 0.");
+                    gold += scaled;
+                }
+
+                gold /= table.GoldMax - table.GoldMin + 1;
+                lines.Add($"{def.Id} {string.Join("/", rarities.Select(r => $"{100 * exact[r]:0.#}"))}, золото в среднем {gold:0.##}");
+            }
+
+            // Магазин на этой ступени как высшей открытой: веса магазина и пол ступени, предметы уровня ступени.
+            var shopCounts = new Dictionary<Rarity, int>();
+            for (int i = 0; i < _lootRolls; i++)
+            {
+                Rarity r = ItemGenerator.RollRarityWithFloor(shop.RarityWeights, floor, rng);
+                shopCounts[r] = shopCounts.GetValueOrDefault(r) + 1;
+                if (i < shop.StockSize)
+                {
+                    ItemBaseSpec itemBase = LootRoller.PickBase(bases, rng);
+                    ItemGenerator.Generate(itemBase, rules.ItemLevelForTier(tier), r, _database.AffixesFor(itemBase), rng);
+                }
+            }
+
+            lines.Add($"магазин {string.Join("/", rarities.Select(r => $"{100.0 * shopCounts.GetValueOrDefault(r) / _lootRolls:0.#}"))}");
+            GD.Print($"ступень {tier} (Обычный/Необычный/Редкий/Эпический, %; золото ×{spec.GoldMultiplier:0.##}): {string.Join("; ", lines)}");
+        }
+    }
+
+    // F(r): доля весов редкостей не выше r.
+    private static double Cdf(IReadOnlyDictionary<Rarity, float> weights, Rarity r)
+    {
+        double total = weights.Values.Sum(w => (double)w);
+        return weights.Where(p => p.Key <= r).Sum(p => (double)p.Value) / total;
     }
 
     private void CheckLootMapAndBuffs()

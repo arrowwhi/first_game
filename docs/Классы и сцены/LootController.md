@@ -18,7 +18,10 @@ tags: [класс, сцена]
 
 ## Setup
 
-`Setup(Node3D target, HealthComponent heroHealth, StatsComponent heroStats, Node3D pickupsRoot, ItemDatabaseDef database, LootTableMapDef lootMap, int tier, ulong seed, int freeBackpackSlots)`:
+Две перегрузки:
+
+- `Setup(Node3D target, HealthComponent heroHealth, StatsComponent heroStats, Node3D pickupsRoot, ItemDatabaseDef database, LootTableMapDef lootMap, int tier, ulong seed, int freeBackpackSlots)` — без параметров ступени: пол редкости «только обычный», золото ×1, добыча как до шага 11. Так зовут тестовые сцены и скрипты GDScript.
+- `Setup(..., int tier, TierSpec tierLoot, ulong seed, int freeBackpackSlots)` (шаг 11) — с параметрами той же ступени ([[TierSpec]]): пол редкости и множитель золота ([[Ступень в добыче]]). Так зовёт [[Main]]. Godot регистрирует для скриптов только методы с типами, которые умеет передавать, поэтому эта перегрузка видна только из C#, а скриптам остаётся первая.
 
 | Параметр | Смысл |
 |---|---|
@@ -29,6 +32,7 @@ tags: [класс, сцена]
 | `database` | базы и бонусы предметов ([[ItemDatabaseDef]]) |
 | `lootMap` | какая таблица у какого врага ([[LootTableMapDef]]) |
 | `tier` | ступень сложности: уровень выпадающих предметов, не меньше 1 (в [[Main]] — `RunController.Tier`, ступень захода из `Session.SelectedTier`) |
+| `tierLoot` | параметры той же ступени: `LootRarityWeights` — пол редкости, `GoldMultiplier` — множитель золота (только во второй перегрузке) |
 | `seed` | зерно генератора: одинаковое зерно и одинаковые смерти дают одинаковую добычу |
 | `freeBackpackSlots` | сколько ячеек рюкзака профиля свободно: вместимость рюкзака захода ([[RunLoot]]) |
 
@@ -36,7 +40,7 @@ tags: [класс, сцена]
 
 ## DropFor
 
-1. Таблица по карте: `lootMap.TableFor(enemyId)`. Врага нет в карте — таблица по умолчанию и одно предупреждение `GD.PushWarning` на этот Id (без падения). Затем `LootRoller.Roll(spec, rng)` ([[LootRoller]]).
+1. Таблица по карте: `lootMap.TableFor(enemyId)`. Врага нет в карте — таблица по умолчанию и одно предупреждение `GD.PushWarning` на этот Id (без падения). Затем `LootRoller.Roll(spec, rng)` ([[LootRoller]]), а с параметрами ступени — `LootRoller.Roll(spec, tierLoot.LootRarityWeights, rng)` (редкость — лучшая из броска по таблице и броска по полу) и золото `tierLoot.ScaleGold(gold)` (половина вверх, выпавшее не меньше 1). Золото умножается до раскладки, поэтому монеты, `GoldChanged`, добыча захода и кошелёк профиля считают одно число. На ступени 1 (пол «только обычный», ×1) броски и расход генератора те же, что без ступени. Результат — в `LastDrop`.
 2. Выпал предмет — `LootRoller.PickBase(database.BaseSpecs(), rng)` и `ItemGenerator.Generate(база, уровень = ступень, редкость, database.AffixesFor(база), rng)` ([[ItemGenerator]]).
 3. Выпал именной (`drop.Named`, шаг 11) — после обычного: `LootRoller.PickNamed(database.NamedSpecs(), rng).Create(ступень)`. Он ложится отдельным объектом вида «предмет» с вариантом материала `_namedItemVariant` (4, оранжевый луч). Именных в базе нет — одно предупреждение в журнале, без падения. Генератор `_rng` один на заход, поэтому лишние броски после смерти босса (шанс именного и выбор именного) сдвигают всю следующую добычу захода. Как работает: [[Именные предметы]].
 4. Раскладка **в конце кадра** (`Callable.From(...).CallDeferred()`): смерть обычно приходит из сигнала зоны, пока движок рассылает события физики, а добавлять в это время новые зоны в дерево нельзя. Бросок при этом делается сразу, поэтому порядок бросков — порядок смертей. `ClearArena` и новый `Setup` отменяют ещё не появившуюся добычу (номер захода `_generation`).
@@ -74,6 +78,7 @@ tags: [класс, сцена]
 - `ExperienceFor(enemyId)` — опыт за убийство врага: поле `Experience` его таблицы ([[LootTableDef]], через `LootTableMapDef.TableDefFor`). До `Setup` — ошибка в журнале и 0. Начисляет опыт [[Main]] ([[Герой на профиле]]).
 - `TakeRunLoot()` → `RunLootTaken` — забрать накопленное и обнулить ([[RunLoot]]). Повторный вызов без нового подбора пуст. Подбирать после этого можно дальше (после победы), но предметов не больше, чем осталось места в рюкзаке профиля.
 - `IsSetUp`, `Seed`, `Tier`, `RunGold` (не забрано), `GoldCollected` (всё за заход), `RunItems`, `FreeItemSlots`, `BuffTimeLeft(kind)`.
+- Шаг 11: `GoldMultiplier` (1 без параметров ступени), `HasRarityFloor` (Setup с параметрами ступени), `LastDrop` — [[LootDrop]] последнего `DropFor` с уже умноженным золотом и поднятой редкостью, `null` после `Setup` (для проверок из C#: по нему видно распределение без раскладки).
 - Для проверок скриптом на GDScript: `GetPickups()` (массив Godot), `RunItemCount`, `GetRunItemIds()`, `GetRunItemNamedIds()` (Id именных в добыче захода).
 
 Время усилений идёт в `_PhysicsProcess`: с `--fixed-fps` результат повторяется. Подписка на здоровье героя снимается в `_ExitTree` и при новом `Setup`, восстанавливается в `_EnterTree`.
@@ -89,6 +94,6 @@ tags: [класс, сцена]
 ## Связи
 
 - Данные: [[LootTableMapDef]], [[LootTableDef]], [[PickupRulesDef]], [[BuffDef]], [[ItemDatabaseDef]].
-- Core: [[LootRoller]], [[ItemGenerator]], [[CoinSplit]], [[RunLoot]], [[BuffTimers]], [[BuffSpec]].
+- Core: [[LootRoller]], [[ItemGenerator]], [[CoinSplit]], [[RunLoot]], [[BuffTimers]], [[BuffSpec]], [[TierSpec]].
 - Объекты: [[Pickup]]. Подключение: [[Main]], [[HudRoot]], [[PickupSandbox]].
-- Механизмы: [[Добыча с монстров]], [[Временные усиления]], [[Герой на профиле]] (опыт).
+- Механизмы: [[Добыча с монстров]], [[Временные усиления]], [[Герой на профиле]] (опыт), [[Ступень в добыче]].

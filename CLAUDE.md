@@ -166,6 +166,7 @@ godot-mono --headless --path . --import       # переимпортироват
 - Ступень доходит до врага по цепочке `Session.SelectedTier → Main.SetupTier → RunController.SetupTier → WaveSpawner.SetDifficulty → Enemy.SetDifficulty`. `Enemy.SetDifficulty` зовётся до `AddChild`, модификаторы вешаются в `_Ready` после `StatsComponent.Setup`: враг появляется с полным умноженным здоровьем. Призванные идут тем же путём спаунера.
 - Ступень в сценарии `-s`: открыть её в профиле (`Profile.Tiers.MarkCleared` до нужной) через временный узел на C# под `res://` и выбрать `Session.TrySelectRun(level, tier)` до перехода в заход; путь сохранения подменён до первого экрана.
 - Рывок элиты и босса в толпе волны почти не попадает: для проверки урона рывка нужна волна из одного врага (`WaveDef.new()` с одной группой).
+- Перегрузка метода C#, у которой есть параметр не из типов Godot (например, запись Core `TierSpec`), скриптам GDScript не видна: генератор исходников Godot её пропускает, а перегрузка с типами Godot остаётся доступной из GDScript (`LootController.Setup` с 9 аргументами зовут скрипты, с `TierSpec` — только `Main`).
 
 Проверено на шаге 12:
 

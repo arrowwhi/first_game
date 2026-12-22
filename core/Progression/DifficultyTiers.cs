@@ -59,7 +59,7 @@ public sealed class DifficultyTiers
 
     /// <summary>
     /// Высшая открытая ступень среди всех уровней; без записей — 1.
-    /// ЧЕРНОВИК: по ней магазин выбирает уровень предметов.
+    /// ЧЕРНОВИК: по ней магазин выбирает уровень предметов и «пол» их редкости.
     /// </summary>
     public int HighestOverall => _highest.Count == 0 ? 1 : _highest.Values.Max();
 

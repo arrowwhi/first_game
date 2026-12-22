@@ -8,9 +8,10 @@ script = ExtResource("2_tier")
 EnemyHealthMultiplier = 1.0
 EnemyDamageMultiplier = 1.0
 ExperienceMultiplier = 1.0
-CommonWeight = 80.0
-UncommonWeight = 17.0
-RareWeight = 3.0
+GoldMultiplier = 1.0
+CommonWeight = 100.0
+UncommonWeight = 0.0
+RareWeight = 0.0
 EpicWeight = 0.0
 
 [sub_resource type="Resource" id="Resource_tier_2"]
@@ -18,40 +19,44 @@ script = ExtResource("2_tier")
 EnemyHealthMultiplier = 1.4
 EnemyDamageMultiplier = 1.5
 ExperienceMultiplier = 1.5
-CommonWeight = 60.0
-UncommonWeight = 30.0
-RareWeight = 9.0
-EpicWeight = 1.0
+GoldMultiplier = 1.4
+CommonWeight = 70.0
+UncommonWeight = 25.0
+RareWeight = 5.0
+EpicWeight = 0.0
 
 [sub_resource type="Resource" id="Resource_tier_3"]
 script = ExtResource("2_tier")
 EnemyHealthMultiplier = 1.8
 EnemyDamageMultiplier = 2.0
 ExperienceMultiplier = 2.0
-CommonWeight = 40.0
+GoldMultiplier = 2.0
+CommonWeight = 45.0
 UncommonWeight = 38.0
-RareWeight = 18.0
-EpicWeight = 4.0
+RareWeight = 15.0
+EpicWeight = 2.0
 
 [sub_resource type="Resource" id="Resource_tier_4"]
 script = ExtResource("2_tier")
 EnemyHealthMultiplier = 2.2
 EnemyDamageMultiplier = 2.5
 ExperienceMultiplier = 2.5
-CommonWeight = 25.0
-UncommonWeight = 40.0
-RareWeight = 27.0
-EpicWeight = 8.0
+GoldMultiplier = 2.7
+CommonWeight = 28.0
+UncommonWeight = 43.0
+RareWeight = 25.0
+EpicWeight = 4.0
 
 [sub_resource type="Resource" id="Resource_tier_5"]
 script = ExtResource("2_tier")
 EnemyHealthMultiplier = 2.8
 EnemyDamageMultiplier = 3.2
 ExperienceMultiplier = 3.0
+GoldMultiplier = 3.4
 CommonWeight = 15.0
-UncommonWeight = 37.0
-RareWeight = 35.0
-EpicWeight = 13.0
+UncommonWeight = 43.0
+RareWeight = 36.0
+EpicWeight = 6.0
 
 [resource]
 script = ExtResource("1_def")

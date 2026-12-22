@@ -96,12 +96,49 @@ public sealed class Shop
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(rng);
 
+        RestockCore(itemLevel, rarityFloor: null, source, rng);
+    }
+
+    /// <summary>
+    /// То же, что <see cref="Restock(int, ShopStockSource, Random)"/>, но редкость каждого предмета поднимается «полом»
+    /// ступени (DESIGN.md, 9): лучшая из броска по <see cref="ShopRules.RarityWeights"/> и броска по
+    /// <paramref name="rarityFloor"/> (<see cref="ItemGenerator.RaiseToFloor"/>), как у добычи с монстров.
+    /// Порядок обращений к <paramref name="rng"/> для каждого предмета: база, редкость, пол (если он может поднять
+    /// редкость), бонусы. Поэтому при поле «только обычный» ассортимент тот же, что без пола, при том же зерне.
+    /// </summary>
+    /// <param name="itemLevel">Уровень всех предметов, не меньше 1.</param>
+    /// <param name="rarityFloor">
+    /// Веса пола, обычно <see cref="TierSpec.LootRarityWeights"/> ступени, по которой выбран уровень. Правила как у
+    /// <see cref="ItemGenerator.RollRarity"/>.
+    /// </param>
+    /// <param name="source">Базы и наборы бонусов.</param>
+    /// <param name="rng">Источник случайности.</param>
+    /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Все веса пола нулевые или набор бонусов неверен.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1 или вес пола неверен.</exception>
+    public void Restock(int itemLevel, IReadOnlyDictionary<Rarity, float> rarityFloor, ShopStockSource source, Random rng)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(itemLevel, 1);
+        ArgumentNullException.ThrowIfNull(rarityFloor);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(rng);
+        // Проверка пола до первого броска: при неверных весах прежний ассортимент остаётся как был.
+        ItemGenerator.CheckWeights(rarityFloor, nameof(rarityFloor));
+
+        RestockCore(itemLevel, rarityFloor, source, rng);
+    }
+
+    // Общее тело обеих перегрузок. rarityFloor == null — без пола, ровно как до его появления.
+    private void RestockCore(int itemLevel, IReadOnlyDictionary<Rarity, float>? rarityFloor, ShopStockSource source, Random rng)
+    {
         // Новый ассортимент собирается целиком до замены: если генератор бросит, прежний останется.
         var fresh = new List<ItemInstance>(Rules.StockSize);
         for (int i = 0; i < Rules.StockSize; i++)
         {
             int index = rng.Next(source.Bases.Count);
             Rarity rarity = ItemGenerator.RollRarity(Rules.RarityWeights, rng);
+            if (rarityFloor != null)
+                rarity = ItemGenerator.RaiseToFloor(rarity, rarityFloor, rng);
             fresh.Add(ItemGenerator.Generate(source.Bases[index], itemLevel, rarity, source.AffixesAt(index), rng));
         }
 
