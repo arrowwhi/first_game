@@ -25,6 +25,13 @@
 [ext_resource type="Resource" path="res://data/items/affixes/melee_power.tres" id="22_affix_melee_power"]
 [ext_resource type="Resource" path="res://data/items/affixes/ranged_power.tres" id="23_affix_ranged_power"]
 [ext_resource type="Resource" path="res://data/items/affixes/magic_power.tres" id="24_affix_magic_power"]
+[ext_resource type="Script" path="res://features/items/NamedItemDef.cs" id="26_named_def"]
+[ext_resource type="Resource" path="res://data/items/named/dawn_blade.tres" id="27_named_dawn_blade"]
+[ext_resource type="Resource" path="res://data/items/named/north_wind_bow.tres" id="28_named_north_wind_bow"]
+[ext_resource type="Resource" path="res://data/items/named/ash_staff.tres" id="29_named_ash_staff"]
+[ext_resource type="Resource" path="res://data/items/named/deep_well_amulet.tres" id="30_named_deep_well_amulet"]
+[ext_resource type="Resource" path="res://data/items/named/old_guard_shield.tres" id="31_named_old_guard_shield"]
+[ext_resource type="Resource" path="res://data/items/named/courier_boots.tres" id="32_named_courier_boots"]
 
 [resource]
 script = ExtResource("1_db")
@@ -38,3 +45,4 @@ HelmetAffixes = Array[ExtResource("3_affix")]([ExtResource("16_affix_max_health"
 ChestAffixes = Array[ExtResource("3_affix")]([ExtResource("16_affix_max_health"), ExtResource("18_affix_armor"), ExtResource("15_affix_endurance")])
 BootsAffixes = Array[ExtResource("3_affix")]([ExtResource("19_affix_move_speed"), ExtResource("13_affix_agility"), ExtResource("16_affix_max_health")])
 AmuletAffixes = Array[ExtResource("3_affix")]([ExtResource("17_affix_max_mana"), ExtResource("14_affix_intelligence"), ExtResource("12_affix_strength"), ExtResource("13_affix_agility"), ExtResource("15_affix_endurance")])
+NamedItems = Array[ExtResource("26_named_def")]([ExtResource("27_named_dawn_blade"), ExtResource("28_named_north_wind_bow"), ExtResource("29_named_ash_staff"), ExtResource("30_named_deep_well_amulet"), ExtResource("31_named_old_guard_shield"), ExtResource("32_named_courier_boots")])

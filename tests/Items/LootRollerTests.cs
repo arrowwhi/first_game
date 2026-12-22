@@ -195,4 +195,102 @@ public class LootRollerTests
 
     private static double Share(List<LootDrop> drops, Func<LootDrop, bool> predicate) =>
         drops.Count(predicate) / (double)drops.Count;
+
+    // ---------- Именные ----------
+
+    private static LootTableSpec NamedTable(float named, float item = 0.5f) =>
+        new(0, 10, 0.5f, 0.5f, 0.5f, EvenBuffs, item, CommonOnly, named);
+
+    [Fact]
+    public void Roll_TableWithoutNamed_SameAsBeforeNamedItems()
+    {
+        // Отпечаток 200 бросков и следующего числа генератора, снятый на коде до появления именных (main 2bd8bf0).
+        // Таблица без именных (шанс 0) не тратит генератор на именной: и добыча, и всё после неё при том же зерне прежние.
+        LootTableSpec table = Table(rarityWeights: new Dictionary<Rarity, float> { [Rarity.Common] = 1f, [Rarity.Epic] = 1f });
+        var rng = new Random(Seed);
+        List<LootDrop> drops = Enumerable.Range(0, 200).Select(_ => LootRoller.Roll(table, rng)).ToList();
+
+        Assert.Equal(1032, drops.Sum(d => d.Gold));
+        Assert.Equal(104, drops.Count(d => d.HealthPotion));
+        Assert.Equal(89, drops.Count(d => d.ManaPotion));
+        Assert.Equal(48, drops.Count(d => d.Buff == BuffKind.Speed));
+        Assert.Equal(96, drops.Count(d => d.HasItem));
+        Assert.Equal(51, drops.Count(d => d.ItemRarity == Rarity.Epic));
+        Assert.Equal(1797058291, rng.Next());
+        Assert.All(drops, d => Assert.False(d.Named));
+    }
+
+    [Fact]
+    public void Roll_NamedChanceZero_NeverNamed_SameStreamAsOldConstructor()
+    {
+        List<LootDrop> withZero = RollMany(NamedTable(named: 0f), ManyRolls);
+
+        Assert.All(withZero, d => Assert.False(d.Named));
+        Assert.Equal(RollMany(Table(), ManyRolls), withZero);
+    }
+
+    [Fact]
+    public void Roll_NamedChanceOne_AlwaysNamed_EvenWithoutItem()
+    {
+        Assert.All(RollMany(NamedTable(named: 1f), 2000), d => Assert.True(d.Named));
+        // Именной бросается отдельно от обычного предмета: и при шансе предмета 0.
+        Assert.All(RollMany(NamedTable(named: 1f, item: 0f), 2000), d =>
+        {
+            Assert.True(d.Named);
+            Assert.False(d.HasItem);
+        });
+    }
+
+    [Fact]
+    public void Roll_NamedRolledLast_EarlierResultsUnchanged()
+    {
+        // Один бросок с каждым зерном: всё, кроме признака именного, совпадает с таблицей без именных.
+        LootTableSpec withNamed = NamedTable(named: 0.5f);
+        LootTableSpec without = NamedTable(named: 0f);
+        for (int seed = 0; seed < 1000; seed++)
+        {
+            LootDrop a = LootRoller.Roll(withNamed, new Random(seed));
+            LootDrop b = LootRoller.Roll(without, new Random(seed));
+            Assert.Equal(b, new LootDrop(a.Gold, a.HealthPotion, a.ManaPotion, a.Buff, a.ItemRarity));
+        }
+    }
+
+    [Fact]
+    public void Roll_NamedShare_MatchesChance()
+    {
+        Assert.InRange(Share(RollMany(NamedTable(named: 0.1f), ManyRolls), d => d.Named), 0.09, 0.11);
+    }
+
+    [Fact]
+    public void PickNamed_EveryItemEqually_SameSeedSameResult()
+    {
+        NamedItemSpec[] named =
+        [
+            new("a", TestItems.Sword, Rarity.Epic, []),
+            new("b", TestItems.Bow, Rarity.Epic, []),
+            new("c", TestItems.Amulet, Rarity.Rare, []),
+            new("d", TestItems.Boots, Rarity.Epic, []),
+        ];
+        var rng = new Random(Seed);
+        var counts = named.ToDictionary(n => n.Id, _ => 0);
+        for (int i = 0; i < ManyRolls; i++)
+            counts[LootRoller.PickNamed(named, rng).Id]++;
+
+        Assert.All(counts.Values, c => Assert.InRange(c / (double)ManyRolls, 0.23, 0.27));
+
+        var a = new Random(Seed);
+        var b = new Random(Seed);
+        for (int i = 0; i < 100; i++)
+            Assert.Same(LootRoller.PickNamed(named, a), LootRoller.PickNamed(named, b));
+    }
+
+    [Fact]
+    public void PickNamed_BadArguments_Throw()
+    {
+        var one = new NamedItemSpec("a", TestItems.Sword, Rarity.Epic, []);
+        Assert.Equal("named", Assert.Throws<ArgumentException>(() => LootRoller.PickNamed([], new Random(Seed))).ParamName);
+        Assert.Throws<ArgumentNullException>(() => LootRoller.PickNamed(null!, new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.PickNamed([one, null!], new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.PickNamed([one], null!));
+    }
 }

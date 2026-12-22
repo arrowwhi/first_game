@@ -53,6 +53,13 @@ public partial class LootTableDef : Resource
     [Export] public float RareWeight { get; set; }
     [Export] public float EpicWeight { get; set; }
 
+    /// <summary>
+    /// Шанс именного предмета, в [0, 1] (DESIGN.md, 9: только с босса, с небольшим шансом). Бросается отдельно:
+    /// именной падает в дополнение к обычному предмету. 0 — именной не выпадает. ЧЕРНОВИК: у босса 0,1, у остальных 0.
+    /// </summary>
+    [ExportGroup("Именной предмет")]
+    [Export(PropertyHint.Range, "0,1,0.001")] public float NamedChance { get; set; }
+
     /// <summary>Запись для Core. Неверные числа дают исключение конструктора <see cref="LootTableSpec"/>.</summary>
     public LootTableSpec ToSpec() => new(
         GoldMin,
@@ -72,5 +79,6 @@ public partial class LootTableDef : Resource
             [Rarity.Uncommon] = UncommonWeight,
             [Rarity.Rare] = RareWeight,
             [Rarity.Epic] = EpicWeight,
-        });
+        },
+        NamedChance);
 }

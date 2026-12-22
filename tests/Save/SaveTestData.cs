@@ -117,4 +117,48 @@ internal static class SaveTestData
 
     /// <summary>Виды предупреждений по порядку: так тесты сравнивают их без текста.</summary>
     public static SaveWarningKind[] Kinds(IReadOnlyList<SaveWarning> warnings) => warnings.Select(w => w.Kind).ToArray();
+
+    // ---------- Именные предметы ----------
+
+    /// <summary>Бонус, которого нет в общем наборе: у именного предмета он может быть.</summary>
+    public static readonly AffixSpec ManaRegen = new("mana_regen", StatId.ManaRegen, ModifierKind.Flat, 0.2f, 0.4f);
+
+    /// <summary>Именной меч с двумя бонусами из набора.</summary>
+    public static readonly NamedItemSpec NamedBlade = new("dawn_blade", TestItems.Sword, Rarity.Epic,
+    [
+        new AffixRoll(Crit.Id, Crit.Stat, Crit.Kind, 0.04f),
+        new AffixRoll(Strength.Id, Strength.Stat, Strength.Kind, 4f),
+    ]);
+
+    /// <summary>Именной амулет: четыре бонуса при эпической редкости, один вне набора.</summary>
+    public static readonly NamedItemSpec NamedAmulet = new("deep_well_amulet", TestItems.Amulet, Rarity.Epic,
+    [
+        new AffixRoll(Strength.Id, Strength.Stat, Strength.Kind, 3f),
+        new AffixRoll(Agility.Id, Agility.Stat, Agility.Kind, 3f),
+        new AffixRoll(Health.Id, Health.Stat, Health.Kind, 0.1f),
+        new AffixRoll(ManaRegen.Id, ManaRegen.Stat, ManaRegen.Kind, 0.5f),
+    ]);
+
+    /// <summary>Справочник с именными: те же базы, бонусы набора плюс бонусы именных, и оба именных.</summary>
+    public static readonly ItemCatalog CatalogWithNamed = new(
+        [TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield,
+         TestItems.Helmet, TestItems.Chest, TestItems.Boots, TestItems.Amulet],
+        [.. AffixPool, ManaRegen],
+        [NamedBlade, NamedAmulet]);
+
+    /// <summary>Круг «профиль → JSON → профиль», как <see cref="RoundTrip"/>, но со справочником именных.</summary>
+    public static SaveResult<HeroProfile> RoundTripWithNamed(HeroProfile profile, out string json)
+    {
+        json = SaveSerializer.ToJson(SaveMapper.Capture(profile));
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(json);
+        Assert.True(read.IsSuccess, read.ErrorMessage);
+        return SaveMapper.Restore(read.Value, Rules, CatalogWithNamed);
+    }
+
+    /// <summary>Тот же предмет, что <see cref="AssertSameItem"/>, и тот же признак именного.</summary>
+    public static void AssertSameNamedItem(ItemInstance expected, ItemInstance? actual)
+    {
+        AssertSameItem(expected, actual);
+        Assert.Equal(expected.NamedId, actual!.NamedId);
+    }
 }

@@ -4,7 +4,8 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Цвета предметов из темы <c>shared/ui/ui_theme.tres</c>: редкости, разница в сравнении, золото, рамка пустой ячейки.
+/// Цвета предметов из темы <c>shared/ui/ui_theme.tres</c>: редкости, именной предмет, разница в сравнении, золото,
+/// рамка пустой ячейки.
 /// Сами цвета лежат в теме, в типе <see cref="ThemeType"/>, и правятся в редакторе темы; здесь только имена.
 /// Цвет ищется по цепочке тем от узла вверх (своя тема, тема предка, тема проекта), поэтому узел должен быть
 /// внутри экрана или виджета с этой темой. У общих виджетов тема назначена корню сцены.
@@ -16,6 +17,13 @@ public static class UiColors
 
     /// <summary>Цвет редкости: рамка ячейки и название в подсказке.</summary>
     public static Color OfRarity(Control context, Rarity rarity) => context.GetThemeColor(RarityKey(rarity), ThemeType);
+
+    /// <summary>Цвет именного предмета (имя в теме <c>named</c>): перекрывает цвет редкости.</summary>
+    public static Color Named(Control context) => context.GetThemeColor("named", ThemeType);
+
+    /// <summary>Цвет предмета: у именного — <see cref="Named"/>, у обычного — цвет его редкости.</summary>
+    public static Color OfItem(Control context, ItemInstance item) =>
+        item.IsNamed ? Named(context) : OfRarity(context, item.Rarity);
 
     /// <summary>Цвет разницы в сравнении по знаку: больше нуля — лучше, меньше — хуже, ноль — без изменений.</summary>
     public static Color Delta(Control context, int sign) =>

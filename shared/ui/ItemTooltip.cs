@@ -4,7 +4,8 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Подсказка предмета: название цветом редкости, тип, редкость и уровень, главные свойства, бонусы, цена
+/// Подсказка предмета: название цветом редкости (у именного — цветом «именной» и строкой «Именной» под редкостью),
+/// тип, редкость и уровень, главные свойства, бонусы, цена
 /// и сравнение с надетым. Бонусы и в описании, и в сравнении идут под подзаголовком «Бонусы», отдельно от главных свойств. Виджет: только показывает то, что ему передали, и ничего не считает сам —
 /// цену считает экран (<c>PriceRules</c>), сравнение — Core (<see cref="ItemComparison"/>).
 /// <para>
@@ -18,6 +19,9 @@ public partial class ItemTooltip : PanelContainer
 {
     [Export] private Label _name = null!;
     [Export] private Label _info = null!;
+
+    /// <summary>Строка «Именной» под типом и редкостью: видна только у именного предмета.</summary>
+    [Export] private Label _named = null!;
     [Export] private Container _properties = null!;
     [Export] private Label _affixesTitle = null!;
     [Export] private Container _affixes = null!;
@@ -53,8 +57,11 @@ public partial class ItemTooltip : PanelContainer
     {
         Item = item;
         _name.Text = ItemTextFormat.ItemName(item, _texts);
-        _name.AddThemeColorOverride("font_color", UiColors.OfRarity(this, item.Rarity));
+        _name.AddThemeColorOverride("font_color", UiColors.OfItem(this, item));
         _info.Text = ItemTextFormat.ItemInfo(item);
+        _named.Visible = item.IsNamed;
+        _named.Text = ItemTextFormat.NamedCaption;
+        _named.AddThemeColorOverride("font_color", UiColors.Named(this));
 
         Clear(_properties);
         foreach (ItemProperty property in item.Slot.MainProperties())

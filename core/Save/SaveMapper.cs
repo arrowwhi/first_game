@@ -61,6 +61,8 @@ public static class SaveMapper
     /// Собирает профиль из сохранения. Что пропущено или поправлено, перечислено в <see cref="SaveResult{T}.Warnings"/>.
     /// <list type="bullet">
     /// <item>Нет базы предмета, неизвестная редкость, нет уровня или он меньше 1 — предмет пропущен.</item>
+    /// <item>У предмета есть Id именного, а такого именного нет в справочнике — предмет пропущен
+    /// (<see cref="SaveWarningKind.NamedItemMissing"/>). Есть — база и бонусы берутся из сохранения, как у обычного.</item>
     /// <item>Нет бонуса в данных или он неверен — пропущен только бонус, предмет остаётся.</item>
     /// <item>Место экипировки неизвестно, не принимает предмет или уже занято — предмет идёт в конец рюкзака;
     /// если там нет места, он пропущен.</item>
@@ -161,6 +163,7 @@ public static class SaveMapper
         Affixes = item.Affixes
             .Select(affix => new AffixSave { AffixId = affix.AffixId, Value = affix.Value })
             .ToList(),
+        NamedId = item.NamedId,
     };
 
     // null — значения повреждены (отрицательные очки), текст в error. Неизвестные записи пропускаются с предупреждением.
@@ -355,6 +358,15 @@ public static class SaveMapper
             return null;
         }
 
+        // Именной, которого больше нет в данных, пропускается целиком: без признака он стал бы обычным предметом
+        // с чужими бонусами. Сам NamedItemSpec дальше не нужен: числа берутся из сохранения, как у обычного.
+        string? namedId = saved.NamedId;
+        if (namedId is not null && (string.IsNullOrWhiteSpace(namedId) || !catalog.TryGetNamed(namedId, out _)))
+        {
+            warnings.Add(new SaveWarning(SaveWarningKind.NamedItemMissing, $"Предмет {baseId} ({where}): именного «{namedId}» нет в данных, пропущен."));
+            return null;
+        }
+
         if (!catalog.TryGetBase(baseId, out ItemBaseSpec? itemBase))
         {
             warnings.Add(new SaveWarning(SaveWarningKind.ItemBaseMissing, $"Предмет {baseId} ({where}): такой базы нет в данных, пропущен."));
@@ -387,6 +399,6 @@ public static class SaveMapper
             affixes.Add(new AffixRoll(affixId, spec.Stat, spec.Kind, value));
         }
 
-        return new ItemInstance(itemBase, level, rarity, affixes);
+        return new ItemInstance(itemBase, level, rarity, affixes, namedId);
     }
 }

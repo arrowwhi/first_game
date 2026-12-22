@@ -1,7 +1,8 @@
 namespace Game.Core.Items;
 
 /// <summary>
-/// Что выпало из одного монстра (DESIGN.md, 8): золото, зелья, временное усиление и редкость предмета.
+/// Что выпало из одного монстра (DESIGN.md, 8): золото, зелья, временное усиление, редкость предмета
+/// и выпал ли именной предмет (<see cref="Named"/>).
 /// Сам предмет здесь не строится: по <see cref="ItemRarity"/> его собирает вызывающий через
 /// <see cref="ItemGenerator.Generate"/>, уровень предмета — ступень сложности. Результат <see cref="LootRoller.Roll"/>.
 /// </summary>
@@ -16,6 +17,17 @@ public sealed record LootDrop
     /// <param name="itemRarity">Редкость выпавшего предмета; <c>null</c> — предмет не выпал.</param>
     /// <exception cref="ArgumentOutOfRangeException">Золото меньше нуля или число вне перечисления.</exception>
     public LootDrop(int gold, bool healthPotion, bool manaPotion, BuffKind? buff, Rarity? itemRarity)
+        : this(gold, healthPotion, manaPotion, buff, itemRarity, named: false)
+    {
+    }
+
+    /// <summary>Добыча с признаком именного предмета. Остальные параметры — как у конструктора без него.</summary>
+    /// <param name="named">
+    /// Выпал именной предмет. Какой именно, решает вызывающий (<see cref="LootRoller.PickNamed"/>), уровень — ступень.
+    /// Именной идёт в дополнение к обычному предмету (<see cref="ItemRarity"/>), а не вместо него.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">Золото меньше нуля или число вне перечисления.</exception>
+    public LootDrop(int gold, bool healthPotion, bool manaPotion, BuffKind? buff, Rarity? itemRarity, bool named)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(gold);
         if (buff is { } b && !Enum.IsDefined(b))
@@ -28,6 +40,7 @@ public sealed record LootDrop
         ManaPotion = manaPotion;
         Buff = buff;
         ItemRarity = itemRarity;
+        Named = named;
     }
 
     public int Gold { get; }
@@ -45,4 +58,7 @@ public sealed record LootDrop
 
     /// <summary>Выпал ли предмет.</summary>
     public bool HasItem => ItemRarity is not null;
+
+    /// <summary>Выпал ли именной предмет, в дополнение к обычному. На <see cref="HasItem"/> не влияет.</summary>
+    public bool Named { get; }
 }

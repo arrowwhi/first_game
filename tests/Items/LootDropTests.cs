@@ -40,4 +40,20 @@ public class LootDropTests
         Assert.Equal("buff", Assert.Throws<ArgumentOutOfRangeException>(() => new LootDrop(0, false, false, (BuffKind)0, null)).ParamName);
         Assert.Equal("itemRarity", Assert.Throws<ArgumentOutOfRangeException>(() => new LootDrop(0, false, false, null, (Rarity)9)).ParamName);
     }
+
+    [Fact]
+    public void Named_FalseByDefault_KeptByOverload_InEquality()
+    {
+        var plain = new LootDrop(3, false, false, null, Rarity.Epic);
+        var named = new LootDrop(3, false, false, null, Rarity.Epic, named: true);
+
+        Assert.False(plain.Named);
+        Assert.True(named.Named);
+        // Именной идёт в дополнение к обычному: признак предмета он не меняет.
+        Assert.True(named.HasItem);
+        Assert.True(new LootDrop(0, false, false, null, null, named: true).Named);
+        Assert.False(new LootDrop(0, false, false, null, null, named: true).HasItem);
+        Assert.NotEqual(plain, named);
+        Assert.Equal(plain, new LootDrop(3, false, false, null, Rarity.Epic, named: false));
+    }
 }

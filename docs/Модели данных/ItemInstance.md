@@ -10,6 +10,11 @@ tags: [модель]
 public sealed class ItemInstance
 {
     public ItemInstance(ItemBaseSpec itemBase, int level, Rarity rarity, IEnumerable<AffixRoll> affixes);
+    public ItemInstance(ItemBaseSpec itemBase, int level, Rarity rarity, IEnumerable<AffixRoll> affixes,
+        string? namedId);
+
+    public string? NamedId { get; }
+    public bool IsNamed { get; }
 
     public IReadOnlyList<Modifier> Modifiers();
 }
@@ -21,12 +26,13 @@ public sealed class ItemInstance
 | `Level` | уровень предмета, не меньше 1 |
 | `Rarity` | редкость, [[Rarity]] |
 | `Affixes` | выпавшие бонусы, [[AffixRoll]], только для чтения |
+| `NamedId`, `IsNamed` | Id именного предмета ([[NamedItemSpec]]) или `null` у обычного; шаг 11 |
 | `Slot`, `WeaponType` | из базы |
 | `Damage`, `Armor`, `ShieldDurability` | из базы с учётом уровня (`AtLevel`) |
 | `AttackSpeed`, `Range`, `BlockAngle` | из базы, от уровня не зависят |
 | `Modifiers()` | модификаторы, которые предмет даёт надетым, см. ниже |
 
-Случайный предмет собирает [[ItemGenerator]]. Именной предмет собирается тем же публичным конструктором с бонусами, заданными вручную.
+Случайный предмет собирает [[ItemGenerator]]. Именной собирает `NamedItemSpec.Create(level)` ([[NamedItemSpec]]) конструктором с `namedId`: бонусы заданы вручную, признак `NamedId` нужен показу и сохранению ([[Именные предметы]]). Конструктор с четырьмя параметрами делегирует пятому с `namedId = null` (`: this(...)`, как делегирующий конструктор C++11).
 
 ## Почему класс, а не record
 
@@ -46,7 +52,8 @@ public sealed class ItemInstance
 
 - `itemBase`, `affixes` или элемент `affixes` равен `null` — `ArgumentNullException`;
 - уровень меньше 1, редкость вне перечисления — `ArgumentOutOfRangeException`;
-- два бонуса с одним `AffixId` — `ArgumentException`.
+- два бонуса с одним `AffixId` — `ArgumentException`;
+- `namedId` пустой или из пробелов — `ArgumentException` (обычный предмет — `null`).
 
 Число бонусов с редкостью **не сверяется** (принятое решение): правило «сколько бонусов у редкости» относится к генератору, а именной предмет может его нарушать. Список бонусов копируется: правка списка вызывающего предмет не меняет.
 
@@ -54,6 +61,6 @@ public sealed class ItemInstance
 
 Главные свойства списком: `slot.MainProperties()` и `item.ValueOf(property)` ([[ItemProperty]]). Разница с надетым: [[ItemComparison]]. В интерфейсе предмет показывают [[ItemCell]] и [[ItemTooltip]], они только читают его.
 
-## Что изменится
+## Сохранение
 
-План на шаг 10: предмет будет сохраняться в JSON по Id базы, уровню, редкости и бонусам (`CLAUDE.md`, «Данные», правило 7).
+Предмет сохраняется в JSON по Id базы, уровню, редкости, бонусам и `namedId` у именного ([[SaveData]], [[SaveMapper]]).
