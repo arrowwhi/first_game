@@ -10,11 +10,6 @@ _titleLabel = NodePath("Title")
 _keyButton = NodePath("KeyButton")
 _keyLabel = NodePath("KeyLabel")
 _waitingText = "Нажмите…"
-_unboundText = "—"
-_mouseLeftText = "ЛКМ"
-_mouseRightText = "ПКМ"
-_mouseMiddleText = "Колёсико"
-_mouseOtherFormat = "Кнопка мыши {0}"
 
 [node name="Title" type="Label" parent="."]
 layout_mode = 2

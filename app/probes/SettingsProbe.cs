@@ -28,4 +28,7 @@ public partial class SettingsProbe : Node
     public bool DamageNumbers() => GameSettings.DamageNumbers;
     public bool HitEffects() => GameSettings.HitEffects;
     public bool CameraShake() => GameSettings.CameraShake;
+    public bool ControlHints() => GameSettings.ControlHints;
+    public void SetControlHints(bool value) => GameSettings.SetControlHints(value);
+    public void ResetBindings() => GameSettings.ResetBindings();
 }

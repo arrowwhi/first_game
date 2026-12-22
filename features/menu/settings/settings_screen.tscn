@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://features/menu/settings/binding_row.tscn" id="3_row"]
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="4_panel"]
 
-[node name="SettingsScreen" type="Control" node_paths=PackedStringArray("_masterSlider", "_musicSlider", "_sfxSlider", "_masterValue", "_musicValue", "_sfxValue", "_windowMode", "_windowSize", "_vsync", "_damageNumbers", "_hitEffects", "_cameraShake", "_rows", "_resetBindingsButton", "_backButton", "_message")]
+[node name="SettingsScreen" type="Control" node_paths=PackedStringArray("_masterSlider", "_musicSlider", "_sfxSlider", "_masterValue", "_musicValue", "_sfxValue", "_windowMode", "_windowSize", "_vsync", "_damageNumbers", "_hitEffects", "_cameraShake", "_controlHints", "_rows", "_resetBindingsButton", "_backButton", "_message")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -26,6 +26,7 @@ _vsync = NodePath("Center/Panel/Box/Columns/Left/VSync")
 _damageNumbers = NodePath("Center/Panel/Box/Columns/Left/DamageNumbers")
 _hitEffects = NodePath("Center/Panel/Box/Columns/Left/HitEffects")
 _cameraShake = NodePath("Center/Panel/Box/Columns/Left/CameraShake")
+_controlHints = NodePath("Center/Panel/Box/Columns/Left/ControlHints")
 _rows = [NodePath("Center/Panel/Box/Columns/Right/Rows/MoveUp"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveLeft"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveDown"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveRight"), NodePath("Center/Panel/Box/Columns/Right/Rows/Attack"), NodePath("Center/Panel/Box/Columns/Right/Rows/Block"), NodePath("Center/Panel/Box/Columns/Right/Rows/SwapWeapon"), NodePath("Center/Panel/Box/Columns/Right/Rows/Ability1"), NodePath("Center/Panel/Box/Columns/Right/Rows/Ability2"), NodePath("Center/Panel/Box/Columns/Right/Rows/Pause")]
 _resetBindingsButton = NodePath("Center/Panel/Box/Columns/Right/ResetBindings")
 _backButton = NodePath("Center/Panel/Box/Footer/Back")
@@ -196,6 +197,10 @@ text = "Вспышки попаданий"
 [node name="CameraShake" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
 layout_mode = 2
 text = "Тряска камеры"
+
+[node name="ControlHints" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+text = "Подсказки управления"
 
 [node name="Right" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
 custom_minimum_size = Vector2(420, 0)
