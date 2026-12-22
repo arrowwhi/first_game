@@ -18,6 +18,9 @@ public partial class WeaponDef : Resource
     /// <summary>Имя файла .tres без расширения. После появления сохранений не меняется.</summary>
     [Export] public string Id { get; set; } = "";
 
+    /// <summary>Название для интерфейса: HUD слотов оружия, отладочная панель.</summary>
+    [Export] public string DisplayName { get; set; } = "";
+
     /// <summary>Тип оружия: какая характеристика владельца усиливает урон. В .tres хранится числом.</summary>
     [Export] public WeaponType Type { get; set; } = WeaponType.Melee;
 
@@ -30,8 +33,17 @@ public partial class WeaponDef : Resource
     /// <summary>Дальность атаки, м: у ближнего боя дальняя грань зоны удара, у снаряда наибольший путь.</summary>
     [Export] public float Range { get; set; } = 2f;
 
-    /// <summary>Модель оружия для руки владельца. Может быть пустой: в руку её ставит владелец.</summary>
+    /// <summary>
+    /// Модель оружия для руки владельца. Может быть пустой. В руку её ставит владелец: герой кладёт экземпляр
+    /// под кость handslot_r (узел WeaponHold) и показывает только модель текущего оружия.
+    /// </summary>
     [Export] public PackedScene? Model { get; set; }
+
+    /// <summary>
+    /// Поворот и сдвиг модели относительно хвата руки. Единичный — как держит меч Knight.glb (у пропов KayKit
+    /// ось +Y модели уходит вперёд от кисти). Посоху его задают, чтобы навершие смотрело вверх.
+    /// </summary>
+    [Export] public Transform3D ModelTransform { get; set; } = Transform3D.Identity;
 
     /// <summary>Сцена поведения оружия, её корень — наследник Weapon. Владелец создаёт оружие из неё.</summary>
     [Export] public PackedScene? WeaponScene { get; set; }

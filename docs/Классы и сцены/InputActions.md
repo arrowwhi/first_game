@@ -15,6 +15,8 @@ tags: [класс]
 | `MoveUp` | `move_up` |
 | `MoveDown` | `move_down` |
 | `Attack` | `attack` |
+| `Block` | `block` |
+| `SwapWeapon` | `swap_weapon` (X) |
 | `ToggleDebugPanel` | `toggle_debug_panel` (F3 или `` ` ``; на Mac F3 перехватывает система, если не включены стандартные F-клавиши) |
 
 ## Почему `static readonly`, а не `const`
@@ -30,4 +32,4 @@ tags: [класс]
 
 ## Что добавится
 
-Действия `block`, `swap_weapon`, `ability_1`, `ability_2`, `pause` появятся вместе с механиками, которым они нужны.
+Действия `ability_1`, `ability_2`, `pause` появятся вместе с механиками, которым они нужны.
