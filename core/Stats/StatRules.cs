@@ -53,6 +53,7 @@ public sealed class StatRules
         [StatId.MaxMana] = new(50f, StatId.Intelligence, 5f),
         [StatId.ManaRegen] = new(1f, StatId.Intelligence, 0.1f),
         [StatId.MagicPower] = new(0f, StatId.Intelligence, 0.02f),
+        [StatId.BarrierCapacity] = new(0f, StatId.Intelligence, 2f),
         // Сила
         [StatId.MeleePower] = new(0f, StatId.Strength, 0.02f),
         [StatId.ShieldDurability] = new(0f, StatId.Strength, 2f),

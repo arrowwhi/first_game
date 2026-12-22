@@ -66,6 +66,7 @@ public partial class DebugPanel : CanvasLayer
         [StatId.RangedPower] = "Сила дальнего боя",
         [StatId.MagicPower] = "Сила магии",
         [StatId.ShieldDurability] = "Прочность щита",
+        [StatId.BarrierCapacity] = "Прочность барьера",
         [StatId.ExtraLives] = "Доп. жизни",
         [StatId.DamageBonus] = "Бонус к урону",
     };
