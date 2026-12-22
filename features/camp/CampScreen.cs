@@ -4,6 +4,7 @@ using Game.App;
 using Game.Core.Progression;
 using Game.Items;
 using Game.Run;
+using Game.Shared;
 using Godot;
 
 namespace Game.Camp;
@@ -16,6 +17,10 @@ namespace Game.Camp;
 /// <see cref="Session"/>; экраны вкладок получают его через <c>Setup</c> и сообщают об изменениях сигналами,
 /// а лагерь по каждому такому сигналу сохраняет игру (<see cref="Session.Save"/>). Ещё одно сохранение — при входе
 /// в лагерь: так прогресс захода попадает на диск при возврате (DESIGN.md, 10).
+/// </para>
+/// <para>
+/// Шаг 12: звук через автозагрузку <see cref="Sound"/> — фоновая музыка меню и лагеря, покупка и продажа по сигналам
+/// магазина, перенос предмета по сигналам экрана экипировки. Щелчки кнопок автозагрузка слушает сама.
 /// </para>
 /// </summary>
 public partial class CampScreen : Control
@@ -48,6 +53,11 @@ public partial class CampScreen : Control
 
     private Session _session = null!;
     private SceneRouter _router = null!;
+    // Автозагрузка звука; null — её нет (проверочное дерево), тогда лагерь без звука.
+    private Sound? _sound;
+
+    // Кадр, в котором уже прозвучал перенос предмета: одно действие (надеть из рюкзака) шлёт два сигнала.
+    private ulong _itemMoveSoundFrame = ulong.MaxValue;
 
     // Сохранение уже стоит в очереди на конец кадра: одно действие игрока может прислать несколько сигналов
     // (надеть предмет из рюкзака — EquipmentChanged и BackpackChanged), а файл пишется один раз.
@@ -66,6 +76,9 @@ public partial class CampScreen : Control
     {
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
+        _sound = GetNodeOrNull<Sound>(Sound.AutoloadPath);
+        // Тот же трек, что в меню: из меню в лагерь он не перезапускается.
+        _sound?.PlayMusic(SoundIds.MusicMenu);
 
         HeroProfile profile = _session.Profile;
         RestockShopIfDue(profile);
@@ -77,6 +90,8 @@ public partial class CampScreen : Control
         // Экраны вкладок и кнопки — дети лагеря и живут столько же: отписка не нужна.
         _inventory.EquipmentChanged += QueueSave;
         _inventory.BackpackChanged += QueueSave;
+        _inventory.EquipmentChanged += PlayItemMoveSound;
+        _inventory.BackpackChanged += PlayItemMoveSound;
         _stats.AllocationApplied += OnAllocationApplied;
         _tabs.TabChanged += OnTabChanged;
         _tierSelect.ItemSelected += OnTierSelected;
@@ -116,6 +131,8 @@ public partial class CampScreen : Control
         // Экран — ребёнок лагеря и живёт столько же: отписка не нужна.
         _shop.ItemBought += OnShopTraded;
         _shop.ItemSold += OnShopTraded;
+        _shop.ItemBought += price => _sound?.Play(SoundIds.ShopBuy);
+        _shop.ItemSold += price => _sound?.Play(SoundIds.ShopSell);
     }
 
     // Множитель ступени для подписи: до двух знаков после запятой, без лишних нулей (1,4; 1,25; 2).
@@ -158,6 +175,17 @@ public partial class CampScreen : Control
 
     // Покупка и продажа уже изменили золото и рюкзак профиля; экран экипировки перерисуется по событиям Core сам.
     private void OnShopTraded(int price) => QueueSave();
+
+    // Предмет надет, снят или переставлен. Звучит один раз за кадр: EquipmentChanged и BackpackChanged одного действия
+    // приходят подряд. Engine.GetProcessFrames — номер кадра, как счётчик кадров главного цикла.
+    private void PlayItemMoveSound()
+    {
+        ulong frame = Engine.GetProcessFrames();
+        if (_itemMoveSoundFrame == frame)
+            return;
+        _itemMoveSoundFrame = frame;
+        _sound?.Play(SoundIds.ItemMove);
+    }
 
     private void QueueSave()
     {

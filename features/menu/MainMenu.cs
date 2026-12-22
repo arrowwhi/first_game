@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Game.App;
 using Game.Core.Save;
+using Game.Shared;
 using Godot;
 
 namespace Game.Menu;
@@ -17,6 +18,7 @@ namespace Game.Menu;
 /// ещё раз (<see cref="Session.Load"/>), как после перезапуска, и ведёт в лагерь. «Новая игра» при существующем
 /// файле сначала спрашивает подтверждение. Сохраняет лагерь при входе, меню на диск не пишет.
 /// </para>
+/// <para>Шаг 12: включает фоновую музыку меню через автозагрузку <see cref="Sound"/> (тот же трек звучит в лагере).</para>
 /// </summary>
 public partial class MainMenu : Control
 {
@@ -74,6 +76,8 @@ public partial class MainMenu : Control
         // Автозагрузки — дети корня дерева, путь к ним абсолютный и не зависит от того, где стоит меню.
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
+        // Музыка меню и лагеря одна: из лагеря в меню трек не перезапускается. Щелчки кнопок автозагрузка слушает сама.
+        GetNodeOrNull<Sound>(Sound.AutoloadPath)?.PlayMusic(SoundIds.MusicMenu);
 
         // Кнопки — дети меню и живут столько же: отписка не нужна.
         _continueButton.Pressed += OnContinuePressed;

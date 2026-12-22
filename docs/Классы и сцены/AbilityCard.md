@@ -14,6 +14,8 @@ tags: [класс, сцена]
 
 Дети (`Content/TitleLabel`, `KindLabel`, `UpgradeLabel` — голубая, формат «Усиление: {0}» из текста узла, `DescriptionLabel`, `TakenLabel`) лежат в `VBoxContainer` с `mouse_filter = Ignore`: щелчок по тексту нажимает кнопку.
 
+У корня карточки метаданные `no_ui_sound = true` (шаг 12): щелчок кнопки не звучит, выбор звучит `ability_chosen` от [[RunSounds]] ([[Звук]]).
+
 ## Связи
 
 - Стоит три раза в [[AbilityChoiceScreen]], он и слушает `Clicked`.

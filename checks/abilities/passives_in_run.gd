@@ -268,7 +268,12 @@ func run() -> void:
 	ok(a.frames != b.frames or a.taken != b.taken, "время зачистки или полученный урон различаются")
 	# Удар без брони по B мог и не случиться (враги не дошли): тогда сравнивать урон за удар не с чем.
 	ok(a.stats[14] > b.stats[14] and (b.hits == 0 or a.taken_per_hit < b.taken_per_hit), "защита: броня %s, урон за удар %.2f; нападение: броня %s, ударов %d (%.2f за удар)" % [a.stats[14], a.taken_per_hit, b.stats[14], b.hits, b.taken_per_hit])
-	ok(b.frames_total < a.frames_total, "нападение зачищает быстрее: %d против %d кадров" % [b.frames_total, a.frames_total])
+	# Главное сравнение — урон по неподвижной мишени за одно и то же время с одним зерном крита: от расстановки
+	# толпы, порядка смертей и многопоточного обхода (RVO) он не зависит. Время зачистки волн зависит,
+	# поэтому оно только печатается: в редком прогоне защита зачищала быстрее нападения.
+	ok(a.dummy_hits > 0 and b.dummy_hits > 0, "по мишени попали обе сборки: защита %d, нападение %d" % [a.dummy_hits, b.dummy_hits])
+	ok(b.dummy_dealt > a.dummy_dealt * 1.2, "нападение бьёт сильнее: урон по мишени за %d кадров %.1f против %.1f" % [DUMMY_FRAMES, b.dummy_dealt, a.dummy_dealt])
+	print("   справочно, время зачистки трёх волн: нападение %d, защита %d кадров" % [b.frames_total, a.frames_total])
 
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
 	if current_scene != null:
@@ -285,8 +290,13 @@ func play_build(name: String, prefer: Array) -> Dictionary:
 	for id in prefer.slice(0, 2):
 		for i in 3:
 			ab.Take(id)
-	hero.SwapWeapon()  # лук
+	# Лук во втором слоте. Профиль общий для всех главных сцен прогона (автозагрузка Session), и активное место
+	# оружия переходит из захода в заход: слепой SwapWeapon во втором заходе давал меч.
+	if hero.ActiveSlot != 1:
+		hero.SwapWeapon()
+	ok(hero.ActiveSlot == 1 and String(hero.Weapon.get_script().resource_path).ends_with("RangedWeapon.cs"), "%s: в руках лук" % name)
 	hero.set("_aimDeadZone", 100000.0)
+	var dummy := await dummy_damage()
 	var taken := [0.0, 0]
 	hero.get_node("HurtboxComponent").connect("HitTaken", func(d, _s): taken[0] += d; taken[1] += 1)
 	var dealt := [0.0]
@@ -323,5 +333,43 @@ func play_build(name: String, prefer: Array) -> Dictionary:
 		"taken": snapped(taken[0], 0.01), "hits": taken[1], "taken_per_hit": taken[0] / max(taken[1], 1),
 		"dealt": snapped(dealt[0], 0.01), "hp": "%s/%s" % [snapped(hero.Health.Current, 0.1), hero.Health.MaxHealth],
 		"state": rc.State, "wave": rc.CurrentWave, "picks": picks,
+		"dummy_dealt": snapped(dummy[0], 0.01), "dummy_hits": dummy[1],
 	}
 	return res
+
+# Урон сборки по неподвижной мишени: перерыв перед волной 1 (врагов нет, способности сборки уже взяты),
+# герой стоит на месте и стреляет
+# DUMMY_FRAMES кадров в мишень из melee_test.tscn в DUMMY_DIST м перед собой. Зерно крита одно для обеих сборок,
+# у мишени запас здоровья, поэтому итог зависит только от характеристик героя. Возвращает [урон, попаданий].
+const DUMMY_FRAMES := 480
+const DUMMY_DIST := 4.0
+const CRIT_SEED := 12345
+
+func dummy_damage() -> Array:
+	if rc.State != 2 or hero.IsDead:
+		return [0.0, 0]
+	var holder: Node = load("res://features/player/melee_test.tscn").instantiate()
+	var dummy: Node3D = holder.get_node("TargetFront")
+	holder.remove_child(dummy)
+	dummy.owner = null
+	holder.free()
+	scene.add_child(dummy)
+	var fwd := Vector3(0, 0, -1)
+	hero.rotation = Vector3(0, atan2(-fwd.x, -fwd.z), 0)
+	dummy.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z) + fwd * DUMMY_DIST
+	var health: Node = dummy.get_node("HealthComponent")
+	# Запас 1e6, а не больше: здоровье во float, и мелкий урон на фоне 1e9 теряется в точности.
+	health.SetMaxHealth(1e6)
+	health.Restore()
+	var hits := [0]
+	dummy.get_node("HurtboxComponent").connect("HitTaken", func(_d, _s): hits[0] += 1)
+	await frames(2)
+	hero.Weapon.SetCritSeed(CRIT_SEED)
+	for i in DUMMY_FRAMES:
+		hero.TryAttack()
+		await physics_frame
+	# Стрелы, выпущенные в последние кадры, долетают.
+	await frames(60)
+	var dealt: float = health.MaxHealth - health.Current
+	dummy.queue_free()
+	return [dealt, hits[0]]

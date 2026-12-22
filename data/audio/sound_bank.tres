@@ -1,0 +1,300 @@
+[gd_resource type="Resource" script_class="SoundBankDef" format=3]
+
+[ext_resource type="Script" path="res://shared/audio/SoundBankDef.cs" id="1_bank"]
+[ext_resource type="Script" path="res://shared/audio/SoundDef.cs" id="2_sound"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hit.wav" id="sfx_hit"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hit_critical.wav" id="sfx_hit_critical"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/arrow_hit.wav" id="sfx_arrow_hit"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/magic_hit.wav" id="sfx_magic_hit"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/bow_shot.wav" id="sfx_bow_shot"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/magic_cast.wav" id="sfx_magic_cast"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/shield_block.wav" id="sfx_shield_block"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/shield_break.wav" id="sfx_shield_break"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hero_hurt.wav" id="sfx_hero_hurt"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hero_death.wav" id="sfx_hero_death"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hero_revive.wav" id="sfx_hero_revive"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/enemy_death.wav" id="sfx_enemy_death"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/enemy_dash.wav" id="sfx_enemy_dash"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/ability_cast.wav" id="sfx_ability_cast"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/coin.wav" id="sfx_coin"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/potion.wav" id="sfx_potion"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/buff.wav" id="sfx_buff"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/item_pickup.wav" id="sfx_item_pickup"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/level_up.wav" id="sfx_level_up"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/ability_chosen.wav" id="sfx_ability_chosen"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/wave_start.wav" id="sfx_wave_start"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/wave_cleared.wav" id="sfx_wave_cleared"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/victory.wav" id="sfx_victory"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/defeat.wav" id="sfx_defeat"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/ui_click.wav" id="sfx_ui_click"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/ui_hover.wav" id="sfx_ui_hover"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/shop_buy.wav" id="sfx_shop_buy"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/shop_sell.wav" id="sfx_shop_sell"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/item_move.wav" id="sfx_item_move"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/music/music_menu.wav" id="mus_music_menu"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/music/music_battle.wav" id="mus_music_battle"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/music/music_boss.wav" id="mus_music_boss"]
+
+[sub_resource type="Resource" id="s_hit"]
+script = ExtResource("2_sound")
+Id = &"hit"
+Streams = Array[AudioStream]([ExtResource("sfx_hit")])
+VolumeDb = -6.0
+PitchJitter = 0.08
+MinInterval = 0.04
+
+[sub_resource type="Resource" id="s_hit_critical"]
+script = ExtResource("2_sound")
+Id = &"hit_critical"
+Streams = Array[AudioStream]([ExtResource("sfx_hit_critical")])
+VolumeDb = -3.0
+PitchJitter = 0.05
+MaxPolyphony = 3
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_arrow_hit"]
+script = ExtResource("2_sound")
+Id = &"arrow_hit"
+Streams = Array[AudioStream]([ExtResource("sfx_arrow_hit")])
+VolumeDb = -7.0
+PitchJitter = 0.08
+MinInterval = 0.04
+
+[sub_resource type="Resource" id="s_magic_hit"]
+script = ExtResource("2_sound")
+Id = &"magic_hit"
+Streams = Array[AudioStream]([ExtResource("sfx_magic_hit")])
+VolumeDb = -8.0
+PitchJitter = 0.06
+MinInterval = 0.04
+
+[sub_resource type="Resource" id="s_bow_shot"]
+script = ExtResource("2_sound")
+Id = &"bow_shot"
+Streams = Array[AudioStream]([ExtResource("sfx_bow_shot")])
+VolumeDb = -6.0
+PitchJitter = 0.05
+MaxPolyphony = 3
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_magic_cast"]
+script = ExtResource("2_sound")
+Id = &"magic_cast"
+Streams = Array[AudioStream]([ExtResource("sfx_magic_cast")])
+VolumeDb = -7.0
+PitchJitter = 0.05
+MaxPolyphony = 3
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_shield_block"]
+script = ExtResource("2_sound")
+Id = &"shield_block"
+Streams = Array[AudioStream]([ExtResource("sfx_shield_block")])
+VolumeDb = -4.0
+PitchJitter = 0.05
+MaxPolyphony = 3
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_shield_break"]
+script = ExtResource("2_sound")
+Id = &"shield_break"
+Streams = Array[AudioStream]([ExtResource("sfx_shield_break")])
+VolumeDb = -1.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_hero_hurt"]
+script = ExtResource("2_sound")
+Id = &"hero_hurt"
+Streams = Array[AudioStream]([ExtResource("sfx_hero_hurt")])
+VolumeDb = -4.0
+PitchJitter = 0.06
+MaxPolyphony = 2
+MinInterval = 0.12
+
+[sub_resource type="Resource" id="s_hero_death"]
+script = ExtResource("2_sound")
+Id = &"hero_death"
+Streams = Array[AudioStream]([ExtResource("sfx_hero_death")])
+MaxPolyphony = 1
+MinInterval = 0.5
+
+[sub_resource type="Resource" id="s_hero_revive"]
+script = ExtResource("2_sound")
+Id = &"hero_revive"
+Streams = Array[AudioStream]([ExtResource("sfx_hero_revive")])
+VolumeDb = -2.0
+MaxPolyphony = 1
+MinInterval = 0.5
+
+[sub_resource type="Resource" id="s_enemy_death"]
+script = ExtResource("2_sound")
+Id = &"enemy_death"
+Streams = Array[AudioStream]([ExtResource("sfx_enemy_death")])
+VolumeDb = -6.0
+PitchJitter = 0.1
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_enemy_dash"]
+script = ExtResource("2_sound")
+Id = &"enemy_dash"
+Streams = Array[AudioStream]([ExtResource("sfx_enemy_dash")])
+VolumeDb = -6.0
+PitchJitter = 0.05
+MaxPolyphony = 2
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_ability_cast"]
+script = ExtResource("2_sound")
+Id = &"ability_cast"
+Streams = Array[AudioStream]([ExtResource("sfx_ability_cast")])
+VolumeDb = -4.0
+PitchJitter = 0.03
+MaxPolyphony = 2
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_coin"]
+script = ExtResource("2_sound")
+Id = &"coin"
+Streams = Array[AudioStream]([ExtResource("sfx_coin")])
+VolumeDb = -8.0
+PitchJitter = 0.06
+MaxPolyphony = 3
+MinInterval = 0.04
+
+[sub_resource type="Resource" id="s_potion"]
+script = ExtResource("2_sound")
+Id = &"potion"
+Streams = Array[AudioStream]([ExtResource("sfx_potion")])
+VolumeDb = -5.0
+PitchJitter = 0.04
+MaxPolyphony = 2
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_buff"]
+script = ExtResource("2_sound")
+Id = &"buff"
+Streams = Array[AudioStream]([ExtResource("sfx_buff")])
+VolumeDb = -4.0
+MaxPolyphony = 2
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_item_pickup"]
+script = ExtResource("2_sound")
+Id = &"item_pickup"
+Streams = Array[AudioStream]([ExtResource("sfx_item_pickup")])
+VolumeDb = -4.0
+MaxPolyphony = 2
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_level_up"]
+script = ExtResource("2_sound")
+Id = &"level_up"
+Streams = Array[AudioStream]([ExtResource("sfx_level_up")])
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_ability_chosen"]
+script = ExtResource("2_sound")
+Id = &"ability_chosen"
+Streams = Array[AudioStream]([ExtResource("sfx_ability_chosen")])
+VolumeDb = -3.0
+MaxPolyphony = 1
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_wave_start"]
+script = ExtResource("2_sound")
+Id = &"wave_start"
+Streams = Array[AudioStream]([ExtResource("sfx_wave_start")])
+VolumeDb = -1.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_wave_cleared"]
+script = ExtResource("2_sound")
+Id = &"wave_cleared"
+Streams = Array[AudioStream]([ExtResource("sfx_wave_cleared")])
+VolumeDb = -2.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_victory"]
+script = ExtResource("2_sound")
+Id = &"victory"
+Streams = Array[AudioStream]([ExtResource("sfx_victory")])
+MaxPolyphony = 1
+MinInterval = 0.5
+
+[sub_resource type="Resource" id="s_defeat"]
+script = ExtResource("2_sound")
+Id = &"defeat"
+Streams = Array[AudioStream]([ExtResource("sfx_defeat")])
+MaxPolyphony = 1
+MinInterval = 0.5
+
+[sub_resource type="Resource" id="s_ui_click"]
+script = ExtResource("2_sound")
+Id = &"ui_click"
+Streams = Array[AudioStream]([ExtResource("sfx_ui_click")])
+VolumeDb = -8.0
+PitchJitter = 0.03
+MaxPolyphony = 3
+MinInterval = 0.03
+
+[sub_resource type="Resource" id="s_ui_hover"]
+script = ExtResource("2_sound")
+Id = &"ui_hover"
+Streams = Array[AudioStream]([ExtResource("sfx_ui_hover")])
+VolumeDb = -16.0
+PitchJitter = 0.03
+MaxPolyphony = 2
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_shop_buy"]
+script = ExtResource("2_sound")
+Id = &"shop_buy"
+Streams = Array[AudioStream]([ExtResource("sfx_shop_buy")])
+VolumeDb = -4.0
+MaxPolyphony = 2
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_shop_sell"]
+script = ExtResource("2_sound")
+Id = &"shop_sell"
+Streams = Array[AudioStream]([ExtResource("sfx_shop_sell")])
+VolumeDb = -4.0
+MaxPolyphony = 2
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_item_move"]
+script = ExtResource("2_sound")
+Id = &"item_move"
+Streams = Array[AudioStream]([ExtResource("sfx_item_move")])
+VolumeDb = -6.0
+PitchJitter = 0.05
+MaxPolyphony = 2
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="m_music_menu"]
+script = ExtResource("2_sound")
+Id = &"music_menu"
+Streams = Array[AudioStream]([ExtResource("mus_music_menu")])
+VolumeDb = -10.0
+
+[sub_resource type="Resource" id="m_music_battle"]
+script = ExtResource("2_sound")
+Id = &"music_battle"
+Streams = Array[AudioStream]([ExtResource("mus_music_battle")])
+VolumeDb = -10.0
+
+[sub_resource type="Resource" id="m_music_boss"]
+script = ExtResource("2_sound")
+Id = &"music_boss"
+Streams = Array[AudioStream]([ExtResource("mus_music_boss")])
+VolumeDb = -9.0
+
+[resource]
+script = ExtResource("1_bank")
+Id = "sound_bank"
+Sounds = Array[ExtResource("2_sound")]([SubResource("s_hit"), SubResource("s_hit_critical"), SubResource("s_arrow_hit"), SubResource("s_magic_hit"), SubResource("s_bow_shot"), SubResource("s_magic_cast"), SubResource("s_shield_block"), SubResource("s_shield_break"), SubResource("s_hero_hurt"), SubResource("s_hero_death"), SubResource("s_hero_revive"), SubResource("s_enemy_death"), SubResource("s_enemy_dash"), SubResource("s_ability_cast"), SubResource("s_coin"), SubResource("s_potion"), SubResource("s_buff"), SubResource("s_item_pickup"), SubResource("s_level_up"), SubResource("s_ability_chosen"), SubResource("s_wave_start"), SubResource("s_wave_cleared"), SubResource("s_victory"), SubResource("s_defeat"), SubResource("s_ui_click"), SubResource("s_ui_hover"), SubResource("s_shop_buy"), SubResource("s_shop_sell"), SubResource("s_item_move")])
+Music = Array[ExtResource("2_sound")]([SubResource("m_music_menu"), SubResource("m_music_battle"), SubResource("m_music_boss")])

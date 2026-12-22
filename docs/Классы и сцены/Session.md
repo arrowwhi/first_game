@@ -148,4 +148,4 @@ Session (Node, Session.cs)
 
 - Модели: [[HeroProfile]], [[ProfileRules]], [[ProfileRulesDef]], [[ItemDatabaseDef]], [[IItemCatalog]], [[SaveFileNames]].
 - Механизмы: [[Сохранение и загрузка]], [[Сохранение профиля]], [[Цикл игры]].
-- Соседняя автозагрузка: [[SceneRouter]].
+- Соседние автозагрузки: [[SceneRouter]], [[Sound]].
