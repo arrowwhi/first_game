@@ -251,4 +251,216 @@ public class ItemGeneratorTests
         Assert.Throws<ArgumentNullException>(() => ItemGenerator.RollRarity(null!, new Random(Seed)));
         Assert.Throws<ArgumentNullException>(() => ItemGenerator.RollRarity(unknown, null!));
     }
+
+    // ---------- Пол редкости ступени: «лучшая из двух» ----------
+
+    // Веса таблиц добычи и полов ступеней 1–5 — копия data/loot/*.tres и data/difficulty/difficulty_rules.tres
+    // (шаг 11, черновик баланса). Тест проверяет правило, а не данные: при смене чисел в .tres его менять не обязательно.
+    private static readonly Dictionary<Rarity, float> CommonTable = Weights(80f, 17f, 3f, 0f);
+    private static readonly Dictionary<Rarity, float> EliteTable = Weights(30f, 45f, 20f, 5f);
+    private static readonly Dictionary<Rarity, float> BossTable = Weights(0f, 30f, 50f, 20f);
+
+    private static readonly Dictionary<Rarity, float>[] TierFloors =
+    [
+        Weights(100f, 0f, 0f, 0f),
+        Weights(70f, 25f, 5f, 0f),
+        Weights(45f, 38f, 15f, 2f),
+        Weights(28f, 43f, 25f, 4f),
+        Weights(15f, 43f, 36f, 6f),
+    ];
+
+    private static Dictionary<Rarity, float> Weights(float common, float uncommon, float rare, float epic) => new()
+    {
+        [Rarity.Common] = common,
+        [Rarity.Uncommon] = uncommon,
+        [Rarity.Rare] = rare,
+        [Rarity.Epic] = epic,
+    };
+
+    // F(r): доля весов редкостей не выше r.
+    private static double Cdf(IReadOnlyDictionary<Rarity, float> weights, Rarity r)
+    {
+        double total = weights.Values.Sum(w => (double)w);
+        return weights.Where(p => p.Key <= r).Sum(p => (double)p.Value) / total;
+    }
+
+    // Точная доля каждой редкости у max двух независимых бросков: P(R ≤ r) = Fтаблицы(r) × Fпола(r),
+    // P(R = r) = P(R ≤ r) − P(R ≤ r − 1).
+    private static Dictionary<Rarity, double> ExactShares(IReadOnlyDictionary<Rarity, float> table, IReadOnlyDictionary<Rarity, float> floor)
+    {
+        var shares = new Dictionary<Rarity, double>();
+        double below = 0.0;
+        foreach (Rarity r in Enum.GetValues<Rarity>())
+        {
+            double atMost = Cdf(table, r) * Cdf(floor, r);
+            shares[r] = atMost - below;
+            below = atMost;
+        }
+
+        return shares;
+    }
+
+    private static Dictionary<Rarity, double> RolledShares(IReadOnlyDictionary<Rarity, float> table, IReadOnlyDictionary<Rarity, float> floor, int rolls)
+    {
+        var rng = new Random(Seed);
+        var counts = new Dictionary<Rarity, int>();
+        for (int i = 0; i < rolls; i++)
+        {
+            Rarity r = ItemGenerator.RollRarityWithFloor(table, floor, rng);
+            counts[r] = counts.GetValueOrDefault(r) + 1;
+        }
+
+        return Enum.GetValues<Rarity>().ToDictionary(r => r, r => counts.GetValueOrDefault(r) / (double)rolls);
+    }
+
+    [Fact]
+    public void RollRarityWithFloor_CommonOnlyFloor_SameAsRollRarity_SameRngUse()
+    {
+        // Пол ступени 1 ничего не меняет: та же последовательность и тот же расход генератора, что без пола.
+        var a = new Random(Seed);
+        var b = new Random(Seed);
+        for (int i = 0; i < 2000; i++)
+            Assert.Equal(ItemGenerator.RollRarity(EliteTable, a), ItemGenerator.RollRarityWithFloor(EliteTable, TierFloors[0], b));
+
+        Assert.Equal(a.Next(), b.Next());
+    }
+
+    [Fact]
+    public void RollRarityWithFloor_NeverBelowTableRoll()
+    {
+        // Бросок таблицы идёт первым: с одним зерном итог не ниже того, что дала бы одна таблица.
+        for (int seed = 0; seed < 2000; seed++)
+        {
+            Rarity table = ItemGenerator.RollRarity(CommonTable, new Random(seed));
+            Rarity raised = ItemGenerator.RollRarityWithFloor(CommonTable, TierFloors[4], new Random(seed));
+            Assert.True(raised >= table, $"зерно {seed}: {raised} ниже {table}");
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void RollRarityWithFloor_FrequenciesMatchProductOfCdfs(int tier)
+    {
+        const int rolls = 20000;
+        foreach (Dictionary<Rarity, float> table in new[] { CommonTable, EliteTable, BossTable })
+        {
+            Dictionary<Rarity, double> exact = ExactShares(table, TierFloors[tier - 1]);
+            Dictionary<Rarity, double> rolled = RolledShares(table, TierFloors[tier - 1], rolls);
+            foreach (Rarity r in Enum.GetValues<Rarity>())
+                Assert.InRange(rolled[r], exact[r] - 0.015, exact[r] + 0.015);
+        }
+    }
+
+    [Fact]
+    public void RollRarityWithFloor_ExactShares_KnownValues()
+    {
+        // Ступень 1: доли таблицы как есть (80/17/3/0 у обычного). Ступень 5, обычный враг:
+        // F = 0,80 × 0,15 = 0,12; 0,97 × 0,58 = 0,5626; 1 × 0,94 = 0,94; 1 → 12 / 44,26 / 37,74 / 6 %.
+        Dictionary<Rarity, double> t1 = ExactShares(CommonTable, TierFloors[0]);
+        Assert.Equal(0.80, t1[Rarity.Common], 6);
+        Assert.Equal(0.17, t1[Rarity.Uncommon], 6);
+        Assert.Equal(0.03, t1[Rarity.Rare], 6);
+        Assert.Equal(0.00, t1[Rarity.Epic], 6);
+
+        Dictionary<Rarity, double> t5 = ExactShares(CommonTable, TierFloors[4]);
+        Assert.Equal(0.12, t5[Rarity.Common], 6);
+        Assert.Equal(0.4426, t5[Rarity.Uncommon], 6);
+        Assert.Equal(0.3774, t5[Rarity.Rare], 6);
+        Assert.Equal(0.06, t5[Rarity.Epic], 6);
+    }
+
+    [Fact]
+    public void RollRarityWithFloor_EliteAndBossNotWorseThanCommon_OnEveryTier()
+    {
+        // Стохастическое доминирование: на каждой ступени P(итог ≤ r) у элиты и босса не больше, чем у обычного,
+        // и точно (по формуле), и по броскам (с допуском на случайность).
+        const int rolls = 20000;
+        foreach (Dictionary<Rarity, float> floor in TierFloors)
+        {
+            Dictionary<Rarity, double> common = RolledShares(CommonTable, floor, rolls);
+            foreach (Dictionary<Rarity, float> better in new[] { EliteTable, BossTable })
+            {
+                Dictionary<Rarity, double> rolled = RolledShares(better, floor, rolls);
+                double commonAtMost = 0.0;
+                double betterAtMost = 0.0;
+                foreach (Rarity r in Enum.GetValues<Rarity>())
+                {
+                    Assert.True(Cdf(better, r) * Cdf(floor, r) <= Cdf(CommonTable, r) * Cdf(floor, r) + 1e-12);
+                    commonAtMost += common[r];
+                    betterAtMost += rolled[r];
+                    Assert.True(betterAtMost <= commonAtMost + 0.01, $"{r}: {betterAtMost} > {commonAtMost}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void RollRarityWithFloor_HigherTier_NotWorse()
+    {
+        // Полы ступеней растут: у каждой следующей P(пол ≤ r) не больше, чем у предыдущей.
+        for (int tier = 1; tier < TierFloors.Length; tier++)
+        {
+            foreach (Rarity r in Enum.GetValues<Rarity>())
+                Assert.True(Cdf(TierFloors[tier], r) <= Cdf(TierFloors[tier - 1], r), $"ступень {tier + 1}, {r}");
+        }
+    }
+
+    [Fact]
+    public void RaiseToFloor_FloorCannotRaise_NoRngUsed()
+    {
+        // Выпал эпический: пол выше подняться не может, генератор не тратится.
+        var a = new Random(Seed);
+        var b = new Random(Seed);
+
+        Assert.Equal(Rarity.Epic, ItemGenerator.RaiseToFloor(Rarity.Epic, TierFloors[4], a));
+        Assert.Equal(Rarity.Rare, ItemGenerator.RaiseToFloor(Rarity.Rare, TierFloors[1], a));
+        Assert.Equal(b.Next(), a.Next());
+    }
+
+    [Fact]
+    public void RaiseToFloor_FloorOnlyEpic_AlwaysEpic()
+    {
+        var rng = new Random(Seed);
+        var epic = new Dictionary<Rarity, float> { [Rarity.Epic] = 1f };
+
+        foreach (Rarity r in Enum.GetValues<Rarity>())
+            Assert.Equal(Rarity.Epic, ItemGenerator.RaiseToFloor(r, epic, rng));
+    }
+
+    [Theory]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void RollRarityWithFloor_BadFloorWeight_Throws(float bad)
+    {
+        var floor = new Dictionary<Rarity, float> { [Rarity.Common] = 1f, [Rarity.Rare] = bad };
+
+        Assert.Equal("floorWeights", Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ItemGenerator.RollRarityWithFloor(CommonTable, floor, new Random(Seed))).ParamName);
+        // Проверка и без броска пола: выпавшая редкость уже эпическая.
+        Assert.Equal("floorWeights", Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ItemGenerator.RaiseToFloor(Rarity.Epic, floor, new Random(Seed))).ParamName);
+    }
+
+    [Fact]
+    public void RollRarityWithFloor_ZeroEmptyUnknownOrNull_Throws()
+    {
+        var zero = new Dictionary<Rarity, float> { [Rarity.Common] = 0f };
+        var unknown = new Dictionary<Rarity, float> { [(Rarity)99] = 1f };
+
+        Assert.Equal("floorWeights", Assert.Throws<ArgumentException>(() =>
+            ItemGenerator.RollRarityWithFloor(CommonTable, zero, new Random(Seed))).ParamName);
+        Assert.Equal("floorWeights", Assert.Throws<ArgumentException>(() =>
+            ItemGenerator.RollRarityWithFloor(CommonTable, new Dictionary<Rarity, float>(), new Random(Seed))).ParamName);
+        Assert.Equal("tableWeights", Assert.Throws<ArgumentException>(() =>
+            ItemGenerator.RollRarityWithFloor(zero, CommonTable, new Random(Seed))).ParamName);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ItemGenerator.RollRarityWithFloor(CommonTable, unknown, new Random(Seed)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ItemGenerator.RaiseToFloor((Rarity)99, CommonTable, new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => ItemGenerator.RollRarityWithFloor(null!, CommonTable, new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => ItemGenerator.RollRarityWithFloor(CommonTable, null!, new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => ItemGenerator.RollRarityWithFloor(CommonTable, CommonTable, null!));
+        Assert.Throws<ArgumentNullException>(() => ItemGenerator.RaiseToFloor(Rarity.Common, null!, new Random(Seed)));
+    }
 }
