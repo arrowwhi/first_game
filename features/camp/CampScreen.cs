@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using Game.App;
 using Game.Core.Progression;
 using Game.Items;
@@ -36,7 +38,10 @@ public partial class CampScreen : Control
 
     // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
-    /// <summary>Пункт списка ступеней: {0} — номер ступени.</summary>
+    /// <summary>
+    /// Пункт списка ступеней: {0} — номер ступени, {1}, {2}, {3} — множители здоровья и урона врагов и опыта
+    /// из правил ступеней (числа уже с запятой: «1,4»).
+    /// </summary>
     [Export] private string _tierFormat = "";
     /// <summary>Сохранить не удалось: {0} — текст ошибки Session.</summary>
     [Export] private string _saveFailedFormat = "";
@@ -113,6 +118,13 @@ public partial class CampScreen : Control
         _shop.ItemSold += OnShopTraded;
     }
 
+    // Множитель ступени для подписи: до двух знаков после запятой, без лишних нулей (1,4; 1,25; 2).
+    // Не ItemTextFormat.Number: тот округляет до одного знака, и 1,25 показался бы как 1,3.
+    // Формат "0.##" — как "%g" в printf с ограничением в два знака; InvariantCulture даёт точку, её меняем на запятую.
+    private static string Multiplier(float value)
+        => MathF.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)
+            .Replace('.', ',');
+
     // Список открытых ступеней уровня. Выбранной становится прежний выбор, если он был на этом уровне,
     // иначе высшая открытая ступень.
     private void FillTiers(HeroProfile profile)
@@ -120,7 +132,11 @@ public partial class CampScreen : Control
         int highest = profile.Tiers.HighestUnlocked(_level.Id);
         _tierSelect.Clear();
         for (int tier = 1; tier <= highest; tier++)
-            _tierSelect.AddItem(string.Format(_tierFormat, tier), tier);
+        {
+            TierSpec spec = profile.Tiers.Rules.Tier(tier);
+            _tierSelect.AddItem(string.Format(_tierFormat, tier, Multiplier(spec.EnemyHealthMultiplier),
+                Multiplier(spec.EnemyDamageMultiplier), Multiplier(spec.ExperienceMultiplier)), tier);
+        }
 
         int wanted = _session.SelectedLevelId == _level.Id && profile.Tiers.IsUnlocked(_level.Id, _session.SelectedTier)
             ? _session.SelectedTier

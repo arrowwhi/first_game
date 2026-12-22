@@ -29,6 +29,10 @@ namespace Game.Run;
 /// приходит из кадра физики самого врага. Одновременно живых призванных (вместе с ещё не появившимися) не больше
 /// <see cref="MaxAliveSummoned"/>, лишние из просьбы не создаются. Призванного отличает <see cref="IsSummoned"/>.
 /// </para>
+/// <para>
+/// Ступень сложности (шаг 11). Каждому созданному врагу — по расписанию и призванному — до добавления в дерево
+/// передаются множители ступени (<see cref="SetDifficulty"/>, <see cref="Enemy.SetDifficulty"/>). По умолчанию 1.
+/// </para>
 /// </remarks>
 public partial class WaveSpawner : Node3D
 {
@@ -119,6 +123,12 @@ public partial class WaveSpawner : Node3D
     private double _elapsed;
     private float _warningTime;
 
+    /// <summary>Множитель здоровья врагов ступени сложности. Задаёт заход через <see cref="SetDifficulty"/>.</summary>
+    public float EnemyHealthMultiplier { get; private set; } = 1f;
+
+    /// <summary>Множитель урона врагов ступени сложности. Задаёт заход через <see cref="SetDifficulty"/>.</summary>
+    public float EnemyDamageMultiplier { get; private set; } = 1f;
+
     /// <summary>Сцена маркера, которой спаунер будет пользоваться (заданная или запасная). Пусто, если её нет.</summary>
     public PackedScene? MarkerScene => _markerScene;
 
@@ -174,6 +184,16 @@ public partial class WaveSpawner : Node3D
         _target = target;
         _enemiesRoot = enemiesRoot;
         _spawnPoints = spawnPoints;
+    }
+
+    /// <summary>
+    /// Множители ступени сложности для врагов, которые появятся дальше (и по расписанию, и по призыву).
+    /// Уже появившихся не трогает. Проверку чисел делает заход (RunController.SetupTier).
+    /// </summary>
+    public void SetDifficulty(float enemyHealthMultiplier, float enemyDamageMultiplier)
+    {
+        EnemyHealthMultiplier = enemyHealthMultiplier;
+        EnemyDamageMultiplier = enemyDamageMultiplier;
     }
 
     /// <summary>
@@ -329,12 +349,14 @@ public partial class WaveSpawner : Node3D
         AddEnemy(enemy, point.GlobalPosition);
     }
 
-    // Общий конец появления: позиция, цель, подписка на призыв, в дерево, сигнал.
+    // Общий конец появления: позиция, цель, ступень, подписка на призыв, в дерево, сигнал.
     private void AddEnemy(Enemy enemy, Vector3 globalPosition)
     {
         // Position — координата относительно родителя, а точка дана в мировых: переводим в систему enemiesRoot.
         enemy.Position = _enemiesRoot!.ToLocal(globalPosition);
         enemy.Setup(_target!);
+        // До AddChild: враг войдёт в дерево уже с умноженным полным здоровьем, HealthChanged не покажет старое число.
+        enemy.SetDifficulty(EnemyHealthMultiplier, EnemyDamageMultiplier);
         // Просить призыв может любой враг (в игре — босс). Удалённых из списка вычищаем, чтобы он не рос.
         _summonSources.RemoveAll(source => !IsInstanceValid(source));
         enemy.SummonRequested += OnSummonRequested;

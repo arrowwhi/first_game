@@ -6,7 +6,7 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Параметры одной ступени сложности (DESIGN.md, 9): множители монстров и веса редкостей добычи.
+/// Параметры одной ступени сложности (DESIGN.md, 9): множители монстров, множитель опыта и веса редкостей добычи.
 /// Вложенный подресурс <see cref="DifficultyRulesDef"/>, своего файла и Id не имеет: ступень определяется
 /// местом в списке. В Core уходит через <see cref="ToSpec"/> как <see cref="TierSpec"/>.
 /// Веса заданы отдельными полями, а не словарём: так их проще править в инспекторе.
@@ -19,6 +19,9 @@ public partial class TierDef : Resource
 
     /// <summary>Множитель урона монстров. Больше нуля.</summary>
     [Export] public float EnemyDamageMultiplier { get; set; } = 1f;
+
+    /// <summary>Множитель опыта за убийство монстра (опыт из таблицы добычи врага). Больше нуля.</summary>
+    [Export] public float ExperienceMultiplier { get; set; } = 1f;
 
     [ExportGroup("Веса редкостей добычи")]
     [Export] public float CommonWeight { get; set; } = 1f;
@@ -36,5 +39,6 @@ public partial class TierDef : Resource
             [Rarity.Uncommon] = UncommonWeight,
             [Rarity.Rare] = RareWeight,
             [Rarity.Epic] = EpicWeight,
-        });
+        },
+        ExperienceMultiplier);
 }

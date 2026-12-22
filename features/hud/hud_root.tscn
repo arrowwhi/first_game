@@ -171,7 +171,13 @@ grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="WaveLabel" type="Label" parent="WaveCounter"]
+[node name="WaveRow" type="HBoxContainer" parent="WaveCounter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="WaveLabel" type="Label" parent="WaveCounter/WaveRow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
@@ -179,6 +185,16 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 28
 text = "Волна {0} / {1}"
 horizontal_alignment = 1
+
+[node name="TierLabel" type="Label" parent="WaveCounter/WaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+text = "Ступень {0}"
 
 [node name="EnemiesLabel" type="Label" parent="WaveCounter"]
 unique_name_in_owner = true
