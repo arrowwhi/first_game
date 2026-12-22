@@ -16,20 +16,19 @@ tags: [модель, ресурс]
 | `Waves` | `Array<WaveDef>` | пусто | волны по порядку ([[WaveDef]]). Явный список, а не сканирование папки (`CLAUDE.md`, раздел «Данные», правило 5) |
 | `SpawnWarningTime` | с | 1 | за сколько секунд до появления врага подсвечивается место (`DESIGN.md`, раздел 7) |
 | `ActiveChoiceBeforeWaves` | `Array<int>` | `[1, 4]` | перед какими волнами идёт выбор применяемой способности: перед первой и после третьей (`DESIGN.md`, 6.5). См. [[Выбор способности]] |
+| `IntermissionHealFraction` | доля | 0,3 | какую долю максимума здоровья герой восстанавливает в перерыве после пройденной волны (`DESIGN.md`, 4). Не выше максимума; перед волной 1 и после последней не лечит. Отрицательное — ошибка проверки при старте. См. [[Восстановление между волнами]] |
 
 `SpawnWarningTime` — сколько маркер [[SpawnMarker]] стоит в точке, прежде чем в ней появится враг. Его передаёт [[WaveSpawner]] контроллер на старте волны. Отрицательное значение — ошибка проверки при старте захода.
 
 ## Экземпляры
 
-| Файл | `Id` | Волны | `SpawnWarningTime` |
-|---|---|---|---|
-| `data/levels/level_01/level_01.tres` | `level_01` | `wave_01` … `wave_10` из той же папки | 1 с |
-
-`ActiveChoiceBeforeWaves` в `level_01.tres` не записан и берётся по умолчанию из кода (`[1, 4]`). Чтобы менять его при настройке баланса, значение можно записать в файл.
+| Файл | `Id` | Волны | `SpawnWarningTime` | `ActiveChoiceBeforeWaves` | `IntermissionHealFraction` |
+|---|---|---|---|---|---|
+| `data/levels/level_01/level_01.tres` | `level_01` | `wave_01` … `wave_10` из той же папки | 1 с | `[1, 4]` | 0,3 |
 
 ## Кто читает
 
-- [[RunController]] — получает уровень в поле `_level` (в `run.tscn` задан `level_01.tres`), проверяет его перед стартом захода, отдаёт наружу как `Level`, считает `TotalWaves = Waves.Count`, передаёт `SpawnWarningTime` в [[WaveSpawner]], по `ActiveChoiceBeforeWaves` ставит выбор применяемой в очередь перерыва.
+- [[RunController]] — получает уровень в поле `_level` (в `run.tscn` задан `level_01.tres`), проверяет его перед стартом захода, отдаёт наружу как `Level`, считает `TotalWaves = Waves.Count`, передаёт `SpawnWarningTime` в [[WaveSpawner]], по `ActiveChoiceBeforeWaves` ставит выбор применяемой в очередь перерыва, по `IntermissionHealFraction` лечит героя в перерыве.
 
 ## Планы
 

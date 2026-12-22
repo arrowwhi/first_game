@@ -16,6 +16,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 │  └─ %HealthLabel (Label)             «75 / 100» по центру полоски
 ├─ %ShieldBar (ShieldBar)              под полоской здоровья, 300 × 22 px, скрыта без щита
 ├─ %ManaBar (ManaBar)                  под щитом (y 86–108), 300 × 22 px, скрыта без маны
+├─ %ExtraLivesCounter (ExtraLivesCounter)  справа от полоски здоровья (328, 20), 80 × 32 px, скрыт без жизней
 ├─ %GoldCounter (GoldCounter)          правый верхний угол, 180 × 34 px, скрыт без добычи
 ├─ %BuffIcons (BuffIcons)              слева под полоской маны (20, 116), значки усилений
 ├─ %LootToast (LootToast)              вверху по центру под счётчиком волны, 400 × 40 px, скрыто
@@ -58,6 +59,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
 | щит героя | `[Export] _shield` | `SetupShield(Shield shield)` (так [[Main]] и [[ShieldTest]]) |
 | слоты оружия героя | `[Export] _weaponsOwner` | `SetupWeapons(Hero hero)` (так [[Main]]) |
+| запас жизней героя | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя и счётчику [[ExtraLivesCounter]] |
 | мана героя | — | `SetupMana(ManaComponent mana)` (так [[Main]] и [[AbilityTest]]): передаёт её [[ManaBar]] |
 | способности захода | — | `SetupAbilities(RunAbilitiesController abilities)` (так [[Main]] и [[AbilityTest]]): передаёт их [[AbilitySlotsBar]] |
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
