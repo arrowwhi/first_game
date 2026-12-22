@@ -4,13 +4,22 @@ tags: [класс, сцена]
 
 # AreaStrike
 
-Удар по площади посоха: круг-предупреждение на полу, через задержку один удар по всем целям в радиусе, вспышка и удаление. Класс `Game.Weapons.AreaStrike` наследует `Node3D`.
+Удар по площади посоха и врагов: круг-предупреждение на полу, через задержку один удар по всем целям в радиусе, вспышка и удаление. Класс `Game.Weapons.AreaStrike` наследует `Node3D`.
 
 - Скрипт: `features/weapons/magic/AreaStrike.cs`
 - Параметры запуска: `features/weapons/magic/AreaStrikeLaunch.cs` (`readonly record struct AreaStrikeLaunch`, устроен как `ProjectileLaunch`)
 - Сцена: `features/weapons/magic/area_strike.tscn`
 
 Центр удара выбирает [[MagicWeapon]]: точка пола под курсором (луч камеры через точку прицела, временно — в оружии), не дальше `Range` от владельца.
+
+Кто ставит:
+
+| Кто | Центр | Маска целей | Сцена |
+|---|---|---|---|
+| [[MagicWeapon]] героя (`meteor_staff.tres`) | точка пола под курсором | `enemy_hurtbox` | `area_strike.tscn`, оранжевый |
+| [[AreaAttackState]] врага ([[SkeletonMage]]) | точка цели в начале активной фазы | `hero_hurtbox` | `features/enemies/mage/mage_area_strike.tscn`, фиолетовый |
+
+`mage_area_strike.tscn` — наследуемая сцена от `area_strike.tscn`: она только задаёт `material_override` узлам `Warning`, `WarningFill` и `Flash`. Таяние вспышки через `GeometryInstance3D.Transparency` работает и с `material_override`. Так другой цвет получается без правки общего кода.
 
 Живёт сам по себе в мире ([[Weapon]] кладёт его в `GetProjectileParent()`), о стрелке не знает: кого бить, задаёт маска целей. Если оружие удалят до срабатывания, удар всё равно сработает, только `HitLanded` оружия не придёт: связь `Connect` движок рвёт сам.
 
@@ -70,6 +79,6 @@ tags: [класс, сцена]
 
 ## Связи
 
-- Ставит [[MagicWeapon]] с числами из [[MagicWeaponDef]].
+- Ставит [[MagicWeapon]] с числами из [[MagicWeaponDef]] и [[AreaAttackState]] врага с числами из [[IAreaAttackDef]].
 - Путь урона: [[Урон через зоны]], [[Расчёт урона]].
 - Механизм: [[Магическое оружие]]. Проверка: [[MagicWeaponTest]].
