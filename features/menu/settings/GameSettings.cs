@@ -68,7 +68,7 @@ public static class GameSettings
     };
 
     // Действия, с клавишами которых новая привязка не должна совпадать: переназначаемые, отладочная панель
-    // (она забирает свою клавишу в _Input раньше игры) и встроенные действия интерфейса «нажать кнопку» и
+    // (она забирает свою клавишу в _Input раньше игры; только в отладочной сборке) и встроенные действия интерфейса «нажать кнопку» и
     // «фокус дальше/назад» (Enter, пробел, Tab): иначе кнопка HUD в фокусе («Дальше» в перерыве) перехватит клавишу
     // игры. Их клавиши читаются из InputMap, а не записаны здесь. Стрелки (ui_left и др.) не запрещены.
     private static readonly StringName[] ConflictActions = BuildConflictActions();
@@ -346,9 +346,13 @@ public static class GameSettings
 
     private static StringName[] BuildConflictActions()
     {
-        var list = new StringName[RebindableActions.Length + 4];
+        // В собранном приложении отладочной панели нет (её убирает Main), и её клавиши F3 и ` свободны:
+        // игроку можно их назначить. OS.IsDebugBuild() — проверка во время выполнения, не #ifdef NDEBUG в C++.
+        bool withDebugPanel = OS.IsDebugBuild();
+        var list = new StringName[RebindableActions.Length + (withDebugPanel ? 4 : 3)];
         RebindableActions.CopyTo(list, 0);
-        list[^4] = InputActions.ToggleDebugPanel;
+        if (withDebugPanel)
+            list[^4] = InputActions.ToggleDebugPanel;
         list[^3] = InputActions.UiAccept;
         list[^2] = InputActions.UiFocusNext;
         list[^1] = InputActions.UiFocusPrev;
