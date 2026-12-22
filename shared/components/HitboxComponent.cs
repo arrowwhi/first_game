@@ -156,7 +156,7 @@ public partial class HitboxComponent : Area3D
 
         Vector3 source = _origin?.GlobalPosition ?? GlobalPosition;
         (float damage, bool isCritical) = ComputeDamage(hurtbox);
-        HitResult result = hurtbox.TakeHitDetailed(damage, source, Unblockable);
+        HitResult result = hurtbox.TakeHitDetailed(damage, source, Unblockable, isCritical);
         if (!result.IsDealt && !result.IsFullyAbsorbed)
             return;
 
