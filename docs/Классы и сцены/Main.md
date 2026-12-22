@@ -23,7 +23,8 @@ tags: [класс, сцена]
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя. Затем `_debugPanel.SetupProfile(profile, _itemDatabase)` (окно «Предметы профиля») и `_hud.SetupProgress(profile.HeroLevel)` (сообщение о новом уровне).
 4. Подписывается на `HudRoot.RestartRequested`, `HudRoot.CampRequested`, `RunController.RunWon` (отметка пройденной ступени). На `RunLost` `Main` сам не подписан с шага 7: заморозки врагов больше нет, добычу по `RunLost` переносит подписка из `SetupLoot`.
 5. Подключает добычу (`SetupLoot`, шаг 9), см. ниже.
-6. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы приходят прямо внутри этого вызова: перерыв перед волной 1 с выбором применяемой способности ([[Выбор способности]]).
+6. Подключает паузу (`SetupPause`, шаг 12), см. ниже.
+7. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы приходят прямо внутри этого вызова: перерыв перед волной 1 с выбором применяемой способности ([[Выбор способности]]).
 
 В `_ExitTree` отписывается от этих сигналов, переносит в профиль не перенесённую добычу захода, ставит `Session.ShopRestockDue = true` (заход сыгран: лагерь при входе обновит ассортимент магазина, [[CampScreen]]) и отписывает добычу и опыт от захода. Связка героя с профилем отписывается сама в своём `_ExitTree`.
 
@@ -59,6 +60,17 @@ tags: [класс, сцена]
 
 `SetupTier` берёт ступень из [[Session]] (`SelectedTier`; по правилу 6 зависимостей автозагрузку читает только корневой скрипт экрана), если выбранный в лагере уровень `SelectedLevelId` совпадает с уровнем захода `_run.Level.Id`. Без автозагрузки, без выбора уровня и при несовпадении (с предупреждением в журнале, как в «Победа и ступень») — ступень 1. Параметры ступени `Main` берёт из правил профиля (`_profile.Tiers.Rules.Tier(t)`, [[TierSpec]]) и зовёт `_run.SetupTier(t, EnemyHealthMultiplier, EnemyDamageMultiplier)` ([[RunController]]). Ступень вне правил (так быть не должно: `TrySelectRun` её не пропустит) — ошибка в журнале, заход идёт на ступени 1. `TierSpec` остаётся в поле: по нему `AddExperience` умножает опыт. Путь целиком: [[Ступени в заходе]].
 
+### Пауза (шаг 12)
+
+Весь код паузы — раздел «Пауза» в конце `Main.cs` (поле `_pauseMenu` и три метода; тип записан полным именем `Game.Menu.PauseMenu`, без строки `using`). `SetupPause`:
+
+1. `GameSettings.EnsureLoaded()` — настройки игры, если сцену запустили напрямую и меню их не читало ([[GameSettings]]).
+2. `_pauseMenu.Setup(CanPause, fromCamp)`: `fromCamp` — уровень выбран в [[Session]] (`SelectedLevelId` не пуст), тогда в паузе есть «В лагерь». `CanPause` не даёт открыть паузу на панели исхода (`Won`, `Lost`) и когда сцена уже уходит (`_restartQueued`, `SceneRouter.IsChanging`).
+3. Подписка: `CampRequested` → `OnCampRequested` (тот же, что у кнопки панели исхода), `MainMenuRequested` → `OnMainMenuRequested` → `SceneRouter.GoToMainMenu()` с тем же флагом `_restartQueued`. Меню паузы — дочерний узел и живёт столько же, отписки нет.
+4. `ApplyGameplaySettings`: галочки отклика на попадание из [[GameSettings]] — в `_hud.HitFeedback.DamageNumbersEnabled`, `HitEffectsEnabled` и `_camera.ShakeEnabled` (поле `_camera` — [[FollowCamera]]); повторяется по `PauseMenu.GameplaySettingsChanged` ([[Отклик на попадание]]).
+
+Добыча переносится в `_ExitTree`, как при уходе в лагерь. Паузу дерева на выходе снимает само меню паузы и [[SceneRouter]]. Подробно: [[Пауза]], [[PauseMenu]].
+
 ### Победа и ступень (шаг 10)
 
 По `RunWon` `Main` берёт [[Session]] (`GetNode<Session>(Session.AutoloadPath)`) и, если уровень захода выбран в лагере (`SelectedLevelId` не пуст), сверяет его с уровнем захода `_run.Level.Id`. Не совпадает — ступень не отмечается, в журнал идёт предупреждение (`GD.PushWarning`) с обоими Id. Совпадает — ступень отмечается пройденной: `Profile.Tiers.MarkCleared(SelectedLevelId, SelectedTier)` ([[DifficultyTiers]]). Прохождение высшей открытой ступени открывает следующую. На диск `Main` не пишет: сохранит лагерь при возврате. При прямом запуске сцены уровень не выбран, и отметки нет.
@@ -81,6 +93,8 @@ tags: [класс, сцена]
 | `_lootMap` | `data/loot/loot_map.tres` | какая таблица у какого врага ([[LootTableMapDef]]) |
 | `_lootSeed` | 0 | зерно добычи; 0 — случайное |
 | `_profileBinder` | `HeroProfileBinder` | связка героя с профилем ([[HeroProfileBinder]]) |
+| `_pauseMenu` | `PauseMenu` | меню паузы ([[PauseMenu]]) |
+| `_camera` | `FollowCamera` | камера захода: ей передаётся галочка «Тряска камеры» ([[FollowCamera]]) |
 | `_defaultProfileRules` | `data/progression/profile_rules.tres` | правила профиля по умолчанию, когда автозагрузки [[Session]] нет ([[ProfileRulesDef]]) |
 
 Путь `Arena01/HeroStart` ведёт вниз, во вложенную сцену арены. Его пишет редактор в `main.tscn`, в коде путей нет. Точки появления (`Arena01/SpawnPoints`) получает не `Main`, а заход: поле `_spawnPoints` у экземпляра `run.tscn`.
@@ -98,6 +112,7 @@ tags: [класс, сцена]
 - [[DebugPanel]] — отладочная панель характеристик (F3 или `` ` ``), над HUD, скрыта.
 - [[LootController]] — экземпляр `features/items/loot_controller.tscn`, добыча захода.
 - [[HeroProfileBinder]] — связка героя с профилем.
+- [[PauseMenu]] — меню паузы (шаг 12), слой над HUD, скрыто.
 
 Схема: [[Дерево главной сцены]].
 

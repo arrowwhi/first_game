@@ -112,6 +112,9 @@ public partial class Main : Node3D
         // Шаг 8: зелье маны из добычи пополняет ману героя (группа метода, сигнатура совпадает: float).
         _loot.ManaPotionPicked += _hero.Mana.RestoreFraction;
 
+        // Шаг 12: настройки игры и меню паузы (раздел «Пауза» ниже).
+        SetupPause();
+
         _run.StartRun();
     }
 
@@ -275,5 +278,56 @@ public partial class Main : Node3D
         int experience = _tier.ScaleExperience(_loot.ExperienceFor(enemyId));
         if (experience > 0)
             _profile.HeroLevel.AddExperience(experience);
+    }
+
+    // ---------- Пауза (шаг 12) ----------
+
+    // Полное имя типа вместо using Game.Menu: блок паузы целиком в этом разделе.
+    [Export] private Game.Menu.PauseMenu _pauseMenu = null!;
+    // Камера захода: ей передаётся галочка «Тряска камеры».
+    [Export] private FollowCamera _camera = null!;
+
+    // Меню паузы — дочерний узел и живёт столько же, сколько Main: отписка не нужна. Паузу дерева на выходе
+    // со сцены снимает само меню (_ExitTree), а SceneRouter снимает её перед каждой сменой сцены.
+    private void SetupPause()
+    {
+        // Настройки (громкость, окно, клавиши) читаются один раз за запуск; при прямом запуске сцены меню их не читало.
+        Game.Menu.GameSettings.EnsureLoaded();
+
+        // «В лагерь» — только для захода из лагеря (уровень выбран в Session), как отметка ступени в OnRunWon.
+        // При прямом запуске сцены заход на диск не пишет, и лагерь, который сохраняет при входе, не открываем.
+        bool fromCamp = GetNodeOrNull<Session>(Session.AutoloadPath) is { SelectedLevelId.Length: > 0 };
+        _pauseMenu.Setup(CanPause, fromCamp);
+        _pauseMenu.CampRequested += OnCampRequested;
+        _pauseMenu.MainMenuRequested += OnMainMenuRequested;
+
+        // Галочки отклика на попадание: HUD и камера — соседние фичи меню, поэтому значения из GameSettings
+        // им передаёт корень захода — при входе и после каждого переключения в настройках из паузы.
+        ApplyGameplaySettings();
+        _pauseMenu.GameplaySettingsChanged += ApplyGameplaySettings;
+    }
+
+    private void ApplyGameplaySettings()
+    {
+        _hud.HitFeedback.DamageNumbersEnabled = Game.Menu.GameSettings.DamageNumbers;
+        _hud.HitFeedback.HitEffectsEnabled = Game.Menu.GameSettings.HitEffects;
+        _camera.ShakeEnabled = Game.Menu.GameSettings.CameraShake;
+    }
+
+    // Пауза не открывается на панели исхода (победа, поражение) и когда сцена уже уходит (перезапуск, смена экрана).
+    private bool CanPause()
+    {
+        if (_restartQueued || _run.State is RunState.Won or RunState.Lost)
+            return false;
+        return GetNodeOrNull<SceneRouter>(SceneRouter.AutoloadPath) is not { IsChanging: true };
+    }
+
+    private void OnMainMenuRequested()
+    {
+        if (_restartQueued)
+            return;
+        _restartQueued = true;
+        // Добыча переносится в профиль в _ExitTree, как при уходе в лагерь; на диск её запишет только лагерь.
+        GetNode<SceneRouter>(SceneRouter.AutoloadPath).GoToMainMenu();
     }
 }

@@ -8,6 +8,8 @@ namespace Game.Menu;
 
 /// <summary>
 /// Главное меню (PLAN.md, шаг 10): «Продолжить», «Новая игра», «Выход» и сообщение о файле сохранения.
+/// Шаг 12: «Настройки» (<see cref="SettingsScreen"/>) и «Управление» (<see cref="ControlsHint"/>) поверх меню;
+/// при первом показе меню читаются настройки игры (<see cref="GameSettings.EnsureLoaded"/>).
 /// Корневой скрипт экрана и его презентер (CLAUDE.md, «Интерфейс»): модель — автозагрузка <see cref="Session"/>,
 /// вид — кнопки и надписи сцены, переходы — через автозагрузку <see cref="SceneRouter"/>.
 /// <para>
@@ -37,6 +39,12 @@ public partial class MainMenu : Control
     [Export] private Control _confirmPanel = null!;
     [Export] private Button _confirmButton = null!;
     [Export] private Button _cancelButton = null!;
+    [Export] private Button _settingsButton = null!;
+    [Export] private Button _controlsButton = null!;
+    [Export] private SettingsScreen _settings = null!;
+    [Export] private ControlsHint _controls = null!;
+    /// <summary>Заголовок, сообщение и кнопки меню: скрываются, пока открыт подэкран, чтобы Tab не уводил на них фокус.</summary>
+    [Export] private Control _center = null!;
 
     // Тексты сообщений. Значения записаны в main_menu.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -60,6 +68,9 @@ public partial class MainMenu : Control
 
     public override void _Ready()
     {
+        // Настройки читаются один раз за запуск: меню — стартовая сцена, обычно это первый вызов.
+        GameSettings.EnsureLoaded();
+
         // Автозагрузки — дети корня дерева, путь к ним абсолютный и не зависит от того, где стоит меню.
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
@@ -70,6 +81,12 @@ public partial class MainMenu : Control
         _quitButton.Pressed += OnQuitPressed;
         _confirmButton.Pressed += OnConfirmPressed;
         _cancelButton.Pressed += OnCancelPressed;
+        _settingsButton.Pressed += OnSettingsPressed;
+        _controlsButton.Pressed += OnControlsPressed;
+        // Экраны закрываются сами (Esc, «Назад»): меню снова видно, фокус на кнопке, которой их открыли.
+        // Лямбда с захватом кнопки — как [btn]{…} в C++.
+        _settings.Closed += () => OnSubscreenClosed(_settingsButton);
+        _controls.Closed += () => OnSubscreenClosed(_controlsButton);
 
         _confirmPanel.Visible = false;
         Refresh();
@@ -149,6 +166,25 @@ public partial class MainMenu : Control
 
         _acknowledgedLoad = result;
         _router.GoToCamp();
+    }
+
+    // Пока открыт подэкран, кнопки меню скрыты: Tab ходит только по подэкрану, а Enter не нажмёт кнопку под ним.
+    private void OnSettingsPressed()
+    {
+        _center.Visible = false;
+        _settings.Open();
+    }
+
+    private void OnControlsPressed()
+    {
+        _center.Visible = false;
+        _controls.Open();
+    }
+
+    private void OnSubscreenClosed(Button opener)
+    {
+        _center.Visible = true;
+        opener.GrabFocus();
     }
 
     private void OnNewGamePressed()
