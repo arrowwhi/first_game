@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="NamedItemDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/NamedItemDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://features/items/NamedAffixDef.cs" id="2_affix_def"]
+[ext_resource type="Resource" path="res://data/items/bases/amulet.tres" id="3_base"]
+[ext_resource type="Resource" path="res://data/items/affixes/max_mana.tres" id="4_affix_max_mana"]
+[ext_resource type="Resource" path="res://data/items/affixes/mana_regen.tres" id="5_affix_mana_regen"]
+[ext_resource type="Resource" path="res://data/items/affixes/intelligence.tres" id="6_affix_intelligence"]
+[ext_resource type="Resource" path="res://data/items/affixes/endurance.tres" id="7_affix_endurance"]
+
+[sub_resource type="Resource" id="Resource_max_mana"]
+script = ExtResource("2_affix_def")
+Affix = ExtResource("4_affix_max_mana")
+Value = 12.0
+
+[sub_resource type="Resource" id="Resource_mana_regen"]
+script = ExtResource("2_affix_def")
+Affix = ExtResource("5_affix_mana_regen")
+Value = 0.5
+
+[sub_resource type="Resource" id="Resource_intelligence"]
+script = ExtResource("2_affix_def")
+Affix = ExtResource("6_affix_intelligence")
+Value = 4.0
+
+[sub_resource type="Resource" id="Resource_endurance"]
+script = ExtResource("2_affix_def")
+Affix = ExtResource("7_affix_endurance")
+Value = 3.0
+
+[resource]
+script = ExtResource("1_def")
+Id = "deep_well_amulet"
+DisplayName = "Амулет глубокого колодца"
+Base = ExtResource("3_base")
+Rarity = 4
+Affixes = Array[ExtResource("2_affix_def")]([SubResource("Resource_max_mana"), SubResource("Resource_mana_regen"), SubResource("Resource_intelligence"), SubResource("Resource_endurance")])

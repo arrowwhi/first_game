@@ -115,9 +115,17 @@ public static class ItemTextFormat
         _ => "?",
     };
 
-    /// <summary>Название предмета: название базы от поставщика, без него — Id базы.</summary>
+    /// <summary>Подпись именного предмета в подсказке и в сообщении о добыче.</summary>
+    public const string NamedCaption = "Именной";
+
+    /// <summary>
+    /// Название предмета: у именного — его название от поставщика (<see cref="IItemTextSource.NamedName"/>), без него —
+    /// Id именного; у обычного — название базы, без него — Id базы.
+    /// </summary>
     public static string ItemName(ItemInstance item, IItemTextSource? texts) =>
-        OrId(texts?.BaseName(item.Base.Id), item.Base.Id);
+        item.NamedId is { } namedId
+            ? OrId(texts?.NamedName(namedId), namedId)
+            : OrId(texts?.BaseName(item.Base.Id), item.Base.Id);
 
     /// <summary>Название бонуса: от поставщика, без него — Id бонуса.</summary>
     public static string AffixName(AffixRoll affix, IItemTextSource? texts) =>

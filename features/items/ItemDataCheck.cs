@@ -14,7 +14,9 @@ namespace Game.Items;
 /// <summary>
 /// Проверочная сцена данных предметов: грузит базу предметов и таблицы добычи, проверяет, что из них строятся
 /// записи Core, генератор проходит по всем базам, редкостям и уровням, предметы переживают круг сохранения,
-/// а Id совпадают с именами файлов. Шаг 9: карта добычи по врагам, правила подбора и усиления из сцены добычи. Пишет сводку в журнал и выходит: 0 — всё прошло, 1 — есть провалы.
+/// а Id совпадают с именами файлов. Шаг 9: карта добычи по врагам, правила подбора и усиления из сцены добычи.
+/// Шаг 11: именные предметы (записи, уровни, круг сохранения, шанс в таблицах). Пишет сводку в журнал и выходит:
+/// 0 — всё прошло, 1 — есть провалы.
 /// В игру не входит. Запуск: godot-mono --headless --path . res://features/items/item_data_check.tscn
 /// </summary>
 public partial class ItemDataCheck : Node
@@ -67,6 +69,8 @@ public partial class ItemDataCheck : Node
         Step("Круг сохранения", CheckSaveRoundTrip);
         Step("Таблицы добычи", CheckLoot);
         Step("Карта добычи, подбор и усиления", CheckLootMapAndBuffs);
+        Step("Именные предметы", CheckNamedItems);
+        Step("Круг сохранения именных", CheckNamedSaveRoundTrip);
 
         if (_warnings > 0)
             GD.Print($"предупреждений: {_warnings}");
@@ -113,6 +117,7 @@ public partial class ItemDataCheck : Node
         CheckIdsOf("база данных", [_database], d => d.Id);
         CheckIdsOf("базы", _database.Bases, d => d.Id);
         CheckIdsOf("бонусы", AllAffixDefs(), d => d.Id);
+        CheckIdsOf("именные", _database.NamedItems, d => d.Id);
         CheckIdsOf("таблицы добычи", [_commonTable, _eliteTable, _bossTable], d => d.Id);
         CheckBaseDefLookup();
     }
@@ -163,7 +168,7 @@ public partial class ItemDataCheck : Node
         GD.Print($"{kind}: {count}, Id = имя файла");
     }
 
-    // Все ресурсы бонусов из всех наборов, каждый один раз (сравнение по ссылке).
+    // Все ресурсы бонусов из всех наборов и у именных предметов, каждый один раз (сравнение по ссылке).
     private List<AffixDef?> AllAffixDefs()
     {
         Godot.Collections.Array<AffixDef>[] pools =
@@ -174,7 +179,7 @@ public partial class ItemDataCheck : Node
         ];
         var seen = new HashSet<AffixDef>(ReferenceEqualityComparer.Instance);
         var result = new List<AffixDef?>();
-        foreach (AffixDef? def in pools.SelectMany(p => p))
+        foreach (AffixDef? def in pools.SelectMany(p => p).Concat(_database.NamedAffixDefs()))
         {
             if (def == null)
                 result.Add(null);
@@ -303,6 +308,10 @@ public partial class ItemDataCheck : Node
                 ItemGenerator.Generate(itemBase, 1 + i % _maxLevel, rarity, _database.AffixesFor(itemBase), rng);
             }
 
+            // Именной — после обычного предмета, как в LootController.DropFor.
+            foreach (LootDrop drop in drops.Where(d => d.Named))
+                LootRoller.PickNamed(_database.NamedSpecs(), rng).Create(1);
+
             // Одно зерно — один результат: новый генератор с тем же зерном даёт тот же первый бросок.
             var again = new Random(_seed);
             Expect(LootRoller.Roll(table, again) == drops[0], $"{def.Id}: при том же зерне первый бросок другой.");
@@ -321,7 +330,20 @@ public partial class ItemDataCheck : Node
                      $"зелье здоровья {Percent(drops.Count(d => d.HealthPotion), drops.Count)}, " +
                      $"маны {Percent(drops.Count(d => d.ManaPotion), drops.Count)}, " +
                      $"усиление {Percent(drops.Count(d => d.Buff is not null), drops.Count)}, " +
-                     $"предмет {Percent(withItem.Count, drops.Count)} ({rarities})");
+                     $"предмет {Percent(withItem.Count, drops.Count)} ({rarities}), " +
+                     $"именной {Percent(drops.Count(d => d.Named), drops.Count)} при шансе {table.NamedChance:0.###}");
+            if (table.NamedChance <= 0f)
+                Expect(drops.All(d => !d.Named), $"{def.Id}: шанс именного 0, а именной выпал.");
+        }
+
+        // DESIGN.md, 9: именные выпадают только с босса.
+        Expect(_commonTable.NamedChance == 0f, $"{_commonTable.Id}: у обычного монстра шанс именного должен быть 0.");
+        Expect(_eliteTable.NamedChance == 0f, $"{_eliteTable.Id}: у усиленного монстра шанс именного должен быть 0.");
+        Expect(_bossTable.NamedChance > 0f, $"{_bossTable.Id}: у босса шанс именного должен быть больше 0.");
+        foreach (LootTableEntryDef entry in _lootMap.Entries)
+        {
+            if (entry?.Table is { } table && table != _bossTable && table.NamedChance > 0f)
+                Warn($"таблица {table.Id} врага {entry.EnemyId}: шанс именного {table.NamedChance}, а по DESIGN.md именные только с босса.");
         }
 
         Expect(_eliteTable.ItemChance >= 1f, $"{_eliteTable.Id}: предмет должен быть гарантирован.");
@@ -420,6 +442,115 @@ public partial class ItemDataCheck : Node
                  $"по умолчанию сознательно {enemyIds.Count(onDefault.Contains)}, без записи {unmapped}");
     }
 
+    // Записи именных, их базы и бонусы, создание на всех уровнях. Бонус вне набора слота — не ошибка (DESIGN.md, 6.3),
+    // а строка в сводке.
+    private void CheckNamedItems()
+    {
+        IReadOnlyList<NamedItemSpec> named = _database.NamedSpecs();
+        Expect(named.Count > 0, "в базе данных нет ни одного именного предмета.");
+        IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
+
+        foreach (NamedItemSpec spec in named)
+        {
+            Expect(bases.Any(b => ReferenceEquals(b, spec.Base)), $"именной {spec.Id}: база {spec.Base.Id} не из списка баз.");
+            Expect(_database.TryGetNamedDef(spec.Id, out NamedItemDef? def) && def.Id == spec.Id, $"именной {spec.Id}: TryGetNamedDef его не нашёл.");
+            Expect(def != null && def.DisplayName.Length > 0, $"именной {spec.Id}: нет названия DisplayName.");
+            Expect(spec.Affixes.Count > 0, $"именной {spec.Id}: нет ни одного бонуса.");
+            Expect(spec.Affixes.All(a => float.IsFinite(a.Value)), $"именной {spec.Id}: не конечное значение бонуса.");
+
+            ItemCatalog catalog = _database.BuildCatalog();
+            HashSet<string> pool = _database.AffixesFor(spec.Base).Select(a => a.Id).ToHashSet();
+            foreach (AffixRoll affix in spec.Affixes)
+            {
+                Expect(catalog.TryGetAffix(affix.AffixId, out AffixSpec? known) && known.Stat == affix.Stat && known.Kind == affix.Kind,
+                    $"именной {spec.Id}: бонуса {affix.AffixId} нет в справочнике сохранений или он другой.");
+                if (!pool.Contains(affix.AffixId))
+                    GD.Print($"именной {spec.Id}: бонус {affix.AffixId} не из набора слота {spec.Base.Slot} (так можно)");
+            }
+
+            if (spec.Affixes.Count != spec.Rarity.AffixCount())
+                GD.Print($"именной {spec.Id}: бонусов {spec.Affixes.Count}, у редкости {spec.Rarity} обычно {spec.Rarity.AffixCount()} (так можно)");
+
+            for (int level = 1; level <= _maxLevel; level++)
+            {
+                ItemInstance item = spec.Create(level);
+                Expect(item.NamedId == spec.Id, $"именной {spec.Id} ур. {level}: NamedId {item.NamedId}.");
+                Expect(item.Affixes.Count == spec.Affixes.Count, $"именной {spec.Id} ур. {level}: бонусов {item.Affixes.Count}.");
+                Expect(item.Modifiers().All(m => float.IsFinite(m.Value)), $"именной {spec.Id} ур. {level}: не конечное значение.");
+            }
+
+            GD.Print($"{def?.DisplayName}:{Describe(spec.Create(1))}");
+            GD.Print($"{def?.DisplayName}:{Describe(spec.Create(_maxLevel))}");
+        }
+
+        GD.Print($"именных: {named.Count}, созданы на уровнях 1..{_maxLevel}");
+    }
+
+    // Все именные на всех уровнях в рюкзаке и по одному на каждое место экипировки: сохранение → JSON → загрузка
+    // возвращает те же предметы с тем же NamedId и без предупреждений.
+    private void CheckNamedSaveRoundTrip()
+    {
+        var items = new List<ItemInstance>();
+        foreach (NamedItemSpec spec in _database.NamedSpecs())
+        {
+            for (int level = 1; level <= _maxLevel; level++)
+                items.Add(spec.Create(level));
+        }
+
+        var rules = new ProfileRules(
+            _heroStatRules.ToSpec(),
+            new LevelRules(baseCost: 1, costPerLevel: 0, pointsPerLevel: 0),
+            new DifficultyRules([new TierSpec(1f, 1f, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]),
+            backpackCapacity: items.Count);
+        var profile = new HeroProfile(rules);
+        foreach (ItemInstance item in items)
+            Expect(profile.Backpack.TryAdd(item), $"именной {item.NamedId} не лёг в рюкзак.");
+
+        var equipped = new List<(EquipSlot Slot, ItemInstance Item)>();
+        foreach (NamedItemSpec spec in _database.NamedSpecs())
+        {
+            ItemInstance item = spec.Create(2);
+            EquipSlot slot = profile.Equipment.PreferredSlot(item);
+            if (profile.Equipment.Get(slot) == null && profile.Equipment.TryEquip(item, slot, out _))
+                equipped.Add((slot, item));
+        }
+
+        string json = SaveSerializer.ToJson(SaveMapper.Capture(profile));
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(json);
+        if (!read.IsSuccess)
+        {
+            Fail($"JSON именных не читается: {read.ErrorMessage}");
+            return;
+        }
+
+        SaveResult<HeroProfile> restored = SaveMapper.Restore(read.Value, rules, _database.BuildCatalog());
+        if (!restored.IsSuccess)
+        {
+            Fail($"профиль с именными не восстановлен: {restored.ErrorMessage}");
+            return;
+        }
+
+        foreach (SaveWarning warning in restored.Warnings)
+            Fail($"предупреждение загрузки именных {warning.Kind}: {warning.Message}");
+
+        IReadOnlyList<ItemInstance> back = restored.Value.Backpack.Items;
+        Expect(back.Count == items.Count, $"после загрузки именных в рюкзаке {back.Count}, было {items.Count}.");
+        for (int i = 0; i < Math.Min(back.Count, items.Count); i++)
+            Expect(SameItem(items[i], back[i]), $"именной {i} ({items[i].NamedId}) после загрузки другой: {Describe(items[i])} → {Describe(back[i])}.");
+        foreach ((EquipSlot slot, ItemInstance item) in equipped)
+        {
+            ItemInstance? got = restored.Value.Equipment.Get(slot);
+            Expect(got != null && SameItem(item, got), $"именной {item.NamedId} в месте {slot} после загрузки другой.");
+        }
+
+        GD.Print($"сохранено и загружено {items.Count} именных в рюкзаке и {equipped.Count} надетых, JSON {json.Length} символов");
+    }
+
+    // ItemBaseSpec и AffixRoll — record: Equals сравнивает все поля, float точно.
+    private static bool SameItem(ItemInstance a, ItemInstance b) =>
+        a.Base.Equals(b.Base) && a.Level == b.Level && a.Rarity == b.Rarity && a.NamedId == b.NamedId
+        && a.Affixes.SequenceEqual(b.Affixes);
+
     private static string Percent(int part, int total) => total == 0 ? "—" : $"{100.0 * part / total:0.#}%";
 
     private static string Describe(ItemInstance item)
@@ -435,6 +566,7 @@ public partial class ItemDataCheck : Node
         string affixes = string.Join(", ", item.Affixes.Select(a => a.Kind == ModifierKind.Percent
             ? $"{a.AffixId} {a.Value * 100f:+0.#;-0.#}%"
             : $"{a.AffixId} {a.Value:+0.###;-0.###}"));
-        return $"  {item.Base.Id} ур. {item.Level} {item.Rarity}: {main}; {(affixes.Length == 0 ? "без бонусов" : affixes)}";
+        string named = item.NamedId is { } id ? $" именной {id}" : "";
+        return $"  {item.Base.Id}{named} ур. {item.Level} {item.Rarity}: {main}; {(affixes.Length == 0 ? "без бонусов" : affixes)}";
     }
 }

@@ -21,8 +21,8 @@ namespace Game.DevTools;
 /// Характеристики — компонент из shared/, поэтому подключаются к любому существу; удары — только героя.
 /// <para>
 /// Второе окно панели — предметы профиля (<see cref="SetupProfile"/>): создать предмет (база, редкость, уровень)
-/// генератором Core и надеть его или положить в рюкзак, снять предмет из места в рюкзак, надеть из рюкзака первый
-/// подходящий. Модель здесь — профиль (объекты Core); героя панель не трогает: его пересчитывает связка с профилем.
+/// генератором Core или именной предмет по Id (<see cref="NamedItemSpec.Create"/>) и надеть его или положить в рюкзак,
+/// снять предмет из места в рюкзак, надеть из рюкзака первый подходящий. Модель здесь — профиль (объекты Core); героя панель не трогает: его пересчитывает связка с профилем.
 /// Выбор оружия в слотах выше меняет только героя, не профиль: это отладка оружия, а не экипировка.
 /// </para>
 /// </summary>
@@ -108,6 +108,7 @@ public partial class DebugPanel : CanvasLayer
     private Random? _itemRng;
     private Control _itemsPanel = null!;
     private OptionButton _baseChoice = null!;
+    private OptionButton _namedChoice = null!;
     private OptionButton _rarityChoice = null!;
     private SpinBox _levelSpin = null!;
     private OptionButton _targetChoice = null!;
@@ -454,6 +455,12 @@ public partial class DebugPanel : CanvasLayer
         targetRow.AddChild(_targetChoice);
         targetRow.AddChild(NewButton("Create", "Создать", CreateItem));
 
+        // Именной: список из ItemDatabaseDef.NamedItems, уровень и цель — из строк выше.
+        var namedRow = new HBoxContainer { Name = "NamedRow" };
+        _namedChoice = NewChoice("Named");
+        namedRow.AddChild(_namedChoice);
+        namedRow.AddChild(NewButton("CreateNamed", "Создать именной", CreateNamedItem));
+
         var slotRow = new HBoxContainer { Name = "SlotRow" };
         _slotChoice = NewChoice("Slot");
         foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
@@ -466,6 +473,7 @@ public partial class DebugPanel : CanvasLayer
 
         rows.AddChild(createRow);
         rows.AddChild(targetRow);
+        rows.AddChild(namedRow);
         rows.AddChild(slotRow);
         rows.AddChild(_itemStatus);
     }
@@ -485,16 +493,20 @@ public partial class DebugPanel : CanvasLayer
         return button;
     }
 
-    // Список баз — в порядке ItemDatabaseDef.Bases (тот же порядок у BaseSpecs).
+    // Список баз — в порядке ItemDatabaseDef.Bases (тот же порядок у BaseSpecs), именных — в порядке NamedItems
+    // (тот же порядок у NamedSpecs).
     private void FillBaseChoices()
     {
         if (_baseChoice == null)
             return;
         _baseChoice.Clear();
+        _namedChoice.Clear();
         if (_database == null)
             return;
         foreach (ItemBaseDef def in _database.Bases)
             _baseChoice.AddItem(string.IsNullOrEmpty(def.DisplayName) ? def.Id : def.DisplayName);
+        foreach (NamedItemDef def in _database.NamedItems)
+            _namedChoice.AddItem(string.IsNullOrEmpty(def.DisplayName) ? def.Id : def.DisplayName);
         if (_panel.Visible)
             _itemsPanel.Visible = _profile != null;
     }
@@ -516,21 +528,48 @@ public partial class DebugPanel : CanvasLayer
         _itemRng ??= new Random(_itemSeed != 0 ? _itemSeed : Random.Shared.Next());
         ItemBaseSpec itemBase = bases[baseIndex];
         ItemInstance item = ItemGenerator.Generate(itemBase, level, (Rarity)rarity, _database.AffixesFor(itemBase), _itemRng);
+        return PlaceItem(_profile, item, target);
+    }
+
+    /// <summary>
+    /// Команда «Создать именной»: именной предмет по Id (<see cref="NamedItemDef.Id"/>) уровня <paramref name="level"/>,
+    /// цель — как у <see cref="CreateItemCommand"/>. Для проверок из GDScript. Возвращает текст итога.
+    /// </summary>
+    public string CreateNamedCommand(string namedId, int level, int target)
+    {
+        if (_profile == null || _database == null)
+            return Report("нет профиля");
+        if (level < 1)
+            return Report("неверный уровень");
+
+        // Запись Core ищется по Id в NamedSpecs: предмет собирает Core, панель только кладёт его в профиль.
+        foreach (NamedItemSpec spec in _database.NamedSpecs())
+        {
+            if (spec.Id == namedId)
+                return PlaceItem(_profile, spec.Create(level), target);
+        }
+
+        return Report($"нет именного «{namedId}»");
+    }
+
+    // Кладёт созданный предмет в профиль: в рюкзак или надевает (прежний предмет места уходит в рюкзак).
+    private string PlaceItem(HeroProfile profile, ItemInstance item, int target)
+    {
         string name = ItemLabel(item);
 
         if (target == TargetBackpack)
-            return Report(_profile.Backpack.TryAdd(item) ? $"в рюкзаке: {name}" : $"рюкзак полон, {name} не создан");
+            return Report(profile.Backpack.TryAdd(item) ? $"в рюкзаке: {name}" : $"рюкзак полон, {name} не создан");
 
         EquipSlot slot = item.Slot == ItemSlot.Weapon
             ? (target == TargetSlot2 ? EquipSlot.Weapon2 : EquipSlot.Weapon1)
-            : _profile.Equipment.PreferredSlot(item);
+            : profile.Equipment.PreferredSlot(item);
         // Прежний предмет места уходит в рюкзак: проверяем место до надевания, чтобы ничего не потерять.
-        if (_profile.Equipment.Get(slot) != null && _profile.Backpack.IsFull)
+        if (profile.Equipment.Get(slot) != null && profile.Backpack.IsFull)
             return Report($"рюкзак полон, {name} не надет");
-        if (!_profile.Equipment.TryEquip(item, slot, out ItemInstance? previous))
+        if (!profile.Equipment.TryEquip(item, slot, out ItemInstance? previous))
             return Report($"{name} не надевается в {ItemTextFormat.EquipSlotName(slot)}");
         if (previous != null)
-            _profile.Backpack.TryAdd(previous);
+            profile.Backpack.TryAdd(previous);
         return Report($"надет: {name} → {ItemTextFormat.EquipSlotName(slot)}");
     }
 
@@ -574,6 +613,18 @@ public partial class DebugPanel : CanvasLayer
     private void CreateItem() =>
         CreateItemCommand(_baseChoice.Selected, _rarityChoice.Selected + 1, (int)_levelSpin.Value, _targetChoice.Selected);
 
+    private void CreateNamedItem()
+    {
+        int index = _namedChoice.Selected;
+        if (_database == null || index < 0 || index >= _database.NamedItems.Count)
+        {
+            Report("не выбран именной предмет");
+            return;
+        }
+
+        CreateNamedCommand(_database.NamedItems[index].Id, (int)_levelSpin.Value, _targetChoice.Selected);
+    }
+
     // Пункты списка мест идут по порядку EquipSlot, а числа EquipSlot начинаются с 1.
     private void UnequipSelected() => UnequipCommand(_slotChoice.Selected + 1);
 
@@ -581,7 +632,7 @@ public partial class DebugPanel : CanvasLayer
 
     private string ItemLabel(ItemInstance item) =>
         $"{ItemTextFormat.ItemName(item, _texts)} "
-        + $"({ItemTextFormat.RarityName(item.Rarity)}, ур. {item.Level})";
+        + $"({(item.IsNamed ? ItemTextFormat.NamedCaption + ", " : "")}{ItemTextFormat.RarityName(item.Rarity)}, ур. {item.Level})";
 
     private string Report(string text)
     {

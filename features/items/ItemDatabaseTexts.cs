@@ -4,8 +4,9 @@ using Game.Shared;
 namespace Game.Items;
 
 /// <summary>
-/// Названия баз и бонусов для виджетов из ресурсов предметов: <see cref="ItemBaseDef.DisplayName"/> и
-/// <see cref="AffixDef.DisplayName"/> по Id. Реализует <see cref="IItemTextSource"/> из общего слоя: виджеты
+/// Названия баз, бонусов и именных предметов для виджетов из ресурсов предметов: <see cref="ItemBaseDef.DisplayName"/>,
+/// <see cref="AffixDef.DisplayName"/> и <see cref="NamedItemDef.DisplayName"/> по Id. Бонусы — из всех наборов и
+/// у именных предметов (у них бывают бонусы вне наборов). Реализует <see cref="IItemTextSource"/> из общего слоя: виджеты
 /// в shared/ui ресурсов предметов не видят, а экран создаёт этот объект и передаёт его в подсказку через Setup.
 /// Таблицы собираются один раз в конструкторе; ресурс только читается.
 /// </summary>
@@ -14,6 +15,7 @@ public sealed class ItemDatabaseTexts : IItemTextSource
 {
     private readonly Dictionary<string, string> _baseNames = new();
     private readonly Dictionary<string, string> _affixNames = new();
+    private readonly Dictionary<string, string> _namedNames = new();
 
     /// <param name="database">Все базы и наборы бонусов. Пустые элементы списков пропускаются.</param>
     public ItemDatabaseTexts(ItemDatabaseDef database)
@@ -38,9 +40,20 @@ public sealed class ItemDatabaseTexts : IItemTextSource
                     _affixNames[def.Id] = def.DisplayName;
             }
         }
+
+        foreach (AffixDef def in database.NamedAffixDefs())
+            _affixNames[def.Id] = def.DisplayName;
+
+        foreach (NamedItemDef? def in database.NamedItems)
+        {
+            if (def != null)
+                _namedNames[def.Id] = def.DisplayName;
+        }
     }
 
     public string? BaseName(string baseId) => _baseNames.GetValueOrDefault(baseId);
 
     public string? AffixName(string affixId) => _affixNames.GetValueOrDefault(affixId);
+
+    public string? NamedName(string namedId) => _namedNames.GetValueOrDefault(namedId);
 }
