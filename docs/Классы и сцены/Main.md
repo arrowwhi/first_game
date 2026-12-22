@@ -17,10 +17,10 @@ tags: [класс, сцена]
 
 1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`, и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
 2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
-3. Подключает HUD к заходу: `_hud.SetupRun(_run)`.
+3. Подключает HUD к заходу: `_hud.SetupRun(_run)` (вместе с ним — экран выбора способности [[AbilityChoiceScreen]]), к мане героя: `_hud.SetupMana(_hero.Mana)` ([[ManaBar]]) и к способностям захода: `_hud.SetupAbilities(_run.Abilities)` ([[AbilitySlotsBar]]), если они есть.
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя.
 4. Подписывается на `HudRoot.RestartRequested` и `RunController.RunLost`.
-5. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы волны 1 приходят прямо внутри этого вызова.
+5. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы приходят прямо внутри этого вызова: перерыв перед волной 1 с выбором применяемой способности ([[Выбор способности]]).
 
 В `_ExitTree` отписывается от `RestartRequested` и `RunLost`.
 

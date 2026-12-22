@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # HudRoot
 
-Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, строка слотов оружия, счётчик волны и врагов, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопкой перезапуска. Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
+Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, полоска маны, строка слотов оружия, значки способностей Q/E, экран выбора способности, счётчик волны и врагов, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопкой перезапуска. Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
 
 По правилам интерфейса из `CLAUDE.md` (MVP) скрипт — это презентер, узлы `Control` — вид, а модели — [[HealthComponent]] и [[RunController]]. HUD модели только читает. Заход он меняет единственным вызовом `StartNextWave()` по кнопке «дальше»; сцену сам не перезагружает, а просит об этом сигналом `RestartRequested`. Сам презентер класса героя не использует, кроме передачи героя строке слотов оружия ([[WeaponSlotsBar]]): ей нужен `Hero` (слоты и `WeaponsChanged`). Порядок фич это разрешает: `hud` правее `player`.
 
@@ -15,6 +15,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 ├─ %HealthBar (ProgressBar)            левый верхний угол, отступ 20 px, 300 × 32 px
 │  └─ %HealthLabel (Label)             «75 / 100» по центру полоски
 ├─ %ShieldBar (ShieldBar)              под полоской здоровья, 300 × 22 px, скрыта без щита
+├─ %ManaBar (ManaBar)                  под щитом (y 86–108), 300 × 22 px, скрыта без маны
 ├─ %WeaponSlotsBar (WeaponSlotsBar)    левый нижний угол, отступ 20 px, 300 × 30 px, скрыта без героя
 ├─ %WaveCounter (VBoxContainer)        вверху по центру, скрыт без захода
 │  ├─ %WaveLabel (Label)               шаблон «Волна {0} / {1}»
@@ -24,6 +25,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 │  └─ Content (VBoxContainer)
 │     ├─ %IntermissionLabel (Label)    шаблон «Следующая волна: {0} из {1}»
 │     └─ %NextWaveButton (Button)      «Дальше (Enter)»
+├─ %AbilitySlotsBar (AbilitySlotsBar)  правый нижний угол, отступ 20 px, 316 × 64 px, скрыта без способностей
+├─ %AbilityChoiceScreen (AbilityChoiceScreen)  весь экран, скрыт
 └─ %OutcomePanel (Control)             весь экран, скрыта
    ├─ Dim (ColorRect)                  затемнение, чёрный с прозрачностью 0,6
    └─ Center (CenterContainer)
@@ -52,6 +55,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 | заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
 | щит героя | `[Export] _shield` | `SetupShield(Shield shield)` (так [[Main]] и [[ShieldTest]]) |
 | слоты оружия героя | `[Export] _weaponsOwner` | `SetupWeapons(Hero hero)` (так [[Main]]) |
+| мана героя | — | `SetupMana(ManaComponent mana)` (так [[Main]] и [[AbilityTest]]): передаёт её [[ManaBar]] |
+| способности захода | — | `SetupAbilities(RunAbilitiesController abilities)` (так [[Main]] и [[AbilityTest]]): передаёт их [[AbilitySlotsBar]] |
 
 `Setup`, `SetupRun`, `SetupShield` и `SetupWeapons` можно вызывать до добавления HUD в дерево и после.
 
@@ -61,7 +66,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 Привязка здоровья: подписка на `HealthChanged` и `Died`, затем показ `Current` и `MaxHealth`, а если компонент уже мёртв — то же, что по `Died`.
 
-Привязка захода: подписка на `WaveStarted`, `EnemiesRemainingChanged`, `IntermissionStarted`, `RunWon`, `RunLost`, затем HUD рисует текущее состояние по свойствам `State`, `CurrentWave`, `TotalWaves`, `EnemiesRemaining`, `EnemiesTotal`. Поэтому подключение после `StartRun()`, в перерыве или после исхода даёт ту же картинку, что и сигналы. Лучше всего подключать до `StartRun()`: первые сигналы приходят прямо внутри него. `WaveCleared` HUD не слушает: за ним всегда приходит `IntermissionStarted` или `RunWon`.
+Привязка захода: подписка на `WaveStarted`, `EnemiesRemainingChanged`, `IntermissionStarted`, `AbilityChoicesFinished`, `RunWon`, `RunLost` и передача захода экрану выбора (`AbilityChoiceScreen.Setup(run)`, он слушает выборы сам), затем HUD рисует текущее состояние по свойствам `State`, `CurrentWave`, `TotalWaves`, `EnemiesRemaining`, `EnemiesTotal`. Поэтому подключение после `StartRun()`, в перерыве или после исхода даёт ту же картинку, что и сигналы. Лучше всего подключать до `StartRun()`: первые сигналы приходят прямо внутри него. `WaveCleared` HUD не слушает: за ним всегда приходит `IntermissionStarted` или `RunWon`.
 
 Порядок при входе в дерево: сначала заход, потом здоровье, чтобы мёртвое здоровье при подключённом заходе не успело открыть «Вы погибли».
 
@@ -77,7 +82,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 | `HealthComponent.Died()` | **заход идёт** (привязан, жив и не в `NotStarted`) — ничего, исход решает заход; **иначе** — панель исхода с «Вы погибли» |
 | `WaveStarted(wave, total)` | прячет перерыв, показывает счётчик «Волна N / M» и строку врагов |
 | `EnemiesRemainingChanged(remaining, total)` | «Осталось: R / T» |
-| `IntermissionStarted(nextWave, total)` | прячет строку врагов, показывает перерыв «Следующая волна: N из M», фокус на «Дальше» |
+| `IntermissionStarted(nextWave, total)` | прячет строку врагов, показывает перерыв «Следующая волна: N из M», фокус на «Дальше»; если идёт выбор способности, перерыв скрыт |
+| `AbilityChoicesFinished()` | то же, что `IntermissionStarted`: показывает перерыв с «Дальше» |
 | `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели) |
 | `RunWon()` | панель исхода с «Победа» и «Волна M из M» |
 
@@ -110,7 +116,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 ## Связи
 
-- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]).
+- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]).
+- Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).
 - [[Интерфейс захода]], [[Стрелки на врагов за кадром]], [[Смерть и перезапуск]].

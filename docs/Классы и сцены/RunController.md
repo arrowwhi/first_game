@@ -4,7 +4,7 @@ tags: [класс]
 
 # RunController
 
-Оркестратор захода: ведёт волны уровня по порядку, считает оставшихся врагов, объявляет перерыв, победу и поражение. Класс `Game.Run.RunController` наследует `Node`, файл `features/run/RunController.cs`. Корень сцены `features/run/run.tscn` (см. ниже). Врагов создаёт его дочерний [[WaveSpawner]].
+Оркестратор захода: ведёт волны уровня по порядку, считает оставшихся врагов, объявляет перерыв, выборы способностей, победу и поражение. Класс `Game.Run.RunController` наследует `Node`, файл `features/run/RunController.cs`. Корень сцены `features/run/run.tscn` (см. ниже). Врагов создаёт его дочерний [[WaveSpawner]].
 
 Состоянием захода владеет он. Автозагрузку [[Session]] (профиль героя, выбранная ступень) он пока не читает: это план шага 10. Об интерфейсе контроллер не знает (`CLAUDE.md`, правило зависимостей 4): интерфейс слушает его сигналы, читает свойства и вызывает `StartNextWave()`.
 
@@ -29,7 +29,7 @@ tags: [класс]
 |---|---|---|
 | `NotStarted` | 0 | `StartRun` ещё не вызван |
 | `WaveInProgress` | 1 | волна `CurrentWave` идёт |
-| `Intermission` | 2 | перерыв перед волной `CurrentWave + 1`: на шаге 3 пауза и кнопка «дальше», на шаге 8 — выбор способности |
+| `Intermission` | 2 | перерыв перед волной `CurrentWave + 1`: сначала выборы способностей, затем кнопка «дальше» |
 | `Won` | 3 | пройдена последняя волна |
 | `Lost` | 4 | герой погиб |
 
@@ -45,12 +45,16 @@ tags: [класс]
 | `IntermissionStarted(int nextWave, int totalWaves)` | после `WaveCleared`, если волна не последняя | `Intermission`, `CurrentWave == nextWave - 1` |
 | `RunWon()` | после `WaveCleared` последней волны | `Won` |
 | `RunLost()` | герой погиб | `Lost` |
+| `AbilityChoiceRequested(int kind)` | начался выбор способности ([[AbilityChoiceKind]] числом): после `IntermissionStarted` и после `ChooseAbility`, если в очереди есть следующий | `Intermission`, `IsChoosingAbility`, варианты в `CurrentChoice` |
+| `AbilityChoicesFinished()` | очередь выборов перерыва кончилась после последнего `ChooseAbility`. Если выборов в перерыве не было, не приходит | `Intermission`, `IsChoosingAbility == false` |
 
 Порядок на старте волны: `WaveStarted(wave, total)` → `EnemiesRemainingChanged(n, n)`.
 
 Порядок на смерти врага: `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
 
-Подписчик не должен рассчитывать, что перед `IntermissionStarted` всегда был `WaveCleared`: на шаге 8 `StartRun` сможет сначала открыть перерыв перед волной 1 (`IntermissionStarted(1, total)`) для выбора первой способности (план).
+Порядок в перерыве: `IntermissionStarted(next, total)` → `AbilityChoiceRequested(kind)` → … → `AbilityChoicesFinished()`. Очередь выборов построена до `IntermissionStarted`: его обработчик уже видит `IsChoosingAbility`.
+
+Подписчик не должен рассчитывать, что перед `IntermissionStarted` всегда был `WaveCleared`: если перед волной 1 есть выбор, `StartRun` сначала открывает перерыв (`IntermissionStarted(1, total)`, `CurrentWave == 0`).
 
 После поражения новые враги не появляются, живые остаются. Если они умирают, `EnemiesRemainingChanged` продолжает приходить, но переходов из `Lost` нет. Когда появятся дополнительные жизни (`DESIGN.md`, раздел 4), `RunLost` будет приходить, когда жизни кончились; контракт не изменится.
 
@@ -65,6 +69,12 @@ tags: [класс]
 | `EnemiesTotal` | `int` | всего врагов в текущей волне (`WaveDef.TotalEnemies()`) |
 | `Level` | `LevelDef` | уровень захода ([[LevelDef]]) |
 | `AliveEnemies` | `IReadOnlyList<Node3D>` | враги для стрелок интерфейса, см. ниже |
+| `Abilities` | `RunAbilitiesController?` | способности захода ([[RunAbilitiesController]]); `null` — выборов нет |
+| `CombatEvents` | `RunCombatEvents` | события боя захода ([[RunCombatEvents]]) |
+| `IsChoosingAbility` | `bool` | идёт выбор: есть варианты, ждём `ChooseAbility` |
+| `ChoiceKind` | `AbilityChoiceKind` | какой выбор идёт ([[AbilityChoiceKind]]) |
+| `CurrentChoiceList` | `IReadOnlyList<AbilityDef>` | варианты текущего выбора (до трёх) |
+| `CurrentChoice` | `Array<AbilityDef>` | то же копией-массивом движка, для GDScript |
 
 `AliveEnemies` — враги текущей волны, которые уже появились и ещё не прислали `Enemy.Died`. Враг уходит из списка в том же вызове, где пришёл его `Died` (до анимации смерти и до `QueueFree`), поэтому удалённых узлов в списке не бывает. Тех, кто ещё не появился (место только подсвечено), в списке нет. Читать можно каждый кадр в `_Process`; ссылки на элементы между кадрами не хранить. Тип элементов `Node3D`: интерфейсу нужна только позиция.
 
@@ -72,8 +82,9 @@ tags: [класс]
 
 ### Методы
 
-- `StartRun()` — только из `NotStarted`: сразу волна 1. В другом состоянии ничего не делает. Перед стартом проверяет данные и узлы (список ниже). При ошибке пишет всё найденное одной строкой в `GD.PushError`, и заход не начинается: `State` остаётся `NotStarted`, сигналов нет.
-- `StartNextWave()` — только из `Intermission`: волна `CurrentWave + 1`. В другом состоянии ничего не делает, поэтому двойное нажатие «дальше» безопасно. Вызывает презентер интерфейса по кнопке «дальше» (на шаге 8 — после выбора способности).
+- `StartRun()` — только из `NotStarted`: зовёт `Setup` у способностей, затем открывает перерыв перед волной 1, если перед ней есть выбор, иначе сразу волна 1. В другом состоянии ничего не делает. Перед стартом проверяет данные и узлы (список ниже). При ошибке пишет всё найденное одной строкой в `GD.PushError`, и заход не начинается: `State` остаётся `NotStarted`, сигналов нет.
+- `StartNextWave()` — только из `Intermission` и когда выбор способности не идёт: волна `CurrentWave + 1`. Иначе ничего не делает, поэтому двойное нажатие «дальше» безопасно. Вызывает презентер интерфейса по кнопке «дальше».
+- `bool ChooseAbility(string id)` — ответ на выбор: берёт вариант (эффект сразу) и открывает следующий выбор или шлёт `AbilityChoicesFinished`. Вне выбора или с `id` не из вариантов — `false` и предупреждение. Вызывает [[AbilityChoiceScreen]]. Как устроена очередь — [[Выбор способности]].
 
 ### Проверка при старте
 
@@ -96,9 +107,11 @@ tags: [класс]
 | `_hero` | [[Hero]]: цель врагов и источник поражения |
 | `_enemiesRoot` | родитель созданных врагов |
 | `_spawnPoints` | узел, чьи дочерние `Node3D` — точки появления (в [[Arena01]] это `SpawnPoints`) |
+| `_abilities` | [[RunAbilitiesController]]; в `run.tscn` дочерний узел `Abilities`. Не задан — выборов способностей нет, заход идёт как раньше |
+| `_abilitySeed` | зерно генератора предложений; 0 — случайное |
 | `_spawner` | [[WaveSpawner]]; в `run.tscn` это дочерний узел `WaveSpawner`. Если не задан, контроллер в `_EnterTree` создаёт его сам дочерним узлом, а спаунер берёт маркер по умолчанию `res://features/run/spawn_marker.tscn`. Так голый `RunController` в чужой тестовой сцене тоже работает |
 
-Подписки на `Hero.Died` и `WaveSpawner.EnemySpawned` ставятся в `_EnterTree`, снимаются в `_ExitTree`. Если контроллер вынуть из дерева и вернуть, подписки восстановятся и поражение по-прежнему придёт один раз. В C++ это была бы пара «подключить при входе, отключить при выходе», привязанная не к жизни объекта, а к пребыванию в дереве.
+Подписки на `Hero.Died`, `Hero.ShotFired` и `WaveSpawner.EnemySpawned` ставятся в `_EnterTree`, снимаются в `_ExitTree`. Если контроллер вынуть из дерева и вернуть, подписки восстановятся и поражение по-прежнему придёт один раз. В C++ это была бы пара «подключить при входе, отключить при выходе», привязанная не к жизни объекта, а к пребыванию в дереве.
 
 На `Enemy.Died` каждого врага контроллер подписывается лямбдой, захватывающей врага, в обработчике `EnemySpawned`. Отписка не нужна: источник сигнала — сам враг, подписка удаляется вместе с ним, а `Died` приходит один раз, до удаления.
 
@@ -107,8 +120,9 @@ tags: [класс]
 `features/run/run.tscn` — заход без арены и героя:
 
 ```
-Run            Node, скрипт RunController.cs; _level = level_01.tres, _spawner = WaveSpawner
-└─ WaveSpawner Node3D, скрипт WaveSpawner.cs; _markerScene = spawn_marker.tscn
+Run            Node, скрипт RunController.cs; _level = level_01.tres, _spawner = WaveSpawner, _abilities = Abilities
+├─ WaveSpawner Node3D, скрипт WaveSpawner.cs; _markerScene = spawn_marker.tscn
+└─ Abilities   Node, скрипт RunAbilitiesController.cs; _pool = ability_pool.tres
 ```
 
 Корень называется `Run`, а скрипт `RunController`: класса `Run` быть не может, потому что `Run` — последний сегмент пространства имён `Game.Run` (`CLAUDE.md`, «Имена», правило 4). Это исключение из правила «сцена и скрипт корня совпадают».
@@ -145,4 +159,5 @@ Run            Node, скрипт RunController.cs; _level = level_01.tres, _spa
 - Данные: [[LevelDef]], [[WaveDef]], [[WaveGroupDef]].
 - Кто создаёт врагов: [[WaveSpawner]], маркер места — [[SpawnMarker]]. Враги: [[Enemy]]. За кем следит: [[Hero]].
 - Кто слушает: [[HudRoot]] ([[Интерфейс захода]], [[Стрелки на врагов за кадром]]).
-- Тестовые сцены: [[RunSandbox]] (заход без интерфейса), [[RunHudTest]] (с интерфейсом, голый контроллер сам создаёт спаунер).
+- Тестовые сцены: [[RunSandbox]] (заход без интерфейса, выборы берёт сама), [[RunHudTest]] (с интерфейсом, голый контроллер сам создаёт спаунер, способностей нет).
+- Способности: [[RunAbilitiesController]], [[События боя захода]], [[Выбор способности]].
