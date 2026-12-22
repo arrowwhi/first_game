@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProfileRulesDef" format=3]
+
+[ext_resource type="Script" path="res://shared/ProfileRulesDef.cs" id="1_def"]
+[ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="2_stats"]
+[ext_resource type="Resource" path="res://data/progression/level_rules.tres" id="3_levels"]
+[ext_resource type="Resource" path="res://data/difficulty/difficulty_rules.tres" id="4_difficulty"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "profile_rules"
+Stats = ExtResource("2_stats")
+Levels = ExtResource("3_levels")
+Difficulty = ExtResource("4_difficulty")
+BackpackCapacity = 20
