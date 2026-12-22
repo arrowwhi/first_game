@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/items/ItemDataCheck.cs" id="1_check"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="2_database"]
+[ext_resource type="Resource" path="res://data/loot/common_enemy.tres" id="3_common"]
+[ext_resource type="Resource" path="res://data/loot/elite_enemy.tres" id="4_elite"]
+[ext_resource type="Resource" path="res://data/loot/boss.tres" id="5_boss"]
+[ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="6_rules"]
+
+[node name="ItemDataCheck" type="Node"]
+script = ExtResource("1_check")
+_database = ExtResource("2_database")
+_commonTable = ExtResource("3_common")
+_eliteTable = ExtResource("4_elite")
+_bossTable = ExtResource("5_boss")
+_heroStatRules = ExtResource("6_rules")

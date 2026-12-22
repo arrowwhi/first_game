@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Game.Core.Items;
+using Game.Core.Progression;
+using Game.Core.Save;
+using Game.Core.Stats;
+using Game.Shared;
+using Godot;
+
+namespace Game.Items;
+
+/// <summary>
+/// Проверочная сцена данных предметов: грузит базу предметов и таблицы добычи, проверяет, что из них строятся
+/// записи Core, генератор проходит по всем базам, редкостям и уровням, предметы переживают круг сохранения,
+/// а Id совпадают с именами файлов. Пишет сводку в журнал и выходит: 0 — всё прошло, 1 — есть провалы.
+/// В игру не входит. Запуск: godot-mono --headless --path . res://features/items/item_data_check.tscn
+/// </summary>
+public partial class ItemDataCheck : Node
+{
+    [Export] private ItemDatabaseDef _database = null!;
+    [Export] private LootTableDef _commonTable = null!;
+    [Export] private LootTableDef _eliteTable = null!;
+    [Export] private LootTableDef _bossTable = null!;
+
+    /// <summary>Правила характеристик героя: нужны профилю для круга сохранения.</summary>
+    [Export] private StatRulesDef _heroStatRules = null!;
+
+    [Export] private int _seed = 12345;
+
+    /// <summary>Уровни предметов 1.._maxLevel: столько ступеней сложности ожидается в игре.</summary>
+    [Export] private int _maxLevel = 10;
+
+    /// <summary>Сколько раз бросать каждую таблицу добычи.</summary>
+    [Export] private int _lootRolls = 5000;
+
+    private int _failures;
+
+    public override void _Ready()
+    {
+        // Каждый шаг ловит свои исключения: провал одного не скрывает остальные.
+        Step("Id и имена файлов", CheckIds);
+        Step("Записи и генератор", CheckGenerator);
+        Step("Круг сохранения", CheckSaveRoundTrip);
+        Step("Таблицы добычи", CheckLoot);
+
+        GD.Print(_failures == 0 ? "ItemDataCheck: OK" : $"ItemDataCheck: провалов {_failures}");
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private void Step(string name, Action check)
+    {
+        GD.Print($"--- {name}");
+        try
+        {
+            check();
+        }
+        // Неверные данные приходят исключениями из конструкторов записей Core: это провал, а не падение сцены.
+        catch (Exception e)
+        {
+            Fail($"{name}: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    private void Fail(string message)
+    {
+        _failures++;
+        GD.PushError($"ItemDataCheck: {message}");
+    }
+
+    private void Expect(bool condition, string message)
+    {
+        if (!condition)
+            Fail(message);
+    }
+
+    private void CheckIds()
+    {
+        CheckIdsOf("база данных", [_database], d => d.Id);
+        CheckIdsOf("базы", _database.Bases, d => d.Id);
+        CheckIdsOf("бонусы", AllAffixDefs(), d => d.Id);
+        CheckIdsOf("таблицы добычи", [_commonTable, _eliteTable, _bossTable], d => d.Id);
+    }
+
+    // Id уникален внутри своего вида и равен имени файла без расширения.
+    private void CheckIdsOf<T>(string kind, IEnumerable<T?> defs, Func<T, string> id)
+        where T : Resource
+    {
+        var seen = new HashSet<string>();
+        int count = 0;
+        foreach (T? def in defs)
+        {
+            if (def == null)
+            {
+                Fail($"{kind}: пустой элемент.");
+                continue;
+            }
+
+            count++;
+            string fileName = def.ResourcePath.GetFile().GetBaseName();
+            Expect(id(def) == fileName, $"{kind}: Id «{id(def)}» не равен имени файла {def.ResourcePath}.");
+            Expect(seen.Add(id(def)), $"{kind}: Id «{id(def)}» повторяется.");
+        }
+
+        GD.Print($"{kind}: {count}, Id = имя файла");
+    }
+
+    // Все ресурсы бонусов из всех наборов, каждый один раз (сравнение по ссылке).
+    private List<AffixDef?> AllAffixDefs()
+    {
+        Godot.Collections.Array<AffixDef>[] pools =
+        [
+            _database.MeleeWeaponAffixes, _database.RangedWeaponAffixes, _database.MagicWeaponAffixes,
+            _database.ShieldAffixes, _database.HelmetAffixes, _database.ChestAffixes,
+            _database.BootsAffixes, _database.AmuletAffixes,
+        ];
+        var seen = new HashSet<AffixDef>(ReferenceEqualityComparer.Instance);
+        var result = new List<AffixDef?>();
+        foreach (AffixDef? def in pools.SelectMany(p => p))
+        {
+            if (def == null)
+                result.Add(null);
+            else if (seen.Add(def))
+                result.Add(def);
+        }
+
+        return result;
+    }
+
+    private void CheckGenerator()
+    {
+        IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
+        Expect(bases.Count > 0, "в базе данных нет ни одной базы.");
+
+        foreach ((string name, IReadOnlyList<AffixSpec> pool) in _database.AllPools())
+        {
+            Expect(pool.Count > 0, $"набор {name} пуст.");
+            Expect(pool.Select(a => a.Id).Distinct().Count() == pool.Count, $"в наборе {name} Id повторяется.");
+            GD.Print($"набор {name}: {string.Join(", ", pool.Select(a => a.Id))}");
+        }
+
+        var rng = new Random(_seed);
+        int generated = 0;
+        foreach (ItemBaseSpec itemBase in bases)
+        {
+            IReadOnlyList<AffixSpec> pool = _database.AffixesFor(itemBase);
+            foreach (Rarity rarity in Enum.GetValues<Rarity>())
+            {
+                for (int level = 1; level <= _maxLevel; level++)
+                {
+                    ItemInstance item = ItemGenerator.Generate(itemBase, level, rarity, pool, rng);
+                    generated++;
+                    int expected = Math.Min(rarity.AffixCount(), pool.Count);
+                    Expect(item.Affixes.Count == expected,
+                        $"{itemBase.Id} {rarity} ур. {level}: бонусов {item.Affixes.Count}, ожидалось {expected}.");
+                    Expect(item.Modifiers().All(m => float.IsFinite(m.Value)), $"{itemBase.Id} {rarity} ур. {level}: не конечное значение.");
+                }
+            }
+
+            // Пример для сводки: эпический предмет уровня 1 и уровня _maxLevel.
+            GD.Print($"{Describe(ItemGenerator.Generate(itemBase, 1, Rarity.Epic, pool, rng))}");
+            GD.Print($"{Describe(ItemGenerator.Generate(itemBase, _maxLevel, Rarity.Epic, pool, rng))}");
+        }
+
+        GD.Print($"сгенерировано {generated} предметов: {bases.Count} баз × {Enum.GetValues<Rarity>().Length} редкости × {_maxLevel} уровней");
+    }
+
+    private void CheckSaveRoundTrip()
+    {
+        ItemCatalog catalog = _database.BuildCatalog();
+        var rng = new Random(_seed);
+        var items = new List<ItemInstance>();
+        foreach (ItemBaseSpec itemBase in _database.BaseSpecs())
+        {
+            foreach (Rarity rarity in Enum.GetValues<Rarity>())
+            {
+                for (int level = 1; level <= _maxLevel; level++)
+                    items.Add(ItemGenerator.Generate(itemBase, level, rarity, _database.AffixesFor(itemBase), rng));
+            }
+        }
+
+        // Уровни и ступени к предметам отношения не имеют: это подмостки, без которых профиль не собрать.
+        // Рюкзак вмещает все предметы проверки.
+        var rules = new ProfileRules(
+            _heroStatRules.ToSpec(),
+            new LevelRules(baseCost: 1, costPerLevel: 0, pointsPerLevel: 0),
+            new DifficultyRules([new TierSpec(1f, 1f, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]),
+            backpackCapacity: items.Count);
+        var profile = new HeroProfile(rules);
+        foreach (ItemInstance item in items)
+            Expect(profile.Backpack.TryAdd(item), $"предмет {item.Base.Id} не лёг в рюкзак.");
+
+        string json = SaveSerializer.ToJson(SaveMapper.Capture(profile));
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(json);
+        if (!read.IsSuccess)
+        {
+            Fail($"JSON не читается: {read.ErrorMessage}");
+            return;
+        }
+
+        SaveResult<HeroProfile> restored = SaveMapper.Restore(read.Value, rules, catalog);
+        if (!restored.IsSuccess)
+        {
+            Fail($"профиль не восстановлен: {restored.ErrorMessage}");
+            return;
+        }
+
+        foreach (SaveWarning warning in restored.Warnings)
+            Fail($"предупреждение загрузки {warning.Kind}: {warning.Message}");
+
+        IReadOnlyList<ItemInstance> back = restored.Value.Backpack.Items;
+        Expect(back.Count == items.Count, $"после загрузки предметов {back.Count}, было {items.Count}.");
+        for (int i = 0; i < Math.Min(back.Count, items.Count); i++)
+        {
+            ItemInstance a = items[i];
+            ItemInstance b = back[i];
+            // ItemBaseSpec и AffixRoll — record: Equals сравнивает все поля, float точно.
+            bool same = a.Base.Equals(b.Base) && a.Level == b.Level && a.Rarity == b.Rarity && a.Affixes.SequenceEqual(b.Affixes);
+            Expect(same, $"предмет {i} ({a.Base.Id}) после загрузки другой: {Describe(a)} → {Describe(b)}.");
+        }
+
+        GD.Print($"сохранено и загружено {items.Count} предметов, JSON {json.Length} символов, предупреждений {restored.Warnings.Count}");
+    }
+
+    private void CheckLoot()
+    {
+        IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
+        var averageRarity = new Dictionary<LootTableDef, double>();
+        var averageGold = new Dictionary<LootTableDef, double>();
+
+        foreach (LootTableDef def in new[] { _commonTable, _eliteTable, _bossTable })
+        {
+            LootTableSpec table = def.ToSpec();
+            var rng = new Random(_seed);
+            var drops = new List<LootDrop>(_lootRolls);
+            for (int i = 0; i < _lootRolls; i++)
+            {
+                LootDrop drop = LootRoller.Roll(table, rng);
+                drops.Add(drop);
+                if (drop.ItemRarity is not { } rarity)
+                    continue;
+
+                // Полная цепочка выпадения: база, затем предмет уровня ступени (здесь по кругу 1.._maxLevel).
+                ItemBaseSpec itemBase = LootRoller.PickBase(bases, rng);
+                ItemGenerator.Generate(itemBase, 1 + i % _maxLevel, rarity, _database.AffixesFor(itemBase), rng);
+            }
+
+            // Одно зерно — один результат: новый генератор с тем же зерном даёт тот же первый бросок.
+            var again = new Random(_seed);
+            Expect(LootRoller.Roll(table, again) == drops[0], $"{def.Id}: при том же зерне первый бросок другой.");
+
+            Expect(drops.All(d => d.Gold >= table.GoldMin && d.Gold <= table.GoldMax), $"{def.Id}: золото вне диапазона.");
+            if (table.ItemChance >= 1f)
+                Expect(drops.All(d => d.HasItem), $"{def.Id}: шанс предмета 1, а предмет выпал не всегда.");
+
+            List<LootDrop> withItem = drops.Where(d => d.HasItem).ToList();
+            averageGold[def] = drops.Average(d => d.Gold);
+            averageRarity[def] = withItem.Count == 0 ? 0 : withItem.Average(d => (int)d.ItemRarity!.Value);
+
+            string rarities = string.Join(", ", Enum.GetValues<Rarity>()
+                .Select(r => $"{r} {Percent(withItem.Count(d => d.ItemRarity == r), withItem.Count)}"));
+            GD.Print($"{def.Id}: {_lootRolls} бросков; золото в среднем {averageGold[def]:0.##}; " +
+                     $"зелье здоровья {Percent(drops.Count(d => d.HealthPotion), drops.Count)}, " +
+                     $"маны {Percent(drops.Count(d => d.ManaPotion), drops.Count)}, " +
+                     $"усиление {Percent(drops.Count(d => d.Buff is not null), drops.Count)}, " +
+                     $"предмет {Percent(withItem.Count, drops.Count)} ({rarities})");
+        }
+
+        Expect(_eliteTable.ItemChance >= 1f, $"{_eliteTable.Id}: предмет должен быть гарантирован.");
+        Expect(_bossTable.ItemChance >= 1f, $"{_bossTable.Id}: предмет должен быть гарантирован.");
+        Expect(averageRarity[_commonTable] < averageRarity[_eliteTable] && averageRarity[_eliteTable] < averageRarity[_bossTable],
+            "редкость предметов должна расти: обычный монстр < усиленный < босс.");
+        Expect(averageGold[_commonTable] < averageGold[_eliteTable] && averageGold[_eliteTable] < averageGold[_bossTable],
+            "золото должно расти: обычный монстр < усиленный < босс.");
+    }
+
+    private static string Percent(int part, int total) => total == 0 ? "—" : $"{100.0 * part / total:0.#}%";
+
+    private static string Describe(ItemInstance item)
+    {
+        string main = item.Slot switch
+        {
+            ItemSlot.Weapon => $"урон {item.Damage:0.##}",
+            ItemSlot.Shield => $"прочность {item.ShieldDurability:0.##}",
+            _ when item.Slot.IsArmor() => $"броня {item.Armor:0.##}",
+            _ => "без главного свойства",
+        };
+        // Процент показывается в процентах (0,05 → +5%), прибавка — как есть.
+        string affixes = string.Join(", ", item.Affixes.Select(a => a.Kind == ModifierKind.Percent
+            ? $"{a.AffixId} {a.Value * 100f:+0.#;-0.#}%"
+            : $"{a.AffixId} {a.Value:+0.###;-0.###}"));
+        return $"  {item.Base.Id} ур. {item.Level} {item.Rarity}: {main}; {(affixes.Length == 0 ? "без бонусов" : affixes)}";
+    }
+}

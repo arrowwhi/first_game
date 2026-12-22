@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AffixDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/AffixDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "ranged_power"
+Stat = 19
+Kind = 1
+Min = 0.04
+Max = 0.08
