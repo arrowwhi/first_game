@@ -30,8 +30,9 @@ public partial class StatsScreen : Control
     [Signal]
     public delegate void AllocationAppliedEventHandler(int points);
 
-    // Порядок строк производных: по основной, от которой они считаются (DESIGN.md, 6.1), затем без связи.
-    private static readonly StatId[] DerivedOrder =
+    // Желаемый порядок строк производных: по основной, от которой они считаются (DESIGN.md, 6.1), затем без связи.
+    // Таблица задаёт только порядок, а не состав: состав — все производные StatId (см. DerivedStats).
+    private static readonly StatId[] PreferredDerivedOrder =
     [
         StatId.MaxHealth, StatId.HealthRegen,
         StatId.MaxMana, StatId.ManaRegen, StatId.MagicPower,
@@ -39,6 +40,14 @@ public partial class StatsScreen : Control
         StatId.RangedPower, StatId.AttackSpeed,
         StatId.Armor, StatId.MoveSpeed, StatId.CritChance, StatId.ExtraLives,
     ];
+
+    // Все производные из перечисления: новая производная StatId попадёт на экран сама. Те, что есть в таблице,
+    // идут в её порядке; которых в таблице нет — в конце, по возрастанию числа.
+    private static readonly StatId[] DerivedStats = Enum.GetValues<StatId>()
+        .Where(id => id.IsDerived())
+        .OrderBy(id => Array.IndexOf(PreferredDerivedOrder, id) is var index and >= 0 ? index : int.MaxValue)
+        .ThenBy(id => id)
+        .ToArray();
 
     private static readonly StatId[] Primaries = Enum.GetValues<StatId>().Where(id => id.IsPrimary()).ToArray();
 
@@ -96,6 +105,15 @@ public partial class StatsScreen : Control
         }
     }
 
+    /// <summary>
+    /// Отменяет незавершённую раскладку, как кнопка «Сбросить». Лагерь может звать его при уходе с вкладки:
+    /// сам экран черновик не очищает ни при скрытии, ни при выходе из дерева.
+    /// </summary>
+    public void DiscardDraft() => _draft?.Clear();
+
+    /// <summary>Сколько строк производных на экране. Для проверок скриптом.</summary>
+    public int DerivedRowCount => _derivedRows.Count;
+
     /// <summary>Строка основной характеристики (число <c>StatId</c>); <c>null</c> — нет такой. Для проверок скриптом.</summary>
     public PrimaryStatRow? PrimaryRow(int stat) => _primaryRows.GetValueOrDefault((StatId)stat);
 
@@ -140,7 +158,7 @@ public partial class StatsScreen : Control
             _primaryRows[primary] = row;
         }
 
-        foreach (StatId derived in DerivedOrder)
+        foreach (StatId derived in DerivedStats)
         {
             var row = _statRowScene.Instantiate<StatRow>();
             _derivedBox.AddChild(row);
@@ -186,7 +204,7 @@ public partial class StatsScreen : Control
 
     private void OnMinusClicked(int stat) => _draft?.TryRemove((StatId)stat);
 
-    private void OnResetPressed() => _draft?.Clear();
+    private void OnResetPressed() => DiscardDraft();
 
     private void OnApplyPressed()
     {
