@@ -29,6 +29,36 @@ public class HeroLevelTests
     }
 
     [Fact]
+    public void AddExperience_ReturnsGainedLevels()
+    {
+        var hero = new HeroLevel(Rules);
+
+        Assert.Equal(0, hero.AddExperience(0));
+        Assert.Equal(0, hero.AddExperience(99));
+        // 99 + 1 = 100: ровно стоимость уровня 1 → 2.
+        Assert.Equal(1, hero.AddExperience(1));
+        // С уровня 2: 150 за уровень 3, 200 за уровень 4, остаток 10.
+        Assert.Equal(2, hero.AddExperience(360));
+        Assert.Equal(4, hero.Level);
+        Assert.Equal(10, hero.Experience);
+    }
+
+    [Fact]
+    public void AddExperience_ReturnedLevels_MatchLeveledUpDelta()
+    {
+        var hero = new HeroLevel(Rules);
+        int before = hero.Level;
+        int reported = 0;
+        hero.LeveledUp += level => reported = level;
+
+        int gained = hero.AddExperience(260);
+
+        Assert.Equal(hero.Level - before, gained);
+        Assert.Equal(before + gained, reported);
+        Assert.Equal(gained * Rules.PointsPerLevel, hero.UnspentPoints);
+    }
+
+    [Fact]
     public void AddExperience_BelowCost_NoLevel()
     {
         var hero = new HeroLevel(Rules);

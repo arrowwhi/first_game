@@ -1,0 +1,140 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/stats/StatsScreen.cs" id="1_screen"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://features/camp/stats/primary_stat_row.tscn" id="3_primary_row"]
+[ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="4_stat_row"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="5_panel"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xp_background"]
+bg_color = Color(0.13, 0.13, 0.16, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.3, 0.27, 0.22, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xp_fill"]
+bg_color = Color(0.75, 0.62, 0.35, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[node name="StatsScreen" type="Control" node_paths=PackedStringArray("_levelLabel", "_experienceBar", "_experienceLabel", "_pointsLabel", "_primaryBox", "_draftLabel", "_applyButton", "_resetButton", "_derivedBox")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_screen")
+_primaryRowScene = ExtResource("3_primary_row")
+_statRowScene = ExtResource("4_stat_row")
+_levelLabel = NodePath("Margin/Columns/HeroPanel/Box/Level")
+_experienceBar = NodePath("Margin/Columns/HeroPanel/Box/ExperienceBar")
+_experienceLabel = NodePath("Margin/Columns/HeroPanel/Box/Experience")
+_pointsLabel = NodePath("Margin/Columns/HeroPanel/Box/Points")
+_primaryBox = NodePath("Margin/Columns/HeroPanel/Box/Primaries")
+_draftLabel = NodePath("Margin/Columns/HeroPanel/Box/Draft")
+_applyButton = NodePath("Margin/Columns/HeroPanel/Box/Buttons/Apply")
+_resetButton = NodePath("Margin/Columns/HeroPanel/Box/Buttons/Reset")
+_derivedBox = NodePath("Margin/Columns/DerivedPanel/Derived")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Columns" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="HeroPanel" parent="Margin/Columns" instance=ExtResource("5_panel")]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_vertical = 0
+Title = "Герой"
+
+[node name="Box" type="VBoxContainer" parent="Margin/Columns/HeroPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Level" type="Label" parent="Margin/Columns/HeroPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"TooltipTitle"
+text = "Уровень 1"
+
+[node name="ExperienceBar" type="ProgressBar" parent="Margin/Columns/HeroPanel/Box"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_xp_background")
+theme_override_styles/fill = SubResource("StyleBoxFlat_xp_fill")
+max_value = 100.0
+step = 1.0
+show_percentage = false
+
+[node name="Experience" type="Label" parent="Margin/Columns/HeroPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Опыт: 0 / 100"
+
+[node name="Points" type="Label" parent="Margin/Columns/HeroPanel/Box"]
+layout_mode = 2
+text = "Свободные очки: 0"
+
+[node name="Primaries" type="VBoxContainer" parent="Margin/Columns/HeroPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Draft" type="Label" parent="Margin/Columns/HeroPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Columns/HeroPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Apply" type="Button" parent="Margin/Columns/HeroPanel/Box/Buttons"]
+layout_mode = 2
+focus_mode = 0
+disabled = true
+text = "Применить"
+
+[node name="Reset" type="Button" parent="Margin/Columns/HeroPanel/Box/Buttons"]
+layout_mode = 2
+focus_mode = 0
+disabled = true
+text = "Сбросить"
+
+[node name="DerivedPanel" parent="Margin/Columns" instance=ExtResource("5_panel")]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_vertical = 0
+Title = "Производные"
+
+[node name="Derived" type="VBoxContainer" parent="Margin/Columns/DerivedPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
