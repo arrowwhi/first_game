@@ -169,10 +169,15 @@ public partial class RangedAttackState : EnemyAttackState
         if (from.IsEqualApprox(to))
             return null;
 
-        var query = PhysicsRayQueryParameters3D.Create(from, to, Layers.World);
+        // Луч пускается каждый кадр, пока стрелок ищет линию огня. Обёртки C# над объектами движка (запрос,
+        // мир, словарь ответа) иначе ждали бы сборщика мусора, а неубранная обёртка мира к выходу из игры
+        // держит мир и его физическое пространство: движок пишет об утечке. `using` освобождает их в конце
+        // метода, как деструктор локального объекта в C++ (RAII).
+        using var query = PhysicsRayQueryParameters3D.Create(from, to, Layers.World);
         query.CollideWithBodies = true;
         query.CollideWithAreas = false;
-        Godot.Collections.Dictionary hit = Enemy.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using World3D world = Enemy.GetWorld3D();
+        using Godot.Collections.Dictionary hit = world.DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 ? null : hit["position"].AsVector3();
     }
 
