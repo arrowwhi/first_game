@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/weapons/projectiles/projectile.tscn" id="1_base"]
+[ext_resource type="Script" path="res://features/weapons/magic/HomingProjectile.cs" id="2_script"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_orb"]
+shading_mode = 0
+albedo_color = Color(0.55, 0.85, 1, 1)
+emission_enabled = true
+emission = Color(0.4, 0.75, 1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_orb"]
+material = SubResource("StandardMaterial3D_orb")
+radius = 0.18
+height = 0.36
+radial_segments = 16
+rings = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_halo"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.35, 0.6, 1, 0.45)
+
+[sub_resource type="SphereMesh" id="SphereMesh_halo"]
+material = SubResource("StandardMaterial3D_halo")
+radius = 0.32
+height = 0.64
+radial_segments = 16
+rings = 8
+
+[node name="HomingProjectile" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+
+[node name="HitboxComponent" parent="." index="0"]
+WeaponType = 3
+
+[node name="Model" parent="." index="1"]
+visible = false
+
+[node name="Orb" type="MeshInstance3D" parent="." index="2"]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_orb")
+
+[node name="Halo" type="MeshInstance3D" parent="." index="3"]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_halo")
+
+[node name="Light" type="OmniLight3D" parent="." index="4"]
+light_color = Color(0.45, 0.75, 1, 1)
+light_energy = 1.5
+omni_range = 3.0

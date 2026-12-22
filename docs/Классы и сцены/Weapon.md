@@ -4,7 +4,7 @@ tags: [класс]
 
 # Weapon
 
-Общий базовый класс оружия. `Game.Weapons.Weapon` — абстрактный наследник `Node3D`, файл `features/weapons/Weapon.cs`. Своей сцены нет: корень каждой сцены оружия — наследник (`MeleeWeapon`, `RangedWeapon`, план: `MagicWeapon`).
+Общий базовый класс оружия. `Game.Weapons.Weapon` — абстрактный наследник `Node3D`, файл `features/weapons/Weapon.cs`. Своей сцены нет: корень каждой сцены оружия — наследник (`MeleeWeapon`, `RangedWeapon`, `MagicWeapon`).
 
 Владелец (герой, позже враги) пользуется оружием только через этот класс и не знает его типа: зовёт `TryAttack` с точкой прицела, слушает `AttackStarted`, передаёт характеристики и скорость атаки. Как это устроено у героя: [[Оружие героя]].
 
@@ -16,7 +16,7 @@ tags: [класс]
 |---|---|---|
 | `MeleeWeapon` | `features/weapons/melee/melee_weapon.tscn` | [[MeleeWeapon]] |
 | `RangedWeapon` | `features/weapons/ranged/ranged_weapon.tscn` | [[RangedWeapon]] |
-| `MagicWeapon` | `features/weapons/magic/` | план: ветка магического оружия |
+| `MagicWeapon` | `features/weapons/magic/magic_weapon.tscn` | [[MagicWeapon]] |
 
 Наследник обязан реализовать `IsBusy`, `TryAttack(Vector3)` и `Cancel()`; переопределяет `Setup`, если у его [[WeaponDef]] есть свои поля.
 
@@ -52,7 +52,7 @@ tags: [класс]
 
 - ближний бой бьёт вперёд по взгляду владельца и точку не смотрит;
 - дальнобойное ([[RangedWeapon]]) стреляет в её сторону по горизонтали: направление от оси владельца к точке, снаряд вылетает из своей точки вылета;
-- магия по площади (план) бьёт в неё, опустив на пол.
+- магия: наводящийся снаряд вылетает в её сторону по горизонтали, удар по площади бьёт в неё, опустив на пол и подтянув на `Range` ([[Магическое оружие]]).
 
 ## Для наследников (`protected`)
 
@@ -79,6 +79,6 @@ tags: [класс]
 
 ## Связи
 
-- Числа: [[WeaponDef]]. Наследники: [[MeleeWeapon]], [[RangedWeapon]], тестовый `ProjectileTestWeapon` ([[ProjectileTest]]). Снаряд: [[Projectile]].
+- Числа: [[WeaponDef]]. Наследники: [[MeleeWeapon]], [[RangedWeapon]], [[MagicWeapon]], тестовый `ProjectileTestWeapon` ([[ProjectileTest]]). Снаряд: [[Projectile]].
 - Владелец: [[Hero]] ([[Оружие героя]]).
 - Путь урона: [[Урон через зоны]].

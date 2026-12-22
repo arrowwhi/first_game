@@ -70,8 +70,7 @@ tags: [класс, сцена]
 | `virtual Vector3 ComputeVelocity(float dt)` | Скорость на этот кадр. Базовый снаряд: `Direction × Speed`. Наводящийся поворачивает `Direction` к цели и возвращает новую скорость; направление после кадра снаряд берёт из неё. |
 | `HitboxComponent Hitbox` | Зона атаки: поменять форму или числа (например, радиус взрыва). |
 
-> [!note] План: ветка магии
-> Наводящийся снаряд — `HomingProjectile : Projectile` в `features/weapons/magic/`, сцена `homing_projectile.tscn` — наследованная от `projectile.tscn` («New Inherited Scene» в редакторе). Переопределяет `ComputeVelocity`; цель получает после `SpawnProjectile`.
+Наследник: [[HomingProjectile]] (сцена `magic/homing_projectile.tscn`, наследованная от `projectile.tscn`) переопределяет `ComputeVelocity`; числа наведения получает после `SpawnProjectile`.
 
 ## Сигналы
 

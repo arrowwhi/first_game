@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MagicWeaponDef" format=3]
+
+[ext_resource type="Script" path="res://features/weapons/magic/MagicWeaponDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/magic_weapon.tscn" id="2_scene"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/area_strike.tscn" id="3_area"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/props/staff.gltf" id="4_model"]
+
+[resource]
+script = ExtResource("1_def")
+Form = 1
+CastTime = 0.2
+AreaScene = ExtResource("3_area")
+AreaRadius = 2.5
+AreaDelay = 0.6
+Id = "meteor_staff"
+Type = 3
+Damage = 30.0
+AttackSpeed = 0.6
+Range = 12.0
+Model = ExtResource("4_model")
+WeaponScene = ExtResource("2_scene")
+AttackAnimation = &"Spellcast_Shoot"

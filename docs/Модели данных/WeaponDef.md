@@ -12,9 +12,9 @@ tags: [модель, ресурс]
 |---|---|---|
 | [[MeleeWeaponDef]] | `features/weapons/melee/MeleeWeaponDef.cs` | тайминги замаха |
 | [[RangedWeaponDef]] | `features/weapons/ranged/RangedWeaponDef.cs` | сцена и скорость снаряда, время натяжения |
-| `MagicWeaponDef` | `features/weapons/magic/` | план: ветка магического оружия (форма атаки и её числа) |
+| [[MagicWeaponDef]] | `features/weapons/magic/MagicWeaponDef.cs` | форма атаки (наводящийся снаряд или удар по площади) и её числа |
 
-Поле типа `WeaponDef` принимает любого наследника: в `.tres` записан скрипт конкретного класса. Узел оружия проверяет, что получил нужный ему наследник (у [[MeleeWeapon]] — `MeleeWeaponDef`, у [[RangedWeapon]] — `RangedWeaponDef`), иначе пишет ошибку.
+Поле типа `WeaponDef` принимает любого наследника: в `.tres` записан скрипт конкретного класса. Узел оружия проверяет, что получил нужный ему наследник (у [[MeleeWeapon]] — `MeleeWeaponDef`, у [[RangedWeapon]] — `RangedWeaponDef`, у [[MagicWeapon]] — `MagicWeaponDef`), иначе пишет ошибку.
 
 ## Поля
 
@@ -43,8 +43,9 @@ tags: [модель, ресурс]
 |---|---|---|---|---|---|---|---|---|
 | `data/weapons/sword.tres` | [[MeleeWeaponDef]] | `sword` | 1 (`Melee`) | 20 | 1,6666666 (1 / 0,6 с) | 1,9 | `melee/melee_weapon.tscn` | `1H_Melee_Attack_Slice_Horizontal` |
 | `data/weapons/bow.tres` | [[RangedWeaponDef]] | `bow` | 2 (`Ranged`) | 16 | 1,5 (1 / 0,667 с) | 18 | `ranged/ranged_weapon.tscn` | `1H_Ranged_Shoot` |
+| `data/weapons/staff.tres`, `meteor_staff.tres` | [[MagicWeaponDef]] | `staff`, `meteor_staff` | 3 (`Magic`) | 18, 30 | 1,2, 0,6 | 18, 12 | `magic/magic_weapon.tscn` | `Spellcast_Shoot` |
 
-Числа меча те же, что были в сцене до шага 5: урон 20, задержка 0,6 с, дальняя грань зоны удара 1,9 м. `1 / 1,6666666` в `float` даёт ровно `0,6f`. `Model` у меча пуст; у лука — `crossbow_1handed.gltf` из KayKit (модели лука в паке нет). Числа лука черновые, сравнение с мечом — в [[RangedWeapon]].
+Числа меча те же, что были в сцене до шага 5: урон 20, задержка 0,6 с, дальняя грань зоны удара 1,9 м. `1 / 1,6666666` в `float` даёт ровно `0,6f`. `Model` у меча пуст; у лука — `crossbow_1handed.gltf` из KayKit (модели лука в паке нет), у посохов — `staff.gltf`. Числа лука черновые, сравнение с мечом — в [[RangedWeapon]].
 
 ## Связь с предметами (шаг 9)
 
@@ -55,6 +56,6 @@ tags: [модель, ресурс]
 
 ## Связи
 
-- Узлы, которые его читают: [[Weapon]], [[MeleeWeapon]], [[RangedWeapon]].
+- Узлы, которые его читают: [[Weapon]], [[MeleeWeapon]], [[RangedWeapon]], [[MagicWeapon]].
 - Как герой пользуется оружием: [[Оружие героя]].
 - Схема: [[Модели данных]], раздел «Оружие».
