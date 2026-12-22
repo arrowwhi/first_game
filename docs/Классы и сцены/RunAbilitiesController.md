@@ -12,10 +12,10 @@ tags: [класс]
 - Строит предложения через [[AbilityOffer]] по набору [[AbilityPool]] с типами двух надетых оружий героя (`Hero.GetWeapon(0/1)`) и переданным `System.Random`.
 - Держит эффекты взятых способностей ([[AbilityEffect]]) по Id. При первом взятии просит эффект у ресурса (`AbilityDef.CreateEffect()`), отдаёт ему контекст захода ([[AbilityContext]]) и подключает; на каждое взятие зовёт `effect.Take(times)`. Что делает способность, знает эффект, контроллер ветвлений по типу ресурса не имеет ([[Схема способностей]]). Ресурс без эффекта (`CreateEffect` вернул `null`) берётся без действия, с предупреждением.
 - Эффекты подключены, пока контроллер в дереве: `_ExitTree` отключает их в обратном порядке (отписки, снятие модификаторов по источнику), `_EnterTree` подключает снова.
-- Читает Q/E (`ability_1`, `ability_2`) в `_UnhandledInput` и применяет способность слота — её [[ActiveAbilityEffect]]. Общие проверки здесь: не срабатывает, если слот пуст, идёт перезарядка, эффект отказал (`CanActivate`), не хватает маны (мана не тратится), герой мёртв или заход окончен (`Enabled == false`, снимает [[RunController]] на победе и поражении). Затем тратит `ManaCost`, ставит перезарядку `Cooldown` и зовёт `Activate()`.
+- Читает Q/E (`ability_1`, `ability_2`) в `_UnhandledInput` и применяет способность слота — её [[ActiveAbilityEffect]]. Общие проверки здесь: не срабатывает, если слот пуст, идёт перезарядка, эффект отказал (`CanActivate`), не хватает маны (мана не тратится), герой мёртв или заход окончен (`Enabled == false`, снимает [[RunController]] на победе и поражении). Затем тратит `ManaCost`, ставит перезарядку `Cooldown` (оба — итог с усилениями) и зовёт `Activate()`.
 - Ведёт перезарядку слотов в `_PhysicsProcess`.
 
-`Setup(Hero hero, RunCombatEvents events, Random rng)` зовёт [[RunController]] в `StartRun`, до первого выбора; там же создаётся [[AbilityContext]]. Без набора или с ошибкой данных набора — ошибка в журнале, способностей нет.
+`Setup(Hero hero, RunCombatEvents events, Random rng)` зовёт [[RunController]] в `StartRun`, до первого выбора; там же создаётся [[AbilityContext]] — в него передаётся и `GetEffect` как поиск эффекта по Id (`FindEffect`): так усиление находит эффект своей применяемой ([[Усиления применяемых]]). Без набора или с ошибкой данных набора — ошибка в журнале, способностей нет. Ошибка данных одной способности (`AbilityDef.DataError`, например испорченный `Param` у [[ActiveUpgradeDef]]) — ошибка в журнале, набор работает.
 
 ## Открытые члены
 
@@ -32,7 +32,7 @@ tags: [класс]
 | `AbilityEffect? GetEffect(string id)` | эффект взятой способности (только из C#: для GDScript тип не виден) |
 | `AbilityDef? GetSlotDef(int slot)` | что в слоте |
 | `float GetCooldownLeft(int slot)`, `float GetCooldownFraction(int slot)` | остаток перезарядки, с, и его доля (1 — только что применена) |
-| `float GetManaCost(int slot)`, `bool HasManaFor(int slot)` | цена слота (`ActiveAbilityEffect.ManaCost`) и хватает ли маны |
+| `float GetManaCost(int slot)`, `bool HasManaFor(int slot)` | цена слота (`ActiveAbilityEffect.ManaCost`, с усилениями) и хватает ли маны |
 | `bool TryUseSlot(int slot)` | применить способность слота: тот же путь, что клавиша |
 | `bool Enabled` | можно ли применять по Q/E |
 | `bool IsSetUp` | `Setup` прошёл |

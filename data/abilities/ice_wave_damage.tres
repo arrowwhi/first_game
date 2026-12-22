@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ActiveUpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/upgrades/ActiveUpgradeDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Param = 1
+PercentPerTake = 0.2
+Id = "ice_wave_damage"
+DisplayName = "Ледяная волна: урон"
+Description = "+20% к урону волны."
+Kind = 3
+Weapon = 0
+MaxTakes = 3
+Weight = 1.0
+Upgrades = "ice_wave"

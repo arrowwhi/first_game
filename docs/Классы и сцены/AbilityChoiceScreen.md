@@ -10,7 +10,7 @@ tags: [класс, сцена]
 
 Модель — [[RunController]] (`CLAUDE.md`, «Интерфейс»: модель → сигнал → презентер → виджеты):
 
-1. `AbilityChoiceRequested(kind)` — экран показывает заголовок («Выберите способность (Q/E)» для применяемой, «Выберите способность» для обычного выбора) и до трёх карточек [[AbilityCard]] из `CurrentChoiceList`. Счётчик «взято N из M» берёт из `RunController.Abilities.TimesTaken`. Лишние карточки скрыты.
+1. `AbilityChoiceRequested(kind)` — экран показывает заголовок («Выберите способность (Q/E)» для применяемой, «Выберите способность» для обычного выбора) и до трёх карточек [[AbilityCard]] из `CurrentChoiceList`. Счётчик «взято N из M» берёт из `RunController.Abilities.TimesTaken`, у усиления — ещё название его применяемой (`Abilities.GetDef(def.Upgrades).DisplayName`) для строки «Усиление: …». Лишние карточки скрыты.
 2. Фокус на первой карточке (через `CallDeferred`, если она ещё не в дереве или не видна). Стрелки и Tab двигают фокус (соседей движок ищет сам), `ui_accept` нажимает карточку в фокусе, мышь — щелчок.
 3. `Clicked(id)` карточки → `RunController.ChooseAbility(id)`. Что дальше, экран не решает: следующий выбор придёт новым `AbilityChoiceRequested`, конец очереди — `AbilityChoicesFinished`.
 4. `AbilityChoicesFinished`, `RunWon`, `RunLost` — экран прячется.

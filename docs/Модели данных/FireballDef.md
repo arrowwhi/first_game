@@ -17,4 +17,4 @@ tags: [модель, ресурс]
 | `ProjectileScene` | сцена | `active/fireball_projectile.tscn` | снаряд, корень [[FireballProjectile]] |
 | `ExplosionScene` | сцена | `area_strike.tscn` | взрыв, корень [[AreaStrike]] |
 
-Остальные поля — от [[AbilityDef]]: `Kind` = 2 (применяемая), `Weapon` = 0 (общая), `MaxTakes` = 1. Числа черновые.
+Остальные поля — от [[AbilityDef]]: `Kind` = 2 (применяемая), `Weapon` = 0 (общая), `MaxTakes` = 1. Числа черновые. Усиления ресурс не меняют: цену, урон и радиус умножает эффект ([[Усиления применяемых]]).
