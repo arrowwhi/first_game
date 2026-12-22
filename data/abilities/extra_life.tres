@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StatModifierAbilityDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/passive/StatModifierAbilityDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Stat = 22
+ModifierKind = 1
+ValuePerTake = 1.0
+Id = "extra_life"
+DisplayName = "Дополнительная жизнь"
+Description = "Редкая. При смерти герой воскресает на месте с полным здоровьем и короткой неуязвимостью. Волна продолжается."
+Kind = 1
+Weapon = 0
+MaxTakes = 2
+Weight = 0.2

@@ -5,8 +5,15 @@
 [ext_resource type="Resource" path="res://data/abilities/fireball.tres" id="3_fireball"]
 [ext_resource type="Resource" path="res://data/abilities/crit_chance.tres" id="4_crit"]
 [ext_resource type="Resource" path="res://data/abilities/split_arrow.tres" id="5_split"]
+[ext_resource type="Resource" path="res://data/abilities/attack_speed.tres" id="6_attack_speed"]
+[ext_resource type="Resource" path="res://data/abilities/max_health.tres" id="7_max_health"]
+[ext_resource type="Resource" path="res://data/abilities/move_speed.tres" id="8_move_speed"]
+[ext_resource type="Resource" path="res://data/abilities/armor.tres" id="9_armor"]
+[ext_resource type="Resource" path="res://data/abilities/mana_regen.tres" id="10_mana_regen"]
+[ext_resource type="Resource" path="res://data/abilities/heal_on_kill.tres" id="11_heal_on_kill"]
+[ext_resource type="Resource" path="res://data/abilities/extra_life.tres" id="12_extra_life"]
 
 [resource]
 script = ExtResource("1_pool")
 Id = "ability_pool"
-Abilities = Array[ExtResource("2_def")]([ExtResource("3_fireball"), ExtResource("4_crit"), ExtResource("5_split")])
+Abilities = Array[ExtResource("2_def")]([ExtResource("3_fireball"), ExtResource("4_crit"), ExtResource("5_split"), ExtResource("6_attack_speed"), ExtResource("7_max_health"), ExtResource("8_move_speed"), ExtResource("9_armor"), ExtResource("10_mana_regen"), ExtResource("11_heal_on_kill"), ExtResource("12_extra_life")])

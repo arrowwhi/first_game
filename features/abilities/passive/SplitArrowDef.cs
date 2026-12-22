@@ -4,7 +4,7 @@ namespace Game.Abilities;
 
 /// <summary>
 /// Раздвоение стрелы — пассивная способность дальнобойного оружия, меняет механику: на каждый обычный выстрел лука
-/// вылетает вторая стрела под углом <see cref="SpreadDegrees"/>. Применяет <see cref="RunAbilitiesController"/>
+/// вылетает вторая стрела под углом <see cref="SpreadDegrees"/>. Применяет <see cref="SplitArrowEffect"/>
 /// по событию «при выстреле» (<see cref="RunCombatEvents.ShotFired"/>).
 /// </summary>
 [GlobalClass]
@@ -15,4 +15,7 @@ public partial class SplitArrowDef : AbilityDef
 
     /// <summary>Доля урона обычной стрелы у второй: 1 — такой же.</summary>
     [Export] public float DamageFactor { get; set; } = 0.6f;
+
+    /// <summary>Эффект на заход: подписка на «при выстреле».</summary>
+    public override AbilityEffect CreateEffect() => new SplitArrowEffect(this);
 }

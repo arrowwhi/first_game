@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://features/abilities/FireballProjectile.cs" id="1_fireball"]
+[ext_resource type="Script" path="res://features/abilities/active/FireballProjectile.cs" id="1_fireball"]
 [ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="2_hitbox"]
 [ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="3_rules"]
 
