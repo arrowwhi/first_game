@@ -71,7 +71,7 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 | `_stats` | пусто | [[StatsComponent]], чьи характеристики показывать. Можно не задавать и вызвать `Setup` |
 | `_hero` | пусто | [[Hero]], чьи удары показывать в строке «Последний удар» (сигнал `DamageDealt`: меч, снаряды, любое его оружие). Можно не задавать: тогда строки нет |
 | `_primaryStep` | 1 | на сколько «−»/«+» меняют базу основной (с профилем — отладочный Flat-модификатор основной, см. [[Отладочная панель]]) |
-| `_weaponChoices` | `sword.tres`, `bow.tres`, `staff.tres`, `meteor_staff.tres` | оружие для выбора в слотах ([[WeaponDef]]); явный список, а не сканирование папки |
+| `_weaponChoices` | `sword.tres`, `bow.tres`, `staff.tres`, `meteor_staff.tres`, `axe.tres`, `crossbow.tres` | оружие для выбора в слотах ([[WeaponDef]]); явный список, а не сканирование папки |
 | `_itemSeed` | 0 | зерно генератора предметов для команды «Создать»; 0 — случайное |
 | `_maxItemLevel` | 50 | верхняя граница уровня в `Level` |
 

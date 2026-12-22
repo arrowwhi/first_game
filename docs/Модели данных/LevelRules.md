@@ -4,7 +4,7 @@ tags: [модель]
 
 # LevelRules
 
-Числа уровней героя: стоимость уровней, очки за уровень, стартовые основные характеристики. Класс `Game.Core.Progression.LevelRules`, файл `core/Progression/LevelRules.cs`.
+Числа уровней героя: стоимость уровней, очки за уровень, стартовые основные характеристики. Класс `Game.Core.Progression.LevelRules`, файл `core/Progression/LevelRules.cs`. С шага 13 стартовую базу героя в игре даёт класс ([[HeroClassSpec]] `BasePrimaries`); `StartingPrimary` отсюда — запасная база для класса без своей и для правил без классов.
 
 ```csharp
 public sealed class LevelRules

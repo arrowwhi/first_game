@@ -25,6 +25,7 @@ public sealed class HeroLevel
     public bool TryAllocate(StatId primary, int points);
     public int ResetAllocation();
     public void ApplyTo(StatBlock stats);
+    public void ApplyTo(StatBlock stats, Func<StatId, float> startingPrimary);
 
     public event Action<int>? LeveledUp;
     public event Action? ExperienceChanged;
@@ -43,6 +44,7 @@ public sealed class HeroLevel
 | `TryAllocate(p, n)` | разложить `n` очков в основную `p`; `false`, если свободных меньше |
 | `ResetAllocation()` | вернуть все разложенные очки в свободные; возвращает их число |
 | `ApplyTo(stats)` | записать базы основных в [[StatBlock]] |
+| `ApplyTo(stats, startingPrimary)` | то же, но стартовую базу основной даёт функция (шаг 13: база класса, `HeroProfile.StartingPrimary`) |
 
 `AddExperience` возвращала `void` до экрана характеристик; замена на `int` совместима по исходникам: вызов, который результат не читает, компилируется как прежде. Сколько очков пришло, вызывающий получает как `уровни × Rules.PointsPerLevel`.
 
@@ -63,7 +65,7 @@ public sealed class HeroLevel
 
 ## Связь с характеристиками
 
-`ApplyTo(stats)` одной пакетной правкой (`StatBlock.Batch`) вызывает `SetBase` для четырёх основных: `база = LevelRules.StartingPrimary(p) + разложенные очки`. Повторный вызов ничего не меняет: `SetBase` перезаписывает базу. Модификаторы предметов и способностей висят отдельно и не трогаются. Подписки на события сам `HeroLevel` не делает: её держит [[HeroProfile]], он вызывает `ApplyTo` при создании и после каждого `PointsChanged`. Тот же `ApplyTo` строит базы предпросмотра раскладки в [[AllocationDraft]].
+`ApplyTo(stats)` одной пакетной правкой (`StatBlock.Batch`) вызывает `SetBase` для четырёх основных: `база = LevelRules.StartingPrimary(p) + разложенные очки`. Повторный вызов ничего не меняет: `SetBase` перезаписывает базу. Модификаторы предметов и способностей висят отдельно и не трогаются. Перегрузка `ApplyTo(stats, startingPrimary)` берёт стартовую базу не из `LevelRules`, а из переданной функции (`Func<StatId, float>` — как `std::function<float(StatId)>`): так [[HeroProfile]] ставит базу своего класса ([[Классы героя]]); `ApplyTo(stats)` — это она же с `Rules.StartingPrimary`. Подписки на события сам `HeroLevel` не делает: её держит [[HeroProfile]], он вызывает `ApplyTo` при создании, после каждого `PointsChanged` и при смене класса. Ту же перегрузку с базой класса зовёт предпросмотр раскладки в [[AllocationDraft]].
 
 ## Восстановление
 

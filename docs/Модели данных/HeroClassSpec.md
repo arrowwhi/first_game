@@ -4,22 +4,28 @@ tags: [модель]
 
 # HeroClassSpec
 
-Описание одного класса героя для логики: класс, есть ли слот щита, стартовый набор. Класс `Game.Core.Progression.HeroClassSpec`, файл `core/Progression/HeroClassSpec.cs`. Список классов лежит в [[ProfileRules]] (`Classes`); собирается из [[HeroClassDef]] (`ToSpec`).
+Описание одного класса героя для логики: класс, есть ли слот щита, стартовый набор, стартовая база основных характеристик. Класс `Game.Core.Progression.HeroClassSpec`, файл `core/Progression/HeroClassSpec.cs`. Список классов лежит в [[ProfileRules]] (`Classes`); собирается из [[HeroClassDef]] (`ToSpec`).
 
 ```csharp
 public sealed class HeroClassSpec
 {
-    public HeroClassSpec(HeroClass heroClass, bool hasShieldSlot, IEnumerable<StartingItem> startingItems);
+    public HeroClassSpec(HeroClass heroClass, bool hasShieldSlot, IEnumerable<StartingItem> startingItems,
+        IReadOnlyDictionary<StatId, float>? basePrimaries = null);
     public HeroClass Class { get; }
     public bool HasShieldSlot { get; }
     public IReadOnlyList<StartingItem> StartingItems { get; }
+    public IReadOnlyDictionary<StatId, float>? BasePrimaries { get; }
+    public float StartingPrimary(StatId primary, LevelRules levels);
 }
 ```
 
-- Проверки конструктора: класс определён и не `None` ([[HeroClass]]); стартовые предметы ([[StartingItem]]) только в местах `Weapon1`, `Weapon2`, `Shield`, без повторов мест; `Shield` — только при `HasShieldSlot`.
+- `BasePrimaries` (шаг 13, этап 2) — стартовая база основных класса до раскладки очков: у классов игры 10 в главной (воин Сила, лучник Ловкость, маг Интеллект), не указанная основная — 0. `null` — своей базы у класса нет, база общая из [[LevelRules]]: так собраны тестовые классы, которым база не важна. Словарь копируется при создании.
+- `StartingPrimary(p, levels)` — база основной `p` по правилам класса: своя, а без неё — `levels.StartingPrimary(p)`; не основная — `ArgumentException`. Профиль берёт её через `HeroProfile.StartingPrimary` ([[HeroProfile]], [[Классы героя]]).
+
+- Проверки конструктора: класс определён и не `None` ([[HeroClass]]); стартовые предметы ([[StartingItem]]) только в местах `Weapon1`, `Weapon2`, `Shield`, без повторов мест; `Shield` — только при `HasShieldSlot`; ключи `basePrimaries` — только основные (`ArgumentException`), значения конечные и не меньше нуля (`ArgumentOutOfRangeException`).
 - Подходит ли база предмета классу, конструктор не знает (баз у него нет): это проверяют `HeroProfile.CreateNew` и `TryChangeClass` по справочнику ([[IItemCatalog]]), а для данных игры — [[ItemDataCheck]].
 - Набор выдаётся классу один раз за профиль: `HeroProfile.StartingKitsGiven` ([[HeroProfile]]).
 
 ## Тесты
 
-`tests/Progression/HeroProfileTests.cs` (класс `HeroProfileCreateNewTests`), тестовые классы — `tests/Progression/TestClasses.cs`.
+`tests/Progression/HeroProfileTests.cs` (класс `HeroProfileCreateNewTests`), стартовая база — `tests/Progression/HeroClassTests.cs` (раздел «Стартовая база характеристик класса»), тестовые классы — `tests/Progression/TestClasses.cs` (`All` без своей базы, `WithBases` — как в данных игры).

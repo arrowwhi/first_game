@@ -57,7 +57,7 @@ public sealed class AllocationDraft
 
 `Preview()` строит **новый** [[StatBlock]] по правилам профиля (`Profile.Rules.Stats`):
 
-1. `HeroLevel.ApplyTo(копия)` — базы основных: старт из [[LevelRules]] плюс применённые очки;
+1. `HeroLevel.ApplyTo(копия, Profile.StartingPrimary)` — базы основных: стартовая база класса героя ([[HeroProfile]], шаг 13) плюс применённые очки;
 2. к базам прибавляются очки черновика;
 3. вешаются модификаторы надетых предметов, которые действуют сейчас: всех мест [[Equipment]], щита — только при `Equipment.IsShieldActive`.
 
