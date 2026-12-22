@@ -23,8 +23,8 @@ namespace Game.DevTools;
 /// Способности оружия (пачка 2 шага 8): U — следующий вид врага для N (мелкий скелет, воин, усиленный воин, маг,
 /// стрелок, босс), G — три скелета в ряд перед героем (пробивание, рикошет, цепная молния), H — скелет у стены
 /// (отбрасывание), T — следующее оружие в слоте 1 (лук, посох, посох метеоров). Щит героя — ПКМ с мечом.
-/// События боя (RunCombatEvents) создаёт сама сцена вместо RunController и пересылает в них Hero.ShotFired;
-/// события оружия и щита в них поднимает контроллер способностей.
+/// События боя (RunCombatEvents) создаёт сама сцена вместо RunController и, как он, пересылает в них Hero.ShotFired,
+/// а сигналы оружия и щита — через HeroCombatRelay.
 /// Лежит в dev_tools/, потому что собирает героя, способности и HUD вместе. Открытые методы — для проверки без окна.
 /// В игру не входит.
 /// </summary>
@@ -92,6 +92,9 @@ public partial class AbilityTest : Node3D
     // События боя «захода» тестовой сцены: живут столько же, сколько сцена.
     private readonly RunCombatEvents _events = new();
 
+    // Пересылка сигналов оружия и щита героя в _events (как у RunController).
+    private readonly HeroCombatRelay _combatRelay = new();
+
     // Кнопки взятия по Id способности: подпись и доступность обновляются в _Process.
     private readonly Dictionary<string, Button> _buttons = new();
 
@@ -119,6 +122,7 @@ public partial class AbilityTest : Node3D
 
         // Герой — дочерний узел сцены и живёт столько же: отписка не нужна.
         _hero.ShotFired += (weapon, projectile) => _events.RaiseShotFired(weapon, projectile);
+        _combatRelay.Connect(_hero, _events);
         _abilities.Setup(_hero, _events, _seed != 0 ? new System.Random(_seed) : new System.Random());
 
         _hud.Setup(_hero.Health);

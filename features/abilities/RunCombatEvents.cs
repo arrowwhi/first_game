@@ -11,13 +11,14 @@ namespace Game.Abilities;
 /// «при попадании оружием», «снаряд выпущен», «удар по площади поставлен»). Обычный объект C#, не узел.
 /// Создаёт его RunController на старте захода и раздаёт через Setup (CLAUDE.md, «Автозагрузки», п. 4): глобальной
 /// шины нет, события живут и умирают вместе с заходом. Тип лежит в abilities/, потому что abilities левее run:
-/// способности подписываются, а Raise* зовут заход и контроллер способностей.
+/// способности подписываются, а Raise* зовёт заход.
 /// </summary>
 /// <remarks>
-/// Кто поднимает: «при выстреле» и «при убийстве» — RunController (тестовые сцены — сами). События оружия и щита
-/// (<see cref="WeaponHit"/>, <see cref="ProjectileLaunched"/>, <see cref="StrikePlaced"/>, <see cref="Blocked"/>)
-/// поднимает <see cref="RunAbilitiesController"/>: он получает героя в Setup и подписан на сигналы его оружия
-/// и щита (вниз по дереву через ссылку, без GetParent). Событие добавляется, когда у него появляется слушатель.
+/// Кто поднимает: все события — RunController, один источник (тестовые сцены без захода — сами). «При выстреле»
+/// и «при убийстве» он пересылает своими обработчиками, события оружия и щита (<see cref="WeaponHit"/>,
+/// <see cref="ProjectileLaunched"/>, <see cref="StrikePlaced"/>, <see cref="Blocked"/>) — через
+/// <see cref="HeroCombatRelay"/>, подписанный на сигналы оружия и щита героя. Событие добавляется, когда у него
+/// появляется слушатель.
 /// </remarks>
 public sealed class RunCombatEvents
 {
@@ -67,17 +68,17 @@ public sealed class RunCombatEvents
     /// <summary>Разослать «при убийстве». Зовёт RunController при смерти врага захода, рядом с сигналом EnemyDied.</summary>
     public void RaiseEnemyKilled(string enemyId, Vector3 position) => EnemyKilled?.Invoke(enemyId, position);
 
-    /// <summary>Разослать «при попадании оружием». Зовёт RunAbilitiesController по Weapon.HitLanded.</summary>
+    /// <summary>Разослать «при попадании оружием». Зовёт HeroCombatRelay по Weapon.HitLanded.</summary>
     public void RaiseWeaponHit(Weapon weapon, HurtboxComponent target, float damage, bool isCritical) =>
         WeaponHit?.Invoke(weapon, target, damage, isCritical);
 
-    /// <summary>Разослать «снаряд выпущен». Зовёт RunAbilitiesController по Weapon.ProjectileSpawned.</summary>
+    /// <summary>Разослать «снаряд выпущен». Зовёт HeroCombatRelay по Weapon.ProjectileSpawned.</summary>
     public void RaiseProjectileLaunched(Weapon weapon, Projectile projectile) => ProjectileLaunched?.Invoke(weapon, projectile);
 
-    /// <summary>Разослать «удар по площади поставлен». Зовёт RunAbilitiesController по MagicWeapon.StrikePlaced.</summary>
+    /// <summary>Разослать «удар по площади поставлен». Зовёт HeroCombatRelay по MagicWeapon.StrikePlaced.</summary>
     public void RaiseStrikePlaced(Weapon weapon, AreaStrike strike) => StrikePlaced?.Invoke(weapon, strike);
 
-    /// <summary>Разослать «при блоке». Зовёт RunAbilitiesController по Shield.Blocked.</summary>
+    /// <summary>Разослать «при блоке». Зовёт HeroCombatRelay по Shield.Blocked.</summary>
     public void RaiseBlocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, WeaponType? weaponType) =>
         Blocked?.Invoke(absorbed, sourcePosition, attacker, weaponType);
 }
