@@ -83,6 +83,47 @@ public sealed class Backpack
         return item;
     }
 
+    /// <summary>
+    /// Меняет местами предметы двух ячеек. Число предметов не меняется, поэтому работает и в полном рюкзаке.
+    /// Одна и та же ячейка — ничего не меняется, события нет.
+    /// </summary>
+    /// <returns><c>true</c> — поменялись, <c>false</c> — <paramref name="a"/> равен <paramref name="b"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Номер вне [0, Count).</exception>
+    public bool Swap(int a, int b)
+    {
+        CheckIndex(a);
+        CheckIndex(b);
+        if (a == b)
+            return false;
+
+        // Обмен кортежем, как std::swap: обе правые части вычисляются до присваивания.
+        (_items[a], _items[b]) = (_items[b], _items[a]);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Переносит предмет из ячейки <paramref name="from"/> в ячейку <paramref name="to"/>: предметы между ними
+    /// сдвигаются на одну ячейку, как при удалении и вставке. <c>Move(i, Count - 1)</c> переносит предмет в конец.
+    /// Одна и та же ячейка — ничего не меняется, события нет.
+    /// </summary>
+    /// <returns><c>true</c> — перенесён, <c>false</c> — <paramref name="from"/> равен <paramref name="to"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Номер вне [0, Count).</exception>
+    public bool Move(int from, int to)
+    {
+        CheckIndex(from);
+        CheckIndex(to);
+        if (from == to)
+            return false;
+
+        // Удаление и вставка внутри одного вызова: подписчики увидят одно событие и уже готовый порядок.
+        ItemInstance item = _items[from];
+        _items.RemoveAt(from);
+        _items.Insert(to, item);
+        Changed?.Invoke();
+        return true;
+    }
+
     // internal — видно только внутри сборки Game.Core, примерно как friend для всей библиотеки в C++.
     // Нужна ItemTransfer: прежний надетый предмет встаёт на место надетого. Проверки делает вызывающий.
     internal void ReplaceAt(int index, ItemInstance item)

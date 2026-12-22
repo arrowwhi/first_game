@@ -124,6 +124,69 @@ public sealed class Equipment
     }
 
     /// <summary>
+    /// Меняет местами содержимое двух мест, например оружие между <see cref="EquipSlot.Weapon1"/> и
+    /// <see cref="EquipSlot.Weapon2"/>. Одно из мест может быть пустым: тогда предмет просто переходит в другое.
+    /// Модификаторы предметов остаются на герое (оба предмета надеты и до, и после), но может включиться
+    /// или выключиться щит: активное место остаётся тем же, а оружие в нём сменилось.
+    /// <para>
+    /// Отказ (ничего не меняется, событий нет): одно и то же место, оба места пусты или предмет не подходит
+    /// к месту, куда переходит (<see cref="EquipSlotExtensions.Accepts"/>). Поэтому меняться могут только два
+    /// места для оружия: у остальных типов место одно.
+    /// </para>
+    /// События: <see cref="SlotChanged"/> для <paramref name="a"/>, затем для <paramref name="b"/>,
+    /// затем, если щит переключился, <see cref="ShieldActiveChanged"/>.
+    /// </summary>
+    /// <returns><c>true</c> — поменялись, <c>false</c> — отказ.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Число вне <see cref="EquipSlot"/>.</exception>
+    public bool TrySwap(EquipSlot a, EquipSlot b)
+    {
+        ItemInstance? itemA = _items[Index(a)];
+        ItemInstance? itemB = _items[Index(b)];
+        if (a == b || (itemA is null && itemB is null))
+            return false;
+        if (itemA is not null && !b.Accepts(itemA.Slot))
+            return false;
+        if (itemB is not null && !a.Accepts(itemB.Slot))
+            return false;
+
+        bool shieldWasActive = IsShieldActive;
+        _items[Index(a)] = itemB;
+        _items[Index(b)] = itemA;
+        SyncModifiers();
+
+        SlotChanged?.Invoke(a, itemB);
+        SlotChanged?.Invoke(b, itemA);
+        RaiseShieldIfChanged(shieldWasActive);
+        return true;
+    }
+
+    /// <summary>
+    /// Куда надеть предмет одним действием (двойной щелчок в лагере). Не оружие — в единственное место своего типа,
+    /// занято оно или нет. Оружие — в активное место, если оно пусто; иначе во второе место для оружия, если пусто
+    /// оно; если заняты оба — в активное (прежнее оружие снимется). Только отвечает, ничего не меняет.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Тип предмета вне <see cref="ItemSlot"/>.</exception>
+    public EquipSlot PreferredSlot(ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.Slot != ItemSlot.Weapon)
+        {
+            foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
+            {
+                if (slot.Accepts(item.Slot))
+                    return slot;
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(item), item.Slot, "Неизвестный тип предмета.");
+        }
+
+        EquipSlot other = ActiveWeapon == EquipSlot.Weapon1 ? EquipSlot.Weapon2 : EquipSlot.Weapon1;
+        if (Get(ActiveWeapon) is null)
+            return ActiveWeapon;
+        return Get(other) is null ? other : ActiveWeapon;
+    }
+
+    /// <summary>
     /// Делает активным одно из мест для оружия, даже пустое (тогда руки пусты и щит выключен).
     /// Если место уже активно, ничего не происходит.
     /// </summary>
