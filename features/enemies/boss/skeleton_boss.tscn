@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://features/enemies/boss/BossAreaAttackState.cs" id="9_area"]
 [ext_resource type="Script" path="res://features/enemies/boss/BossSummonState.cs" id="10_summon"]
 [ext_resource type="Script" path="res://features/enemies/boss/BossChaseState.cs" id="11_chase"]
+[ext_resource type="Material" path="res://assets/own/materials/boss_skeleton.tres" id="12_skin"]
+[ext_resource type="Material" path="res://assets/own/materials/boss_eyes.tres" id="13_eyes"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.75
@@ -111,6 +113,21 @@ _telegraph = NodePath("../../SummonTelegraph")
 
 [node name="Model" parent="." instance=ExtResource("3_model")]
 transform = Transform3D(-1.7, 0, 0, 0, 1.7, 0, 0, 0, -1.7, 0, 0, 0)
+
+[node name="Skeleton_Mage_Hat" parent="Model/Rig/Skeleton3D/head" index="0"]
+surface_material_override/0 = ExtResource("12_skin")
+
+[node name="Skeleton_Mage_ArmLeft" parent="Model/Rig/Skeleton3D" index="1"]
+surface_material_override/0 = ExtResource("12_skin")
+
+[node name="Skeleton_Mage_ArmRight" parent="Model/Rig/Skeleton3D" index="2"]
+surface_material_override/0 = ExtResource("12_skin")
+
+[node name="Skeleton_Mage_Body" parent="Model/Rig/Skeleton3D" index="3"]
+surface_material_override/0 = ExtResource("12_skin")
+
+[node name="Skeleton_Mage_Eyes" parent="Model/Rig/Skeleton3D" index="4"]
+surface_material_override/0 = ExtResource("13_eyes")
 
 [node name="BladeSlot" type="BoneAttachment3D" parent="Model/Rig/Skeleton3D"]
 bone_name = "handslot.r"
