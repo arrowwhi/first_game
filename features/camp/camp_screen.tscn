@@ -27,7 +27,7 @@ _tierSelect = NodePath("Layout/TopBar/Row/TierSelect")
 _runButton = NodePath("Layout/TopBar/Row/Run")
 _menuButton = NodePath("Layout/TopBar/Row/Menu")
 _status = NodePath("Layout/StatusBar/Status")
-_tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}"
+_tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}"
 _saveFailedFormat = "Игра не сохранена. {0}"
 
 [node name="Background" type="ColorRect" parent="."]
