@@ -27,7 +27,7 @@ public sealed class ItemInstance
 | `Rarity` | редкость, [[Rarity]] |
 | `Affixes` | выпавшие бонусы, [[AffixRoll]], только для чтения |
 | `NamedId`, `IsNamed` | Id именного предмета ([[NamedItemSpec]]) или `null` у обычного; шаг 11 |
-| `Slot`, `WeaponType` | из базы |
+| `Slot`, `WeaponType`, `HeroClass` | из базы (`HeroClass` — шаг 13, [[HeroClass]]) |
 | `Damage`, `Armor`, `ShieldDurability` | из базы с учётом уровня (`AtLevel`) |
 | `AttackSpeed`, `Range`, `BlockAngle` | из базы, от уровня не зависят |
 | `Modifiers()` | модификаторы, которые предмет даёт надетым, см. ниже |

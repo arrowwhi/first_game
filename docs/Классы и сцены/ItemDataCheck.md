@@ -31,6 +31,7 @@ godot-mono --headless --path . res://features/items/item_data_check.tscn
 6. **Именные предметы** (шаг 11). Id именных равен имени файла и не повторяется; бонусы именных входят в проверку Id бонусов. В таблицах добычи на каждый выпавший именной — `PickNamed` и `Create`; доля именных в журнал; при шансе 0 именного нет; у `common_enemy` и `elite_enemy` шанс 0, у `boss` больше 0; таблица карты не босса с шансом больше 0 — предупреждение. Каждый именной строится на уровнях 1…`_maxLevel`, `TryGetNamedDef` находит его ресурс, `NamedId` равен Id, бонусы есть в справочнике `BuildCatalog()`; бонус не из набора слота и число бонусов, отличное от правила редкости, только пишутся в журнал («так можно»).
 7. **Круг сохранения именных.** Все именные всех уровней в рюкзаке и по одному на каждое место проходят тот же круг, что в шаге 3: без предупреждений, тот же `NamedId`, те же бонусы и значения.
 8. **Ступени в добыче** (шаг 11, [[Ступень в добыче]]). У правил ступеней [[DifficultyRulesDef]] и магазина [[ShopRulesDef]] `Id` равен имени файла; `ToSpec()` строится (веса пола и множители всех ступеней верны). Пол каждой ступени не хуже предыдущей (`F` пола не растёт) — иначе провал; множитель золота меньше, чем у предыдущей ступени, и пол ступени 1 не «только обычный» — предупреждения. Для каждой ступени и каждой таблицы: точные доли по формуле `Fтаблицы × Fпола`, элита и босс не хуже обычного врага (провал, если хуже), доли по `_lootRolls` броскам `RollRarityWithFloor` в пределах 3 % от формулы, полная цепочка `LootRoller.Roll(таблица, пол)` → `PickBase` → `Generate` уровня ступени, золото каждого значения диапазона после `ScaleGold` не 0. Магазин: веса магазина с полом каждой ступени, товары уровня ступени. В журнал — строка на ступень: доли по видам врагов, среднее золото с множителем, доли магазина.
+9. **Классы героя** (шаг 13, [[Классы героя]]). Оружие и щит каждой базы имеют класс, броня и амулеты — нет (`ItemSlot.HasHeroClass`); класс именного равен классу его базы. У классов [[HeroClassDef]] `Id` равен имени файла и не повторяется, `DefaultClass` есть в списке; базы стартового набора существуют, подходят месту и принадлежат своему классу. Новая игра каждым классом (`HeroProfile.CreateNew`) надевает набор класса. Для каждого класса `_classPicks` выборов `LootRoller.PickBase(bases, класс, шанс)`: доля своих среди классовых в пределах 5 % от `OwnClassItemChance`. В журнал — доли по классам.
 
 ## Настройки (`[Export]`)
 
@@ -49,6 +50,8 @@ godot-mono --headless --path . res://features/items/item_data_check.tscn
 | `_lootControllerScene` | `features/items/loot_controller.tscn` | откуда брать список усилений ([[BuffDef]]) |
 | `_difficultyRules` | `data/difficulty/difficulty_rules.tres` | [[DifficultyRulesDef]]: пол редкости и множитель золота ступеней |
 | `_shopRules` | `data/progression/shop_rules.tres` | [[ShopRulesDef]]: веса магазина для сочетания с полом |
+| `_profileRules` | `data/progression/profile_rules.tres` | [[ProfileRulesDef]]: классы героя и шанс «чаще своё» (шаг 13) |
+| `_classPicks` | 2000 | выборов базы на класс для доли своего класса |
 
 ## Пример сводки
 
@@ -84,5 +87,5 @@ ItemDataCheck: OK
 
 ## Связи
 
-- Проверяет [[ItemBaseDef]], [[AffixDef]], [[ItemDatabaseDef]], [[LootTableDef]], [[LootTableMapDef]], [[PickupRulesDef]], [[BuffDef]], [[LootRoller]], [[ItemGenerator]], [[SaveMapper]], [[SaveSerializer]], [[DifficultyRulesDef]], [[ShopRulesDef]].
+- Проверяет [[ItemBaseDef]], [[AffixDef]], [[ItemDatabaseDef]], [[LootTableDef]], [[LootTableMapDef]], [[PickupRulesDef]], [[BuffDef]], [[LootRoller]], [[ItemGenerator]], [[SaveMapper]], [[SaveSerializer]], [[DifficultyRulesDef]], [[ShopRulesDef]], [[HeroClassDef]], [[ProfileRulesDef]].
 - Как работает добыча: [[Добыча с монстров]].
