@@ -3,21 +3,9 @@
 [ext_resource type="Script" path="res://features/items/BuffDef.cs" id="1_buff"]
 [ext_resource type="Script" path="res://features/items/BuffEffectDef.cs" id="2_effect"]
 
-[sub_resource type="Resource" id="Resource_melee"]
+[sub_resource type="Resource" id="Resource_damage_bonus"]
 script = ExtResource("2_effect")
-Stat = 18
-Kind = 1
-Value = 1.0
-
-[sub_resource type="Resource" id="Resource_ranged"]
-script = ExtResource("2_effect")
-Stat = 19
-Kind = 1
-Value = 1.0
-
-[sub_resource type="Resource" id="Resource_magic"]
-script = ExtResource("2_effect")
-Stat = 20
+Stat = 23
 Kind = 1
 Value = 1.0
 
@@ -26,4 +14,4 @@ script = ExtResource("1_buff")
 Id = "double_damage"
 Kind = 1
 Duration = 10.0
-Effects = Array[ExtResource("2_effect")]([SubResource("Resource_melee"), SubResource("Resource_ranged"), SubResource("Resource_magic")])
+Effects = Array[ExtResource("2_effect")]([SubResource("Resource_damage_bonus")])

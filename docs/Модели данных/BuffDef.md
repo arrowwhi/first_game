@@ -25,10 +25,10 @@ tags: [модель, ресурс]
 
 | Файл (`Id`) | `Kind` | `Duration` | Изменения |
 |---|---|---|---|
-| `double_damage` | `DoubleDamage` (1) | 10 | `MeleePower`, `RangedPower`, `MagicPower`: Flat +1 |
+| `double_damage` | `DoubleDamage` (1) | 10 | `DamageBonus` (23): Flat +1 |
 | `speed` | `Speed` (2) | 10 | `MoveSpeed`: Percent +0,5 |
 
-Почему «двойной урон» — это +1 к силе типа: урон считается как `урон оружия × (1 + сила)` ([[DamageCalculator]]), и при нулевой силе прибавка +1 удваивает удар ровно. Где это не ровно ×2 — в [[Временные усиления]].
+«Двойной урон» — прибавка +1 к `DamageBonus`: отдельный итоговый множитель `1 + DamageBonus` в формуле ([[DamageCalculator]]) даёт ровно ×2 при любой силе типа. Подробно — [[Временные усиления]].
 
 ## Связи
 
