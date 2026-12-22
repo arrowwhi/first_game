@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/items/pickups/pickup.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/chest_gold.glb" id="2_chest"]
+[ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_common.tres" id="3_common"]
+[ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_uncommon.tres" id="4_uncommon"]
+[ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_rare.tres" id="5_rare"]
+[ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_epic.tres" id="6_epic"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beam"]
+top_radius = 0.06
+bottom_radius = 0.12
+height = 3.0
+radial_segments = 12
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+inner_radius = 0.45
+outer_radius = 0.58
+rings = 24
+ring_segments = 8
+
+[node name="ItemPickup" node_paths=PackedStringArray("_tinted") instance=ExtResource("1_base")]
+Kind = 5
+_tinted = [NodePath("Beam"), NodePath("Ring")]
+_variantMaterials = [ExtResource("3_common"), ExtResource("4_uncommon"), ExtResource("5_rare"), ExtResource("6_epic")]
+_spinDegreesPerSecond = 30.0
+_bobHeight = 0.0
+
+[node name="Visual" parent="." index="1"]
+
+[node name="Model" parent="Visual" instance=ExtResource("2_chest")]
+transform = Transform3D(0.35, 0, 0, 0, 0.35, 0, 0, 0, 0.35, 0, 0, 0)
+
+[node name="Beam" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_beam")
+material_override = ExtResource("3_common")
+
+[node name="Ring" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ring")
+material_override = ExtResource("3_common")

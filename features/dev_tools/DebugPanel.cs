@@ -58,6 +58,7 @@ public partial class DebugPanel : CanvasLayer
         [StatId.MagicPower] = "Сила магии",
         [StatId.ShieldDurability] = "Прочность щита",
         [StatId.ExtraLives] = "Доп. жизни",
+        [StatId.DamageBonus] = "Бонус к урону",
     };
 
     // Характеристики-доли (0,25 = 25%): показываются процентами.
@@ -67,6 +68,7 @@ public partial class DebugPanel : CanvasLayer
         StatId.MeleePower,
         StatId.RangedPower,
         StatId.MagicPower,
+        StatId.DamageBonus,
     };
 
     // Десятичная запятая без зависимости от языка системы: «23,24», а не «23.24».

@@ -33,6 +33,12 @@ public enum StatId
 
     ShieldDurability = 21,
     ExtraLives = 22,
+
+    /// <summary>
+    /// Доля прибавки к итоговому урону любого оружия: 1 = ×2 («двойной урон», DESIGN.md 8). База 0: без модификаторов
+    /// урон прежний. Отдельная ступень формулы после крита, до брони цели (<c>DamageCalculator</c>).
+    /// </summary>
+    DamageBonus = 23,
 }
 
 /// <summary>Вопросы к <see cref="StatId"/>: основная или производная.</summary>
