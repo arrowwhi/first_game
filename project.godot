@@ -290,3 +290,7 @@ toggle_debug_panel={
 3d_physics/layer_4="hero_hurtbox"
 3d_physics/layer_5="enemy_hurtbox"
 3d_physics/layer_6="pickup"
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true
