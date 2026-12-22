@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RangedWeaponDef" format=3]
+
+[ext_resource type="Script" path="res://features/weapons/ranged/RangedWeaponDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/weapons/ranged/ranged_weapon.tscn" id="2_scene"]
+[ext_resource type="PackedScene" path="res://features/weapons/projectiles/projectile.tscn" id="3_projectile"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/props/crossbow_2handed.gltf" id="4_model"]
+
+[resource]
+script = ExtResource("1_def")
+ProjectileScene = ExtResource("3_projectile")
+ProjectileSpeed = 40.0
+DrawTime = 0.35
+Id = "crossbow"
+DisplayName = "Арбалет"
+Type = 2
+Damage = 28.0
+AttackSpeed = 0.8
+Range = 20.0
+Model = ExtResource("4_model")
+WeaponScene = ExtResource("2_scene")
+AttackAnimation = &"1H_Ranged_Shoot"

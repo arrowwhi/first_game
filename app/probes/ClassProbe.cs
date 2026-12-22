@@ -130,4 +130,47 @@ public partial class ClassProbe : RefCounted
         }
         return [total, classed, own];
     }
+
+    // ---------- Топор, арбалет и стартовые характеристики класса (шаг 13, checks/weapons/axe_crossbow.gd) ----------
+    // Характеристики передаются числом StatId: 1 — Сила, 2 — Ловкость, 3 — Интеллект, 4 — Выносливость.
+
+    public float BaseStat(Session s, int stat) => P(s).Stats.GetBase((StatId)stat);
+    public float Stat(Session s, int stat) => P(s).Stats.Get((StatId)stat);
+    public float StartingPrimary(Session s, int stat) => P(s).StartingPrimary((StatId)stat);
+
+    /// <summary>
+    /// Новый предмет базы <paramref name="baseId"/> (уровень 1, обычный, без бонусов) надевается в место
+    /// <paramref name="slot"/> (число EquipSlot) через рюкзак, как игрок из инвентаря. Возвращает причину отказа
+    /// (<see cref="EquipRefusal"/> по имени); «None» — надет, прежний предмет места ушёл в рюкзак. При отказе предмет
+    /// остаётся в рюкзаке.
+    /// </summary>
+    public string EquipNew(Session s, string baseId, int slot)
+    {
+        var item = new ItemInstance(Base(s, baseId), 1, Rarity.Common, []);
+        EquipRefusal refusal = P(s).Equipment.CheckEquip(item, (EquipSlot)slot);
+        if (!P(s).Backpack.TryAdd(item))
+            return "BackpackFull";
+        if (refusal != EquipRefusal.None)
+            return refusal.ToString();
+        int index = P(s).Backpack.Items.ToList().FindIndex(i => ReferenceEquals(i, item));
+        return ItemTransfer.EquipFromBackpack(P(s).Equipment, P(s).Backpack, index, (EquipSlot)slot) ? "None" : "TransferFailed";
+    }
+
+    // Новый уровень, все свободные очки — в характеристику stat; возвращает, сколько разложено.
+    public int LevelUpAndAllocateAll(Session s, int stat)
+    {
+        HeroProfile p = P(s);
+        p.HeroLevel.AddExperience(p.HeroLevel.ExperienceToNext);
+        int points = p.HeroLevel.UnspentPoints;
+        p.HeroLevel.TryAllocate((StatId)stat, points);
+        return points;
+    }
+
+    public int Allocated(Session s, int stat) => P(s).HeroLevel.AllocatedTo((StatId)stat);
+
+    // Смена класса напрямую через профиль (лагерь проверяет hero_classes.gd); итог — имя ClassChangeResult.
+    public string ChangeClass(Session s, int heroClass) => P(s).TryChangeClass((HeroClass)heroClass, s.Catalog).ToString();
+
+    // Урон предмета в месте slot (число EquipSlot) с учётом уровня; 0 — места нет или в нём не оружие.
+    public float SlotDamage(Session s, int slot) => P(s).Equipment.Get((EquipSlot)slot)?.Damage ?? 0f;
 }

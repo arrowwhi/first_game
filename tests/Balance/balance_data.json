@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "sources": [
     "res://data/progression/profile_rules.tres",
     "res://data/items/item_database.tres",
@@ -210,6 +210,12 @@
     {
       "class": "Warrior",
       "hasShieldSlot": true,
+      "basePrimaries": {
+        "Strength": 10,
+        "Agility": 0,
+        "Intelligence": 0,
+        "Endurance": 0
+      },
       "startingItems": [
         {
           "slot": "Weapon1",
@@ -228,6 +234,12 @@
     {
       "class": "Archer",
       "hasShieldSlot": false,
+      "basePrimaries": {
+        "Strength": 0,
+        "Agility": 10,
+        "Intelligence": 0,
+        "Endurance": 0
+      },
       "startingItems": [
         {
           "slot": "Weapon1",
@@ -240,6 +252,12 @@
     {
       "class": "Mage",
       "hasShieldSlot": false,
+      "basePrimaries": {
+        "Strength": 0,
+        "Agility": 0,
+        "Intelligence": 10,
+        "Endurance": 0
+      },
       "startingItems": [
         {
           "slot": "Weapon1",
@@ -376,6 +394,25 @@
       ]
     },
     {
+      "id": "axe",
+      "slot": "Weapon",
+      "levelGrowth": 0.15,
+      "weaponType": "Melee",
+      "damage": 32,
+      "attackSpeed": 1.2,
+      "range": 2.1,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "heroClass": "Warrior",
+      "affixPool": [
+        "melee_power",
+        "crit_chance",
+        "attack_speed",
+        "strength"
+      ]
+    },
+    {
       "id": "bow",
       "slot": "Weapon",
       "levelGrowth": 0.15,
@@ -383,6 +420,25 @@
       "damage": 16,
       "attackSpeed": 1.5,
       "range": 18,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "heroClass": "Archer",
+      "affixPool": [
+        "ranged_power",
+        "crit_chance",
+        "attack_speed",
+        "agility"
+      ]
+    },
+    {
+      "id": "crossbow",
+      "slot": "Weapon",
+      "levelGrowth": 0.15,
+      "weaponType": "Ranged",
+      "damage": 28,
+      "attackSpeed": 0.8,
+      "range": 20,
       "armor": 0,
       "shieldDurability": 0,
       "blockAngle": 0,

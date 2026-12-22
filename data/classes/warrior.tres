@@ -11,3 +11,7 @@ HasShieldSlot = true
 StartingWeapon1 = "sword"
 StartingWeapon2 = ""
 StartingShield = "wooden_shield"
+BaseStrength = 10.0
+BaseAgility = 0.0
+BaseIntelligence = 0.0
+BaseEndurance = 0.0

@@ -50,7 +50,7 @@ tags: [модель, ресурс]
 | сапоги | `move_speed`, `agility`, `max_health` |
 | амулет | `max_mana`, `intelligence`, `strength`, `agility`, `endurance` |
 
-Сверх черновика `DESIGN.md`: у оружия четвёртый бонус — основная своего типа; у сапог третий — `max_health`; у амулета все четыре основные. Базы: `sword`, `bow`, `staff`, `meteor_staff`, `wooden_shield`, `iron_helmet`, `chainmail`, `leather_boots`, `amulet` ([[ItemBaseDef]]).
+Сверх черновика `DESIGN.md`: у оружия четвёртый бонус — основная своего типа; у сапог третий — `max_health`; у амулета все четыре основные. Базы: `sword`, `axe`, `bow`, `crossbow`, `staff`, `meteor_staff`, `wooden_shield`, `iron_helmet`, `chainmail`, `leather_boots`, `amulet` ([[ItemBaseDef]]); `axe` и `crossbow` — с шага 13. Топор берёт набор ближнего боя, арбалет — дальнобойный: набор выбирается по типу оружия.
 
 Именные (`data/items/named/`, шесть штук) и их бонус `mana_regen`, которого нет ни в одном наборе: [[Именные предметы]].
 

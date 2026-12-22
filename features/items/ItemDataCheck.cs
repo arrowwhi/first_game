@@ -726,6 +726,17 @@ public partial class ItemDataCheck : Node
             Expect(def.HasShieldSlot || profile.Equipment.Get(EquipSlot.Shield) == null, $"класс {def.Id}: щит без слота щита.");
             GD.Print($"класс {def.Id} ({def.DisplayName}): щит {(def.HasShieldSlot ? "есть" : "нет")}, набор: {kit}");
 
+            // Стартовая база основных (шаг 13): новая игра даёт ровно числа из данных класса.
+            (StatId Stat, float Value)[] primaries =
+            [
+                (StatId.Strength, def.BaseStrength), (StatId.Agility, def.BaseAgility),
+                (StatId.Intelligence, def.BaseIntelligence), (StatId.Endurance, def.BaseEndurance),
+            ];
+            foreach ((StatId stat, float value) in primaries)
+                Expect(profile.Stats.GetBase(stat) == value, $"класс {def.Id}: база {stat} новой игры {profile.Stats.GetBase(stat)}, в данных {value}.");
+            string weapons = string.Join(", ", bases.Where(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Class).Select(b => b.Id));
+            GD.Print($"класс {def.Id}: стартовые {string.Join(", ", primaries.Select(p => $"{p.Stat} {p.Value}"))}; оружие класса: {weapons}");
+
             // «Чаще своё»: среди классовых баз доля своего класса около шанса из правил.
             var rng = new Random(_seed);
             int classed = 0;

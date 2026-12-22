@@ -26,6 +26,8 @@ public partial class LevelRulesDef : Resource
     [Export] public int PointsPerLevel { get; set; }
 
     // Отдельные поля, а не словарь: так их проще править в инспекторе, как веса в LootTableDef.
+    // С шага 13 у каждого класса своя база (HeroClassDef.BaseStrength…): эти числа берут только профиль без классов
+    // и герой без профиля (сцена, запущенная без Session).
     [ExportGroup("Стартовые основные")]
     [Export] public float Strength { get; set; }
     [Export] public float Agility { get; set; }

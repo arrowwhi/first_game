@@ -35,7 +35,7 @@ public partial class StatsScreenProbe : RefCounted
         var totals = new System.Collections.Generic.Dictionary<StatId, float>();
         foreach (StatId s in Enum.GetValues<StatId>().Where(s => s.IsPrimary()))
         {
-            float b = p.Rules.Levels.StartingPrimary(s) + p.HeroLevel.AllocatedTo(s) + test.Screen.PendingTo((int)s);
+            float b = p.StartingPrimary(s) + p.HeroLevel.AllocatedTo(s) + test.Screen.PendingTo((int)s);
             totals[s] = (b + flat[s]) * (1f + pct[s]);
         }
         foreach (StatId s in Enum.GetValues<StatId>().Where(s => !s.IsPrimary()))

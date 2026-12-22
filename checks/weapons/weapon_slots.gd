@@ -350,7 +350,7 @@ func main_part() -> void:
 	var rows = panel.get_node("%WeaponRows")
 	var c1: OptionButton = rows.get_node("Slot1/Choice")
 	var c2: OptionButton = rows.get_node("Slot2/Choice")
-	check("7: в списках «пусто» и четыре оружия, выбор совпадает с героем", c1.item_count == 5 and c1.get_item_text(4) == "Метеоритный посох" and c1.selected == 4 and c2.selected == 2 and rows.get_node("Slot2/Active").visible and not rows.get_node("Slot1/Active").visible,
+	check("7: в списках «пусто» и шесть оружий, выбор совпадает с героем", c1.item_count == 7 and c1.get_item_text(4) == "Метеоритный посох" and c1.selected == 4 and c2.selected == 2 and rows.get_node("Slot2/Active").visible and not rows.get_node("Slot1/Active").visible,
 		"%d пунктов, выбрано %d / %d" % [c1.item_count, c1.selected, c2.selected])
 	c2.select(3)
 	c2.emit_signal("item_selected", 3)

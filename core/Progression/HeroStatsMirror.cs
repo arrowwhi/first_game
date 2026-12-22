@@ -14,7 +14,8 @@ namespace Game.Core.Progression;
 /// </para>
 /// <para>
 /// Пересчёт — по событиям профиля: <see cref="Equipment.SlotChanged"/>, <see cref="Equipment.ShieldActiveChanged"/>,
-/// <see cref="HeroLevel.PointsChanged"/> (с ним меняются базы). Каждый пересчёт — одна пакетная правка
+/// <see cref="HeroLevel.PointsChanged"/> (с ним меняются базы), <see cref="HeroProfile.ClassChanged"/> (база класса
+/// меняется и без очков). Каждый пересчёт — одна пакетная правка
 /// (<see cref="StatBlock.Batch"/>): подписчики блока героя не видят промежуточных значений.
 /// Итоги совпадают с профилем, если у блока героя те же правила производных (<see cref="ProfileRules.Stats"/>)
 /// и на нём нет модификаторов захода.
@@ -48,6 +49,7 @@ public sealed class HeroStatsMirror : IDisposable
         profile.Equipment.SlotChanged += OnSlotChanged;
         profile.Equipment.ShieldActiveChanged += OnShieldActiveChanged;
         profile.HeroLevel.PointsChanged += Sync;
+        profile.ClassChanged += OnClassChanged;
         Sync();
     }
 
@@ -107,6 +109,7 @@ public sealed class HeroStatsMirror : IDisposable
         Profile.Equipment.SlotChanged -= OnSlotChanged;
         Profile.Equipment.ShieldActiveChanged -= OnShieldActiveChanged;
         Profile.HeroLevel.PointsChanged -= Sync;
+        Profile.ClassChanged -= OnClassChanged;
 
         Target.Batch(() =>
         {
@@ -120,4 +123,6 @@ public sealed class HeroStatsMirror : IDisposable
     private void OnSlotChanged(EquipSlot slot, ItemInstance? item) => Sync();
 
     private void OnShieldActiveChanged(bool active) => Sync();
+
+    private void OnClassChanged(HeroClass heroClass) => Sync();
 }
