@@ -25,7 +25,27 @@ internal static class SaveTestData
     public static readonly DifficultyRules Difficulty = new(Enumerable.Range(1, 3)
         .Select(i => new TierSpec(i, i, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })));
 
-    public static readonly ProfileRules Rules = new(Stats, Levels, Difficulty, backpackCapacity: 6);
+    // Магазин на три товара: тест лишнего товара в сохранении упирается в этот размер.
+    public static readonly ShopRules Shop = new(3, new Dictionary<Rarity, float> { [Rarity.Common] = 1f, [Rarity.Rare] = 1f });
+
+    public static readonly PriceRules Prices = new(100, 0.25f, new Dictionary<Rarity, float>
+    {
+        [Rarity.Common] = 1f,
+        [Rarity.Uncommon] = 2f,
+        [Rarity.Rare] = 4f,
+        [Rarity.Epic] = 8f,
+    }, 0.25f);
+
+    public static readonly ProfileRules Rules = new(Stats, Levels, Difficulty, backpackCapacity: 6, Shop, Prices);
+
+    /// <summary>Те же правила без магазина: так собирают профиль проверки, которым магазин не нужен.</summary>
+    public static readonly ProfileRules RulesWithoutShop = new(Stats, Levels, Difficulty, backpackCapacity: 6);
+
+    /// <summary>Источник ассортимента: все базы справочника, у каждой общий набор бонусов.</summary>
+    public static ShopStockSource StockSource() => new(
+        [TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield,
+         TestItems.Helmet, TestItems.Chest, TestItems.Boots, TestItems.Amulet],
+        _ => AffixPool);
 
     public static readonly AffixSpec Strength = new("strength", StatId.Strength, ModifierKind.Flat, 1f, 5f);
     public static readonly AffixSpec Agility = new("agility", StatId.Agility, ModifierKind.Flat, 1f, 5f);

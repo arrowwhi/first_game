@@ -133,6 +133,71 @@ public class ShopTests
     }
 
     [Fact]
+    public void Restock_Source_SameAsSlotPools_ForSameSeed()
+    {
+        // Перегрузка со словарём по слотам — обёртка над источником: тот же порядок обращений к rng.
+        var bySource = new Shop(Rules, Prices);
+        bySource.Restock(2, new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot)), new Random(Seed));
+
+        Assert.Equal(Stocked(level: 2).Stock.Select(Print), bySource.Stock.Select(Print));
+    }
+
+    [Fact]
+    public void Restock_Source_AffixesPerBase()
+    {
+        // Два оружия с разными наборами: по одному ItemSlot их не различить, по базе — можно.
+        var swordPool = new AffixSpec("melee", StatId.MeleePower, ModifierKind.Flat, 0.1f, 0.2f);
+        var bowPool = new AffixSpec("ranged", StatId.RangedPower, ModifierKind.Flat, 0.1f, 0.2f);
+        var source = new ShopStockSource([Sword, Bow], b => b == Sword ? [swordPool] : [bowPool]);
+        var shop = new Shop(new ShopRules(40, new Dictionary<Rarity, float> { [Rarity.Uncommon] = 1f }), Prices);
+
+        shop.Restock(1, source, new Random(Seed));
+
+        Assert.Contains(shop.Stock, i => i.Base == Sword);
+        Assert.Contains(shop.Stock, i => i.Base == Bow);
+        Assert.All(shop.Stock, i => Assert.Equal(i.Base == Sword ? "melee" : "ranged", Assert.Single(i.Affixes).AffixId));
+    }
+
+    [Fact]
+    public void Restock_Source_SameSeed_SameStock_StockKeptWithoutRestock()
+    {
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        var a = new Shop(Rules, Prices);
+        var b = new Shop(Rules, Prices);
+        a.Restock(1, source, new Random(Seed));
+        b.Restock(1, source, new Random(Seed));
+        string[] before = a.Stock.Select(Print).ToArray();
+
+        // Продажа и цены ассортимент не трогают.
+        var backpack = new Backpack();
+        var own = new ItemInstance(Helmet, 1, Rarity.Common, []);
+        backpack.TryAdd(own);
+        a.Sell(own, new Wallet(), backpack);
+        _ = a.BuyPrice(a.Stock[0]);
+
+        Assert.Equal(b.Stock.Select(Print), a.Stock.Select(Print));
+        Assert.Equal(before, a.Stock.Select(Print));
+    }
+
+    [Fact]
+    public void ShopStockSource_Validates_AndCopiesPools()
+    {
+        Assert.Throws<ArgumentException>(() => new ShopStockSource([], _ => []));
+        Assert.Throws<ArgumentNullException>(() => new ShopStockSource([Sword, null!], _ => []));
+        Assert.Throws<ArgumentNullException>(() => new ShopStockSource(null!, _ => []));
+        Assert.Throws<ArgumentNullException>(() => new ShopStockSource([Sword], null!));
+
+        var pool = new List<AffixSpec> { new("strength", StatId.Strength, ModifierKind.Flat, 1f, 2f) };
+        var source = new ShopStockSource([Sword, Amulet], b => b == Sword ? pool : null);
+        pool.Clear();
+
+        Assert.Equal([Sword, Amulet], source.Bases);
+        Assert.Single(source.AffixesAt(0));
+        Assert.Empty(source.AffixesAt(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.AffixesAt(2));
+    }
+
+    [Fact]
     public void TryBuy_Success_MovesItemAndSpendsGold()
     {
         Shop shop = Stocked();
