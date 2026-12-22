@@ -15,6 +15,25 @@ var window := false
 var shots := ""
 var keep_hero = null
 
+# Зерна захода из лагеря. Main._lootSeed и RunController._abilitySeed — экспортируемые поля; node_added приходит
+# раньше _Ready, поэтому зерно попадает в настройку добычи и выбора. С ними первая карточка выбора — огненный шар,
+# а усиление выпадает за волны 1–9: число проверок от случая не зависит.
+const LOOT_SEED := 11
+const ABILITY_SEED := 1
+var mains_added := 0
+var loot_seeded := 0
+var ability_seeded := 0
+
+func seed_main(n: Node) -> void:
+	if n.name == "Main":
+		mains_added += 1
+	if n.name == "Main" and "_lootSeed" in n:
+		n.set("_lootSeed", LOOT_SEED)
+		loot_seeded += 1
+	elif n.name == "Run" and "_abilitySeed" in n:
+		n.set("_abilitySeed", ABILITY_SEED)
+		ability_seeded += 1
+
 func ok(cond: bool, msg: String) -> void:
 	checks += 1
 	if cond: print("PASS ", msg)
@@ -227,8 +246,12 @@ func run() -> void:
 		await direct_mode(dir)
 	else:
 		ok(session.TrySelectRun("level_01", 1), "уровень выбран, как из лагеря")
+		node_added.connect(seed_main)
 		router.GoToRun()
 		await frames(6)
+		node_added.disconnect(seed_main)
+		ok(mains_added == 1 and loot_seeded == 1 and ability_seeded == 1,
+			"зёрна захода поставлены: сцен %d, добыча %d, способности %d" % [mains_added, loot_seeded, ability_seeded])
 		await camp_mode(dir, session, router)
 	ok(not FileAccess.file_exists(dir + "/settings.cfg"), "файл настроек не создан")
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
@@ -338,13 +361,15 @@ func camp_mode(dir: String, session: Node, router: Node) -> void:
 	var fire_slot := -1
 	for i in 2:
 		if abilities.GetSlotDef(i) != null and abilities.GetSlotDef(i).Id == "fireball": fire_slot = i
+	ok(fire_slot >= 0, "огненный шар в слоте (зерно выбора %d)" % ABILITY_SEED)
 	if fire_slot >= 0:
 		ok(abilities.TryUseSlot(fire_slot), "огненный шар выпущен")
 	await pframes(3)
-	var en := enemies_of(scene)
-	var pr := projectiles_of(scene)
 	await tap_key(KEY_ESCAPE)
 	ok(pm.IsOpen, "пауза открыта")
+	# Списки собираются уже на паузе: за кадры нажатия шар может взорваться, а враг погибнуть.
+	var en := enemies_of(scene)
+	var pr := projectiles_of(scene)
 	var pos_e := positions(en)
 	var pos_p := positions(pr)
 	var pos_h := hero.global_position
@@ -411,8 +436,7 @@ func camp_mode(dir: String, session: Node, router: Node) -> void:
 		rc.StartNextWave()
 		wave += 1
 		await pframes(1)
-	if not buff_checked:
-		print("  ПРОПУСК: усиление не выпало за волны 1–9, таймер усиления не проверен")
+	ok(buff_checked, "усиление выпало за волны 1–9 и проверено на паузе (зерно добычи %d)" % LOOT_SEED)
 
 	print("== Волна 10: босс и призыв на паузе")
 	var boss = null
