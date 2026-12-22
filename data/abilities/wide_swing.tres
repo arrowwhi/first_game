@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WideSwingDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/melee/WideSwingDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+ArcPercentPerTake = 0.25
+RangePercentPerTake = 0.25
+Id = "wide_swing"
+DisplayName = "Широкий замах"
+Description = "Удар оружием ближнего боя задевает на 25% шире и на 25% дальше."
+Kind = 1
+Weapon = 1
+MaxTakes = 3
+Weight = 1.0

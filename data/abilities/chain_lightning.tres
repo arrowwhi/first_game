@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ChainLightningDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/magic/ChainLightningDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/abilities/magic/chain_lightning_bolt.tscn" id="2_bolt"]
+
+[resource]
+script = ExtResource("1_def")
+Jumps = 2
+Radius = 5.0
+DamageFactor = 0.5
+BoltScene = ExtResource("2_bolt")
+Id = "chain_lightning"
+DisplayName = "Цепная молния"
+Description = "Попадание посоха перескакивает молнией на двух ближайших врагов в пределах 5 м: половина урона каждому."
+Kind = 1
+Weapon = 3
+MaxTakes = 1
+Weight = 1.0

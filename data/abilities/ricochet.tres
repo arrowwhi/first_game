@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RicochetDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/ranged/RicochetDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Bounces = 1
+Radius = 6.0
+Id = "ricochet"
+DisplayName = "Рикошет"
+Description = "После попадания стрела отскакивает в ближайшего другого врага в пределах 6 м."
+Kind = 1
+Weapon = 2
+MaxTakes = 1
+Weight = 1.0

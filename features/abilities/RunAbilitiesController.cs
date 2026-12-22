@@ -30,6 +30,12 @@ namespace Game.Abilities;
 /// Слоты в открытых методах — числа 0 (Q) и 1 (E), чтобы их видел GDScript; в Core это <see cref="ActiveSlot"/>.
 /// Ввод Q/E читается в _UnhandledInput: клавиша, забранная интерфейсом, способность не применяет.
 /// </para>
+/// <para>
+/// События оружия и щита героя для способностей оружия (<see cref="RunCombatEvents.WeaponHit"/>,
+/// <see cref="RunCombatEvents.ProjectileLaunched"/>, <see cref="RunCombatEvents.StrikePlaced"/>,
+/// <see cref="RunCombatEvents.Blocked"/>) поднимает этот контроллер: он подписан на сигналы оружия в слотах героя
+/// и его щита, пока сам в дереве, и переподписывается по Hero.WeaponsChanged. RunController этих сигналов не знает.
+/// </para>
 /// </remarks>
 public partial class RunAbilitiesController : Node
 {
@@ -73,6 +79,19 @@ public partial class RunAbilitiesController : Node
     // Перезарядка слотов, с: сколько осталось и сколько было всего (для доли на значке).
     private readonly float[] _cooldownLeft = new float[SlotCount];
     private readonly float[] _cooldownTotal = new float[SlotCount];
+
+    // События боя захода: сюда контроллер пересылает сигналы оружия и щита героя.
+    private RunCombatEvents? _events;
+
+    // Подписки на сигналы оружия героя: по оружию — его обработчики, чтобы снять ровно их (-= тем же делегатом).
+    private readonly Dictionary<Weapon, WeaponHooks> _weaponHooks = new();
+    private bool _heroConnected;
+
+    // Обработчики сигналов одного оружия. record — класс с конструктором и свойствами из скобок.
+    private sealed record WeaponHooks(
+        Weapon.HitLandedEventHandler Hit,
+        Weapon.ProjectileSpawnedEventHandler Spawned,
+        MagicWeapon.StrikePlacedEventHandler? Strike);
 
     /// <summary>
     /// Можно ли применять способности по Q/E. RunController снимает флаг, когда заход окончен (победа или поражение).
@@ -126,8 +145,11 @@ public partial class RunAbilitiesController : Node
 
         _hero = hero;
         _rng = rng;
+        _events = events;
         // Поиск эффекта по Id — тот же GetEffect: усиление находит эффект своей применяемой, не зная контроллера.
         _context = new AbilityContext(hero, events, rng, this, GetEffect);
+        if (IsInsideTree())
+            ConnectHero();
     }
 
     public override void _EnterTree()
@@ -135,6 +157,7 @@ public partial class RunAbilitiesController : Node
         // Повторный вход в дерево: эффекты отключены в _ExitTree, подключаем снова. При первом входе эффектов ещё нет.
         foreach (AbilityEffect effect in _effectOrder)
             effect.Attach();
+        ConnectHero();
     }
 
     public override void _ExitTree()
@@ -144,7 +167,97 @@ public partial class RunAbilitiesController : Node
         // деструкторы в C++: последним подключился — первым отключается.
         for (int i = _effectOrder.Count - 1; i >= 0; i--)
             _effectOrder[i].Detach();
+        // Герой и его оружие могут пережить контроллер: обработчики-лямбды не привязаны к узлу, снимаем их сами.
+        DisconnectHero();
     }
+
+    // ---------- События оружия и щита героя ----------
+
+    // Подписка на героя: смена оружия, щит, сигналы оружия в слотах. Повторный вызов ничего не делает.
+    private void ConnectHero()
+    {
+        if (_heroConnected || _hero == null || _events == null || !IsInstanceValid(_hero))
+            return;
+        _heroConnected = true;
+        _hero.WeaponsChanged += OnHeroWeaponsChanged;
+        _hero.Shield.Blocked += OnShieldBlocked;
+        HookWeapons();
+    }
+
+    private void DisconnectHero()
+    {
+        if (!_heroConnected)
+            return;
+        _heroConnected = false;
+        // Удалённый объект движка отписки не примет: проверяем, что он ещё жив.
+        if (_hero != null && IsInstanceValid(_hero))
+        {
+            _hero.WeaponsChanged -= OnHeroWeaponsChanged;
+            if (IsInstanceValid(_hero.Shield))
+                _hero.Shield.Blocked -= OnShieldBlocked;
+        }
+        foreach ((Weapon weapon, WeaponHooks hooks) in _weaponHooks)
+        {
+            if (IsInstanceValid(weapon))
+                Unhook(weapon, hooks);
+        }
+        _weaponHooks.Clear();
+    }
+
+    private void OnHeroWeaponsChanged() => HookWeapons();
+
+    // Подписаться на оружие в слотах, на которое ещё не подписаны. Прежнее оружие остаётся подписанным, пока его
+    // не удалили: стрела, выпущенная до смены, долетает и даёт WeaponHit (как Hero.DamageDealt).
+    private void HookWeapons()
+    {
+        if (_hero == null || _events == null)
+            return;
+
+        // Удалённое оружие (замена в слоте) ушло вместе со своими подписками: выбрасываем его из словаря.
+        var gone = new List<Weapon>();
+        foreach (Weapon weapon in _weaponHooks.Keys)
+        {
+            if (!IsInstanceValid(weapon))
+                gone.Add(weapon);
+        }
+        foreach (Weapon weapon in gone)
+            _weaponHooks.Remove(weapon);
+
+        for (int i = 0; i < Hero.SlotCount; i++)
+        {
+            if (_hero.GetWeapon(i) is Weapon weapon && !_weaponHooks.ContainsKey(weapon))
+                _weaponHooks[weapon] = Hook(weapon, _events);
+        }
+    }
+
+    // Лямбды помнят своё оружие (замыкание — как лямбда C++ с захватом по значению): событие получает, чьё оно.
+    private static WeaponHooks Hook(Weapon weapon, RunCombatEvents events)
+    {
+        Weapon.HitLandedEventHandler hit = (target, damage, isCritical) => events.RaiseWeaponHit(weapon, target, damage, isCritical);
+        Weapon.ProjectileSpawnedEventHandler spawned = projectile => events.RaiseProjectileLaunched(weapon, projectile);
+        weapon.HitLanded += hit;
+        weapon.ProjectileSpawned += spawned;
+
+        MagicWeapon.StrikePlacedEventHandler? strike = null;
+        if (weapon is MagicWeapon magic)
+        {
+            strike = placed => events.RaiseStrikePlaced(weapon, placed);
+            magic.StrikePlaced += strike;
+        }
+        return new WeaponHooks(hit, spawned, strike);
+    }
+
+    private static void Unhook(Weapon weapon, WeaponHooks hooks)
+    {
+        weapon.HitLanded -= hooks.Hit;
+        weapon.ProjectileSpawned -= hooks.Spawned;
+        if (hooks.Strike != null && weapon is MagicWeapon magic)
+            magic.StrikePlaced -= hooks.Strike;
+    }
+
+    // Тип оружия в сигнале щита — число, 0 — неизвестен.
+    private void OnShieldBlocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, int weaponType) =>
+        _events?.RaiseBlocked(absorbed, sourcePosition, attacker, weaponType == 0 ? null : (WeaponType)weaponType);
 
     // ---------- Предложения и взятие ----------
 

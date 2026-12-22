@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/abilities/magic/ChainLightningBolt.cs" id="1_bolt"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bolt"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.65, 0.85, 1, 0.95)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bolt"]
+material = SubResource("StandardMaterial3D_bolt")
+top_radius = 0.06
+bottom_radius = 0.06
+height = 1.0
+radial_segments = 8
+rings = 1
+
+[node name="ChainLightningBolt" type="Node3D" node_paths=PackedStringArray("_mesh")]
+script = ExtResource("1_bolt")
+_mesh = NodePath("Mesh")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_bolt")
