@@ -45,6 +45,25 @@ public partial class LootTableMapDef : Resource
     }
 
     /// <summary>
+    /// Ресурс таблицы врага с этим Id (для чисел вне <see cref="LootTableSpec"/>, например опыта);
+    /// врага нет в карте или Id пуст — <see cref="DefaultTable"/>. Карта неверна — исключение, как у <see cref="TableFor"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Карта неверна: см. <see cref="Validate"/>.</exception>
+    public LootTableDef TableDefFor(string enemyId)
+    {
+        if (Validate() is { Count: > 0 } errors)
+            throw new InvalidOperationException($"{ResourcePath}: {string.Join("; ", errors)}.");
+
+        foreach (LootTableEntryDef entry in Entries)
+        {
+            if (entry.EnemyId == enemyId)
+                return entry.Table!;
+        }
+
+        return DefaultTable!;
+    }
+
+    /// <summary>
     /// Есть ли у врага с этим Id своя строка в карте. Нет — <see cref="TableFor"/> даст таблицу по умолчанию:
     /// так новый враг (стрелок, босс) работает и до записи в карту, а вызывающий может о нём предупредить.
     /// </summary>

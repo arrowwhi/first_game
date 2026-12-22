@@ -3,7 +3,7 @@ using Godot;
 namespace Game.Hud;
 
 /// <summary>
-/// Короткое сообщение о добыче: «Подобран: название (редкость)» или «Рюкзак полон». Висит <c>_showTime</c> секунд,
+/// Короткое сообщение о добыче: «Подобран: название (редкость)», «Рюкзак полон» или «Новый уровень N: +K очков». Висит <c>_showTime</c> секунд,
 /// новое сообщение заменяет прежнее и заново заводит время. Виджет только показывает: что и когда показать,
 /// решает презентер <see cref="HudRoot"/>.
 /// </summary>
@@ -26,6 +26,11 @@ public partial class LootToast : PanelContainer
     ];
 
     [Export] private Color _warningColor = new(1f, 0.6f, 0.3f);
+
+    /// <summary>Шаблон нового уровня: {0} — уровень, {1} — сколько очков пришло.</summary>
+    [Export] private string _levelUpFormat = "Новый уровень {0}: +{1} очков";
+
+    [Export] private Color _levelUpColor = new(1f, 0.85f, 0.3f);
 
     /// <summary>Сколько секунд висит сообщение. Оформление, не игровое число.</summary>
     [Export] private float _showTime = 2.5f;
@@ -67,6 +72,12 @@ public partial class LootToast : PanelContainer
     public void ShowBackpackFull()
     {
         Display(_backpackFullText, _warningColor);
+    }
+
+    /// <summary>Герой получил уровень <paramref name="level"/> и <paramref name="points"/> свободных очков.</summary>
+    public void ShowLevelUp(int level, int points)
+    {
+        Display(string.Format(_levelUpFormat, level, points), _levelUpColor);
     }
 
     private void Display(string text, Color color)

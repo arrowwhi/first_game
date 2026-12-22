@@ -233,3 +233,144 @@ public class HeroProfileTests
         Assert.Equal(Backpack.DefaultCapacity, new ProfileRules(Stats, Levels, Difficulty).BackpackCapacity);
     }
 }
+
+public class HeroProfileCreateNewTests
+{
+    private static readonly LevelRules Levels = new(100, 50, 3);
+    private static readonly StatRules Stats = new(new Dictionary<StatId, DerivedStatRule>());
+    private static readonly DifficultyRules Difficulty = new([new TierSpec(1, 1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]);
+
+    private static readonly Game.Core.Save.ItemCatalog Catalog = new(
+        [TestItems.Sword, TestItems.Bow, TestItems.Shield, TestItems.Helmet], []);
+
+    private static ProfileRules RulesWith(params StartingItem[] items) => new(Stats, Levels, Difficulty, 5, items);
+
+    [Fact]
+    public void CreateNew_EquipsStartingItemsWithoutAffixes()
+    {
+        ProfileRules rules = RulesWith(
+            new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
+            new StartingItem(EquipSlot.Weapon2, "bow", Rarity.Uncommon, 2),
+            new StartingItem(EquipSlot.Shield, "shield", Rarity.Common, 1));
+
+        HeroProfile profile = HeroProfile.CreateNew(rules, Catalog);
+
+        ItemInstance sword = profile.Equipment.Get(EquipSlot.Weapon1)!;
+        ItemInstance bow = profile.Equipment.Get(EquipSlot.Weapon2)!;
+        Assert.Same(TestItems.Sword, sword.Base);
+        Assert.Equal(1, sword.Level);
+        Assert.Equal(Rarity.Common, sword.Rarity);
+        Assert.Empty(sword.Affixes);
+        Assert.Same(TestItems.Bow, bow.Base);
+        Assert.Equal(2, bow.Level);
+        Assert.Equal(Rarity.Uncommon, bow.Rarity);
+        Assert.Empty(bow.Affixes);
+        ItemInstance shield = profile.Equipment.Get(EquipSlot.Shield)!;
+        Assert.Same(TestItems.Shield, shield.Base);
+        Assert.Equal(1, shield.Level);
+        Assert.Empty(shield.Affixes);
+        Assert.Equal(EquipSlot.Weapon1, profile.Equipment.ActiveWeapon);
+        // Меч в активном месте — бонусы щита действуют сразу: прочность щита из предмета на характеристиках.
+        Assert.True(profile.Equipment.IsShieldActive);
+        Assert.Equal(50f, profile.Stats.Get(StatId.ShieldDurability), 3);
+        Assert.Equal(0, profile.Backpack.Count);
+        Assert.Equal(1, profile.HeroLevel.Level);
+    }
+
+    [Fact]
+    public void CreateNew_WithShopRules_StartingItemsAndShop()
+    {
+        var shop = new ShopRules(3, new Dictionary<Rarity, float> { [Rarity.Common] = 1f });
+        var prices = new PriceRules(100, 0.25f, new Dictionary<Rarity, float>
+            { [Rarity.Common] = 1f, [Rarity.Uncommon] = 1.5f, [Rarity.Rare] = 2f, [Rarity.Epic] = 3f }, 0.25f);
+        var rules = new ProfileRules(Stats, Levels, Difficulty, 5,
+            [
+                new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
+                new StartingItem(EquipSlot.Weapon2, "bow", Rarity.Common, 1),
+                new StartingItem(EquipSlot.Shield, "shield", Rarity.Common, 1),
+            ],
+            shop, prices);
+
+        HeroProfile profile = HeroProfile.CreateNew(rules, Catalog);
+
+        Assert.NotNull(profile.Equipment.Get(EquipSlot.Weapon1));
+        Assert.NotNull(profile.Equipment.Get(EquipSlot.Weapon2));
+        Assert.NotNull(profile.Equipment.Get(EquipSlot.Shield));
+        Assert.NotNull(profile.Shop);
+        Assert.Same(shop, profile.Shop.Rules);
+        Assert.Empty(profile.Shop.Stock);
+    }
+
+    [Fact]
+    public void CreateNew_NoStartingItems_Empty()
+    {
+        HeroProfile profile = HeroProfile.CreateNew(new ProfileRules(Stats, Levels, Difficulty), Catalog);
+        Assert.All(Enum.GetValues<EquipSlot>(), slot => Assert.Null(profile.Equipment.Get(slot)));
+    }
+
+    [Fact]
+    public void CreateNew_UnknownBase_ThrowsWithId()
+    {
+        ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "axe", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
+        Assert.Contains("axe", ex.Message);
+    }
+
+    [Fact]
+    public void CreateNew_ShieldInWeaponSlot_Throws()
+    {
+        ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "shield", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
+        Assert.Contains("shield", ex.Message);
+    }
+
+    [Fact]
+    public void CreateNew_BaseDoesNotFitSlot_Throws()
+    {
+        ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "helmet", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
+        Assert.Contains("helmet", ex.Message);
+    }
+
+    [Fact]
+    public void CreateNew_Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(null!, Catalog));
+        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(RulesWith(), null!));
+    }
+
+    [Fact]
+    public void ProfileRules_StartingItems_Validated()
+    {
+        Assert.Empty(new ProfileRules(Stats, Levels, Difficulty).StartingItems);
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, (IEnumerable<StartingItem>)null!));
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [null!]));
+        Assert.Throws<ArgumentException>(() => RulesWith(
+            new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
+            new StartingItem(EquipSlot.Weapon1, "bow", Rarity.Common, 1)));
+
+        // Стартовые предметы вместе с магазином: та же перегрузка, магазин необязательными параметрами в конце.
+        var shop = new ShopRules(4, new Dictionary<Rarity, float> { [Rarity.Common] = 1f });
+        var prices = new PriceRules(100, 0.25f, new Dictionary<Rarity, float>
+            { [Rarity.Common] = 1f, [Rarity.Uncommon] = 1.5f, [Rarity.Rare] = 2f, [Rarity.Epic] = 3f }, 0.25f);
+        ProfileRules withShop = new(Stats, Levels, Difficulty, 5,
+            [new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1)], shop, prices);
+        Assert.True(withShop.HasShop);
+        Assert.Single(withShop.StartingItems);
+        Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [], shop, null));
+
+        var items = new List<StartingItem> { new(EquipSlot.Weapon1, "sword", Rarity.Common, 1) };
+        ProfileRules rules = new(Stats, Levels, Difficulty, 5, items);
+        items.Clear();
+        Assert.Single(rules.StartingItems);
+    }
+
+    [Fact]
+    public void StartingItem_Validates()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StartingItem((EquipSlot)99, "sword", Rarity.Common, 1));
+        Assert.Throws<ArgumentException>(() => new StartingItem(EquipSlot.Weapon1, " ", Rarity.Common, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StartingItem(EquipSlot.Weapon1, "sword", (Rarity)9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 0));
+    }
+}
