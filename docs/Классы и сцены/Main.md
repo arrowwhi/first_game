@@ -15,8 +15,8 @@ tags: [класс, сцена]
 
 В `_Ready` (дети к этому моменту уже готовы):
 
-1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`.
-2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, и к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]).
+1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`, и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
+2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
 3. Подключает HUD к заходу: `_hud.SetupRun(_run)`.
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя.
 4. Подписывается на `HudRoot.RestartRequested` и `RunController.RunLost`.
@@ -42,6 +42,7 @@ tags: [класс, сцена]
 | `_hud` | `HudRoot` | HUD ([[HudRoot]]) |
 | `_run` | `Run` | заход ([[RunController]]) |
 | `_enemiesRoot` | `Enemies` | родитель врагов захода, выключается после поражения |
+| `_projectilesRoot` | `Projectiles` | куда оружие героя кладёт стрелы, снаряды и удары по площади |
 | `_heroStart` | `Arena01/HeroStart` | где встаёт герой |
 | `_debugPanel` | `DebugPanel` | отладочная панель ([[DebugPanel]]) |
 
@@ -52,6 +53,7 @@ tags: [класс, сцена]
 - [[Arena01]] — арена с навигационной сеткой, точками появления и `HeroStart`.
 - [[Hero]].
 - `Enemies` (`Node3D`) — сюда [[WaveSpawner]] добавляет врагов.
+- `Projectiles` (`Node3D`) — сюда оружие героя кладёт снаряды и удары по площади: они не двигаются вместе с героем и переживают смену оружия.
 - [[FollowCamera]] с целью `_target = ../Hero`.
 - `Run` — экземпляр `run.tscn` ([[RunController]] с дочерним [[WaveSpawner]]), поля в [[Заход в главной сцене]].
 - [[HudRoot]].

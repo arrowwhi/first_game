@@ -4,7 +4,7 @@ tags: [класс, сцена]
 
 # RangedWeaponTest
 
-Тестовая сцена лука: герой с [[RangedWeapon]] вместо меча, мишени, стена, скелеты, отладочная панель. Класс `Game.DevTools.RangedWeaponTest` наследует `Node3D`. В игру не входит.
+Тестовая сцена лука: герой с [[RangedWeapon]] в слоте 1 и мечом в слоте 2, мишени, стена, скелеты, отладочная панель. Класс `Game.DevTools.RangedWeaponTest` наследует `Node3D`. В игру не входит.
 
 - Скрипт: `features/dev_tools/RangedWeaponTest.cs`
 - Сцена: `features/dev_tools/ranged_weapon_test.tscn`
@@ -22,8 +22,9 @@ godot-mono --path . features/dev_tools/ranged_weapon_test.tscn
 | Ввод | Что делает |
 |---|---|
 | ЛКМ | выстрел; удержание — серия выстрелов с темпом лука |
+| X | сменить лук на меч и обратно ([[Слоты оружия]]) |
 | WASD | бег |
-| курсор | прицел: герой поворачивается к курсору между выстрелами |
+| курсор | прицел: герой поворачивается к курсору, кроме натяжения |
 | R | по скелету в каждую точку появления (отладочная клавиша сцены, не действие ввода) |
 | F3 или `` ` `` | [[DebugPanel]]: менять Ловкость и смотреть урон последнего попадания |
 
@@ -35,7 +36,7 @@ godot-mono --path . features/dev_tools/ranged_weapon_test.tscn
 | `NavigationRegion3D` | — | сетка навигации для скелетов, запекается в `_Ready` (как в [[EnemySandbox]]); внутри пол и стена |
 | `NavigationRegion3D/Floor` | (0; 0; 0) | пол 50 × 50 м, слой 1 |
 | `NavigationRegion3D/Wall` | (4; 1,25; 0) | стена 0,4 × 2,5 × 4 м, слой 1: грань со стороны героя на x = 3,8 |
-| `Hero` | (0; 0; 0) | экземпляр `hero.tscn`; дочерним узлом добавлен `RangedWeapon` (экземпляр `ranged_weapon.tscn` с `_def = bow.tres`), а поле героя `_weapon` переопределено на него. Меч `MeleeWeapon` остаётся дочерним узлом, но не используется |
+| `Hero` | (0; 0; 0) | экземпляр `hero.tscn` без правок; оружие в слоты кладёт скрипт сцены |
 | `TargetA` | (0; 0; −8) | мишень `MeleeTestTarget` (здоровье 1000, броня 5) с надписью «A» |
 | `TargetB` | (7; 0; 0) | такая же мишень за стеной, «B» |
 | `TargetFar` | (0; 0; 20) | такая же мишень дальше дальности лука (18 м), «C» |
@@ -52,17 +53,15 @@ godot-mono --path . features/dev_tools/ranged_weapon_test.tscn
 | Поле | По умолчанию | Смысл |
 |---|---|---|
 | `_hero` | `Hero` | герой |
-| `_heroAnimationTree` | `Hero/AnimationTree` | дерево анимаций героя: в нём меняется клип атаки |
-| `_projectiles` | `Projectiles` | куда лук кладёт стрелы |
+| `_weapon1`, `_weapon2` | `bow.tres`, `sword.tres` | оружие слотов 1 и 2 |
+| `_projectiles` | `Projectiles` | `Hero.ProjectileParent`: куда оружие героя кладёт стрелы |
 | `_enemyScene` | `skeleton_minion.tscn` | сцена скелета |
 | `_navigationRegion`, `_spawnPoints` | см. сцену | навигация и точки появления |
 | `_spawnOnReady` | `true` | ставить скелетов при запуске; проверки без окна выключают и ставят сами |
 
 ## Что делает скрипт
 
-В `_Ready`: запекает сетку навигации, задаёт луку `ProjectileParent = Projectiles`, ставит клип атаки героя по `Weapon.Def.AttackAnimation` (`1H_Ranged_Shoot`) и, если `_spawnOnReady`, ставит скелетов. Скелеты получают цель «герой» (`Enemy.Setup(hero)`) и идут к нему.
-
-Клип атаки — общий ресурс `AnimationNodeAnimation` из `hero.tscn` (узел `AttackClip` дерева). Сцена меняет его на месте, то есть для всей запущенной игры, а не только для своего героя; в тестовой сцене герой один, и это не мешает. В игре клип по `WeaponDef.AttackAnimation` будет менять сам герой при смене оружия (слоты, шаг 5).
+В `_Ready`: запекает сетку навигации, задаёт герою `ProjectileParent = Projectiles`, кладёт `_weapon1` и `_weapon2` в слоты (`Hero.SetWeaponInSlot`), берёт в руки слот 1 и, если `_spawnOnReady`, ставит скелетов. Скелеты получают цель «герой» (`Enemy.Setup(hero)`) и идут к нему. Клип атаки и модель в руке меняет сам герой по `WeaponDef`.
 
 ## Открытые члены (для проверок без окна)
 
