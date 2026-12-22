@@ -202,10 +202,11 @@ public partial class AbilityTest : Node3D
             string kind = def.Kind switch
             {
                 Game.Core.Abilities.AbilityKind.Active => "[Q/E] ",
-                Game.Core.Abilities.AbilityKind.Upgrade => "  + ",
+                Game.Core.Abilities.AbilityKind.Upgrade => "+ ",
                 _ => "",
             };
-            button.Text = $"{kind}{def.DisplayName} {_abilities.TimesTaken(id)}/{def.MaxTakes}";
+            // Счётчик впереди: длинное название обрезается справа, а «взято» остаётся видно.
+            button.Text = $"{_abilities.TimesTaken(id)}/{def.MaxTakes} {kind}{def.DisplayName}";
             button.Disabled = !_abilities.CanTake(id);
         }
     }
