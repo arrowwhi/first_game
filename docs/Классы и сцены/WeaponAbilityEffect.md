@@ -11,6 +11,7 @@ tags: [класс]
 | `bool IsWielded(Weapon? weapon)` | оружие живо, сейчас в руках героя (`Hero.Weapon`) и его тип совпадает с привязкой способности (`Def.Weapon`). Правило «эффект действует, только если оружие его типа в руках в момент события» |
 | `void ForEachHeroWeapon<TWeapon>(Action<TWeapon>)` | пройти по оружию нужного класса в обоих слотах героя (для множителей, которые ставятся заранее: [[WideSwingEffect]], [[MagicAreaEffect]]) |
 | `Enemy? FindEnemy(StatsComponent? stats)` | живой враг из группы `enemies` с этими характеристиками; null — не враг (мишень) или мёртв. Так [[KnockbackEffect]] и [[ShieldThornsEffect]] находят врага по зоне получения урона или по [[HitSource]] |
+| `HurtboxComponent? HurtboxOf(Node owner)` | первая дочерняя зона получения урона узла; null — нет. Через неё [[ShieldThornsEffect]] наносит урон как удар (с `HitResolved`, цифрой и реакцией врага) |
 
 Отбор при выборе (не предлагать способность без оружия её типа) делает Core ([[Выбор способности]]); `IsWielded` отвечает за другое — оружие могли сменить после взятия.
 

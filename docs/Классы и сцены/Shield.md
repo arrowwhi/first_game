@@ -45,7 +45,7 @@ tags: [класс]
 | `BrokenChanged(bool broken)` | щит пробит (`true`) или пробитие кончилось (`false`) |
 | `RaisedChanged(bool raised)` | щит поднят или опущен |
 | `AvailableChanged(bool available)` | изменилась доступность (смена оружия в руках или `SetDef`) |
-| `Blocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, int weaponType)` | щит принял удар: сколько поглотил, откуда удар, характеристики атакующего (null — неизвестен) и тип его оружия числом ([[WeaponType]], 0 — неизвестен). По нему [[HeroCombatRelay]] поднимает «при блоке» ([[События боя захода]]), его слушает [[Шипы на щите]] |
+| `Blocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, int weaponType)` | щит принял удар: сколько поглотил, откуда удар, характеристики атакующего (null — неизвестен или уже удалён: стрелок мог исчезнуть, пока летела стрела, а удалённый объект в сигнал движка не передать) и тип его оружия числом ([[WeaponType]], 0 — неизвестен). По нему [[HeroCombatRelay]] поднимает «при блоке» ([[События боя захода]]), его слушает [[Шипы на щите]] |
 
 Сигналы, кроме `Blocked`, пересылают события [[ShieldState]]. Слушает их полоска [[ShieldBar]].
 
