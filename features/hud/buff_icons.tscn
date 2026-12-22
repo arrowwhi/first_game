@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/BuffIcons.cs" id="1_icons"]
+
+[node name="BuffIcons" type="HBoxContainer"]
+offset_right = 300.0
+offset_bottom = 30.0
+mouse_filter = 2
+theme_override_constants/separation = 16
+script = ExtResource("1_icons")

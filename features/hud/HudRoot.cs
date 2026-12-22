@@ -1,3 +1,4 @@
+using Game.Items;
 using Game.Player;
 using Game.Run;
 using Game.Shared;
@@ -65,6 +66,13 @@ public partial class HudRoot : CanvasLayer
     private RunController? _boundRun;
 
     private Outcome _outcome = Outcome.None;
+
+    // ---------- Добыча (шаг 9): поля ----------
+    [Export] private LootController? _loot;
+    private LootController? _boundLoot;
+    private GoldCounter _goldCounter = null!;
+    private LootToast _lootToast = null!;
+    private BuffIcons _buffIcons = null!;
 
     /// <summary>Подключает здоровье героя из кода. Можно вызывать и до добавления в дерево, и после.</summary>
     public void Setup(HealthComponent health)
@@ -142,6 +150,10 @@ public partial class HudRoot : CanvasLayer
         _outcomeWaveLabel = GetNode<Label>("%OutcomeWaveLabel");
         _restartButton = GetNode<Button>("%RestartButton");
 
+        _goldCounter = GetNode<GoldCounter>("%GoldCounter");
+        _lootToast = GetNode<LootToast>("%LootToast");
+        _buffIcons = GetNode<BuffIcons>("%BuffIcons");
+
         _waveFormat = _waveLabel.Text;
         _enemiesFormat = _enemiesLabel.Text;
         _intermissionFormat = _intermissionLabel.Text;
@@ -172,6 +184,7 @@ public partial class HudRoot : CanvasLayer
     {
         UnbindRun();
         UnbindHealth();
+        UnbindLoot();
     }
 
     public override void _Process(double delta)
@@ -191,6 +204,8 @@ public partial class HudRoot : CanvasLayer
             BindRun(_run);
         if (_health != null)
             BindHealth(_health);
+        if (_loot != null)
+            BindLoot(_loot);
     }
 
     // ---------- Здоровье ----------
@@ -405,6 +420,49 @@ public partial class HudRoot : CanvasLayer
     {
         _outcome = Outcome.None;
         _outcomePanel.Visible = false;
+    }
+
+    // ---------- Добыча (шаг 9) ----------
+
+    /// <summary>
+    /// Подключает добычу захода: золото, сообщения о подборе и значки усилений. Можно вызывать и до добавления
+    /// в дерево, и после. Виджеты только показывают, подписан на добычу презентер (этот класс).
+    /// </summary>
+    public void SetupLoot(LootController loot)
+    {
+        _loot = loot;
+        if (IsNodeReady())
+            BindLoot(loot);
+    }
+
+    private void BindLoot(LootController loot)
+    {
+        UnbindLoot();
+
+        _boundLoot = loot;
+        _boundLoot.GoldChanged += _goldCounter.ShowGold;
+        _boundLoot.ItemPicked += _lootToast.ShowItem;
+        _boundLoot.BackpackFull += _lootToast.ShowBackpackFull;
+        _boundLoot.BuffStarted += _buffIcons.ShowBuff;
+        _boundLoot.BuffEnded += _buffIcons.HideBuff;
+
+        // Начальное число читаем сами: Setup добычи мог прислать GoldChanged до подключения.
+        _goldCounter.ShowGold(loot.GoldCollected);
+    }
+
+    private void UnbindLoot()
+    {
+        // Контроллер добычи живёт рядом с HUD, а не внутри: мог быть удалён раньше.
+        if (_boundLoot != null && IsInstanceValid(_boundLoot))
+        {
+            _boundLoot.GoldChanged -= _goldCounter.ShowGold;
+            _boundLoot.ItemPicked -= _lootToast.ShowItem;
+            _boundLoot.BackpackFull -= _lootToast.ShowBackpackFull;
+            _boundLoot.BuffStarted -= _buffIcons.ShowBuff;
+            _boundLoot.BuffEnded -= _buffIcons.HideBuff;
+        }
+
+        _boundLoot = null;
     }
 
     // ---------- Кнопки ----------
