@@ -1,0 +1,254 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/weapons/ProjectileTest.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://features/weapons/projectiles/projectile.tscn" id="2_projectile"]
+[ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="3_health"]
+[ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="4_hurtbox"]
+[ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="5_stats"]
+[ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="6_hero_rules"]
+[ext_resource type="Resource" path="res://data/stats/enemy_stat_rules.tres" id="7_enemy_rules"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.42, 0.45, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+material = SubResource("StandardMaterial3D_floor")
+size = Vector2(40, 40)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.55, 0.5, 0.45, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+material = SubResource("StandardMaterial3D_wall")
+size = Vector3(0.4, 2.5, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(0.4, 2.5, 4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shooter"]
+albedo_color = Color(0.25, 0.4, 0.8, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_shooter"]
+material = SubResource("StandardMaterial3D_shooter")
+radius = 0.5
+height = 2.4
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_shooter"]
+radius = 0.5
+height = 2.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_target"]
+albedo_color = Color(0.75, 0.3, 0.25, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_target"]
+material = SubResource("StandardMaterial3D_target")
+top_radius = 0.4
+bottom_radius = 0.4
+height = 1.8
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_target"]
+height = 1.8
+radius = 0.4
+
+[node name="ProjectileTest" type="Node3D" node_paths=PackedStringArray("_muzzle", "_shooterStats", "_shooterHealth", "_targetHealth", "_targetStats", "_aimTarget", "_wallPoint", "_enemyMuzzle", "_info")]
+script = ExtResource("1_test")
+_projectileScene = ExtResource("2_projectile")
+_muzzle = NodePath("Shooter/Muzzle")
+_shooterStats = NodePath("Shooter/StatsComponent")
+_shooterHealth = NodePath("Shooter/HealthComponent")
+_shooterRules = ExtResource("6_hero_rules")
+_targetRules = ExtResource("7_enemy_rules")
+_targetHealth = [NodePath("TargetA/HealthComponent"), NodePath("TargetB/HealthComponent"), NodePath("TargetC/HealthComponent")]
+_targetStats = [NodePath("TargetA/StatsComponent"), NodePath("TargetB/StatsComponent"), NodePath("TargetC/StatsComponent")]
+_aimTarget = NodePath("TargetA")
+_wallPoint = NodePath("Wall/AimPoint")
+_enemyMuzzle = NodePath("EnemyMuzzle")
+_info = NodePath("Hud/Info")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.640184, 0.768221, 0, -0.768221, 0.640184, 1.5, 9, 5)
+current = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Wall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.25, 0)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Wall"]
+mesh = SubResource("BoxMesh_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wall"]
+shape = SubResource("BoxShape3D_wall")
+
+[node name="AimPoint" type="Marker3D" parent="Wall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+
+[node name="Shooter" type="Node3D" parent="."]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Shooter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("CapsuleMesh_shooter")
+
+[node name="Muzzle" type="Marker3D" parent="Shooter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="HealthComponent" type="Node" parent="Shooter"]
+script = ExtResource("3_health")
+
+[node name="StatsComponent" type="Node" parent="Shooter"]
+script = ExtResource("5_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="Shooter" node_paths=PackedStringArray("_health", "Stats")]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_hurtbox")
+_health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Shooter/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CapsuleShape3D_shooter")
+
+[node name="EnemyMuzzle" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -10)
+
+[node name="TargetA" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetA"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetA"]
+script = ExtResource("3_health")
+MaxHealth = 1000.0
+
+[node name="StatsComponent" type="Node" parent="TargetA"]
+script = ExtResource("5_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetA" node_paths=PackedStringArray("_health", "Stats")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_hurtbox")
+_health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetA/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetA"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+text = "A"
+font_size = 128
+outline_size = 12
+
+[node name="TargetB" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6.8)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetB"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetB"]
+script = ExtResource("3_health")
+MaxHealth = 1000.0
+
+[node name="StatsComponent" type="Node" parent="TargetB"]
+script = ExtResource("5_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetB" node_paths=PackedStringArray("_health", "Stats")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_hurtbox")
+_health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetB/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetB"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+text = "B"
+font_size = 128
+outline_size = 12
+
+[node name="TargetC" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TargetC"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CylinderMesh_target")
+
+[node name="HealthComponent" type="Node" parent="TargetC"]
+script = ExtResource("3_health")
+MaxHealth = 1000.0
+
+[node name="StatsComponent" type="Node" parent="TargetC"]
+script = ExtResource("5_stats")
+
+[node name="HurtboxComponent" type="Area3D" parent="TargetC" node_paths=PackedStringArray("_health", "Stats")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_hurtbox")
+_health = NodePath("../HealthComponent")
+Stats = NodePath("../StatsComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetC/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CylinderShape3D_target")
+
+[node name="Label3D" type="Label3D" parent="TargetC"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+text = "C"
+font_size = 128
+outline_size = 12
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Info" type="Label" parent="Hud"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 616.0
+offset_bottom = 136.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
