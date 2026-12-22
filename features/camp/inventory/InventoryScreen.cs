@@ -159,8 +159,8 @@ public partial class InventoryScreen : Control
             return;
         }
 
-        ItemComparison? comparison = address.X == BackpackContainer
-            ? ItemComparison.Compare(item, _profile.Equipment.Get(ComparisonSlot(item)))
+        ItemComparison? comparison = address.X == BackpackContainer && ComparisonSlot(item) is { } slot
+            ? ItemComparison.Compare(item, _profile.Equipment.Get(slot))
             : null;
         _tooltip.ShowFor(item, comparison);
         _tooltip.PlaceNear(cell.GetGlobalRect());
@@ -169,10 +169,15 @@ public partial class InventoryScreen : Control
     /// <summary>
     /// С каким местом сравнивать предмет рюкзака. Не оружие — со своим местом. Оружие — с активным местом
     /// (что сейчас в руках), а если руки пусты — со вторым местом для оружия, когда там что-то есть.
+    /// До <see cref="Setup"/> профиля нет — <c>null</c>.
     /// </summary>
-    public EquipSlot ComparisonSlot(ItemInstance item)
+    public EquipSlot? ComparisonSlot(ItemInstance item)
     {
-        Equipment equipment = _profile!.Equipment;
+        ArgumentNullException.ThrowIfNull(item);
+        if (_profile is null)
+            return null;
+
+        Equipment equipment = _profile.Equipment;
         if (item.Slot != ItemSlot.Weapon)
             return equipment.PreferredSlot(item);
 
@@ -519,12 +524,22 @@ public partial class InventoryScreen : Control
     // а здесь та же причина пишется словами. Модель не менялась, сигналов наружу нет.
     // Ячейка под курсором — по наведению (HoverStarted приходит и во время перетаскивания), а не по позиции мыши:
     // позиция мыши в окне читает системный курсор, и проверка скриптом её не задаёт.
+    // После удачного переноса подсказка показывается заново здесь: Dropped приходит из _DropData, пока Godot ещё
+    // считает, что перетаскивание идёт (dragging сбрасывается и DragEnd рассылается после _DropData), и RefreshAll
+    // её прятал.
     private void OnDragEnd()
     {
         Vector2I? from = _dragFrom;
         _dragFrom = null;
-        if (from is not { } source || GetViewport().GuiIsDragSuccessful())
+        if (from is not { } source)
             return;
+
+        if (GetViewport().GuiIsDragSuccessful())
+        {
+            if (_hovered is { } hovered)
+                ShowTooltipFor(hovered);
+            return;
+        }
 
         if (_hovered is { } target && target != source && Refusal(source, target) is { } reason)
             _status.Text = reason;

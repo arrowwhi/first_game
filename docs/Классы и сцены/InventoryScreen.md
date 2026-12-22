@@ -65,7 +65,7 @@ InventoryScreen (Control, тема ui_theme.tres, mouse_filter = Ignore)
 
 ## Для проверок скриптом
 
-`CellAt(Vector2I)`, `StatRowFor(StatId)`, `ShowTooltipFor(Vector2I)`, `ComparisonSlot(ItemInstance)` (из C#), `StatusText`, `MarkedActiveWeapon` (число [[EquipSlot]] под отметкой «в руках», 0 — нет), `BackpackCountText`. Тестовая сцена: [[InventoryScreenTest]].
+`CellAt(Vector2I)`, `StatRowFor(StatId)`, `ShowTooltipFor(Vector2I)`, `ComparisonSlot(ItemInstance)` (из C#; до `Setup` — `null`), `StatusText`, `MarkedActiveWeapon` (число [[EquipSlot]] под отметкой «в руках», 0 — нет), `BackpackCountText`. Тестовая сцена: [[InventoryScreenTest]].
 
 ## Где стоит
 
