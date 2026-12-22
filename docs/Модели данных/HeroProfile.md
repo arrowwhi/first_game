@@ -4,7 +4,7 @@ tags: [модель]
 
 # HeroProfile
 
-Всё постоянное состояние героя между заходами: характеристики, уровень и очки, экипировка, рюкзак, золото, открытые ступени сложности. Класс `Game.Core.Progression.HeroProfile`, файл `core/Progression/HeroProfile.cs`. Его будет держать автозагрузка `Session` (план, шаг 10), его же сохраняет и восстанавливает [[SaveMapper]].
+Всё постоянное состояние героя между заходами: характеристики, уровень и очки, экипировка, рюкзак, золото, открытые ступени сложности. Класс `Game.Core.Progression.HeroProfile`, файл `core/Progression/HeroProfile.cs`. Его держит автозагрузка [[Session]], его же сохраняет и восстанавливает [[SaveMapper]].
 
 ```csharp
 public sealed class HeroProfile
