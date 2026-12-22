@@ -17,7 +17,7 @@ CampScreen (Control, тема ui_theme.tres)
    ├─ TopBar (MarginContainer) → Row (HBoxContainer)
    │  ├─ Title (Label)              «Лагерь»
    │  ├─ TierLabel (Label)          «Сложность:»
-   │  ├─ TierSelect (OptionButton)  «Ступень 1», «Ступень 2»…
+   │  ├─ TierSelect (OptionButton)  «Ступень 2: враги ×1,4 здоровья, ×1,5 урона, опыт ×1,5»…
    │  ├─ Run (Button)               «В заход»
    │  └─ Menu (Button)              «В меню»
    ├─ Tabs (TabContainer)
@@ -36,7 +36,7 @@ CampScreen (Control, тема ui_theme.tres)
 | `_level` | `data/levels/level_01/level_01.tres` | уровень захода; уровень пока один ([[LevelDef]]) |
 | `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
 | узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_shop`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
-| `_tierFormat` | «Ступень {0}» | пункт списка ступеней |
+| `_tierFormat` | «Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}» | пункт списка ступеней: номер и множители из правил ступеней ([[TierSpec]]), числа до двух знаков после запятой без лишних нулей (`Multiplier`: 1,4; 1,25; 2). `ItemTextFormat.Number` не подходит: он округляет до одного знака |
 | `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
 
 ## Что делает
@@ -47,7 +47,7 @@ CampScreen (Control, тема ui_theme.tres)
 2. Обновляет ассортимент магазина, если пора (см. «Ассортимент магазина» ниже).
 3. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, texts)`, `StatsScreen.Setup(profile)` и `ShopScreen.Setup(profile, texts)`, где `texts = new ItemDatabaseTexts(_itemDatabase)`.
 4. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
-5. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`. Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
+5. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`; подпись пункта — номер и множители ступени из `profile.Tiers.Rules.Tier(t)` (шаг 11, [[Ступени в заходе]]). Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
 6. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода и новый ассортимент магазина попадают на диск здесь (`DESIGN.md`, раздел 10).
 
 | Событие | Что делает лагерь |
