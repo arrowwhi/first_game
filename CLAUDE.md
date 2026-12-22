@@ -86,6 +86,11 @@ godot-mono --headless --path . --import       # переимпортироват
 - Наследованная сцена может заменить скрипт корня наследником класса (`homing_projectile.tscn` ставит `HomingProjectile` вместо `Projectile`); закрытые `[Export]`-поля базового класса, заданные в базовой сцене, продолжают работать. Узел базовой сцены в наследованной удалить нельзя, только скрыть (`visible = false`).
 - `[Export]`-ссылку у экземпляра сцены можно перенаправить на узел, добавленный в сцене-владельце: `node_paths=PackedStringArray("_weapon")` и `_weapon = NodePath("RangedWeapon")` у экземпляра героя. Так тестовая сцена даёт герою другое оружие без правки `hero.tscn`.
 - `GeometryInstance3D.Transparency` своя у каждого узла: эффект можно гасить, не меняя общий материал.
+- Клавиша действия `swap_weapon` — X (`physical_keycode` 88). Снаряды героя добавляются в узел `Projectiles` главной сцены, а не под героя.
+- Клип атаки героя играет только верх тела: у OneShot `Attack` тот же фильтр костей, что у `Block`, ноги идут из бега.
+- Чтобы у каждого экземпляра героя был свой клип атаки (он меняется по оружию), `resource_local_to_scene` нужен и корню `AnimationNodeBlendTree`, и узлу `AnimationNodeAnimation`. Длину клипа даёт `AnimationTree.GetAnimation(name).Length`.
+- Метод с параметром `record struct` или `in` (`TryAttack(in WeaponAim)`) Godot для GDScript не регистрирует: проверкам нужна обёртка с `Vector3`.
+- После свежего `dotnet build` в чистой копии нужен `--import`, иначе GDScript не видит глобальные классы C#.
 
 Проверено на шаге 6:
 
@@ -128,10 +133,10 @@ game/
 ├─ features/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
-│  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
+│  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), WeaponAim.cs (прицел владельца), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
-│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
+│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
 │  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, pickups/ (монета, зелье, предмет)

@@ -19,13 +19,13 @@ public partial class ProjectileTestWeapon : Weapon
 
     public override bool IsBusy => false;
 
-    public override bool TryAttack(Vector3 aimPoint)
+    public override bool TryAttack(in WeaponAim aim)
     {
         if (!Enabled)
             return false;
 
         Vector3 start = GlobalPosition + Vector3.Up * _muzzleHeight;
-        Vector3 direction = aimPoint - start;
+        Vector3 direction = aim.AimPoint - start;
         direction.Y = 0f;
         if (direction.IsZeroApprox())
             direction = -GlobalBasis.Z;

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://features/weapons/melee/MeleeWeaponDef.cs" id="1_def"]
 [ext_resource type="PackedScene" path="res://features/weapons/melee/melee_weapon.tscn" id="2_scene"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/props/sword_1handed.gltf" id="3_model"]
 
 [resource]
 script = ExtResource("1_def")
@@ -9,9 +10,11 @@ WindupTime = 0.1
 ActiveTime = 0.15
 SwingDuration = 0.5
 Id = "sword"
+DisplayName = "Меч"
 Type = 1
 Damage = 20.0
 AttackSpeed = 1.6666666
 Range = 1.9
+Model = ExtResource("3_model")
 WeaponScene = ExtResource("2_scene")
 AttackAnimation = &"1H_Melee_Attack_Slice_Horizontal"

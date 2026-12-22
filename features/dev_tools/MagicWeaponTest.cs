@@ -1,5 +1,6 @@
 using System.Text;
 using Game.Core.Stats;
+using Game.Player;
 using Game.Shared;
 using Game.Weapons;
 using Godot;
@@ -7,18 +8,17 @@ using Godot;
 namespace Game.DevTools;
 
 /// <summary>
-/// Тестовая сцена магического оружия: герой с посохом, мишени кучкой (для удара по площади), движущаяся мишень
-/// (для наведения), мишень за стеной и мелкие скелеты. Клавиши: Tab — сменить посох (форму), 1 и 2 — выбрать посох,
-/// R — восстановить мишени, M — остановить или пустить движущуюся мишень.
-/// Посох — дочерний узел героя, сюда он приходит через [Export]; класс героя скрипту не нужен.
+/// Тестовая сцена магического оружия: герой с двумя посохами в слотах, мишени кучкой (для удара по площади),
+/// движущаяся мишень (для наведения), мишень за стеной и мелкие скелеты. Клавиши: Tab или X — сменить посох (слот),
+/// 1 и 2 — выбрать посох, R — восстановить мишени, M — остановить или пустить движущуюся мишень.
+/// Посохи кладутся в слоты героя (Hero.SetWeaponInSlot) и меняются его же сменой оружия.
 /// Открытые методы — для проверки без окна. В игру не входит.
 /// </summary>
 public partial class MagicWeaponTest : Node3D
 {
-    /// <summary>Посох героя: его Setup зовётся с другим описанием при смене формы.</summary>
-    [Export] private MagicWeapon _weapon = null!;
+    [Export] private Hero _hero = null!;
 
-    /// <summary>Посохи, между которыми переключает Tab, по порядку клавиш 1, 2.</summary>
+    /// <summary>Посохи в слотах 1 и 2 героя, по порядку клавиш 1, 2. Tab переключает между ними.</summary>
     [Export] private Godot.Collections.Array<MagicWeaponDef> _staffs = new();
 
     /// <summary>Характеристики героя: тестовой сцене нужен Интеллект, чтобы было видно усиление магии.</summary>
@@ -45,15 +45,17 @@ public partial class MagicWeaponTest : Node3D
 
     [Export] private Label _info = null!;
 
-    private int _staffIndex;
     private Vector3 _moverOrigin;
     private float _moveTime;
 
     /// <summary>Двигается ли мишень сама. Проверки выключают и двигают её вручную.</summary>
     public bool MoverEnabled { get; set; } = true;
 
-    /// <summary>Номер текущего посоха в _staffs.</summary>
-    public int StaffIndex => _staffIndex;
+    /// <summary>Номер текущего посоха в _staffs: он же слот героя в руках.</summary>
+    public int StaffIndex => _hero.ActiveSlot;
+
+    /// <summary>Посох в руках героя; null — в руках не посох.</summary>
+    public MagicWeapon? Weapon => _hero.Weapon as MagicWeapon;
 
     public override void _Ready()
     {
@@ -63,10 +65,11 @@ public partial class MagicWeaponTest : Node3D
         foreach (StatsComponent stats in _targetStats)
             stats.Setup(_targetRules.ToSpec(), 0f, 0f, 0f, 0f);
 
-        _weapon.ProjectileParent = this;
+        _hero.ProjectileParent = this;
         _moverOrigin = _mover.Position;
-        if (_staffs.Count > 0)
-            SelectStaff(0);
+        for (int i = 0; i < Hero.SlotCount; i++)
+            _hero.SetWeaponInSlot(i, i < _staffs.Count ? _staffs[i] : null);
+        SelectStaff(0);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -77,7 +80,7 @@ public partial class MagicWeaponTest : Node3D
 
         switch (key.Keycode)
         {
-            case Key.Tab: SelectStaff((_staffIndex + 1) % Mathf.Max(_staffs.Count, 1)); break;
+            case Key.Tab: _hero.SwapWeapon(); break;
             case Key.Key1: SelectStaff(0); break;
             case Key.Key2: SelectStaff(1); break;
             case Key.R: RestoreTargets(); break;
@@ -96,11 +99,11 @@ public partial class MagicWeaponTest : Node3D
 
     public override void _Process(double delta)
     {
-        MagicWeaponDef? staff = _staffs.Count > 0 ? _staffs[_staffIndex] : null;
-        string form = staff?.Form == MagicForm.Area ? "удар по площади" : "наводящийся снаряд";
+        MagicWeapon? weapon = Weapon;
+        string form = weapon?.Form == MagicForm.Area ? "удар по площади" : "наводящийся снаряд";
         var text = new StringBuilder();
-        text.Append("ЛКМ — атака, WASD — бег, Tab (1, 2) — сменить посох, R — восстановить мишени, M — движение мишени\n");
-        text.Append($"Посох: {staff?.Id ?? "нет"} ({form}), урон {_weapon.Damage:0.#}, Интеллект {_heroIntelligence:0}\n");
+        text.Append("ЛКМ — атака, WASD — бег, Tab или X (1, 2) — сменить посох, R — восстановить мишени, M — движение мишени\n");
+        text.Append($"Посох: {weapon?.Def?.Id ?? "нет"} ({form}), урон {weapon?.Damage ?? 0f:0.#}, Интеллект {_heroIntelligence:0}\n");
         for (int i = 0; i < _targetHealth.Count; i++)
         {
             HealthComponent health = _targetHealth[i];
@@ -113,14 +116,13 @@ public partial class MagicWeaponTest : Node3D
         _info.Text = text.ToString();
     }
 
-    /// <summary>Делает текущим посох с этим номером: зовёт Setup оружия с его описанием.</summary>
+    /// <summary>Берёт в руки посох с этим номером (слот героя). У каждого посоха своя задержка.</summary>
     public void SelectStaff(int index)
     {
-        if (index < 0 || index >= _staffs.Count)
+        if (index < 0 || index >= Hero.SlotCount || index == _hero.ActiveSlot)
             return;
 
-        _staffIndex = index;
-        _weapon.Setup(_staffs[index]);
+        _hero.SwapWeapon();
     }
 
     /// <summary>Возвращает мишеням полное здоровье.</summary>

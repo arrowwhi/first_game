@@ -200,5 +200,5 @@ grow_horizontal = 0
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-text = "ПКМ — щит, R — поставить стрелков заново и оживить героя"
+text = "ПКМ — щит (только с мечом), X — сменить оружие, R — поставить стрелков заново и оживить героя"
 horizontal_alignment = 2

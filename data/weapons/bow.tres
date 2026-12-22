@@ -11,6 +11,7 @@ ProjectileScene = ExtResource("3_projectile")
 ProjectileSpeed = 25.0
 DrawTime = 0.2
 Id = "bow"
+DisplayName = "Лук"
 Type = 2
 Damage = 16.0
 AttackSpeed = 1.5

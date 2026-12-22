@@ -39,6 +39,8 @@ public partial class ArcherTest : Node3D
 
         _hud.Setup(_hero.Health);
         _hud.SetupShield(_hero.Shield);
+        // Строка слотов: видно, что в руках. Щит работает только с мечом.
+        _hud.SetupWeapons(_hero);
         // Герой — ребёнок сцены и живёт столько же: отписка не нужна.
         _hero.Health.HealthChanged += OnHeroHealthChanged;
 

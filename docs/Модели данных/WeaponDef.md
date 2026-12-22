@@ -21,11 +21,13 @@ tags: [модель, ресурс]
 | Поле | Тип | Смысл |
 |---|---|---|
 | `Id` | `string` | имя файла без `.tres`; после появления сохранений не меняется |
+| `DisplayName` | `string` | имя для игрока: HUD ([[WeaponSlotsBar]]) и отладочная панель |
 | `Type` | [[WeaponType]] | какая характеристика владельца усиливает урон; в `.tres` числом (1 — ближний бой, 2 — дальнобойное, 3 — магия) |
 | `Damage` | `float` | урон оружия на уровне предмета 1, до усиления, крита и брони |
 | `AttackSpeed` | `float` | ударов (выстрелов) в секунду при скорости атаки владельца 1; та же единица, что `ItemBaseSpec.AttackSpeed` |
 | `Range` | `float` | дальность, м: у ближнего боя дальняя грань зоны удара, у снаряда наибольший путь |
-| `Model` | `PackedScene?` | модель оружия для руки владельца; в руку её пока никто не ставит (слоты, шаг 5) |
+| `Model` | `PackedScene?` | модель оружия для руки владельца: герой кладёт её под `WeaponHold` в `handslot_r` ([[Слоты оружия]]) |
+| `ModelTransform` | `Transform3D` | подгонка модели в руке относительно `WeaponHold`; единичный — модель KayKit как есть |
 | `WeaponScene` | `PackedScene?` | сцена поведения оружия, её корень — наследник [[Weapon]] |
 | `AttackAnimation` | `StringName` | клип владельца для атаки этим оружием (у героя — имя анимации `Knight.glb`) |
 
@@ -35,17 +37,17 @@ tags: [модель, ресурс]
 
 Узел [[Weapon]] получает ресурс полем `_def` (в сцене) или вызовом `Setup(def)` и копирует числа в свои свойства: `Damage`, `Range`, у наследников — тайминги. Ресурс общий для всех, кто его загрузил, и во время игры не меняется: урон предмета высокого уровня записывается в `Weapon.Damage` после `Setup`, а не в ресурс.
 
-Ресурс ссылается на сцену оружия (`WeaponScene`), поэтому сцена оружия не может ссылаться на ресурс обратно: Godot не загружает циклические ссылки между `.tres` и `.tscn` («Parse Error: Busy»). Ресурс задаёт тот, кто ставит оружие: [[Hero]] в `hero.tscn` переопределяет `_def` своего экземпляра `melee_weapon.tscn`.
+Ресурс ссылается на сцену оружия (`WeaponScene`), поэтому сцена оружия не может ссылаться на ресурс обратно: Godot не загружает циклические ссылки между `.tres` и `.tscn` («Parse Error: Busy»). Ресурс задаёт тот, кто ставит оружие: [[Hero]] создаёт узел из `WeaponScene` и зовёт `Setup(def)` ([[Слоты оружия]]).
 
 ## Экземпляры
 
-| Файл | Класс | `Id` | `Type` | `Damage` | `AttackSpeed` | `Range` | `WeaponScene` | `AttackAnimation` |
-|---|---|---|---|---|---|---|---|---|
-| `data/weapons/sword.tres` | [[MeleeWeaponDef]] | `sword` | 1 (`Melee`) | 20 | 1,6666666 (1 / 0,6 с) | 1,9 | `melee/melee_weapon.tscn` | `1H_Melee_Attack_Slice_Horizontal` |
-| `data/weapons/bow.tres` | [[RangedWeaponDef]] | `bow` | 2 (`Ranged`) | 16 | 1,5 (1 / 0,667 с) | 18 | `ranged/ranged_weapon.tscn` | `1H_Ranged_Shoot` |
-| `data/weapons/staff.tres`, `meteor_staff.tres` | [[MagicWeaponDef]] | `staff`, `meteor_staff` | 3 (`Magic`) | 18, 30 | 1,2, 0,6 | 18, 12 | `magic/magic_weapon.tscn` | `Spellcast_Shoot` |
+| Файл | Класс | `Id` | `DisplayName` | `Type` | `Damage` | `AttackSpeed` | `Range` | `WeaponScene` | `AttackAnimation` |
+|---|---|---|---|---|---|---|---|---|---|
+| `data/weapons/sword.tres` | [[MeleeWeaponDef]] | `sword` | Меч | 1 (`Melee`) | 20 | 1,6666666 (1 / 0,6 с) | 1,9 | `melee/melee_weapon.tscn` | `1H_Melee_Attack_Slice_Horizontal` |
+| `data/weapons/bow.tres` | [[RangedWeaponDef]] | `bow` | Лук | 2 (`Ranged`) | 16 | 1,5 (1 / 0,667 с) | 18 | `ranged/ranged_weapon.tscn` | `1H_Ranged_Shoot` |
+| `data/weapons/staff.tres`, `meteor_staff.tres` | [[MagicWeaponDef]] | `staff`, `meteor_staff` | Посох, Метеоритный посох | 3 (`Magic`) | 18, 30 | 1,2, 0,6 | 18, 12 | `magic/magic_weapon.tscn` | `Spellcast_Shoot` |
 
-Числа меча те же, что были в сцене до шага 5: урон 20, задержка 0,6 с, дальняя грань зоны удара 1,9 м. `1 / 1,6666666` в `float` даёт ровно `0,6f`. `Model` у меча пуст; у лука — `crossbow_1handed.gltf` из KayKit (модели лука в паке нет), у посохов — `staff.gltf`. Числа лука черновые, сравнение с мечом — в [[RangedWeapon]].
+Числа меча те же, что были в сцене до шага 5: урон 20, задержка 0,6 с, дальняя грань зоны удара 1,9 м. `1 / 1,6666666` в `float` даёт ровно `0,6f`. Модели (черновик): меч — `sword_1handed.gltf`, лук — `crossbow_1handed.gltf` (модели лука в паке KayKit нет), посох — `staff.gltf` с `ModelTransform` (наклон на 60° вперёд-вверх, сдвиг 0,26 / 0,15 м: навершие у головы), метеоритный посох — `wand.gltf`. Имена для игрока черновые. Числа лука черновые, сравнение с мечом — в [[RangedWeapon]].
 
 ## Связь с предметами (шаг 9)
 
