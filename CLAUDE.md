@@ -190,7 +190,7 @@ game/
 │  ├─ abilities/    [8] AbilityDef.cs (CreateEffect), AbilityPoolDef.cs, AbilityEffect.cs, ActiveAbilityEffect.cs, AbilityContext.cs, RunAbilitiesController.cs (эффекты взятых способностей, ввод Q/E, мана и перезарядка), RunCombatEvents.cs (события боя захода: при выстреле, при убийстве)
 │  │  ├─ active/    [8] FireballDef.cs, FireballEffect.cs, FireballProjectile.cs + fireball_projectile.tscn
 │  │  └─ passive/   [8] StatModifierAbilityDef.cs + StatModifierEffect.cs (числовые пассивные), SplitArrowDef.cs + SplitArrowEffect.cs, HealOnKillDef.cs + HealOnKillEffect.cs
-│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов); [9] HeroProfileBinder.cs (связывает профиль с героем захода: характеристики, оружие и щит из экипировки)
+│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов); [9] HeroProfileBinder.cs (связывает профиль с героем захода: характеристики, оружие и щит из экипировки); [11] NamedItemDef.cs, NamedAffixDef.cs (именной предмет и его бонус с заданным значением)
 │  ├─ camp/         [10] camp_screen.tscn + CampScreen.cs (лагерь: вкладки, ступень, переходы, сохранение), inventory/ (inventory_screen.tscn, InventoryScreen.cs — экипировка и рюкзак), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — характеристики и уровень), shop/ (shop_screen.tscn, ShopScreen.cs — магазин)
 │  └─ menu/         [10] main_menu.tscn, MainMenu.cs (стартовая сцена); [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
@@ -201,9 +201,9 @@ game/
 │  ├─ weapons/                          [5] sword.tres, bow.tres, staff.tres, meteor_staff.tres
 │  ├─ shields/                          [6] hero_shield.tres
 │  ├─ abilities/                        [8] ability_pool.tres; fireball; crit_chance, attack_speed, max_health, move_speed, armor, mana_regen, extra_life (StatModifierAbilityDef); split_arrow; heal_on_kill
-│  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, тринадцать бонусов, items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres, loot/loot_map.tres, loot/pickup_rules.tres, loot/buffs/ (double_damage.tres, speed.tres)
+│  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, четырнадцать бонусов (mana_regen — только у именных), items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres, loot/loot_map.tres, loot/pickup_rules.tres, loot/buffs/ (double_damage.tres, speed.tres)
 │  ├─ progression/  difficulty/         [10] progression/level_rules.tres, profile_rules.tres, price_rules.tres, shop_rules.tres, difficulty/difficulty_rules.tres
-│  └─ items/named/                      [11]
+│  └─ items/named/                      [11] шесть именных: dawn_blade, north_wind_bow, ash_staff, deep_well_amulet, old_guard_shield, courier_boots (NamedItemDef, список — NamedItems в item_database.tres)
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
    └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [2+] vfx/, ui/
