@@ -76,10 +76,24 @@ public class ShieldRulesTests
     }
 
     [Fact]
-    public void IsInFront_ZeroDirection_CountsAsFront()
+    public void IsInFront_ZeroFacing_SourceOutsideNearSourceRadius_CountsAsFront()
     {
-        Assert.True(Rules.IsInFront(0f, -1f, 0f, 0f));
         Assert.True(Rules.IsInFront(0f, 0f, 1f, 0f));
+        Assert.True(Rules.IsInFront(0f, 0f, 0f, 3f));
+    }
+
+    [Fact]
+    public void IsInFront_SourceAtCenter_NotFront()
+    {
+        // Удар из-под ног (круг мага с центром в герое) щит не блокирует.
+        Assert.False(Rules.IsInFront(0f, -1f, 0f, 0f));
+    }
+
+    [Fact]
+    public void IsInFront_ZeroFacingAndSourceAtCenter_NotFront()
+    {
+        // Источник под ногами важнее вырожденного взгляда.
+        Assert.False(Rules.IsInFront(0f, 0f, 0f, 0f));
     }
 
     [Theory]
@@ -87,17 +101,40 @@ public class ShieldRulesTests
     [InlineData(90f)]
     [InlineData(180f)]
     [InlineData(-135f)]
-    public void IsInFront_WithinNearSourceRadius_FrontFromAnyDirection(float degrees)
+    public void IsInFront_WithinNearSourceRadius_NotFrontFromAnyDirection(float degrees)
     {
         (float x, float z) = At(degrees);
-        Assert.True(Rules.IsInFront(0f, -1f, x * 0.05f, z * 0.05f));
+        Assert.False(Rules.IsInFront(0f, -1f, x * 0.05f, z * 0.05f));
+    }
+
+    [Fact]
+    public void IsInFront_FrontWithinNearSourceRadius_NotFront()
+    {
+        // 0,05 м прямо по взгляду: всё ещё под ногами.
+        Assert.False(Rules.IsInFront(0f, -1f, 0f, -0.05f));
+    }
+
+    [Fact]
+    public void IsInFront_FrontJustOutsideNearSourceRadius_IsFront()
+    {
+        Assert.True(Rules.IsInFront(0f, -1f, 0f, -0.11f));
     }
 
     [Fact]
     public void IsInFront_BehindJustOutsideNearSourceRadius_IsBehind()
     {
+        Assert.False(Rules.IsInFront(0f, -1f, 0f, 0.11f));
         (float x, float z) = At(180f);
         Assert.False(Rules.IsInFront(0f, -1f, x * 0.15f, z * 0.15f));
+    }
+
+    [Fact]
+    public void IsInFront_FullCircle_WithinNearSourceRadius_NotFront()
+    {
+        // Даже сектор 360° не блокирует удар из-под ног.
+        var rules = new ShieldRules(360f, 2f, 10f, 3f);
+        Assert.False(rules.IsInFront(0f, -1f, 0f, 0f));
+        Assert.False(rules.IsInFront(0f, -1f, 0.05f, 0f));
     }
 
     [Fact]

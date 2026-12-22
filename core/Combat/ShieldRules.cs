@@ -9,9 +9,10 @@ namespace Game.Core.Combat;
 public sealed record ShieldRules
 {
     /// <summary>
-    /// Источник ближе этого расстояния к владельцу по горизонтали, м, считается «спереди» при любом направлении.
-    /// Геометрический допуск, а не баланс: направление на источник у самого центра владельца решала бы погрешность
-    /// float (удар по площади с центром в герое). ЧЕРНОВИК: 0,1 м.
+    /// Источник ближе этого расстояния к владельцу по горизонтали, м, считается «не спереди» при любом направлении:
+    /// удар из-под ног щит не блокирует. Так удар по площади с центром в герое (скелет-маг бьёт туда, где стоит герой)
+    /// нельзя переждать на месте за щитом, от него надо уходить. Заодно это геометрический допуск: направление
+    /// на источник у самого центра владельца решала бы погрешность float. ЧЕРНОВИК: 0,1 м.
     /// </summary>
     // const — константа времени компиляции, как constexpr в C++.
     public const float NearSourceRadius = 0.1f;
@@ -51,7 +52,8 @@ public sealed record ShieldRules
     /// <summary>
     /// Лежит ли источник удара в секторе блока: угол между взглядом владельца и направлением на источник
     /// на плоскости XZ не больше половины <see cref="BlockAngleDegrees"/>. Граница сектора считается внутри.
-    /// ЧЕРНОВИК: источник ближе <see cref="NearSourceRadius"/> по горизонтали и нулевой взгляд считаются «спереди».
+    /// ЧЕРНОВИК: источник ближе <see cref="NearSourceRadius"/> по горизонтали — «не спереди» (удар из-под ног),
+    /// нулевой взгляд при источнике дальше допуска — «спереди».
     /// </summary>
     /// <param name="facingX">Взгляд владельца, X. Длина любая.</param>
     /// <param name="facingZ">Взгляд владельца, Z.</param>
@@ -61,7 +63,10 @@ public sealed record ShieldRules
     {
         float facingLength = MathF.Sqrt(facingX * facingX + facingZ * facingZ);
         float sourceLength = MathF.Sqrt(toSourceX * toSourceX + toSourceZ * toSourceZ);
-        if (facingLength < 1e-6f || sourceLength < NearSourceRadius)
+        // Удар из-под ног: проверяется первым, поэтому и при нулевом взгляде он не блокируется.
+        if (sourceLength < NearSourceRadius)
+            return false;
+        if (facingLength < 1e-6f)
             return true;
 
         float cos = (facingX * toSourceX + facingZ * toSourceZ) / (facingLength * sourceLength);
