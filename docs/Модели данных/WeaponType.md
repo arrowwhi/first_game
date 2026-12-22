@@ -14,6 +14,8 @@ tags: [модель]
 
 Соответствие типа и характеристики даёт `DamageCalculator.PowerStat(type)`, см. [[DamageCalculator]]. Как атакует каждый тип, описано в `DESIGN.md`, раздел 6.4.
 
-## Что изменится
+## Где хранится
 
-План: на шаге 5 тип оружия появится в `WeaponDef` и `WeaponSpec`. В `.tres` он будет храниться числом.
+- Поле `Type` ресурса [[WeaponDef]] (шаг 5), в `.tres` числом: у `data/weapons/sword.tres` — 1.
+- Поле `WeaponType` зоны атаки [[HitboxComponent]]: оружие пишет его из `WeaponDef.Type` в начале удара, снаряд — из `ProjectileLaunch.WeaponType`.
+- Поле `WeaponType` записи [[ItemBaseSpec]] (тип базы предмета-оружия).
