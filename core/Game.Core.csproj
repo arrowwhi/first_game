@@ -4,5 +4,7 @@
     <RootNamespace>Game.Core</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Как в Game.csproj: экспорт игры не тянет среды ASP.NET Core и других неиспользуемых фреймворков. -->
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
   </PropertyGroup>
 </Project>
