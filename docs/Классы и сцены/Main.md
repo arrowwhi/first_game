@@ -17,6 +17,7 @@ tags: [класс, сцена]
 
 1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`, и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
    Берёт профиль (`ResolveProfile`: `Session.Profile`, без автозагрузки — `HeroProfile.CreateNew` по `_defaultProfileRules`) и подключает героя к нему: `_profileBinder.Setup(_hero, profile, _itemDatabase)` ([[HeroProfileBinder]], [[Герой на профиле]]). До HUD и панели: связка меняет оружие и щит героя.
+   Передаёт заходу ступень сложности (`SetupTier`, шаг 11, см. ниже). До HUD: он показывает номер ступени при подключении к заходу.
 2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
 3. Подключает HUD к заходу: `_hud.SetupRun(_run)` (вместе с ним — экран выбора способности [[AbilityChoiceScreen]]), к мане героя: `_hud.SetupMana(_hero.Mana)` ([[ManaBar]]) и к способностям захода: `_hud.SetupAbilities(_run.Abilities)` ([[AbilitySlotsBar]]), если они есть, и включает кнопку «В лагерь» на панели исхода: `_hud.SetCampAvailable(true)`.
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя. Затем `_debugPanel.SetupProfile(profile, _itemDatabase)` (окно «Предметы профиля») и `_hud.SetupProgress(profile.HeroLevel)` (сообщение о новом уровне).
@@ -38,11 +39,11 @@ tags: [класс, сцена]
 
 ### Добыча захода (шаг 9)
 
-`SetupLoot` читает автозагрузку [[Session]] (`GetNodeOrNull<Session>("/root/Session")`; по правилу 6 зависимостей это может только корневой скрипт экрана) и вызывает `LootController.Setup` ([[LootController]]): цель — герой, его `Health` и `Stats`, узел `Pickups`, база предметов и карта добычи, ступень `Session.SelectedTier` (без автозагрузки 1), зерно, свободные ячейки рюкзака профиля (`Capacity − Count`). Затем:
+`SetupLoot` вызывает `LootController.Setup` ([[LootController]]): цель — герой, его `Health` и `Stats`, узел `Pickups`, база предметов и карта добычи, ступень захода `_run.Tier` (с шага 11; та же, что у врагов), зерно, свободные ячейки рюкзака профиля (`Capacity − Count`). Затем:
 
 - `_hud.SetupLoot(_loot)` — HUD показывает золото, подбор и усиления ([[HudRoot]]);
 - `_run.EnemyDied += _loot.DropFor` — смерть врага ведёт к броску и раскладке добычи (метод подписан на сигнал напрямую: сигнатуры совпадают);
-- `_run.EnemyDied += AddExperience` — опыт за убийство (о призванных боссом `EnemyDied` не приходит: ни добычи, ни опыта, [[Призыв босса в заходе]]) сразу идёт в `profile.HeroLevel.AddExperience(_loot.ExperienceFor(enemyId))`: без накопления за заход, при поражении не теряется ([[Герой на профиле]]);
+- `_run.EnemyDied += AddExperience` — опыт за убийство (о призванных боссом `EnemyDied` не приходит: ни добычи, ни опыта, [[Призыв босса в заходе]]) сразу идёт в `profile.HeroLevel.AddExperience(tier.ScaleExperience(_loot.ExperienceFor(enemyId)))` (множитель опыта ступени, шаг 11): без накопления за заход, при поражении не теряется ([[Герой на профиле]]);
 - `RunWon` и `RunLost` → `TransferLoot`;
 - `_loot.ManaPotionPicked += _hero.Mana.RestoreFraction` (шаг 8) — зелье маны возвращает долю максимума маны героя ([[Мана]]). Отписка в `_ExitTree`.
 
@@ -53,6 +54,10 @@ tags: [класс, сцена]
 ### В лагерь (шаг 10)
 
 По `CampRequested` вызывается `SceneRouter.GoToCamp()` ([[SceneRouter]]): смена сцены на лагерь в конце кадра. Флаг `_restartQueued` общий с перезапуском, поэтому «Начать заново» и «В лагерь» в одном кадре дают одну смену сцены. Добыча захода переносится в профиль в `_ExitTree`, когда сцену вынимают из дерева, то есть раньше, чем лагерь при входе сохранит игру ([[CampScreen]]).
+
+### Ступень сложности (шаг 11)
+
+`SetupTier` берёт ступень из [[Session]] (`SelectedTier`; без автозагрузки — 1; по правилу 6 зависимостей автозагрузку читает только корневой скрипт экрана), её параметры — из правил профиля (`_profile.Tiers.Rules.Tier(t)`, [[TierSpec]]) и зовёт `_run.SetupTier(t, EnemyHealthMultiplier, EnemyDamageMultiplier)` ([[RunController]]). Ступень вне правил (так быть не должно: `TrySelectRun` её не пропустит) — ошибка в журнале, заход идёт на ступени 1. `TierSpec` остаётся в поле: по нему `AddExperience` умножает опыт. Путь целиком: [[Ступени в заходе]].
 
 ### Победа и ступень (шаг 10)
 
