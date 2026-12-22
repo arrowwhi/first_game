@@ -13,3 +13,4 @@ StatRules = ExtResource("2_rules")
 Levels = ExtResource("5_levels")
 Weapon1 = ExtResource("3_sword")
 Weapon2 = ExtResource("4_bow")
+ReviveInvulnerability = 2.5

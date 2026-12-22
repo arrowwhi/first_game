@@ -23,7 +23,7 @@ public partial class SceneRouter : Node
     public const string AutoloadPath = "/root/SceneRouter";
 
     public const string MainMenuScene = "res://features/menu/main_menu.tscn";
-    public const string CampScene = "res://features/camp/camp.tscn";
+    public const string CampScene = "res://features/camp/camp_screen.tscn";
 
     /// <summary>Заход — главная сцена захода в <c>app/</c>.</summary>
     public const string RunScene = "res://app/main.tscn";

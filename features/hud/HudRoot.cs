@@ -16,7 +16,8 @@ namespace Game.Hud;
 /// по кнопке, сцену сам не перезагружает и не меняет: просит об этом сигналами RestartRequested и CampRequested.
 /// Шаг 8: полоска маны (ManaBar), значки Q/E (AbilitySlotsBar) и экран выбора способности (AbilityChoiceScreen,
 /// свой презентер). Пока в перерыве идёт выбор способности, панель «Дальше» скрыта: она появляется
-/// по RunController.AbilityChoicesFinished.
+/// по RunController.AbilityChoicesFinished. Счётчик дополнительных жизней (ExtraLivesCounter) рядом с HP
+/// получает того же героя, что и строка слотов оружия (SetupWeapons).
 /// Шаг 7: полоска здоровья босса (BossHealthBar). Босса HUD узнаёт по RunController.EnemySpawned (EnemyDef.IsBoss)
 /// и передаёт полоске его здоровье и имя; подписки на здоровье держит и снимает сама полоска.
 /// </summary>
@@ -63,6 +64,7 @@ public partial class HudRoot : CanvasLayer
     private AbilityChoiceScreen _abilityChoiceScreen = null!;
     private ManaComponent? _mana;
     private RunAbilitiesController? _abilities;
+    private ExtraLivesCounter _extraLives = null!;
 
     // Шаг 7: полоска босса сама слушает здоровье босса и сама отписывается, HUD только передаёт его.
     private BossHealthBar _bossHealthBar = null!;
@@ -137,14 +139,17 @@ public partial class HudRoot : CanvasLayer
     }
 
     /// <summary>
-    /// Подключает героя к строке слотов оружия (что в руках и что в запасе). Можно вызывать и до добавления
-    /// в дерево, и после. Без героя строка скрыта.
+    /// Подключает героя к строке слотов оружия (что в руках и что в запасе) и к счётчику дополнительных жизней.
+    /// Можно вызывать и до добавления в дерево, и после. Без героя строка и счётчик скрыты.
     /// </summary>
     public void SetupWeapons(Hero hero)
     {
         _weaponsOwner = hero;
         if (IsNodeReady())
+        {
             _weaponSlotsBar.Setup(hero);
+            _extraLives.Setup(hero);
+        }
     }
 
     /// <summary>
@@ -192,8 +197,13 @@ public partial class HudRoot : CanvasLayer
         if (_shield != null)
             _shieldBar.Setup(_shield);
         _weaponSlotsBar = GetNode<WeaponSlotsBar>("%WeaponSlotsBar");
+        // Шаг 8: счётчик жизней сам слушает героя и сам отписывается, как строка слотов.
+        _extraLives = GetNode<ExtraLivesCounter>("%ExtraLivesCounter");
         if (_weaponsOwner != null)
+        {
             _weaponSlotsBar.Setup(_weaponsOwner);
+            _extraLives.Setup(_weaponsOwner);
+        }
 
         _manaBar = GetNode<ManaBar>("%ManaBar");
         if (_mana != null)

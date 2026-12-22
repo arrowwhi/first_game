@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StatModifierAbilityDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/passive/StatModifierAbilityDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Stat = 15
+ModifierKind = 2
+ValuePerTake = 0.08
+Id = "move_speed"
+DisplayName = "Скорость бега"
+Description = "+8% к скорости бега."
+Kind = 1
+Weapon = 0
+MaxTakes = 3
+Weight = 1.0

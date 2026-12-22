@@ -23,6 +23,7 @@ namespace Game.Player;
 /// Оба слота пусты — атака ничего не делает (TryAttack возвращает false), ошибок нет.
 /// Мана в дочернем ManaComponent (максимум и восстановление из характеристик); тратят её способности захода.
 /// Выстрел снарядом любого оружия герой пересылает сигналом ShotFired — для способностей «при выстреле».
+/// Дополнительные жизни (шаг 8): смертельный удар при запасе жизней не убивает — герой воскресает на месте (Revived).
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
@@ -222,6 +223,8 @@ public partial class Hero : CharacterBody3D
         _stats.Block.Changed += OnStatChanged;
         // Зона получения урона — дочерний узел, отписка не нужна.
         _hurtbox.HitBlocked += OnHitBlocked;
+        // Шаг 8: смертельный удар сперва решает дополнительная жизнь.
+        _health.DeathGuard = TryUseExtraLife;
     }
 
     // Нажатие ловится здесь, а не опросом Input: щелчок, который забрала кнопка интерфейса, сюда не доходит
@@ -255,6 +258,7 @@ public partial class Hero : CharacterBody3D
         }
         Move(dt);
         UpdateAnimation(dt);
+        UpdateInvulnerabilityBlink(dt);
     }
 
     /// <summary>
@@ -708,5 +712,66 @@ public partial class Hero : CharacterBody3D
         _animationTree.Set(LifeRequestParam, LifeDeadState);
 
         EmitSignalDied();
+    }
+
+    // ---------- Дополнительная жизнь (шаг 8) ----------
+
+    /// <summary>
+    /// Герой воскрес вместо смерти: сгорела одна дополнительная жизнь, здоровье полное, идёт неуязвимость
+    /// (HeroDef.ReviveInvulnerability). livesLeft — сколько жизней осталось. Died и Health.Died при этом не приходят.
+    /// </summary>
+    [Signal] public delegate void RevivedEventHandler(int livesLeft);
+
+    /// <summary>Модель героя: мигает во время неуязвимости. Можно не задавать — тогда не мигает.</summary>
+    [Export] private Node3D? _model;
+
+    /// <summary>Период мигания модели во время неуязвимости, с: столько видна и столько скрыта.</summary>
+    [Export] private float _invulnerableBlinkPeriod = 0.1f;
+
+    // Сколько дополнительных жизней сгорело в этом заходе. Новый заход — новая сцена и новый герой.
+    private int _livesUsed;
+    private float _blinkTime;
+
+    /// <summary>
+    /// Запас дополнительных жизней: характеристика ExtraLives (источник — только способность «Дополнительная жизнь», DESIGN.md §4) минус сгоревшие в этом заходе.
+    /// На старте 0 (DESIGN.md, 4). Не меньше 0.
+    /// </summary>
+    // + 0,001 — допуск на сумму float-модификаторов: 0,9999 жизни — это ещё одна жизнь.
+    public int ExtraLivesLeft => Mathf.Max(Mathf.FloorToInt(_stats.Block.Get(StatId.ExtraLives) + 0.001f) - _livesUsed, 0);
+
+    /// <summary>Сколько дополнительных жизней сгорело в этом заходе.</summary>
+    public int ExtraLivesUsed => _livesUsed;
+
+    // Перехватчик смертельного урона HealthComponent: есть жизнь — сжечь её и воскресить, иначе смерть как раньше.
+    private bool TryUseExtraLife()
+    {
+        if (_isDead || ExtraLivesLeft <= 0)
+            return false;
+
+        _livesUsed++;
+        // Полное здоровье и неуязвимость до сигнала: обработчик Revived видит уже воскресшего героя.
+        _health.Restore();
+        _health.InvulnerableFor(_def?.ReviveInvulnerability ?? 0f);
+        // Черновик, как при оживлении после смерти: полный, не пробитый, опущенный щит. Зажатая ПКМ поднимет его
+        // в следующем кадре.
+        _shield.Reset();
+        _blinkTime = 0f;
+        EmitSignalRevived(ExtraLivesLeft);
+        return true;
+    }
+
+    // Мигание модели, пока идёт неуязвимость: видна полпериода, скрыта полпериода. Кончилась — снова видна.
+    private void UpdateInvulnerabilityBlink(float dt)
+    {
+        if (_model == null)
+            return;
+        if (!_health.IsInvulnerable || _invulnerableBlinkPeriod <= 0f)
+        {
+            _model.Visible = true;
+            return;
+        }
+
+        _blinkTime += dt;
+        _model.Visible = Mathf.PosMod(_blinkTime, 2f * _invulnerableBlinkPeriod) < _invulnerableBlinkPeriod;
     }
 }

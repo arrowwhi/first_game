@@ -6,7 +6,13 @@ tags: [модель, ресурс]
 
 Описание способности: что показать на карточке и что нужно правилам выбора. Класс ресурса `Game.Abilities.AbilityDef : Resource`, файл `features/abilities/AbilityDef.cs`, помечен `[GlobalClass]`. Экземпляры лежат в `data/abilities/`, набор собирает [[AbilityPoolDef]]. Во время игры только читается.
 
-В Core уходит через `ToSpec()` как [[AbilitySpec]]. Числа эффекта конкретной способности лежат в наследнике: [[FireballDef]], [[CritChanceDef]], [[SplitArrowDef]]. Это данные, а не общая схема поведения: что делать с каждой способностью, решает [[RunAbilitiesController]] по типу ресурса.
+В Core уходит через `ToSpec()` как [[AbilitySpec]]. Числа эффекта лежат в наследнике: [[StatModifierAbilityDef]], [[FireballDef]], [[SplitArrowDef]], [[HealOnKillDef]]. Поведение — в объекте эффекта ([[AbilityEffect]]), который наследник создаёт на заход:
+
+```csharp
+public virtual AbilityEffect? CreateEffect() => null;
+```
+
+`virtual` — как в C++: наследник подменяет реализацию (`FireballDef` возвращает `FireballEffect`), а [[RunAbilitiesController]] зовёт метод через `AbilityDef` и получает нужный эффект без ветвлений по типу. `null` — у способности нет эффекта, она берётся без действия. Применяемая обязана вернуть [[ActiveAbilityEffect]]. Сам ресурс состояния захода не хранит и не меняется ([[Схема способностей]]). Класс не абстрактный: Godot должен уметь создать `AbilityDef` сам.
 
 ## Поля
 
@@ -28,11 +34,20 @@ tags: [модель, ресурс]
 
 ## Экземпляры
 
+Все в `data/abilities/`, набор — `ability_pool.tres`. Числа эффектов — в заметках классов и в [[Выбор способности]].
+
 | Файл | Класс | Вид | Оружие | `MaxTakes` | `Weight` |
 |---|---|---|---|---|---|
-| `data/abilities/fireball.tres` | [[FireballDef]] | применяемая | общая | 1 | 1 |
-| `data/abilities/crit_chance.tres` | [[CritChanceDef]] | пассивная | общая | 3 | 1 |
-| `data/abilities/split_arrow.tres` | [[SplitArrowDef]] | пассивная | дальнобойное | 1 | 1 |
+| `fireball.tres` | [[FireballDef]] | применяемая | общая | 1 | 1 |
+| `crit_chance.tres` | [[StatModifierAbilityDef]] | пассивная | общая | 3 | 1 |
+| `split_arrow.tres` | [[SplitArrowDef]] | пассивная | дальнобойное | 1 | 1 |
+| `attack_speed.tres` | [[StatModifierAbilityDef]] | пассивная | общая | 3 | 1 |
+| `max_health.tres` | [[StatModifierAbilityDef]] | пассивная | общая | 3 | 1 |
+| `move_speed.tres` | [[StatModifierAbilityDef]] | пассивная | общая | 3 | 1 |
+| `armor.tres` | [[StatModifierAbilityDef]] | пассивная | общая | 3 | 1 |
+| `mana_regen.tres` | [[StatModifierAbilityDef]] | пассивная | общая | 3 | 1 |
+| `heal_on_kill.tres` | [[HealOnKillDef]] | пассивная | общая | 3 | 1 |
+| `extra_life.tres` | [[StatModifierAbilityDef]] | пассивная (редкая) | общая | 2 | 0,2 |
 
 Огненный шар общий, а не магический: иначе без посоха он не выпал бы перед первой волной (черновое решение).
 

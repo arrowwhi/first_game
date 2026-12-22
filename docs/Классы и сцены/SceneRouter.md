@@ -15,7 +15,7 @@ tags: [класс, автозагрузка]
 | Константа | Путь | Метод |
 |---|---|---|
 | `MainMenuScene` | `res://features/menu/main_menu.tscn` | `GoToMainMenu()` |
-| `CampScene` | `res://features/camp/camp.tscn` | `GoToCamp()` |
+| `CampScene` | `res://features/camp/camp_screen.tscn` | `GoToCamp()` |
 | `RunScene` | `res://app/main.tscn` | `GoToRun()` |
 
 Сцены загружаются один раз, в `_Ready` автозагрузки, и лежат в словаре путь → `PackedScene`, пока работает игра; переход идёт через `ChangeSceneToPacked`, а не `ChangeSceneToFile`. Причина — гонка движка «Handle is not initialized» в `SwapGCHandleForType` (`CLAUDE.md`, «Проверено на шаге 7»): если сцену при каждом переходе загружать заново, ресурсы со скриптом C# (`*Def`) уходят из кеша и возвращаются в него. Сцену по другому пути `GoTo` загрузит при первом переходе и тоже оставит в словаре.

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StatModifierAbilityDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/passive/StatModifierAbilityDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Stat = 14
+ModifierKind = 1
+ValuePerTake = 10.0
+Id = "armor"
+DisplayName = "Броня"
+Description = "+10 брони: входящий урон меньше."
+Kind = 1
+Weapon = 0
+MaxTakes = 3
+Weight = 1.0
