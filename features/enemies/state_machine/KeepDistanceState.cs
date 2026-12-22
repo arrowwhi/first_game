@@ -4,7 +4,7 @@ namespace Game.Enemies;
 
 /// <summary>
 /// Держание дистанции для стрелка и мага: между EnemyDef.MinRange и EnemyDef.PreferredRange враг стоит лицом к цели
-/// и атакует, когда может; ближе MinRange — отходит от цели по сетке; дальше PreferredRange (с запасом
+/// и атакует, когда может; ближе MinRange — отходит от цели по сетке и не атакует; дальше PreferredRange (с запасом
 /// <see cref="_hysteresis"/>) — возвращается в погоню. Мелкий скелет это состояние не использует.
 /// </summary>
 [GlobalClass]
@@ -38,11 +38,12 @@ public partial class KeepDistanceState : EnemyState
         if (distance > def.PreferredRange + _hysteresis)
             return _chase;
 
-        if (_attack != null && _attack.CanStart(distance))
+        // Слишком близко — сперва отойти, атаковать только с дистанции.
+        bool retreat = def.MinRange > 0f && distance < def.MinRange;
+        if (!retreat && _attack != null && _attack.CanStart(distance))
             return _attack;
 
         Vector3 targetPosition = Enemy.Target!.GlobalPosition;
-        bool retreat = def.MinRange > 0f && distance < def.MinRange;
         if (retreat)
         {
             // Точка на линии «цель → враг» на расстоянии PreferredRange от цели. Вне сетки агент ведёт

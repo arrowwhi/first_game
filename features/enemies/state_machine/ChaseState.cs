@@ -4,8 +4,8 @@ namespace Game.Enemies;
 
 /// <summary>
 /// Погоня: враг бежит к цели по навигационной сетке, обходя соседей.
-/// Цель в досягаемости атаки и атака готова — переход в атаку. Если задано держание дистанции
-/// и цель ближе EnemyDef.PreferredRange — переход в него (стрелок, маг).
+/// Если задано держание дистанции и цель ближе EnemyDef.PreferredRange — переход в него (стрелок, маг).
+/// Иначе, если цель в досягаемости атаки и атака готова, — переход в атаку.
 /// </summary>
 [GlobalClass]
 public partial class ChaseState : EnemyState
@@ -27,11 +27,12 @@ public partial class ChaseState : EnemyState
     {
         float distance = Enemy.HorizontalDistanceToTarget();
 
-        if (_attack != null && _attack.CanStart(distance))
-            return _attack;
-
+        // Сначала дистанция, потом атака: подошедшей вплотную цели стрелок сперва отходит (решает KeepDistance).
         if (_keepDistance != null && Enemy.Def!.PreferredRange > 0f && distance <= Enemy.Def.PreferredRange)
             return _keepDistance;
+
+        if (_attack != null && _attack.CanStart(distance))
+            return _attack;
 
         Enemy.NavigateTo(Enemy.Target!.GlobalPosition);
         return null;
