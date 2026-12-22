@@ -4,7 +4,7 @@ tags: [класс, сцена]
 
 # Projectile
 
-Общий снаряд: стрела лука, позже снаряды магии и скелета-стрелка. Класс `Game.Weapons.Projectile` наследует `Node3D`.
+Общий снаряд: стрела лука и скелета-стрелка, снаряды магии. Класс `Game.Weapons.Projectile` наследует `Node3D`.
 
 - Скрипт: `features/weapons/projectiles/Projectile.cs`
 - Параметры запуска: `features/weapons/projectiles/ProjectileLaunch.cs` (`readonly record struct ProjectileLaunch`)
@@ -81,6 +81,6 @@ tags: [класс, сцена]
 ## Связи
 
 - Как летит и что останавливает: [[Снаряды]].
-- Кто запускает: [[Weapon]] (`SpawnProjectile`), лук [[RangedWeapon]].
+- Кто запускает: [[Weapon]] (`SpawnProjectile`), лук [[RangedWeapon]], выстрел скелета-стрелка [[RangedAttackState]] (через `Launch` напрямую, маска `HeroHurtbox`).
 - Проверяется в [[ProjectileTest]] и [[RangedWeaponTest]].
 - Слои: [[Слои физики]].
