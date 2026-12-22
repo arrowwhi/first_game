@@ -12,4 +12,7 @@ public static class InputActions
     public static readonly StringName MoveUp = "move_up";
     public static readonly StringName MoveDown = "move_down";
     public static readonly StringName Attack = "attack";
+
+    /// <summary>Показать или скрыть отладочную панель (F3).</summary>
+    public static readonly StringName ToggleDebugPanel = "toggle_debug_panel";
 }
