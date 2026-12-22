@@ -111,6 +111,19 @@ public partial class AbilityTest : Node3D
     /// <summary>Сколько видов врагов можно поставить (клавиша U).</summary>
     public int EnemyKindCount => _enemyKinds.Count;
 
+    // Пересылка подписана на героя и его оружие лямбдами, которые движок сам не снимет: отключаем при уходе из дерева.
+    public override void _ExitTree()
+    {
+        _combatRelay.Disconnect();
+    }
+
+    // Вернулась в дерево — подключаем снова (первое подключение — в _Ready, после замены оружия героя).
+    public override void _EnterTree()
+    {
+        if (IsNodeReady())
+            _combatRelay.Connect(_hero, _events);
+    }
+
     public override void _Ready()
     {
         // Дети готовы раньше родителя: герой уже создал стартовую пару из hero.tres, здесь она заменяется.
