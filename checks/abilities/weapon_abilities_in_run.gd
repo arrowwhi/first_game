@@ -162,6 +162,9 @@ func run() -> void:
 	packed = load(SCENE)
 	await load_main(11)
 	keep_hero = hero
+	# Шаг 13: новый профиль — воин с мечом и щитом. Сценарий проверяет способности под меч и лук сразу:
+	# лук ставится во второй слот героя напрямую (как оружие в тестовых сценах), профиль не меняется.
+	hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
 	ok(hero.GetWeapon(0).Def.Id == "sword" and hero.GetWeapon(1).Def.Id == "bow", "у героя меч и лук")
 	var all_taken := []
 	all_taken.append_array(await finish_choices())

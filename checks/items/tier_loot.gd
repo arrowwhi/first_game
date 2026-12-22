@@ -138,7 +138,7 @@ func distribution() -> void:
 
 func shop() -> void:
 	print("== магазин: уровень и редкость по высшей открытой ступени")
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	var camp: Node = await go(router.GoToCamp)
 	ok(camp.name == "CampScreen", "лагерь новой игры")
 	var levels: PackedInt32Array = probe.ShopLevels(session)
@@ -176,7 +176,7 @@ func cycle() -> void:
 	print("== цикл: лагерь → заход на ступени 2 → добыча → лагерь")
 	if FileAccess.file_exists(session.SavePath):
 		DirAccess.remove_absolute(session.SavePath)
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	probe.Unlock(session, 2)
 	var camp: Node = await go(router.GoToCamp)
 	var opt: OptionButton = camp.get("_tierSelect")

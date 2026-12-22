@@ -162,6 +162,8 @@ func phase_c() -> void:
 	if es.size() < 6: return
 	park_all()
 	ok((rc.Abilities.TimesTaken("pierce") > 0 or rc.Abilities.Take("pierce")) and (rc.Abilities.TimesTaken("ricochet") > 0 or rc.Abilities.Take("ricochet")), "взяты пробивание и рикошет")
+	# Шаг 13: воин начинает без лука (меч и щит) — лук ставится во второй слот героя напрямую.
+	if hero.GetWeapon(1) == null or hero.GetWeapon(1).Def.Id != "bow": hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
 	if hero.Weapon.Def.Id != "bow": hero.SwapWeapon()
 	await frames(2)
 	# Три в ряд, четвёртый сбоку от третьего: стрела пробивает двоих, бьёт третьего, отскакивает в четвёртого.

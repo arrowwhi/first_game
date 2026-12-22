@@ -241,7 +241,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = dir + "/save.json"
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	if mode == "direct":
 		await direct_mode(dir)
 	else:
@@ -739,8 +739,10 @@ func weapon_abilities_on_pause(scene: Node, rc, hero, pm) -> void:
 		await pframes(3)
 		ok(not is_instance_valid(kb) or kb.is_queued_for_deletion() or kb.TimeLeft < t0, "после паузы отброс продолжается")
 
-	# Стрела с пробиванием и рикошетом: лук, выстрел в сторону от врагов.
+	# Стрела с пробиванием и рикошетом: лук, выстрел в сторону от врагов. Шаг 13: воин начинает без лука
+	# (меч и щит) — лук ставится во второй слот героя напрямую.
 	await pframes(40)
+	hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
 	hero.SwapWeapon()
 	await pframes(2)
 	var shots := []

@@ -323,8 +323,8 @@ func check_equip():
 	await park()
 
 func check_weapons():
-	# двойной щелчок по оружию рюкзака: место 1 занято, место 2 пусто → во второе
-	var w = probe.FindBackpack(T_WEAPON)
+	# двойной щелчок по оружию рюкзака: место 1 занято, место 2 пусто → во второе (оружие своего класса, шаг 13)
+	var w = probe.FindBackpackByClass(T_WEAPON, true)
 	var key = probe.BackpackKey(w)
 	var sword = probe.EquipKey(W1)
 	begin()
@@ -397,7 +397,12 @@ func check_refusals():
 	await shot("inv_refusal.png")
 	await refused_drag(cell(EQ, HELMET), cell(EQ, CHEST), "шлем в нагрудник", "Отказ:")
 	await refused_drag(cell(EQ, SHIELD), cell(EQ, W2), "щит в оружие 2", "Отказ:")
-	var w = probe.FindBackpack(T_WEAPON)
+	# Шаг 13: герой тестовой сцены — воин; в рюкзаке есть и чужое оружие (лук, посох). Чужое не надевается,
+	# причина в статусе называет класс предмета.
+	var foreign = probe.FindBackpackByClass(T_WEAPON, false)
+	ok(foreign >= 0, "в рюкзаке есть оружие чужого класса: %s" % (probe.BaseOf(foreign) if foreign >= 0 else ""))
+	await refused_drag(cell(BP, foreign), cell(EQ, W2), "чужое оружие в оружие 2", "Не тот класс:")
+	var w = probe.FindBackpackByClass(T_WEAPON, true)
 	await refused_drag(cell(BP, w), cell(EQ, SHIELD), "оружие в щит", "Отказ:")
 	# курсор показывает запрет над неподходящей ячейкой
 	var shield_cell = cell(EQ, SHIELD)

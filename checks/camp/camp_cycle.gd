@@ -90,6 +90,13 @@ func use_save(path: String) -> String:
 	# Как загрузка при запуске игры.
 	return probe.DoLoad(session)
 
+# Шаг 13: «Новая игра» (после подтверждения перезаписи, если файл есть) открывает выбор класса, игру начинает
+# кнопка класса. Сценарий проверяет цикл воином — классом по умолчанию; классы целиком — checks/camp/hero_classes.gd.
+func pick_class(menu: Node, id: String = "warrior") -> void:
+	ok(menu.IsClassChoiceVisible and menu.ClassButton(id) != null and current_scene == menu, "показан выбор класса, кнопка «%s»" % id)
+	if menu.ClassButton(id) != null:
+		menu.ClassButton(id).pressed.emit()
+
 func go(fn: Callable) -> Node:
 	fn.call()
 	await frames(4)
@@ -176,7 +183,7 @@ func run() -> void:
 	var a := fresh_dir("a")
 	var a_path := a + "/save.json"
 	ok(use_save(a_path).begins_with("ok=False missing=True"), "файла нет")
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	var menu: Node = await go(router.GoToMainMenu)
 	ok(menu != null and menu.name == "MainMenu", "открыто главное меню")
 	ok(router.ChangeCount == 1 and scene_changes == 1, "одна смена сцены (%d, %d)" % [router.ChangeCount, scene_changes])
@@ -188,7 +195,7 @@ func run() -> void:
 	print("== 2. Новая игра без сохранения → лагерь")
 	menu_btn(menu, "NewGame").pressed.emit()
 	ok(not menu.IsConfirmVisible, "подтверждение не нужно: сохранения нет")
-	var camp: Node = await go(func(): pass)
+	var camp: Node = await go(func(): pick_class(menu))
 	ok(camp != null and camp.name == "CampScreen", "открыт лагерь")
 	ok(FileAccess.file_exists(a_path), "при входе в лагерь файл записан")
 	ok(saved_count == 1, "Save при входе один раз (%d)" % saved_count)
@@ -212,7 +219,8 @@ func run() -> void:
 	cell.DoubleClicked.emit(Vector2i(1, 0))
 	await frames(2)
 	var desc: String = probe.Describe(session)
-	ok(desc.contains("eq=Weapon1:sword/L2/Rare"), "меч надет: " + desc)
+	# Шаг 13: у воина второе место оружия пусто, двойной щелчок надевает туда (Equipment.PreferredSlot).
+	ok(desc.contains("eq=Weapon1:sword/L1/Common[];Weapon2:sword/L2/Rare"), "меч надет во второе место: " + desc)
 	ok(saved_count == 2, "после надевания Save (%d)" % saved_count)
 	ok(read(a_path) != json_before, "файл обновлён")
 	ok(describe_file(a_path) == desc, "файл = профиль: " + describe_file(a_path))
@@ -354,7 +362,7 @@ func run() -> void:
 	ok(menu.MessageText == "", "сообщения нет")
 	await shot("08_menu_with_save")
 	# Профиль в памяти затираем: «Продолжить» должна взять всё из файла, как после перезапуска игры.
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	ok(probe.Describe(session).begins_with("lvl=1 exp=0"), "в памяти пустой профиль")
 	changes = router.ChangeCount
 	menu_btn(menu, "Continue").pressed.emit()
@@ -363,7 +371,7 @@ func run() -> void:
 	ok(camp.name == "CampScreen", "«Продолжить» → лагерь")
 	ok(router.ChangeCount == changes + 1, "одна смена сцены на два нажатия")
 	ok(probe.Describe(session) == final_desc, "профиль восстановлен из файла: " + probe.Describe(session))
-	ok(final_desc.contains("eq=Weapon1:sword/L2/Rare") and final_desc.contains("alloc=Strength=1"), "экипировка и очки на месте")
+	ok(final_desc.contains("Weapon2:sword/L2/Rare") and final_desc.contains("alloc=Strength=1"), "экипировка и очки на месте")
 	inv = camp.get_node("Layout/Tabs/InventoryScreen")
 	ok(inv.CellAt(Vector2i(0, 1)).HasItem, "ячейка оружия 1 показывает меч")
 	stats = camp.get_node("Layout/Tabs/StatsScreen")
@@ -382,10 +390,11 @@ func run() -> void:
 	ok(not menu.IsConfirmVisible and current_scene == menu, "«Отмена» закрыла вопрос")
 	ok(read(a_path) == json_keep and probe.Describe(session) == final_desc, "файл и профиль не тронуты")
 	menu_btn(menu, "NewGame").pressed.emit()
-	camp = await go(menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Confirm").pressed.emit)
-	ok(camp.name == "CampScreen", "«Да» → лагерь")
+	menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Confirm").pressed.emit()
+	camp = await go(func(): pick_class(menu))
+	ok(camp.name == "CampScreen", "«Да» → выбор класса → лагерь")
 	var fresh: String = describe_file(a_path).split(" shop=")[0]
-	ok(fresh.begins_with("lvl=1 exp=0 free=0") and not fresh.contains("=1,") and fresh.contains("gold=0 tiers= bag= eq=Weapon1:sword/L1/Common[];Weapon2:bow/L1/Common[];Shield:wooden_shield/L1/Common[] "), "файл перезаписан новым профилем: " + fresh)
+	ok(fresh.begins_with("lvl=1 exp=0 free=0") and not fresh.contains("=1,") and fresh.contains("gold=0 tiers= bag= eq=Weapon1:sword/L1/Common[];Shield:wooden_shield/L1/Common[] "), "файл перезаписан новым профилем воина: " + fresh)
 
 	print("== 10. Повреждённый файл")
 	var b := fresh_dir("b")
@@ -403,7 +412,7 @@ func run() -> void:
 	ok(menu.MessageText.begins_with("Сохранение повреждено"), "сообщение остаётся до ухода из меню")
 	menu_btn(menu, "NewGame").pressed.emit()
 	ok(not menu.IsConfirmVisible, "сохранения нет — без подтверждения")
-	camp = await go(func(): pass)
+	camp = await go(func(): pick_class(menu))
 	ok(camp.name == "CampScreen" and FileAccess.file_exists(b_path), "новая игра записана в save.json")
 	ok(DirAccess.get_files_at(b).size() == 2 and read(b + "/" + files_b[0]) == "{ это не json", "отложенная копия цела")
 	menu = await go(router.GoToMainMenu)
@@ -427,7 +436,8 @@ func run() -> void:
 	OS.execute("chmod", ["755", e])
 	menu_btn(menu, "NewGame").pressed.emit()
 	ok(menu.IsConfirmVisible, "файл есть — подтверждение")
-	camp = await go(menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Confirm").pressed.emit)
+	menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Confirm").pressed.emit()
+	camp = await go(func(): pick_class(menu))
 	ok(camp.name == "CampScreen" and camp.StatusText == "", "новая игра записана поверх файла")
 	ok(read(e_path) != "[1, 2", "файл перезаписан")
 	menu = await go(router.GoToMainMenu)
@@ -436,7 +446,7 @@ func run() -> void:
 	print("== 11. Файл новой версии")
 	var c := fresh_dir("c")
 	var c_path := c + "/save.json"
-	var v99 := json_keep.replace("\"version\": 1", "\"version\": 99")
+	var v99 := json_keep.replace("\"version\": 2", "\"version\": 99")
 	ok(v99 != json_keep, "собран файл версии 99")
 	write(c_path, v99)
 	var mtime := FileAccess.get_modified_time(c_path)
@@ -458,7 +468,8 @@ func run() -> void:
 	menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Cancel").pressed.emit()
 	ok(read(c_path) == v99 and session.IsSaveBlocked, "«Отмена»: файл и запрет на месте")
 	menu_btn(menu, "NewGame").pressed.emit()
-	camp = await go(menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Confirm").pressed.emit)
+	menu.get_node("ConfirmPanel/Center/Panel/Box/Buttons/Confirm").pressed.emit()
+	camp = await go(func(): pick_class(menu))
 	ok(not session.IsSaveBlocked and camp.StatusText == "", "новая игра сняла запрет, сохранение прошло")
 	var files_c := DirAccess.get_files_at(c)
 	var aside := ""
@@ -482,7 +493,7 @@ func run() -> void:
 	var f := fresh_dir("f")
 	var f_path := f + "/save.json"
 	use_save(f_path)
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	session.ShopRestockDue = false
 	camp = await go(router.GoToCamp)
 	var shop: Control = camp.get_node("Layout/Tabs/ShopScreen")
@@ -653,15 +664,16 @@ func cycle10() -> void:
 	var g := fresh_dir("g")
 	var g_path := g + "/save.json"
 	ok(use_save(g_path).begins_with("ok=False missing=True"), "файла нет")
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	var menu: Node = await go(router.GoToMainMenu)
-	var camp: Node = await go(menu_btn(menu, "NewGame").pressed.emit)
-	ok(camp.name == "CampScreen" and FileAccess.file_exists(g_path), "новая игра → лагерь, файл записан")
+	menu_btn(menu, "NewGame").pressed.emit()
+	var camp: Node = await go(func(): pick_class(menu))
+	ok(camp.name == "CampScreen" and FileAccess.file_exists(g_path), "новая игра → воин → лагерь, файл записан")
 	var inv: Node = camp.get_node("Layout/Tabs/InventoryScreen")
-	ok(probe.Item(session, W1).begins_with("sword/L1/Common") and probe.Item(session, W2).begins_with("bow/L1/Common")
+	ok(probe.Item(session, W1).begins_with("sword/L1/Common") and probe.Item(session, W2) == ""
 		and probe.Item(session, SHIELD).begins_with("wooden_shield/L1/Common"),
-		"стартовые меч, лук, щит надеты: %s | %s | %s" % [probe.Item(session, W1), probe.Item(session, W2), probe.Item(session, SHIELD)])
-	ok(inv.CellAt(Vector2i(0, W1)).HasItem and inv.CellAt(Vector2i(0, W2)).HasItem and inv.CellAt(Vector2i(0, SHIELD)).HasItem,
+		"стартовые меч и щит воина надеты, второе место пусто: %s | %s | %s" % [probe.Item(session, W1), probe.Item(session, W2), probe.Item(session, SHIELD)])
+	ok(inv.CellAt(Vector2i(0, W1)).HasItem and not inv.CellAt(Vector2i(0, W2)).HasItem and inv.CellAt(Vector2i(0, SHIELD)).HasItem,
 		"лагерь показывает их в ячейках экипировки")
 	ok(probe.Level(session) == 1 and probe.Experience(session) == 0 and probe.BagIds(session) == "", "уровень 1, опыта 0, рюкзак пуст")
 	await shot("15_camp_start_gear")
@@ -671,7 +683,7 @@ func cycle10() -> void:
 	var hero: Node3D = main.get_node("Hero")
 	var rc: Node = main.get_node("Run")
 	var loot: Node = main.get_node("LootController")
-	ok(hero.GetWeapon(0).Def.Id == "sword" and hero.GetWeapon(1).Def.Id == "bow", "в заходе меч и лук профиля")
+	ok(hero.GetWeapon(0).Def.Id == "sword" and hero.GetWeapon(1) == null and hero.Shield.IsEquipped, "в заходе меч и щит профиля, второй слот пуст")
 	ok(is_equal_approx(hero.GetWeapon(0).Damage, probe.ItemDamage(session, W1)), "урон меча = урон предмета профиля (%s)" % hero.GetWeapon(0).Damage)
 	ok(probe.StatsDiff(hero, session) == "", "характеристики героя = профиля: " + probe.StatsDiff(hero, session))
 	var hit: Array = await strike(main, hero, 77)
@@ -732,7 +744,7 @@ func cycle10() -> void:
 	# ---- «Перезапуск»: профиль в памяти затёрт, файл читается заново ----
 	var saved_desc: String = probe.Describe(session)
 	menu = await go(camp_btn(camp, "Menu").pressed.emit)
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	ok(probe.Describe(session) != saved_desc, "профиль в памяти затёрт")
 	ok(menu_btn(menu, "Continue").visible, "«Продолжить» видна")
 	camp = await go(menu_btn(menu, "Continue").pressed.emit)
@@ -777,7 +789,7 @@ func direct_run() -> void:
 	var h := fresh_dir("h")
 	var h_path := h + "/save.json"
 	ok(use_save(h_path).begins_with("ok=False missing=True"), "файла нет")
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 	change_scene_to_file("res://app/main.tscn")
 	await frames(5)
 	var main: Node = current_scene

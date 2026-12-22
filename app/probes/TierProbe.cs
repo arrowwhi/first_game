@@ -151,7 +151,11 @@ public partial class TierProbe : RefCounted
         s.Profile.RestockShop(source, new Random(seed));
         string a = string.Join(";", s.Profile.Shop!.Stock.Select(Print));
         var plain = new Shop(s.Profile.Shop.Rules, s.Profile.Shop.Prices);
-        plain.Restock(1, source, new Random(seed));
+        // Шаг 13: магазин профиля выбирает базы «чаще своё» по классу героя, а перегрузка без пола класса не знает.
+        // Поэтому «без пола» — пол «только обычный» (Core: он не поднимает редкость и не тратит чисел генератора)
+        // с тем же классом и шансом: так сравнивается именно пол ступени 1 из данных.
+        var noFloor = new Dictionary<Rarity, float> { [Rarity.Common] = 1f };
+        plain.Restock(1, noFloor, source, new Random(seed), s.Profile.Class, s.Profile.Rules.OwnClassItemChance);
         string b = string.Join(";", plain.Stock.Select(Print));
         return a == b;
     }

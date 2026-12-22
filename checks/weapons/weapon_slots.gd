@@ -325,6 +325,10 @@ func main_part() -> void:
 	await frames(2)
 	var main = current_scene
 	hero = main.get_node("Hero")
+	# Шаг 13: новый профиль — воин с мечом и щитом, второе место пусто. Главная сцена проверяется на паре
+	# «меч и лук»: лук ставится во второй слот героя напрямую, как дальше в разделе 6 посох.
+	check("5: новый воин — меч в слоте 1, слот 2 пуст", hero.GetWeapon(0).Def.Id == "sword" and hero.GetWeapon(1) == null)
+	hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
 	var hud = main.get_node("HudRoot")
 	var panel = main.get_node("DebugPanel")
 	var cam: Camera3D = root.get_camera_3d()
