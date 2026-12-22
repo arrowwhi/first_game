@@ -59,12 +59,14 @@ height = 1.8
 height = 1.8
 radius = 0.4
 
-[node name="AbilityTest" type="Node3D" node_paths=PackedStringArray("_hero", "_abilities", "_hud", "_projectiles")]
+[node name="AbilityTest" type="Node3D" node_paths=PackedStringArray("_hero", "_abilities", "_hud", "_projectiles", "_statsLabel", "_lethalButton")]
 script = ExtResource("1_test")
 _hero = NodePath("Hero")
 _abilities = NodePath("Abilities")
 _hud = NodePath("HudRoot")
 _projectiles = NodePath("Projectiles")
+_statsLabel = NodePath("Help/StatsLabel")
+_lethalButton = NodePath("Help/LethalButton")
 _weapon1 = ExtResource("11_bow")
 _weapon2 = ExtResource("10_sword")
 
@@ -291,15 +293,46 @@ layout_mode = 3
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -420.0
-offset_top = 20.0
+offset_left = -520.0
+offset_top = 70.0
 offset_right = -20.0
-offset_bottom = 130.0
+offset_bottom = 200.0
 grow_horizontal = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 15
-text = "1 — взять огненный шар, 2 — шанс крита, 3 — раздвоение стрелы
-Q/E — применить, M — полная мана
-ЛКМ — атака, X — сменить оружие"
+text = "1 — огненный шар, 2 — крит, 3 — раздвоение стрелы
+4 — скорость атаки, 5 — здоровье, 6 — бег, 7 — броня
+8 — восст. маны, 9 — лечение за убийство, 0 — доп. жизнь
+Q/E — применить, M — полная мана, ЛКМ — атака, X — оружие
+J — 25 урона, K — смертельный урон, L — «убийство»"
 horizontal_alignment = 2
+
+[node name="StatsLabel" type="Label" parent="Help"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -520.0
+offset_top = 210.0
+offset_right = -20.0
+offset_bottom = 300.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.85, 0.95, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 2
+
+[node name="LethalButton" type="Button" parent="Help"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 310.0
+offset_right = -20.0
+offset_bottom = 344.0
+grow_horizontal = 0
+focus_mode = 0
+text = "Смертельный урон (K)"

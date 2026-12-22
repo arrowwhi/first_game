@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/gold_counter.tscn" id="5_gold_counter"]
 [ext_resource type="PackedScene" path="res://features/hud/loot_toast.tscn" id="6_loot_toast"]
 [ext_resource type="PackedScene" path="res://features/hud/buff_icons.tscn" id="7_buff_icons"]
+[ext_resource type="PackedScene" path="res://features/hud/extra_lives_counter.tscn" id="8_extra_lives"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -77,6 +78,13 @@ theme_override_font_sizes/font_size = 18
 text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="ExtraLivesCounter" parent="." instance=ExtResource("8_extra_lives")]
+unique_name_in_owner = true
+offset_left = 328.0
+offset_top = 20.0
+offset_right = 408.0
+offset_bottom = 52.0
 
 [node name="ShieldBar" parent="." instance=ExtResource("3_shield_bar")]
 unique_name_in_owner = true
