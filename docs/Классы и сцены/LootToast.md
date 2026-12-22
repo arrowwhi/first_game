@@ -1,0 +1,22 @@
+---
+tags: [класс, сцена, интерфейс]
+---
+
+# LootToast
+
+Короткое сообщение о добыче в HUD: «Подобран: название (редкость)» или «Рюкзак полон». Класс `Game.Hud.LootToast` наследует `PanelContainer`, файлы `features/hud/LootToast.cs` и `features/hud/loot_toast.tscn`. Экземпляр стоит в `hud_root.tscn` под уникальным именем `%LootToast`: вверху по центру, под счётчиком волны, 400 × 40 px. Шаг 9.
+
+Виджет только показывает; что и когда — решает презентер [[HudRoot]] по сигналам [[LootController]]:
+
+- `ShowItem(string name, int rarity)` — по `ItemPicked`: текст по шаблону `Подобран: {0} ({1})`, цвет по редкости. Названия редкостей — строки интерфейса: Обычный, Необычный, Редкий, Эпический (по числу [[Rarity]] − 1).
+- `ShowBackpackFull()` — по `BackpackFull`: «Рюкзак полон» оранжевым.
+
+Сообщение висит `_showTime` секунд (2,5), новое заменяет прежнее и заново заводит время. Пока сообщения нет, `_Process` выключен. `Message` и `IsShown` — для проверок скриптом.
+
+## Настройки (`[Export]`)
+
+`_label`, `_itemFormat`, `_backpackFullText`, `_rarityNames`, `_rarityColors`, `_warningColor`, `_showTime` — тексты и оформление, не игровые числа.
+
+## Связи
+
+- Стоит в [[HudRoot]]. Модель: [[LootController]]. Механизм: [[Добыча с монстров]].

@@ -8,8 +8,11 @@
 [ext_resource type="PackedScene" path="res://features/run/run.tscn" id="6_run"]
 [ext_resource type="Resource" path="res://data/levels/level_01/level_01.tres" id="7_level"]
 [ext_resource type="PackedScene" path="res://features/dev_tools/debug_panel.tscn" id="8_debug_panel"]
+[ext_resource type="PackedScene" path="res://features/items/loot_controller.tscn" id="9_loot"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="10_item_database"]
+[ext_resource type="Resource" path="res://data/loot/loot_map.tres" id="11_loot_map"]
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_enemiesRoot", "_heroStart", "_projectilesRoot", "_debugPanel")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_enemiesRoot", "_heroStart", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot")]
 script = ExtResource("1_main")
 _hero = NodePath("Hero")
 _hud = NodePath("HudRoot")
@@ -18,6 +21,10 @@ _enemiesRoot = NodePath("Enemies")
 _heroStart = NodePath("Arena01/HeroStart")
 _projectilesRoot = NodePath("Projectiles")
 _debugPanel = NodePath("DebugPanel")
+_loot = NodePath("LootController")
+_pickupsRoot = NodePath("Pickups")
+_itemDatabase = ExtResource("10_item_database")
+_lootMap = ExtResource("11_loot_map")
 
 [node name="Arena01" parent="." instance=ExtResource("2_arena")]
 
@@ -26,6 +33,8 @@ _debugPanel = NodePath("DebugPanel")
 [node name="Enemies" type="Node3D" parent="."]
 
 [node name="Projectiles" type="Node3D" parent="."]
+
+[node name="Pickups" type="Node3D" parent="."]
 
 [node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_camera")]
 _target = NodePath("../Hero")
@@ -39,3 +48,5 @@ _spawnPoints = NodePath("../Arena01/SpawnPoints")
 [node name="HudRoot" parent="." instance=ExtResource("5_hud")]
 
 [node name="DebugPanel" parent="." instance=ExtResource("8_debug_panel")]
+
+[node name="LootController" parent="." instance=ExtResource("9_loot")]

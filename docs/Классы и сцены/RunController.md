@@ -45,10 +45,11 @@ tags: [класс]
 | `IntermissionStarted(int nextWave, int totalWaves)` | после `WaveCleared`, если волна не последняя | `Intermission`, `CurrentWave == nextWave - 1` |
 | `RunWon()` | после `WaveCleared` последней волны | `Won` |
 | `RunLost()` | герой погиб | `Lost` |
+| `EnemyDied(string enemyId, Vector3 position)` | умер враг захода (шаг 9): `enemyId` — `Id` его [[EnemyDef]] (пустая строка, если узел не `Enemy` или без `Def`), `position` — где он умер | до `EnemiesRemainingChanged` этой смерти; приходит и после поражения |
 
 Порядок на старте волны: `WaveStarted(wave, total)` → `EnemiesRemainingChanged(n, n)`.
 
-Порядок на смерти врага: `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
+Порядок на смерти врага: `EnemyDied(enemyId, position)`, затем `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
 
 Подписчик не должен рассчитывать, что перед `IntermissionStarted` всегда был `WaveCleared`: на шаге 8 `StartRun` сможет сначала открыть перерыв перед волной 1 (`IntermissionStarted(1, total)`) для выбора первой способности (план).
 
@@ -144,5 +145,5 @@ Run            Node, скрипт RunController.cs; _level = level_01.tres, _spa
 - Как идёт заход: [[Ход захода]].
 - Данные: [[LevelDef]], [[WaveDef]], [[WaveGroupDef]].
 - Кто создаёт врагов: [[WaveSpawner]], маркер места — [[SpawnMarker]]. Враги: [[Enemy]]. За кем следит: [[Hero]].
-- Кто слушает: [[HudRoot]] ([[Интерфейс захода]], [[Стрелки на врагов за кадром]]).
+- Кто слушает: [[HudRoot]] ([[Интерфейс захода]], [[Стрелки на врагов за кадром]]); `EnemyDied` — [[LootController]] через подписку в [[Main]] ([[Добыча с монстров]]).
 - Тестовые сцены: [[RunSandbox]] (заход без интерфейса), [[RunHudTest]] (с интерфейсом, голый контроллер сам создаёт спаунер).
