@@ -23,7 +23,7 @@ corner_radius_bottom_left = 4
 
 [node name="BossHealthBar" type="VBoxContainer" node_paths=PackedStringArray("_nameLabel", "_bar")]
 visible = false
-offset_right = 500.0
+offset_right = 460.0
 offset_bottom = 52.0
 mouse_filter = 2
 theme_override_constants/separation = 2
