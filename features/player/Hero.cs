@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Core.Stats;
 using Game.Shared;
 using Game.Weapons;
@@ -6,13 +7,22 @@ using Godot;
 namespace Game.Player;
 
 /// <summary>
-/// Герой: бег на WASD, поворот к курсору, удар мечом по ЛКМ, смешивание анимаций по скорости.
+/// Герой: бег на WASD, поворот к курсору, атака оружием по ЛКМ, смешивание анимаций по скорости.
 /// Здоровье в дочернем HealthComponent; на нуле герой умирает и шлёт Died.
-/// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон меча.
+/// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон оружия.
+/// Оружие — любой наследник Weapon: герой зовёт TryAttack с точкой прицела и слушает AttackStarted, не зная типа.
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
     [Signal] public delegate void DiedEventHandler();
+
+    /// <summary>
+    /// Оружие героя нанесло урон: удар меча, попадание снаряда. Пересылает Weapon.HitLanded текущего оружия
+    /// и прежнего, пока оно не удалено (стрела, выпущенная до смены оружия, тоже считается).
+    /// При смене оружия герой переподписывается сам, внешним подписчикам ничего делать не нужно.
+    /// Не путать с уроном по самому герою: его сообщают Health (HealthChanged) и HurtboxComponent (HitTaken).
+    /// </summary>
+    [Signal] public delegate void DamageDealtEventHandler(HurtboxComponent target, float damage, bool isCritical);
 
     /// <summary>Стартовые основные характеристики и правила производных.</summary>
     [Export] private HeroDef _def = null!;
@@ -36,7 +46,7 @@ public partial class Hero : CharacterBody3D
     [Export] private float _attackAnimSpeed = 2.1f;
 
     [Export] private AnimationTree _animationTree = null!;
-    [Export] private MeleeWeapon _weapon = null!;
+    [Export] private Weapon _weapon = null!;
     [Export] private HealthComponent _health = null!;
     [Export] private StatsComponent _stats = null!;
 
@@ -47,8 +57,19 @@ public partial class Hero : CharacterBody3D
     private const string LifeAliveState = "alive";
     private const string LifeDeadState = "dead";
 
+    // Текущее оружие, на AttackStarted которого герой подписан: при смене отписываемся от него.
+    private Weapon? _boundWeapon;
+
+    // Всё оружие, на HitLanded которого герой подписан: текущее и прежнее, пока его не удалили.
+    // HashSet — как std::unordered_set в C++, сравнивает узлы по ссылке.
+    private readonly HashSet<Weapon> _hitSubscribed = new();
+
     private Vector2 _blendPosition;
     private bool _isDead;
+
+    // Последняя точка прицела в мире (на плоскости прицела) и есть ли она вообще: её получает оружие при атаке.
+    private Vector3 _aimPoint;
+    private bool _hasAimPoint;
 
     // Нажатие attack дошло до _UnhandledInput (его не забрал интерфейс), и кнопка ещё держится.
     private bool _attackHeld;
@@ -62,6 +83,10 @@ public partial class Hero : CharacterBody3D
 
     public bool IsDead => _isDead;
 
+    /// <summary>Оружие в руках героя, только для чтения ссылки.</summary>
+    // Свойство называется так же, как его тип: в C# это допустимо (в C++ пришлось бы писать class Weapon).
+    public Weapon Weapon => _weapon;
+
     public override void _Ready()
     {
         AddToGroup(Groups.Hero);
@@ -70,15 +95,13 @@ public partial class Hero : CharacterBody3D
             GD.PushError($"{Name}: не задан HeroDef (_def) или его StatRules. Характеристики героя нулевые.");
         else
             _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
-        _weapon.SetWielder(_stats);
-        ApplyAttackSpeed();
+        BindWeapon(_weapon);
 
         // Узел перехода стартует без выбранного состояния и тогда ничего не выводит: выбираем «жив» явно.
         _animationTree.Set(LifeRequestParam, LifeAliveState);
 
-        // Оружие и здоровье — дочерние узлы, живут столько же, сколько герой: отписка не нужна.
+        // Здоровье — дочерний узел, живёт столько же, сколько герой: отписка не нужна.
         // += на событии C# — подписка, как добавить обработчик в список (в C++ — std::vector<std::function>).
-        _weapon.SwingStarted += OnSwingStarted;
         _health.Died += OnHealthDied;
         _health.HealthChanged += OnHealthChanged;
         // Блок характеристик — объект компонента-ребёнка и живёт столько же: отписка не нужна.
@@ -111,22 +134,29 @@ public partial class Hero : CharacterBody3D
         UpdateAnimation(dt);
     }
 
-    /// <summary>Начинает удар оружием. Тот же путь, что и ЛКМ. Возвращает false, если удар не начат.</summary>
+    /// <summary>
+    /// Начинает атаку оружием в последнюю точку прицела. Тот же путь, что и ЛКМ. Возвращает false, если атака не начата.
+    /// Без прицела (курсор ещё ни разу не попал на плоскость) точка — впереди героя на дальности оружия.
+    /// </summary>
     public bool TryAttack()
     {
         if (_isDead)
             return false;
 
-        return _weapon.TryAttack();
+        Vector3 aimPoint = _hasAimPoint
+            ? _aimPoint
+            : GlobalPosition - GlobalBasis.Z * _weapon.Range + Vector3.Up * _aimPlaneHeight;
+        return _weapon.TryAttack(aimPoint);
     }
 
     /// <summary>
     /// Поворачивает героя к точке на высоте груди (_aimPlaneHeight над ногами), которая видна под экранной точкой.
-    /// Во время замаха и после смерти ничего не делает: удар идёт туда, куда герой смотрел при нажатии.
+    /// Запоминает эту точку как точку прицела для оружия; курсор ближе мёртвой зоны прицел сбрасывает.
+    /// Во время атаки и после смерти ничего не делает: атака идёт туда, куда герой смотрел при нажатии.
     /// </summary>
     public void AimAtScreenPoint(Vector2 screenPoint)
     {
-        if (_isDead || _weapon.IsSwinging)
+        if (_isDead || _weapon.IsBusy)
             return;
 
         Camera3D? camera = GetViewport().GetCamera3D();
@@ -143,7 +173,14 @@ public partial class Hero : CharacterBody3D
         Vector3 toPoint = point - GlobalPosition;
         toPoint.Y = 0f;
         if (toPoint.Length() < _aimDeadZone)
+        {
+            // Курсор у самых ног: взгляд прежний, оружие бьёт вперёд на свою дальность (см. TryAttack).
+            _hasAimPoint = false;
             return;
+        }
+
+        _aimPoint = point;
+        _hasAimPoint = true;
 
         // Перед героя — локальная −Z (соглашение Godot). Поворот на угол a вокруг Y
         // переводит −Z в (−sin a, 0, −cos a), отсюда a = atan2(−x, −z).
@@ -160,7 +197,7 @@ public partial class Hero : CharacterBody3D
             : Input.GetVector(InputActions.MoveLeft, InputActions.MoveRight, InputActions.MoveUp, InputActions.MoveDown);
 
         float moveSpeed = MoveSpeed;
-        float speed = _weapon.IsSwinging ? moveSpeed * _attackMoveFactor : moveSpeed;
+        float speed = _weapon.IsBusy ? moveSpeed * _attackMoveFactor : moveSpeed;
 
         Vector3 velocity = Velocity;
         velocity.X = input.X * speed;
@@ -196,6 +233,42 @@ public partial class Hero : CharacterBody3D
             ApplyAttackSpeed();
     }
 
+    // Делает оружие текущим. Прежнее останавливается (Cancel, Enabled = false) и теряет подписку на AttackStarted,
+    // но подписка на HitLanded остаётся у каждого оружия героя: стрела, выпущенная до смены, всё равно даст DamageDealt.
+    // Сейчас зовётся один раз из _Ready; смена оружия (слоты) пойдёт через него же.
+    private void BindWeapon(Weapon weapon)
+    {
+        if (weapon == _boundWeapon)
+            return;
+
+        // IsInstanceValid — узел ещё не удалён движком. -= снимает подписку, как удалить обработчик из списка.
+        if (_boundWeapon != null && IsInstanceValid(_boundWeapon))
+        {
+            _boundWeapon.Cancel();
+            _boundWeapon.Enabled = false;
+            _boundWeapon.AttackStarted -= OnAttackStarted;
+        }
+
+        _weapon = weapon;
+        _boundWeapon = weapon;
+        weapon.SetWielder(_stats);
+        weapon.Enabled = !_isDead;
+        ApplyAttackSpeed();
+        weapon.AttackStarted += OnAttackStarted;
+
+        // Подписка на попадания хранится в самом оружии и уходит вместе с ним, когда его удаляют
+        // (оружие — дочерний узел героя и живёт не дольше него). Удалённые выбрасываем из списка.
+        _hitSubscribed.RemoveWhere(w => !IsInstanceValid(w));
+        // Add вернёт false, если оружие уже было: второй подписки (и двойного DamageDealt) не будет.
+        if (_hitSubscribed.Add(weapon))
+            weapon.HitLanded += OnWeaponHitLanded;
+    }
+
+    private void OnWeaponHitLanded(HurtboxComponent target, float damage, bool isCritical)
+    {
+        EmitSignalDamageDealt(target, damage, isCritical);
+    }
+
     // Оружие само считает не положительную скорость за 1, клип берёт ту же итоговую скорость.
     private void ApplyAttackSpeed()
     {
@@ -203,7 +276,7 @@ public partial class Hero : CharacterBody3D
         _animationTree.Set(AttackSpeedParam, _attackAnimSpeed * _weapon.AttackSpeed);
     }
 
-    private void OnSwingStarted()
+    private void OnAttackStarted()
     {
         // Перечисление пишется в параметр дерева числом: Variant хранит его как int.
         _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
@@ -223,7 +296,7 @@ public partial class Hero : CharacterBody3D
     private void OnHealthDied()
     {
         _isDead = true;
-        // Выключение оружия прерывает текущий замах (зона атаки гаснет, приходит SwingEnded) и не даёт начать новый.
+        // Выключение оружия прерывает текущую атаку (у меча гаснет зона атаки, приходит AttackEnded) и не даёт начать новую.
         _weapon.Enabled = false;
 
         Vector3 velocity = Velocity;

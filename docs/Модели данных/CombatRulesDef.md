@@ -18,7 +18,7 @@ tags: [модель, ресурс]
 
 ## Экземпляр
 
-`data/stats/combat_rules.tres`: `ArmorConstant` 100, `CritMultiplier` 2 — те же черновые числа, что были в `CombatRules.Default`. Ссылаются на него зона атаки меча (`melee_weapon.tscn`) и зона атаки врага (`enemy.tscn`).
+`data/stats/combat_rules.tres`: `ArmorConstant` 100, `CritMultiplier` 2 — те же черновые числа, что были в `CombatRules.Default`. Ссылаются на него зона атаки меча (`melee/melee_weapon.tscn`), зона атаки снаряда (`projectiles/projectile.tscn`) и зона атаки врага (`enemy.tscn`).
 
 > [!note] Решение-черновик: множитель крита — правило боя
 > Множитель крита лежит здесь, общим для всех, а не характеристикой существа: в `DESIGN.md` 6.1 его нет среди производных, и так не пришлось менять Core. Если предметы или способности должны будут усиливать крит, он станет характеристикой ([[StatId]]) — это потребует правки Core.

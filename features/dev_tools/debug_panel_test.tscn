@@ -119,9 +119,8 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 text = "F3 или ` — панель характеристик, ЛКМ — удар по мишени"
 
-[node name="DebugPanel" parent="." node_paths=PackedStringArray("_stats", "_hitbox") instance=ExtResource("8_panel")]
+[node name="DebugPanel" parent="." node_paths=PackedStringArray("_stats", "_hero") instance=ExtResource("8_panel")]
 _stats = NodePath("../Hero/StatsComponent")
-_hitbox = NodePath("../Hero/MeleeWeapon/HitboxComponent")
+_hero = NodePath("../Hero")
 
 [editable path="Hero"]
-[editable path="Hero/MeleeWeapon"]

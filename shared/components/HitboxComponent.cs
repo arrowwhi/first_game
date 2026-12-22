@@ -28,6 +28,13 @@ public partial class HitboxComponent : Area3D
     /// <summary>Характеристики атакующего. Если не заданы, атакующий считается без усиления и крита.</summary>
     [Export] public StatsComponent? AttackerStats { get; set; }
 
+    /// <summary>
+    /// Сколько целей зона может задеть за одно включение; 0 — без ограничения. Считаются только нанесённые удары
+    /// (HitLanded): по мёртвой цели удар не засчитывается. На последнем засчитанном ударе зона выключается сама,
+    /// поэтому из двух целей, вошедших в один кадр, урон получает одна. Снаряд ставит 1.
+    /// </summary>
+    [Export] public int MaxTargets { get; set; }
+
     /// <summary>Зерно генератора крита; 0 — случайное. Для воспроизводимых проверок.</summary>
     [Export] private int _critSeed;
 
@@ -43,6 +50,7 @@ public partial class HitboxComponent : Area3D
     private readonly HashSet<HurtboxComponent> _alreadyHit = new();
 
     private bool _active;
+    private int _landedCount;
     private System.Random _rng = new();
     private bool _warnedNoRules;
 
@@ -77,6 +85,7 @@ public partial class HitboxComponent : Area3D
     public void Activate()
     {
         _alreadyHit.Clear();
+        _landedCount = 0;
         _active = true;
         SetDeferred(Area3D.PropertyName.Monitoring, true);
         // Если зона уже была включена, движок не пришлёт AreaEntered по тем, кто внутри:
@@ -88,6 +97,15 @@ public partial class HitboxComponent : Area3D
     public void SetCritSeed(int seed)
     {
         _rng = new System.Random(seed);
+    }
+
+    /// <summary>
+    /// Отдаёт зоне чужой генератор крита: оружие передаёт свой всем своим зонам и снарядам,
+    /// чтобы с одним зерном вся серия ударов повторялась.
+    /// </summary>
+    public void SetCritRandom(System.Random rng)
+    {
+        _rng = rng;
     }
 
     /// <summary>Выключает зону. Удары прекращаются сразу, даже до конца кадра.</summary>
@@ -125,8 +143,15 @@ public partial class HitboxComponent : Area3D
 
         Vector3 source = _origin?.GlobalPosition ?? GlobalPosition;
         (float damage, bool isCritical) = ComputeDamage(hurtbox);
-        if (hurtbox.TakeHit(damage, source))
-            EmitSignalHitLanded(hurtbox, damage, isCritical);
+        if (!hurtbox.TakeHit(damage, source))
+            return;
+
+        // Выключаем до сигнала: обработчик HitLanded может удалить владельца зоны (снаряд), а вторая цель
+        // этого же кадра уже не должна пройти проверку _active.
+        _landedCount++;
+        if (MaxTargets > 0 && _landedCount >= MaxTargets)
+            Deactivate();
+        EmitSignalHitLanded(hurtbox, damage, isCritical);
     }
 
     // Кортеж (float, bool) — как std::pair<float, bool>, только с именами полей и разбором в переменные.
