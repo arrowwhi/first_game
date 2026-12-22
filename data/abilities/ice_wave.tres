@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="IceWaveDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/active/IceWaveDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/abilities/active/ice_wave_strike.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_def")
+ManaCost = 25.0
+Cooldown = 6.0
+Damage = 12.0
+Radius = 3.5
+Distance = 3.0
+SlowPercent = 0.5
+SlowDuration = 3.0
+StrikeScene = ExtResource("2_ext")
+Id = "ice_wave"
+DisplayName = "Ледяная волна"
+Description = "Q/E: волна перед героем в сторону прицела. Малый урон и замедление врагов вдвое на 3 с."
+Kind = 2
+Weapon = 0
+MaxTakes = 1
+Weight = 1.0

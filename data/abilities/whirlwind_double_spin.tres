@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DoubleSpinDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/upgrades/DoubleSpinDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Delay = 0.35
+DamageFactor = 1.0
+Id = "whirlwind_double_spin"
+DisplayName = "Двойной оборот"
+Description = "Через 0,35 с после вихря — второй такой же удар вокруг героя."
+Kind = 3
+Weapon = 0
+MaxTakes = 1
+Weight = 1.0
+Upgrades = "whirlwind"

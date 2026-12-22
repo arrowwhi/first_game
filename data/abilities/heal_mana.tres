@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ActiveUpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/upgrades/ActiveUpgradeDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Param = 4
+PercentPerTake = -0.15
+Id = "heal_mana"
+DisplayName = "Лечение: цена"
+Description = "−15% к цене в мане."
+Kind = 3
+Weapon = 0
+MaxTakes = 3
+Weight = 1.0
+Upgrades = "heal"

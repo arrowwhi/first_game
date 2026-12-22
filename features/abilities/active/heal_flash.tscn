@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/abilities/active/HealFlash.cs" id="1_flash"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(0.35, 1, 0.45, 0.8)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_flash"]
+material = SubResource("StandardMaterial3D_flash")
+top_radius = 0.6
+bottom_radius = 1.1
+height = 2.6
+radial_segments = 32
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[node name="HealFlash" type="Node3D" node_paths=PackedStringArray("_mesh")]
+script = ExtResource("1_flash")
+_mesh = NodePath("Mesh")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_flash")

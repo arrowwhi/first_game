@@ -1,3 +1,5 @@
+using System;
+using Game.Core.Abilities;
 using Game.Core.Combat;
 using Game.Player;
 using Game.Shared;
@@ -9,6 +11,9 @@ namespace Game.Abilities;
 /// <summary>
 /// Эффект огненного шара (<see cref="FireballDef"/>): по Q/E выпускает <see cref="FireballProjectile"/> с оси героя
 /// в точку прицела, не дальше MaxRange. Ману и перезарядку ведёт <see cref="RunAbilitiesController"/>.
+/// Урон взрыва растёт от усилений силы (<see cref="ActiveParam.Power"/>), радиус — от усилений площади
+/// (<see cref="ActiveParam.Area"/>). Каждый взрыв сообщает событием <see cref="Exploded"/>: на нём держится
+/// «Горящая земля» (<see cref="BurningGroundEffect"/>).
 /// </summary>
 public sealed class FireballEffect : ActiveAbilityEffect
 {
@@ -20,9 +25,22 @@ public sealed class FireballEffect : ActiveAbilityEffect
         _def = def;
     }
 
-    public override float ManaCost => _def.ManaCost;
+    /// <summary>
+    /// Шар взорвался: точка на полу и радиус взрыва (с усилениями). Приходит на каждый взрыв, пока шар жив;
+    /// подписчик — эффект механического усиления, он отписывается сам в OnDetached.
+    /// </summary>
+    // event Action<...> — список обработчиков, как std::vector<std::function<...>>; вызвать может только этот класс.
+    public event Action<Vector3, float>? Exploded;
 
-    public override float Cooldown => _def.Cooldown;
+    /// <summary>Урон взрыва с усилениями, до характеристик, крита и брони.</summary>
+    public float Damage => Scaled(ActiveParam.Power, _def.Damage);
+
+    /// <summary>Радиус взрыва с усилениями, м.</summary>
+    public float Radius => Scaled(ActiveParam.Area, _def.Radius);
+
+    protected override float BaseManaCost => _def.ManaCost;
+
+    protected override float BaseCooldown => _def.Cooldown;
 
     public override bool CanActivate()
     {
@@ -53,7 +71,10 @@ public sealed class FireballEffect : ActiveAbilityEffect
         // Сцены проверил CanActivate; ! снимает предупреждение компилятора о null.
         Node parent = Context.ProjectileParent;
         var projectile = _def.ProjectileScene!.Instantiate<FireballProjectile>();
-        projectile.SetupExplosion(_def.ExplosionScene!, parent, _def.Radius, _def.Damage, hero.Stats, feet.Y);
+        float radius = Radius;
+        projectile.SetupExplosion(_def.ExplosionScene!, parent, radius, Damage, hero.Stats, feet.Y);
+        // Снаряд живёт меньше эффекта, подписка на его сигнал уходит вместе с ним: отписка не нужна.
+        projectile.Exploded += (position, _) => Exploded?.Invoke(position, radius);
         parent.AddChild(projectile);
         projectile.Launch(new ProjectileLaunch
         {

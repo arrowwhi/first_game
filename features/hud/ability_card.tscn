@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://features/hud/AbilityCard.cs" id="1_card"]
 
-[node name="AbilityCard" type="Button" node_paths=PackedStringArray("_titleLabel", "_descriptionLabel", "_takenLabel", "_kindLabel")]
+[node name="AbilityCard" type="Button" node_paths=PackedStringArray("_titleLabel", "_descriptionLabel", "_takenLabel", "_kindLabel", "_upgradeLabel")]
 custom_minimum_size = Vector2(260, 220)
 offset_right = 260.0
 offset_bottom = 220.0
@@ -11,6 +11,7 @@ _titleLabel = NodePath("Content/TitleLabel")
 _descriptionLabel = NodePath("Content/DescriptionLabel")
 _takenLabel = NodePath("Content/TakenLabel")
 _kindLabel = NodePath("Content/KindLabel")
+_upgradeLabel = NodePath("Content/UpgradeLabel")
 
 [node name="Content" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -42,6 +43,15 @@ theme_override_colors/font_color = Color(0.7, 0.7, 0.75, 1)
 theme_override_font_sizes/font_size = 13
 text = "пассивная"
 horizontal_alignment = 1
+
+[node name="UpgradeLabel" type="Label" parent="Content"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "Усиление: {0}"
+horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="DescriptionLabel" type="Label" parent="Content"]
 layout_mode = 2
