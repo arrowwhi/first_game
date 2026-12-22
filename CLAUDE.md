@@ -112,6 +112,15 @@ godot-mono --headless --path . --import       # переимпортироват
 - Сообщение при выходе `RID allocations of type 'GodotShape3D' were leaked at exit` (реже `ObjectDB instances were leaked`, `Leaked unsafe reference`, падение с `recursive_mutex lock failed`) — гонка завершения: сборка мусора .NET попала на разборку дерева, и поток финализаторов освободил ресурсы после остановки физического сервера. Появляется и пропадает от одного лишнего объекта в сцене. Лечится не в месте, которое «виновато», а принудительной сборкой в `Session` при выходе. Проверить гонку можно переменной окружения `DOTNET_GCgen0size=0x4000` (сборка идёт постоянно) или `0x20000000` (сборки нет).
 - Новый враг добавляется и в карту добычи `data/loot/loot_map.tres`: иначе `ItemDataCheck` и `LootController` пишут предупреждение и берут таблицу по умолчанию.
 - Тест, который удаляет героя, должен удалить и `FollowCamera`: камера держит ссылку на цель.
+- Ошибка `InvalidOperationException: Handle is not initialized` в `ScriptManagerBridge.SwapGCHandleForType` — гонка движка. Ресурс со скриптом C# (`*Def`), на который не осталось ссылок, сборщик мусора уже забрал, а движок ещё не удалил, и в этот момент его снова берут из кеша ресурсов. Появляется, когда сцену много раз подряд загружают и освобождают (`load(...).instantiate()` в цикле сценария). Чтобы ресурсы не уходили и не возвращались, сцену держат загруженной: ссылку на `PackedScene` хранит тот, кто её создаёт повторно.
+
+Проверено на шаге 8:
+
+- Заход начинается с перерыва: перед волной 1 идёт выбор применяемой способности (`RunController.State` равен `Intermission`, `CurrentWave` равен 0, `IsChoosingAbility`), и `StartNextWave()` заблокирован, пока выбор не сделан. Сценарий, которому нужна волна, сначала выбирает: `rc.ChooseAbility(rc.CurrentChoice[0].Id)` в цикле по `IsChoosingAbility`, затем `rc.StartNextWave()`. Враг, добавленный в перерыве, удаляется заходом с предупреждением.
+- Из GDScript не видны свойства типа `IReadOnlyList<T>`: для проверок нужна копия-свойство типа `Godot.Collections.Array` (так сделан `RunController.CurrentChoice`).
+- Зона атаки с уроном 0 удар не засчитывает: снаряд пролетает цель насквозь, `HitLanded` не приходит. Касание ловится подпиской на `AreaEntered` зоны (так сделан `FireballProjectile`).
+- Дети проходят `_Ready` раньше родителя. Компоненту, которому нужен блок характеристик владельца, характеристики передаются через `Setup(...)` из `_Ready` владельца, а не через `[Export]` (так `ManaComponent` и `Shield`).
+- Клавиши способностей: `ability_1` — Q, `ability_2` — E. Ввод читает `RunAbilitiesController`, а не герой.
 
 Проверено на шаге 10:
 
@@ -147,31 +156,31 @@ game/
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
 ├─ app/             [0] main.tscn, Main.cs; [10] автозагрузка Session (session.tscn, Session.cs, SessionLoadResult.cs), SceneRouter
-├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs
+├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs, PriceRulesDef.cs, ShopRulesDef.cs
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult
 │  └─ ui/           [10] ItemCell.cs + item_cell.tscn, ItemDragData.cs, ItemTooltip.cs + item_tooltip.tscn, StatRow.cs + stat_row.tscn, TitledPanel.cs + titled_panel.tscn, GoldLabel.cs + gold_label.tscn, IItemTextSource.cs, ItemTextFormat.cs, UiColors.cs, ui_theme.tres
 ├─ features/
-│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
+│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs); [8] ManaComponent.cs
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), WeaponAim.cs (прицел владельца), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
-│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), mage/ (skeleton_mage.tscn, MageDef.cs, IAreaAttackDef.cs, AreaAttackState.cs, mage_area_strike.tscn), archer/ (skeleton_archer.tscn, ArcherDef.cs, RangedAttackState.cs, ArcherKeepDistanceState.cs, ArcherRepositionState.cs), boss/
-│  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), mage/ (skeleton_mage.tscn, MageDef.cs, IAreaAttackDef.cs, AreaAttackState.cs, mage_area_strike.tscn), archer/ (skeleton_archer.tscn, ArcherDef.cs, RangedAttackState.cs, ArcherKeepDistanceState.cs, ArcherRepositionState.cs), boss/ (skeleton_boss.tscn, BossDef.cs, BossChaseState.cs, BossAreaAttackState.cs, BossSummonState.cs, boss_area_strike.tscn)
+│  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs; [8] AbilityChoiceKind.cs, моменты выбора применяемой в LevelDef.ActiveChoiceBeforeWaves
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [9] счётчик золота (GoldCounter.cs, gold_counter.tscn), сообщение о добыче (LootToast.cs, loot_toast.tscn), значки усилений (BuffIcons.cs, buff_icons.tscn); [8] выбор способности, мана
-│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs, archer_test.tscn, ArcherTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs
-│  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs, archer_test.tscn, ArcherTest.cs, boss_test.tscn, BossTest.cs; [8] ability_test.tscn, AbilityTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs, shop_screen_test.tscn, ShopScreenTest.cs
+│  ├─ abilities/    [8] AbilityDef.cs и наследники (FireballDef.cs, CritChanceDef.cs, SplitArrowDef.cs), AbilityPoolDef.cs, RunAbilitiesController.cs (взятые способности захода, ввод Q/E), RunCombatEvents.cs (события боя захода), FireballProjectile.cs + fireball_projectile.tscn; подпапок пока нет
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов)
 │  ├─ camp/         [10] camp.tscn, inventory/ (inventory_screen.tscn, InventoryScreen.cs — экран экипировки и рюкзака), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — экран характеристик и уровня), shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
-│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres, skeleton_archer.tres
+│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres, skeleton_archer.tres, skeleton_boss.tres
 │  ├─ heroes/                           [4] hero.tres
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
 │  ├─ weapons/                          [5] sword.tres, bow.tres, staff.tres, meteor_staff.tres
 │  ├─ shields/                          [6] hero_shield.tres
-│  ├─ abilities/                        [8]
+│  ├─ abilities/                        [8] ability_pool.tres, fireball.tres, crit_chance.tres, split_arrow.tres
 │  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, тринадцать бонусов, items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres, loot/loot_map.tres, loot/pickup_rules.tres, loot/buffs/ (double_damage.tres, speed.tres)
-│  ├─ progression/  difficulty/         [10] progression/level_rules.tres, profile_rules.tres, difficulty/difficulty_rules.tres
+│  ├─ progression/  difficulty/         [10] progression/level_rules.tres, profile_rules.tres, price_rules.tres, shop_rules.tres, difficulty/difficulty_rules.tres
 │  └─ items/named/                      [11]
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
@@ -280,7 +289,7 @@ game/
 3. Файлы в `core/` и `tests/` перемещаются свободно.
 4. Подпапка внутри фичи заводится, когда файлов становится больше примерно десяти.
 
-Сознательно отложено: пулы объектов, шина событий, общая абстракция способностей (до трёх сделанных «в лоб», шаг 8), готовые аддоны конечных автоматов, DI-контейнеры, локализация, GdUnit4, Git LFS, CI, миграции сохранений (сейчас только поле `version`), папка `addons/`.
+Сознательно отложено: пулы объектов, шина событий, общая абстракция способностей (три сделаны «в лоб», наблюдения в `docs/Механизмы/Что общего у трёх способностей.md`; обобщение — этап 2 шага 8), готовые аддоны конечных автоматов, DI-контейнеры, локализация, GdUnit4, Git LFS, CI, миграции сохранений (сейчас только поле `version`), папка `addons/`.
 
 ### Почему так
 
