@@ -5,6 +5,7 @@ namespace Game.Core.Items;
 /// Случайность идёт только через переданный <see cref="Random"/>: при одном зерне и одной таблице результат один и тот же.
 /// Самого предмета здесь не строится: его собирает вызывающий через <see cref="ItemGenerator.Generate"/>
 /// с базой из <see cref="PickBase"/>, редкостью из <see cref="LootDrop.ItemRarity"/> и уровнем, равным ступени сложности.
+/// Ступень поднимает редкость «полом» — перегрузка <see cref="Roll(LootTableSpec, IReadOnlyDictionary{Rarity, float}, Random)"/>.
 /// </summary>
 public static class LootRoller
 {
@@ -44,6 +45,41 @@ public static class LootRoller
         bool named = table.NamedChance > 0f && Chance(table.NamedChance, rng);
 
         return new LootDrop(gold, healthPotion, manaPotion, buff, rarity, named);
+    }
+
+    /// <summary>
+    /// Бросает добычу с «полом» редкости ступени сложности (DESIGN.md, 9): редкость предмета — лучшая из броска по
+    /// весам таблицы и броска по <paramref name="rarityFloor"/> (<see cref="ItemGenerator.RaiseToFloor"/>).
+    /// Если предмет не выпал (<see cref="LootTableSpec.ItemChance"/>), второго броска нет.
+    /// <para>
+    /// Порядок бросков: сперва все броски <see cref="Roll(LootTableSpec, Random)"/>, включая шанс именного, последним —
+    /// бросок пола. Он делается, только если пол может поднять выпавшую редкость. Поэтому при поле «только обычный»
+    /// (ступень 1) результат и расход генератора те же, что у прежнего <see cref="Roll(LootTableSpec, Random)"/>
+    /// при том же зерне, в том числе на много бросков подряд одним генератором.
+    /// </para>
+    /// </summary>
+    /// <param name="rarityFloor">
+    /// Веса пола редкости, обычно <c>TierSpec.LootRarityWeights</c>: правила как у <see cref="ItemGenerator.RollRarity"/>.
+    /// Проверяются всегда, даже если предмет не выпал.
+    /// </param>
+    /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Ключ пола вне перечисления, вес отрицательный или не конечный.</exception>
+    /// <exception cref="ArgumentException">Все веса пола нулевые или весов нет.</exception>
+    public static LootDrop Roll(LootTableSpec table, IReadOnlyDictionary<Rarity, float> rarityFloor, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(rarityFloor);
+        ArgumentNullException.ThrowIfNull(rng);
+        ItemGenerator.CheckWeights(rarityFloor, nameof(rarityFloor));
+
+        LootDrop drop = Roll(table, rng);
+        if (drop.ItemRarity is not { } rolled)
+            return drop;
+
+        Rarity raised = ItemGenerator.RaiseToFloor(rolled, rarityFloor, rng);
+        return raised == rolled
+            ? drop
+            : new LootDrop(drop.Gold, drop.HealthPotion, drop.ManaPotion, drop.Buff, raised, drop.Named);
     }
 
     /// <summary>Равновероятный выбор именного предмета, когда <see cref="LootDrop.Named"/> выпал.</summary>

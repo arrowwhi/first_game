@@ -174,6 +174,34 @@ public class HeroProfileTests
     }
 
     [Fact]
+    public void RestockShop_RarityFloorFromHighestTier()
+    {
+        // Пол ступени 1 — только обычный, ступени 2 — только эпический: магазин берёт пол высшей открытой ступени.
+        var difficulty = new DifficultyRules(
+        [
+            new TierSpec(1f, 1f, new Dictionary<Rarity, float> { [Rarity.Common] = 1f }),
+            new TierSpec(1f, 1f, new Dictionary<Rarity, float> { [Rarity.Epic] = 1f }),
+        ]);
+        var rules = new ProfileRules(Stats, Levels, difficulty, backpackCapacity: 5, ShopRules, Prices);
+
+        var fresh = new HeroProfile(rules);
+        fresh.RestockShop(Source, new Random(99));
+        // Ступень 1: тот же ассортимент, что у правил без пола (одна ступень тех же весов).
+        var reference = new HeroProfile(ShopProfileRules);
+        reference.RestockShop(Source, new Random(99));
+        Assert.Equal(reference.Shop!.Stock.Select(Print), fresh.Shop!.Stock.Select(Print));
+
+        var advanced = new HeroProfile(rules);
+        advanced.Tiers.MarkCleared("level_01", 1);
+        advanced.RestockShop(Source, new Random(99));
+        Assert.All(advanced.Shop!.Stock, item =>
+        {
+            Assert.Equal(2, item.Level);
+            Assert.Equal(Rarity.Epic, item.Rarity);
+        });
+    }
+
+    [Fact]
     public void ShopStock_ChangesOnlyByBuyAndRestock()
     {
         var profile = new HeroProfile(ShopProfileRules);

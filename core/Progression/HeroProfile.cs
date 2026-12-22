@@ -145,11 +145,15 @@ public sealed class HeroProfile
     public Shop? Shop { get; }
 
     /// <summary>
-    /// Пересоздаёт ассортимент магазина (<see cref="Progression.Shop.Restock(int, ShopStockSource, Random)"/>).
+    /// Пересоздаёт ассортимент магазина
+    /// (<see cref="Progression.Shop.Restock(int, IReadOnlyDictionary{Rarity, float}, ShopStockSource, Random)"/>).
     /// Уровень предметов — по высшей открытой ступени героя среди всех уровней
-    /// (<see cref="DifficultyRules.ItemLevelForTier"/> от <see cref="DifficultyTiers.HighestOverall"/>).
+    /// (<see cref="DifficultyRules.ItemLevelForTier"/> от <see cref="DifficultyTiers.HighestOverall"/>), редкость —
+    /// лучшая из броска по весам магазина и «пола» этой же ступени (<see cref="TierSpec.LootRarityWeights"/>),
+    /// как у добычи с монстров. На ступени 1 пол «только обычный», и ассортимент тот же, что без пола.
     /// <para>
-    /// ЧЕРНОВИК правила уровня. Когда звать, решает лагерь: после возврата из захода и при входе, если ассортимент пуст.
+    /// ЧЕРНОВИК правила уровня и редкости. Когда звать, решает лагерь: после возврата из захода и при входе,
+    /// если ассортимент пуст.
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
@@ -161,7 +165,8 @@ public sealed class HeroProfile
         if (Shop is null)
             throw new InvalidOperationException("У профиля нет магазина: в правилах не заданы ShopRules и PriceRules.");
 
-        Shop.Restock(Rules.Difficulty.ItemLevelForTier(Tiers.HighestOverall), source, rng);
+        int tier = Tiers.HighestOverall;
+        Shop.Restock(Rules.Difficulty.ItemLevelForTier(tier), Rules.Difficulty.Tier(tier).LootRarityWeights, source, rng);
     }
 
     // Вспомогательные функции для цепочки конструкторов: в : this(...) нельзя написать проверку отдельной строкой,

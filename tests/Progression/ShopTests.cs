@@ -509,4 +509,70 @@ public class ShopTests
         // 100 × 4 × (1 + 0,5 × 2) = 800, продажа — четверть.
         Assert.Equal(200, shop.SellPrice(named));
     }
+
+    // ---------- Пол редкости ступени ----------
+
+    private static readonly Dictionary<Rarity, float> CommonOnlyFloor = new() { [Rarity.Common] = 100f, [Rarity.Epic] = 0f };
+
+    [Fact]
+    public void Restock_CommonOnlyFloor_SameStockAndRngUseAsWithout()
+    {
+        // Ступень 1: пол не поднимает ничего, генератор не тратится — ассортимент записанный, как без пола.
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        var shop = new Shop(AnchorRules, Prices);
+        var rng = new Random(AnchorSeed);
+        shop.Restock(2, CommonOnlyFloor, source, rng);
+
+        Assert.Equal(AnchorStock, shop.Stock.Select(ExactPrint));
+        var plain = new Random(AnchorSeed);
+        new Shop(AnchorRules, Prices).Restock(2, source, plain);
+        Assert.Equal(plain.Next(), rng.Next());
+    }
+
+    [Fact]
+    public void Restock_EpicFloor_AllEpic_WithEpicAffixCount()
+    {
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        var shop = new Shop(Rules, Prices);
+
+        shop.Restock(3, new Dictionary<Rarity, float> { [Rarity.Epic] = 1f }, source, new Random(Seed));
+
+        Assert.Equal(6, shop.Stock.Count);
+        Assert.All(shop.Stock, item => Assert.Equal(Rarity.Epic, item.Rarity));
+        Assert.All(shop.Stock, item => Assert.Equal(3, item.Level));
+        Assert.All(shop.Stock, item => Assert.Equal(Math.Min(3, Pools.GetValueOrDefault(item.Base.Slot)?.Count ?? 0), item.Affixes.Count));
+    }
+
+    [Fact]
+    public void Restock_WithFloor_SharesFollowProductOfCdfs()
+    {
+        // Веса магазина 1/0/1/0 (обычный, редкий), пол 50/50/0/0 (обычный, необычный):
+        // P(≤ обычный) = 0,5 × 0,5 = 0,25; P(≤ необычный) = 0,5 × 1 = 0,5; редкий — остальное.
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        var shop = new Shop(new ShopRules(4000, Rules.RarityWeights), Prices);
+
+        shop.Restock(1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f, [Rarity.Uncommon] = 1f }, source, new Random(Seed));
+
+        double Share(Rarity r) => shop.Stock.Count(i => i.Rarity == r) / (double)shop.Stock.Count;
+        Assert.InRange(Share(Rarity.Common), 0.23, 0.27);
+        Assert.InRange(Share(Rarity.Uncommon), 0.23, 0.27);
+        Assert.InRange(Share(Rarity.Rare), 0.48, 0.52);
+        Assert.Equal(0.0, Share(Rarity.Epic));
+    }
+
+    [Fact]
+    public void Restock_BadFloor_Throws_StockKept()
+    {
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        Shop shop = Stocked();
+        string[] before = shop.Stock.Select(Print).ToArray();
+
+        Assert.Equal("rarityFloor", Assert.Throws<ArgumentOutOfRangeException>(() =>
+            shop.Restock(1, new Dictionary<Rarity, float> { [Rarity.Common] = float.NaN }, source, new Random(Seed))).ParamName);
+        Assert.Equal("rarityFloor", Assert.Throws<ArgumentException>(() =>
+            shop.Restock(1, new Dictionary<Rarity, float>(), source, new Random(Seed))).ParamName);
+        Assert.Throws<ArgumentNullException>(() => shop.Restock(1, null!, source, new Random(Seed)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shop.Restock(0, CommonOnlyFloor, source, new Random(Seed)));
+        Assert.Equal(before, shop.Stock.Select(Print));
+    }
 }
