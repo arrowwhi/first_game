@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Game.Abilities;
 using Game.Core.Stats;
+using Game.Enemies;
 using Game.Hud;
 using Game.Player;
 using Game.Shared;
@@ -14,6 +16,9 @@ namespace Game.DevTools;
 /// стрелы, 4 — скорость атаки, 5 — запас здоровья, 6 — скорость бега, 7 — броня, 8 — восстановление маны,
 /// 9 — лечение за убийство, 0 — дополнительная жизнь; Q/E — применить, M — полная мана, X — сменить оружие, ЛКМ — выстрел,
 /// J — 25 урона герою, K — смертельный урон (то же кнопкой), L — «убийство» (событие «при убийстве» без врага).
+/// Кнопки слева — все способности набора (применяемые, пассивные, усиления) со счётом «N/M»: щелчок берёт;
+/// F1 прячет и показывает их. N — мелкий скелет перед героем (проверка вихря, ледяной волны и замедления: над врагом
+/// видна его скорость бега). Сетка навигации пекётся при запуске из пола и стены (группа ability_test_navigation).
 /// Строка справа показывает характеристики героя, запас жизней и неуязвимость.
 /// События боя (RunCombatEvents) создаёт сама сцена вместо RunController и пересылает в них Hero.ShotFired.
 /// Лежит в dev_tools/, потому что собирает героя, способности и HUD вместе. Открытые методы — для проверки без окна.
@@ -41,6 +46,18 @@ public partial class AbilityTest : Node3D
     /// <summary>Кнопка «смертельный урон».</summary>
     [Export] private Button? _lethalButton;
 
+    /// <summary>Куда положить кнопки взятия способностей (по одной на способность набора).</summary>
+    [Export] private Container? _abilityButtons;
+
+    /// <summary>Сетка навигации для врагов: пекётся в _Ready.</summary>
+    [Export] private NavigationRegion3D? _navigationRegion;
+
+    /// <summary>Враг по клавише N.</summary>
+    [Export] private PackedScene? _enemyScene;
+
+    /// <summary>На каком расстоянии перед героем встаёт враг по клавише N, м.</summary>
+    [Export] private float _enemyDistance = 6f;
+
     // Клавиши взятия способностей: Id по клавише. Dictionary — как std::unordered_map.
     private static readonly System.Collections.Generic.Dictionary<Key, string> AbilityKeys = new()
     {
@@ -58,6 +75,12 @@ public partial class AbilityTest : Node3D
 
     // События боя «захода» тестовой сцены: живут столько же, сколько сцена.
     private readonly RunCombatEvents _events = new();
+
+    // Кнопки взятия по Id способности: подпись и доступность обновляются в _Process.
+    private readonly Dictionary<string, Button> _buttons = new();
+
+    // Враги, поставленные клавишей N, и подписи скорости над ними.
+    private readonly List<(Enemy Enemy, Label3D Label)> _enemies = new();
 
     /// <summary>События боя сцены: для проверок из C#.</summary>
     public RunCombatEvents Events => _events;
@@ -84,10 +107,43 @@ public partial class AbilityTest : Node3D
         // Кнопка — дочерний узел сцены: отписка не нужна.
         if (_lethalButton != null)
             _lethalButton.Pressed += () => DealLethalDamage();
+
+        // Запекание в главном потоке, как в MageTest: сетка готова сразу, в том числе без окна.
+        _navigationRegion?.BakeNavigationMesh(onThread: false);
+
+        BuildAbilityButtons();
+    }
+
+    // По кнопке на каждую способность набора: щелчок — тот же TakeAbility, что у клавиш.
+    private void BuildAbilityButtons()
+    {
+        if (_abilityButtons == null || _abilities.Pool == null)
+            return;
+        foreach (AbilityDef def in _abilities.Pool.Abilities)
+        {
+            if (def == null)
+                continue;
+            string id = def.Id;
+            var button = new Button
+            {
+                // Без фокуса: Q, E и пробел остаются игре, а не кнопке.
+                FocusMode = Control.FocusModeEnum.None,
+                Alignment = HorizontalAlignment.Left,
+                ClipText = true,
+                CustomMinimumSize = new Vector2(180f, 0f),
+            };
+            button.AddThemeFontSizeOverride("font_size", 12);
+            // Кнопка — дочерний узел сцены и живёт столько же: отписка не нужна.
+            button.Pressed += () => TakeAbility(id);
+            _abilityButtons.AddChild(button);
+            _buttons[id] = button;
+        }
     }
 
     public override void _Process(double delta)
     {
+        RefreshAbilityButtons();
+        RefreshEnemyLabels();
         if (_statsLabel == null)
             return;
         StatBlock stats = _hero.Stats.Block;
@@ -126,7 +182,77 @@ public partial class AbilityTest : Node3D
             case Key.L:
                 SimulateKill();
                 break;
+            case Key.N:
+                SpawnEnemy(_hero.GlobalPosition - _hero.GlobalBasis.Z * _enemyDistance);
+                break;
+            case Key.F1:
+                if (_abilityButtons != null)
+                    _abilityButtons.Visible = !_abilityButtons.Visible;
+                break;
         }
+    }
+
+    private void RefreshAbilityButtons()
+    {
+        foreach ((string id, Button button) in _buttons)
+        {
+            AbilityDef? def = _abilities.GetDef(id);
+            if (def == null)
+                continue;
+            string kind = def.Kind switch
+            {
+                Game.Core.Abilities.AbilityKind.Active => "[Q/E] ",
+                Game.Core.Abilities.AbilityKind.Upgrade => "  + ",
+                _ => "",
+            };
+            button.Text = $"{kind}{def.DisplayName} {_abilities.TimesTaken(id)}/{def.MaxTakes}";
+            button.Disabled = !_abilities.CanTake(id);
+        }
+    }
+
+    // Над каждым врагом — его скорость бега из характеристик: видно, как падает и возвращается замедление.
+    private void RefreshEnemyLabels()
+    {
+        for (int i = _enemies.Count - 1; i >= 0; i--)
+        {
+            (Enemy enemy, Label3D label) = _enemies[i];
+            if (!IsInstanceValid(enemy) || !IsInstanceValid(label))
+            {
+                _enemies.RemoveAt(i);
+                continue;
+            }
+            label.Text = $"бег {enemy.MoveSpeed:0.0}";
+        }
+    }
+
+    /// <summary>
+    /// Мелкий скелет (или враг из _enemyScene) в этой точке с целью «герой». Возвращает его; null — сцена врага не задана.
+    /// </summary>
+    public Enemy? SpawnEnemy(Vector3 position)
+    {
+        if (_enemyScene == null)
+        {
+            GD.PushError($"{Name}: не задана сцена врага (_enemyScene).");
+            return null;
+        }
+        // Instantiate<T> создаёт копию сцены и приводит корень к типу, как static_cast после new в C++.
+        var enemy = _enemyScene.Instantiate<Enemy>();
+        enemy.Position = position;
+        enemy.Setup(_hero);
+        AddChild(enemy, forceReadableName: true);
+
+        // Подпись — дочерний узел врага: уходит вместе с ним.
+        var label = new Label3D
+        {
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FontSize = 48,
+            OutlineSize = 12,
+            Position = new Vector3(0f, 2.9f, 0f),
+            Modulate = new Color(0.6f, 0.85f, 1f),
+        };
+        enemy.AddChild(label);
+        _enemies.Add((enemy, label));
+        return enemy;
     }
 
     /// <summary>Берёт способность в обход экрана выбора: тот же RunAbilitiesController.Take.</summary>
