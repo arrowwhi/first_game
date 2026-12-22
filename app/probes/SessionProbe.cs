@@ -22,7 +22,8 @@ public partial class SessionProbe : RefCounted
         p.Equipment.Unequip(EquipSlot.Weapon2);
         p.Equipment.Unequip(EquipSlot.Shield);
         p.Wallet.Add(137);
-        p.HeroLevel.AddExperience(260);
+        // 360 опыта по level_rules.tres (100 + 250 за уровни 2 и 3): уровень 3, опыт 10, 6 очков.
+        p.HeroLevel.AddExperience(360);
         p.HeroLevel.TryAllocate(StatId.Endurance, 2);
         p.HeroLevel.TryAllocate(StatId.Strength, 1);
         var rng = new Random(42);

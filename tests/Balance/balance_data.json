@@ -1,0 +1,885 @@
+{
+  "version": 1,
+  "sources": [
+    "res://data/progression/profile_rules.tres",
+    "res://data/items/item_database.tres",
+    "res://data/loot/loot_map.tres",
+    "res://data/levels/level_01/level_01.tres",
+    "res://data/stats/combat_rules.tres",
+    "res://data/heroes/hero.tres",
+    "res://data/shields/hero_shield.tres",
+    "res://data/loot/pickup_rules.tres"
+  ],
+  "heroStats": [
+    {
+      "stat": "MaxHealth",
+      "base": 100,
+      "primary": "Endurance",
+      "perPoint": 10
+    },
+    {
+      "stat": "HealthRegen",
+      "base": 0,
+      "primary": "Endurance",
+      "perPoint": 0.2
+    },
+    {
+      "stat": "MaxMana",
+      "base": 50,
+      "primary": "Intelligence",
+      "perPoint": 5
+    },
+    {
+      "stat": "ManaRegen",
+      "base": 1,
+      "primary": "Intelligence",
+      "perPoint": 0.1
+    },
+    {
+      "stat": "Armor",
+      "base": 0,
+      "primary": null,
+      "perPoint": 0
+    },
+    {
+      "stat": "MoveSpeed",
+      "base": 6,
+      "primary": null,
+      "perPoint": 0
+    },
+    {
+      "stat": "AttackSpeed",
+      "base": 1,
+      "primary": "Agility",
+      "perPoint": 0.01
+    },
+    {
+      "stat": "CritChance",
+      "base": 0.05,
+      "primary": null,
+      "perPoint": 0
+    },
+    {
+      "stat": "MeleePower",
+      "base": 0,
+      "primary": "Strength",
+      "perPoint": 0.02
+    },
+    {
+      "stat": "RangedPower",
+      "base": 0,
+      "primary": "Agility",
+      "perPoint": 0.02
+    },
+    {
+      "stat": "MagicPower",
+      "base": 0,
+      "primary": "Intelligence",
+      "perPoint": 0.02
+    },
+    {
+      "stat": "ShieldDurability",
+      "base": 30,
+      "primary": "Strength",
+      "perPoint": 2
+    },
+    {
+      "stat": "ExtraLives",
+      "base": 0,
+      "primary": null,
+      "perPoint": 0
+    },
+    {
+      "stat": "DamageBonus",
+      "base": 0,
+      "primary": null,
+      "perPoint": 0
+    }
+  ],
+  "combat": {
+    "armorConstant": 100,
+    "critMultiplier": 2
+  },
+  "levels": {
+    "baseCost": 100,
+    "costPerLevel": 150,
+    "pointsPerLevel": 3,
+    "startingPrimaries": {
+      "Strength": 10,
+      "Agility": 0,
+      "Intelligence": 0,
+      "Endurance": 0
+    }
+  },
+  "tiers": [
+    {
+      "tier": 1,
+      "itemLevel": 1,
+      "enemyHealthMultiplier": 1,
+      "enemyDamageMultiplier": 1,
+      "experienceMultiplier": 1,
+      "goldMultiplier": 1,
+      "rarityFloor": {
+        "Common": 100,
+        "Uncommon": 0,
+        "Rare": 0,
+        "Epic": 0
+      }
+    },
+    {
+      "tier": 2,
+      "itemLevel": 2,
+      "enemyHealthMultiplier": 1.4,
+      "enemyDamageMultiplier": 1.5,
+      "experienceMultiplier": 1.5,
+      "goldMultiplier": 1.4,
+      "rarityFloor": {
+        "Common": 70,
+        "Uncommon": 25,
+        "Rare": 5,
+        "Epic": 0
+      }
+    },
+    {
+      "tier": 3,
+      "itemLevel": 3,
+      "enemyHealthMultiplier": 1.8,
+      "enemyDamageMultiplier": 2,
+      "experienceMultiplier": 2,
+      "goldMultiplier": 2,
+      "rarityFloor": {
+        "Common": 45,
+        "Uncommon": 38,
+        "Rare": 15,
+        "Epic": 2
+      }
+    },
+    {
+      "tier": 4,
+      "itemLevel": 4,
+      "enemyHealthMultiplier": 2.2,
+      "enemyDamageMultiplier": 2.5,
+      "experienceMultiplier": 2.5,
+      "goldMultiplier": 2.7,
+      "rarityFloor": {
+        "Common": 28,
+        "Uncommon": 43,
+        "Rare": 25,
+        "Epic": 4
+      }
+    },
+    {
+      "tier": 5,
+      "itemLevel": 5,
+      "enemyHealthMultiplier": 2.8,
+      "enemyDamageMultiplier": 3.2,
+      "experienceMultiplier": 3,
+      "goldMultiplier": 3.4,
+      "rarityFloor": {
+        "Common": 15,
+        "Uncommon": 43,
+        "Rare": 36,
+        "Epic": 6
+      }
+    }
+  ],
+  "shop": {
+    "stockSize": 6,
+    "rarityWeights": {
+      "Common": 50,
+      "Uncommon": 35,
+      "Rare": 12,
+      "Epic": 3
+    }
+  },
+  "prices": {
+    "basePrice": 80,
+    "levelGrowth": 0.25,
+    "sellFraction": 0.25,
+    "rarityMultipliers": {
+      "Common": 1,
+      "Uncommon": 2,
+      "Rare": 4,
+      "Epic": 8
+    }
+  },
+  "backpackCapacity": 20,
+  "startingItems": [
+    {
+      "slot": "Weapon1",
+      "baseId": "sword",
+      "rarity": "Common",
+      "level": 1
+    },
+    {
+      "slot": "Weapon2",
+      "baseId": "bow",
+      "rarity": "Common",
+      "level": 1
+    },
+    {
+      "slot": "Shield",
+      "baseId": "wooden_shield",
+      "rarity": "Common",
+      "level": 1
+    }
+  ],
+  "heroShield": {
+    "blockAngle": 120,
+    "regenDelay": 2,
+    "regenPerSecond": 10,
+    "breakDuration": 3,
+    "moveSpeedFactor": 0.5
+  },
+  "heroReviveInvulnerability": 2.5,
+  "pickups": {
+    "healthPotionFraction": 0.25,
+    "manaPotionFraction": 0.25
+  },
+  "affixes": [
+    {
+      "id": "agility",
+      "stat": "Agility",
+      "kind": "Flat",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "id": "armor",
+      "stat": "Armor",
+      "kind": "Flat",
+      "min": 2,
+      "max": 4
+    },
+    {
+      "id": "attack_speed",
+      "stat": "AttackSpeed",
+      "kind": "Flat",
+      "min": 0.03,
+      "max": 0.06
+    },
+    {
+      "id": "crit_chance",
+      "stat": "CritChance",
+      "kind": "Flat",
+      "min": 0.01,
+      "max": 0.03
+    },
+    {
+      "id": "endurance",
+      "stat": "Endurance",
+      "kind": "Flat",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "id": "intelligence",
+      "stat": "Intelligence",
+      "kind": "Flat",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "id": "magic_power",
+      "stat": "MagicPower",
+      "kind": "Flat",
+      "min": 0.04,
+      "max": 0.08
+    },
+    {
+      "id": "max_health",
+      "stat": "MaxHealth",
+      "kind": "Flat",
+      "min": 8,
+      "max": 15
+    },
+    {
+      "id": "max_mana",
+      "stat": "MaxMana",
+      "kind": "Flat",
+      "min": 5,
+      "max": 10
+    },
+    {
+      "id": "melee_power",
+      "stat": "MeleePower",
+      "kind": "Flat",
+      "min": 0.04,
+      "max": 0.08
+    },
+    {
+      "id": "move_speed",
+      "stat": "MoveSpeed",
+      "kind": "Percent",
+      "min": 0.03,
+      "max": 0.06
+    },
+    {
+      "id": "ranged_power",
+      "stat": "RangedPower",
+      "kind": "Flat",
+      "min": 0.04,
+      "max": 0.08
+    },
+    {
+      "id": "strength",
+      "stat": "Strength",
+      "kind": "Flat",
+      "min": 1,
+      "max": 3
+    }
+  ],
+  "bases": [
+    {
+      "id": "sword",
+      "slot": "Weapon",
+      "levelGrowth": 0.15,
+      "weaponType": "Melee",
+      "damage": 24,
+      "attackSpeed": 1.6666666,
+      "range": 1.9,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "melee_power",
+        "crit_chance",
+        "attack_speed",
+        "strength"
+      ]
+    },
+    {
+      "id": "bow",
+      "slot": "Weapon",
+      "levelGrowth": 0.15,
+      "weaponType": "Ranged",
+      "damage": 16,
+      "attackSpeed": 1.5,
+      "range": 18,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "ranged_power",
+        "crit_chance",
+        "attack_speed",
+        "agility"
+      ]
+    },
+    {
+      "id": "staff",
+      "slot": "Weapon",
+      "levelGrowth": 0.15,
+      "weaponType": "Magic",
+      "damage": 18,
+      "attackSpeed": 1.2,
+      "range": 18,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "magic_power",
+        "crit_chance",
+        "attack_speed",
+        "intelligence"
+      ]
+    },
+    {
+      "id": "meteor_staff",
+      "slot": "Weapon",
+      "levelGrowth": 0.15,
+      "weaponType": "Magic",
+      "damage": 30,
+      "attackSpeed": 0.6,
+      "range": 12,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "magic_power",
+        "crit_chance",
+        "attack_speed",
+        "intelligence"
+      ]
+    },
+    {
+      "id": "wooden_shield",
+      "slot": "Shield",
+      "levelGrowth": 0.15,
+      "weaponType": null,
+      "damage": 0,
+      "attackSpeed": 0,
+      "range": 0,
+      "armor": 0,
+      "shieldDurability": 30,
+      "blockAngle": 120,
+      "affixPool": [
+        "max_health",
+        "armor",
+        "strength"
+      ]
+    },
+    {
+      "id": "iron_helmet",
+      "slot": "Helmet",
+      "levelGrowth": 0.15,
+      "weaponType": null,
+      "damage": 0,
+      "attackSpeed": 0,
+      "range": 0,
+      "armor": 4,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "max_health",
+        "armor",
+        "intelligence"
+      ]
+    },
+    {
+      "id": "chainmail",
+      "slot": "Chest",
+      "levelGrowth": 0.15,
+      "weaponType": null,
+      "damage": 0,
+      "attackSpeed": 0,
+      "range": 0,
+      "armor": 8,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "max_health",
+        "armor",
+        "endurance"
+      ]
+    },
+    {
+      "id": "leather_boots",
+      "slot": "Boots",
+      "levelGrowth": 0.15,
+      "weaponType": null,
+      "damage": 0,
+      "attackSpeed": 0,
+      "range": 0,
+      "armor": 3,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "move_speed",
+        "agility",
+        "max_health"
+      ]
+    },
+    {
+      "id": "amulet",
+      "slot": "Amulet",
+      "levelGrowth": 0.15,
+      "weaponType": null,
+      "damage": 0,
+      "attackSpeed": 0,
+      "range": 0,
+      "armor": 0,
+      "shieldDurability": 0,
+      "blockAngle": 0,
+      "affixPool": [
+        "max_mana",
+        "intelligence",
+        "strength",
+        "agility",
+        "endurance"
+      ]
+    }
+  ],
+  "named": [
+    {
+      "id": "dawn_blade",
+      "baseId": "sword",
+      "rarity": "Epic",
+      "affixes": [
+        {
+          "affixId": "crit_chance",
+          "stat": "CritChance",
+          "kind": "Flat",
+          "value": 0.04
+        },
+        {
+          "affixId": "attack_speed",
+          "stat": "AttackSpeed",
+          "kind": "Flat",
+          "value": 0.08
+        },
+        {
+          "affixId": "melee_power",
+          "stat": "MeleePower",
+          "kind": "Flat",
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "id": "north_wind_bow",
+      "baseId": "bow",
+      "rarity": "Epic",
+      "affixes": [
+        {
+          "affixId": "ranged_power",
+          "stat": "RangedPower",
+          "kind": "Flat",
+          "value": 0.1
+        },
+        {
+          "affixId": "move_speed",
+          "stat": "MoveSpeed",
+          "kind": "Percent",
+          "value": 0.08
+        },
+        {
+          "affixId": "agility",
+          "stat": "Agility",
+          "kind": "Flat",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "ash_staff",
+      "baseId": "meteor_staff",
+      "rarity": "Epic",
+      "affixes": [
+        {
+          "affixId": "magic_power",
+          "stat": "MagicPower",
+          "kind": "Flat",
+          "value": 0.1
+        },
+        {
+          "affixId": "max_mana",
+          "stat": "MaxMana",
+          "kind": "Flat",
+          "value": 12
+        },
+        {
+          "affixId": "intelligence",
+          "stat": "Intelligence",
+          "kind": "Flat",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "deep_well_amulet",
+      "baseId": "amulet",
+      "rarity": "Epic",
+      "affixes": [
+        {
+          "affixId": "max_mana",
+          "stat": "MaxMana",
+          "kind": "Flat",
+          "value": 12
+        },
+        {
+          "affixId": "mana_regen",
+          "stat": "ManaRegen",
+          "kind": "Flat",
+          "value": 0.5
+        },
+        {
+          "affixId": "intelligence",
+          "stat": "Intelligence",
+          "kind": "Flat",
+          "value": 4
+        },
+        {
+          "affixId": "endurance",
+          "stat": "Endurance",
+          "kind": "Flat",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "old_guard_shield",
+      "baseId": "wooden_shield",
+      "rarity": "Epic",
+      "affixes": [
+        {
+          "affixId": "armor",
+          "stat": "Armor",
+          "kind": "Flat",
+          "value": 5
+        },
+        {
+          "affixId": "max_health",
+          "stat": "MaxHealth",
+          "kind": "Flat",
+          "value": 20
+        },
+        {
+          "affixId": "endurance",
+          "stat": "Endurance",
+          "kind": "Flat",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "courier_boots",
+      "baseId": "leather_boots",
+      "rarity": "Epic",
+      "affixes": [
+        {
+          "affixId": "move_speed",
+          "stat": "MoveSpeed",
+          "kind": "Percent",
+          "value": 0.08
+        },
+        {
+          "affixId": "agility",
+          "stat": "Agility",
+          "kind": "Flat",
+          "value": 4
+        },
+        {
+          "affixId": "attack_speed",
+          "stat": "AttackSpeed",
+          "kind": "Flat",
+          "value": 0.06
+        }
+      ]
+    }
+  ],
+  "lootTables": [
+    {
+      "id": "boss",
+      "experience": 200,
+      "goldMin": 40,
+      "goldMax": 60,
+      "healthPotionChance": 0.5,
+      "manaPotionChance": 0.5,
+      "buffChance": 0.5,
+      "buffWeights": {
+        "DoubleDamage": 1,
+        "Speed": 1
+      },
+      "itemChance": 1,
+      "rarityWeights": {
+        "Common": 0,
+        "Uncommon": 30,
+        "Rare": 50,
+        "Epic": 20
+      },
+      "namedChance": 0.1
+    },
+    {
+      "id": "common_enemy",
+      "experience": 10,
+      "goldMin": 1,
+      "goldMax": 3,
+      "healthPotionChance": 0.05,
+      "manaPotionChance": 0.05,
+      "buffChance": 0.03,
+      "buffWeights": {
+        "DoubleDamage": 1,
+        "Speed": 1
+      },
+      "itemChance": 0.03,
+      "rarityWeights": {
+        "Common": 80,
+        "Uncommon": 17,
+        "Rare": 3,
+        "Epic": 0
+      },
+      "namedChance": 0
+    },
+    {
+      "id": "elite_enemy",
+      "experience": 50,
+      "goldMin": 8,
+      "goldMax": 15,
+      "healthPotionChance": 0.25,
+      "manaPotionChance": 0.25,
+      "buffChance": 0.2,
+      "buffWeights": {
+        "DoubleDamage": 1,
+        "Speed": 1
+      },
+      "itemChance": 1,
+      "rarityWeights": {
+        "Common": 30,
+        "Uncommon": 45,
+        "Rare": 20,
+        "Epic": 5
+      },
+      "namedChance": 0
+    }
+  ],
+  "enemies": [
+    {
+      "id": "elite_warrior",
+      "lootTable": "elite_enemy",
+      "isBoss": false,
+      "maxHealth": 400,
+      "armor": 5,
+      "moveSpeed": 3.8,
+      "attackRange": 2.3,
+      "attackDamage": 25,
+      "attackWindup": 0.75,
+      "attackCooldown": 1.4,
+      "dashDamage": 30,
+      "dashCooldown": 5
+    },
+    {
+      "id": "skeleton_archer",
+      "lootTable": "common_enemy",
+      "isBoss": false,
+      "maxHealth": 30,
+      "armor": 5,
+      "moveSpeed": 5,
+      "attackRange": 10,
+      "attackDamage": 12,
+      "attackWindup": 0.9,
+      "attackCooldown": 0.5,
+      "shotPause": 1.2
+    },
+    {
+      "id": "skeleton_boss",
+      "lootTable": "boss",
+      "isBoss": true,
+      "maxHealth": 1400,
+      "armor": 10,
+      "moveSpeed": 3.6,
+      "attackRange": 2.6,
+      "attackDamage": 30,
+      "attackWindup": 0.6,
+      "attackCooldown": 1.4,
+      "dashDamage": 35,
+      "dashCooldown": 7,
+      "areaDamage": 25,
+      "summonCount": 3,
+      "summonCooldown": 14
+    },
+    {
+      "id": "skeleton_mage",
+      "lootTable": "common_enemy",
+      "isBoss": false,
+      "maxHealth": 20,
+      "armor": 5,
+      "moveSpeed": 3.5,
+      "attackRange": 9,
+      "attackDamage": 15,
+      "attackWindup": 0.8,
+      "attackCooldown": 2.5,
+      "areaRadius": 2
+    },
+    {
+      "id": "skeleton_minion",
+      "lootTable": "common_enemy",
+      "isBoss": false,
+      "maxHealth": 40,
+      "armor": 5,
+      "moveSpeed": 5,
+      "attackRange": 1.4,
+      "attackDamage": 10,
+      "attackWindup": 0.45,
+      "attackCooldown": 1
+    },
+    {
+      "id": "skeleton_warrior",
+      "lootTable": "common_enemy",
+      "isBoss": false,
+      "maxHealth": 140,
+      "armor": 5,
+      "moveSpeed": 3,
+      "attackRange": 1.8,
+      "attackDamage": 20,
+      "attackWindup": 0.75,
+      "attackCooldown": 1.6
+    }
+  ],
+  "level": {
+    "id": "level_01",
+    "intermissionHealFraction": 0.3,
+    "maxAliveSummoned": 6,
+    "waves": [
+      {
+        "id": "wave_01",
+        "enemies": {
+          "skeleton_minion": 4
+        }
+      },
+      {
+        "id": "wave_02",
+        "enemies": {
+          "skeleton_minion": 7
+        }
+      },
+      {
+        "id": "wave_03",
+        "enemies": {
+          "skeleton_minion": 7,
+          "skeleton_archer": 2
+        }
+      },
+      {
+        "id": "wave_04",
+        "enemies": {
+          "skeleton_minion": 8,
+          "skeleton_warrior": 1,
+          "skeleton_archer": 2
+        }
+      },
+      {
+        "id": "wave_05",
+        "enemies": {
+          "skeleton_minion": 7,
+          "elite_warrior": 1,
+          "skeleton_archer": 2
+        }
+      },
+      {
+        "id": "wave_06",
+        "enemies": {
+          "skeleton_minion": 8,
+          "skeleton_warrior": 2,
+          "skeleton_mage": 2,
+          "skeleton_archer": 2
+        }
+      },
+      {
+        "id": "wave_07",
+        "enemies": {
+          "skeleton_minion": 9,
+          "skeleton_warrior": 2,
+          "skeleton_archer": 2,
+          "skeleton_mage": 2
+        }
+      },
+      {
+        "id": "wave_08",
+        "enemies": {
+          "skeleton_minion": 10,
+          "skeleton_warrior": 2,
+          "skeleton_archer": 3,
+          "skeleton_mage": 3
+        }
+      },
+      {
+        "id": "wave_09",
+        "enemies": {
+          "skeleton_minion": 10,
+          "elite_warrior": 1,
+          "skeleton_warrior": 2,
+          "skeleton_archer": 3,
+          "skeleton_mage": 3
+        }
+      },
+      {
+        "id": "wave_10",
+        "enemies": {
+          "skeleton_minion": 4,
+          "skeleton_boss": 1
+        }
+      }
+    ]
+  }
+}

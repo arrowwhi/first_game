@@ -88,3 +88,7 @@ menu/stretch:1152x648                 menu/stretch.gd                           
 menu/stretch:1280x960                 menu/stretch.gd                            60      window 1280 960
 menu/stretch:1920x1080                menu/stretch.gd                            60      window 1920 1080
 menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440
+
+balance/balance_data                  balance/export_balance_data.gd             15      -      --check
+balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
+balance/summarize_combat              balance/summarize_combat.gd                10      -

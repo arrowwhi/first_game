@@ -53,8 +53,8 @@ godot-mono --headless --path . res://features/items/item_data_check.tscn
 ## Пример сводки
 
 ```
-sword ур. 10 Epic: урон 47; melee_power +0,11, strength +4,013, crit_chance +0,024
-wooden_shield ур. 10 Epic: прочность 23,5, угол блока 120°; armor +6,586, max_health +27,021, strength +4,162
+sword ур. 10 Epic: урон 56,4; melee_power +0,11, strength +4,013, crit_chance +0,024
+wooden_shield ур. 10 Epic: прочность 70,5, угол блока 120°; armor +6,586, max_health +27,021, strength +4,162
 leather_boots ур. 10 Epic: броня 7,05; move_speed +13,1%, agility +3,677, max_health +33,06
 сгенерировано 360 предметов: 9 баз × 4 редкости × 10 уровней
 сохранено и загружено 360 предметов, JSON 83455 символов, предупреждений 0
