@@ -11,10 +11,10 @@ tags: [модель, ресурс]
 | Наследник | Файл | Что добавляет |
 |---|---|---|
 | [[MeleeWeaponDef]] | `features/weapons/melee/MeleeWeaponDef.cs` | тайминги замаха |
-| `RangedWeaponDef` | `features/weapons/ranged/` | план: ветка дальнобойного оружия (сцена и скорость снаряда) |
+| [[RangedWeaponDef]] | `features/weapons/ranged/RangedWeaponDef.cs` | сцена и скорость снаряда, время натяжения |
 | [[MagicWeaponDef]] | `features/weapons/magic/MagicWeaponDef.cs` | форма атаки (наводящийся снаряд или удар по площади) и её числа |
 
-Поле типа `WeaponDef` принимает любого наследника: в `.tres` записан скрипт конкретного класса. Узел оружия проверяет, что получил нужный ему наследник (у [[MeleeWeapon]] — `MeleeWeaponDef`), иначе пишет ошибку.
+Поле типа `WeaponDef` принимает любого наследника: в `.tres` записан скрипт конкретного класса. Узел оружия проверяет, что получил нужный ему наследник (у [[MeleeWeapon]] — `MeleeWeaponDef`, у [[RangedWeapon]] — `RangedWeaponDef`, у [[MagicWeapon]] — `MagicWeaponDef`), иначе пишет ошибку.
 
 ## Поля
 
@@ -25,7 +25,7 @@ tags: [модель, ресурс]
 | `Damage` | `float` | урон оружия на уровне предмета 1, до усиления, крита и брони |
 | `AttackSpeed` | `float` | ударов (выстрелов) в секунду при скорости атаки владельца 1; та же единица, что `ItemBaseSpec.AttackSpeed` |
 | `Range` | `float` | дальность, м: у ближнего боя дальняя грань зоны удара, у снаряда наибольший путь |
-| `Model` | `PackedScene?` | модель оружия для руки владельца; пока пустая у всех |
+| `Model` | `PackedScene?` | модель оружия для руки владельца; в руку её пока никто не ставит (слоты, шаг 5) |
 | `WeaponScene` | `PackedScene?` | сцена поведения оружия, её корень — наследник [[Weapon]] |
 | `AttackAnimation` | `StringName` | клип владельца для атаки этим оружием (у героя — имя анимации `Knight.glb`) |
 
@@ -42,9 +42,10 @@ tags: [модель, ресурс]
 | Файл | Класс | `Id` | `Type` | `Damage` | `AttackSpeed` | `Range` | `WeaponScene` | `AttackAnimation` |
 |---|---|---|---|---|---|---|---|---|
 | `data/weapons/sword.tres` | [[MeleeWeaponDef]] | `sword` | 1 (`Melee`) | 20 | 1,6666666 (1 / 0,6 с) | 1,9 | `melee/melee_weapon.tscn` | `1H_Melee_Attack_Slice_Horizontal` |
+| `data/weapons/bow.tres` | [[RangedWeaponDef]] | `bow` | 2 (`Ranged`) | 16 | 1,5 (1 / 0,667 с) | 18 | `ranged/ranged_weapon.tscn` | `1H_Ranged_Shoot` |
 | `data/weapons/staff.tres`, `meteor_staff.tres` | [[MagicWeaponDef]] | `staff`, `meteor_staff` | 3 (`Magic`) | 18, 30 | 1,2, 0,6 | 18, 12 | `magic/magic_weapon.tscn` | `Spellcast_Shoot` |
 
-Числа меча те же, что были в сцене до шага 5: урон 20, задержка 0,6 с, дальняя грань зоны удара 1,9 м. `1 / 1,6666666` в `float` даёт ровно `0,6f`.
+Числа меча те же, что были в сцене до шага 5: урон 20, задержка 0,6 с, дальняя грань зоны удара 1,9 м. `1 / 1,6666666` в `float` даёт ровно `0,6f`. `Model` у меча пуст; у лука — `crossbow_1handed.gltf` из KayKit (модели лука в паке нет), у посохов — `staff.gltf`. Числа лука черновые, сравнение с мечом — в [[RangedWeapon]].
 
 ## Связь с предметами (шаг 9)
 
@@ -55,6 +56,6 @@ tags: [модель, ресурс]
 
 ## Связи
 
-- Узлы, которые его читают: [[Weapon]], [[MeleeWeapon]].
+- Узлы, которые его читают: [[Weapon]], [[MeleeWeapon]], [[RangedWeapon]], [[MagicWeapon]].
 - Как герой пользуется оружием: [[Оружие героя]].
 - Схема: [[Модели данных]], раздел «Оружие».
