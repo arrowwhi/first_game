@@ -430,7 +430,7 @@ func run() -> void:
 	await frames(2)
 	ok(probe.BackpackCount(root) == bp0 + 1 and probe.BackpackIds(root).ends_with(picked_id), "после победы предмет в рюкзаке профиля: %s" % probe.BackpackIds(root))
 	var slot := -1
-	var slot_of := {"sword": W1, "bow": W1, "staff": W1, "meteor_staff": W1, "wooden_shield": SHIELD, "iron_helmet": 4, "chainmail": 5, "leather_boots": 6, "amulet": 7}
+	var slot_of := {"sword": W1, "axe": W1, "bow": W1, "crossbow": W1, "staff": W1, "meteor_staff": W1, "wooden_shield": SHIELD, "iron_helmet": 4, "chainmail": 5, "leather_boots": 6, "amulet": 7}
 	slot = slot_of.get(picked_id, -1)
 	var before := {}
 	for id in [1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]:
