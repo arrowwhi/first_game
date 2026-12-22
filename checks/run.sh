@@ -30,7 +30,7 @@ usage() {
   4. параллельно: стартовая сцена проекта (меню), res://app/main.tscn и все *_test.tscn, *_sandbox.tscn,
      *_check.tscn с --quit-after 300; res://app/main.tscn N раз с DOTNET_GCgen0size=0x4000 (нет «leak»,
      «ERROR», «libc++»); все сценарии из checks/scenarios.txt через -s с --fixed-fps 60.
-До и после прогона сравниваются save.json и settings.cfg в app_userdata Godot и вывод git status:
+До и после прогона сравниваются save.json и settings.cfg в app_userdata этого проекта и вывод git status:
 любое изменение — провал. Код выхода 1 при любом провале.
 
 С именами или --group — сборка, импорт и только выбранные сценарии (без тестов, сцен и прогонов GC).
@@ -261,12 +261,15 @@ RUN_START=$SECONDS
 say() { echo "$*" | tee -a "$SUMMARY"; }
 bad() { FAILED=1; say "ПРОВАЛ: $*"; }
 
-# Снимок настоящих файлов пользователя: сохранение и настройки всех проектов Godot.
+# Снимок настоящих файлов пользователя: сохранение и настройки этого проекта (user:// = app_userdata/<config/name>).
+# Папки других проектов не смотрим: параллельно могут работать копии игры под другим именем.
 USERDATA_ROOT="$HOME/Library/Application Support/Godot/app_userdata"
 [ -d "$USERDATA_ROOT" ] || USERDATA_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata"
+PROJECT_NAME=$(sed -n 's/^config\/name="\(.*\)"$/\1/p' "$ROOT/project.godot" | head -1)
+USERDATA_DIR="$USERDATA_ROOT/${PROJECT_NAME:-[unnamed project]}"
 userdata_snapshot() {
 	local f
-	for f in "$USERDATA_ROOT"/*/save.json "$USERDATA_ROOT"/*/settings.cfg; do
+	for f in "$USERDATA_DIR"/save.json "$USERDATA_DIR"/settings.cfg; do
 		[ -e "$f" ] || continue
 		echo "$f $(stat -f '%m %z' "$f" 2>/dev/null || stat -c '%Y %s' "$f") $(md5 -q "$f" 2>/dev/null || md5sum "$f" | awk '{ print $1 }')"
 	done
@@ -388,7 +391,7 @@ total_checks=$(cat "$OUT"/results/*.tsv 2>/dev/null | awk -F'\t' '$1 == "scenari
 
 USERDATA_AFTER=$(userdata_snapshot)
 if [ "$USERDATA_BEFORE" != "$USERDATA_AFTER" ]; then
-	bad "изменились файлы пользователя в $USERDATA_ROOT:"
+	bad "изменились файлы пользователя в $USERDATA_DIR:"
 	diff <(echo "$USERDATA_BEFORE") <(echo "$USERDATA_AFTER") | tee -a "$SUMMARY"
 fi
 GIT_AFTER=$(git -C "$ROOT" status --porcelain)
