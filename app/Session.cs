@@ -72,10 +72,16 @@ public partial class Session : Node
     /// <summary>Справочник баз и бонусов предметов для загрузки. Не <c>null</c> после <c>_Ready</c>.</summary>
     public IItemCatalog Catalog { get; private set; } = null!;
 
-    /// <summary>Id уровня следующего захода; пусто, пока не выбран (<see cref="TrySelectRun"/>). Заход его пока не читает.</summary>
+    /// <summary>
+    /// Id уровня следующего захода; пусто, пока не выбран (<see cref="TrySelectRun"/>). Читает корень захода <c>Main</c>:
+    /// по победе отмечает пройденную ступень, если Id совпадает с уровнем захода.
+    /// </summary>
     public string SelectedLevelId { get; private set; } = "";
 
-    /// <summary>Ступень сложности следующего захода, по умолчанию 1. Заход её пока не читает.</summary>
+    /// <summary>
+    /// Ступень сложности следующего захода, по умолчанию 1. Читает корень захода <c>Main</c>: уровень предметов добычи
+    /// и отметка пройденной ступени по победе. Множители ступени к врагам заход пока не применяет.
+    /// </summary>
     public int SelectedTier { get; private set; } = 1;
 
     /// <summary>Итог последнего <see cref="Load"/> (в том числе при запуске); <c>null</c>, если загрузки не было.</summary>

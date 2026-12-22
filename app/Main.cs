@@ -64,6 +64,8 @@ public partial class Main : Node3D
         _hud.SetupShield(_hero.Shield);
         _hud.SetupWeapons(_hero);
         _hud.SetupRun(_run);
+        // Кнопка «В лагерь» на панели исхода: её сигнал слушает только Main, в тестовых сценах она скрыта.
+        _hud.SetCampAvailable(true);
         // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
         // Панель не зависит ни от паузы, ни от выключения Enemies после поражения: у неё process_mode = Always.
         _debugPanel.Setup(_hero.Stats, _hero);
@@ -183,6 +185,15 @@ public partial class Main : Node3D
         Session session = GetNode<Session>(Session.AutoloadPath);
         if (session.SelectedLevelId.Length == 0)
             return;
+
+        // Лагерь выбрал один уровень, а заход прошёл другой: такую ступень отмечать нельзя.
+        string runLevelId = _run.Level?.Id ?? "";
+        if (session.SelectedLevelId != runLevelId)
+        {
+            GD.PushWarning($"{Name}: уровень захода {runLevelId} не совпадает с выбранным в лагере "
+                + $"{session.SelectedLevelId}, ступень не отмечена.");
+            return;
+        }
 
         // Пройденная ступень открывает следующую (DESIGN.md, 9). На диск не пишет: сохранит лагерь при возврате.
         // Ступень выбрана через TrySelectRun и потому открыта: исключения MarkCleared здесь не ожидаются.

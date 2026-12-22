@@ -17,7 +17,7 @@ tags: [класс, сцена]
 
 1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`, и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
 2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
-3. Подключает HUD к заходу: `_hud.SetupRun(_run)`.
+3. Подключает HUD к заходу: `_hud.SetupRun(_run)`, и включает кнопку «В лагерь» на панели исхода: `_hud.SetCampAvailable(true)`.
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя.
 4. Подписывается на `HudRoot.RestartRequested`, `HudRoot.CampRequested`, `RunController.RunWon` и `RunController.RunLost`.
 5. Подключает добычу (`SetupLoot`, шаг 9), см. ниже.
@@ -53,7 +53,7 @@ tags: [класс, сцена]
 
 ### Победа и ступень (шаг 10)
 
-По `RunWon` `Main` берёт [[Session]] (`GetNode<Session>(Session.AutoloadPath)`) и, если уровень захода выбран в лагере (`SelectedLevelId` не пуст), отмечает ступень пройденной: `Profile.Tiers.MarkCleared(SelectedLevelId, SelectedTier)` ([[DifficultyTiers]]). Прохождение высшей открытой ступени открывает следующую. На диск `Main` не пишет: сохранит лагерь при возврате. При прямом запуске сцены уровень не выбран, и отметки нет.
+По `RunWon` `Main` берёт [[Session]] (`GetNode<Session>(Session.AutoloadPath)`) и, если уровень захода выбран в лагере (`SelectedLevelId` не пуст), сверяет его с уровнем захода `_run.Level.Id`. Не совпадает — ступень не отмечается, в журнал идёт предупреждение (`GD.PushWarning`) с обоими Id. Совпадает — ступень отмечается пройденной: `Profile.Tiers.MarkCleared(SelectedLevelId, SelectedTier)` ([[DifficultyTiers]]). Прохождение высшей открытой ступени открывает следующую. На диск `Main` не пишет: сохранит лагерь при возврате. При прямом запуске сцены уровень не выбран, и отметки нет.
 
 `Main` — корень экрана захода, поэтому по правилу 6 зависимостей может читать автозагрузки.
 

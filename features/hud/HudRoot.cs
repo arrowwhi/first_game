@@ -30,6 +30,10 @@ public partial class HudRoot : CanvasLayer
     [Export] private Shield? _shield;
     [Export] private Hero? _weaponsOwner;
 
+    // Показывать ли «В лагерь» на панели исхода. По умолчанию нет: в тестовых сценах сигнал CampRequested
+    // никто не слушает, и кнопка молча ничего бы не делала. Включает корень сцены захода.
+    [Export] private bool _campAvailable;
+
     private ProgressBar _healthBar = null!;
     private Label _healthLabel = null!;
 
@@ -125,6 +129,17 @@ public partial class HudRoot : CanvasLayer
             _weaponSlotsBar.Setup(hero);
     }
 
+    /// <summary>
+    /// Показывает или прячет кнопку «В лагерь» на панели исхода. Включает тот, кто слушает
+    /// <see cref="CampRequestedEventHandler">CampRequested</see>. Можно вызывать до добавления в дерево и после.
+    /// </summary>
+    public void SetCampAvailable(bool available)
+    {
+        _campAvailable = available;
+        if (IsNodeReady())
+            _campButton.Visible = available;
+    }
+
     public override void _Ready()
     {
         // % — поиск по уникальному имени внутри этой сцены, не зависит от того, где узел лежит в дереве.
@@ -154,6 +169,7 @@ public partial class HudRoot : CanvasLayer
         _outcomeWaveLabel = GetNode<Label>("%OutcomeWaveLabel");
         _restartButton = GetNode<Button>("%RestartButton");
         _campButton = GetNode<Button>("%CampButton");
+        _campButton.Visible = _campAvailable;
 
         _goldCounter = GetNode<GoldCounter>("%GoldCounter");
         _lootToast = GetNode<LootToast>("%LootToast");

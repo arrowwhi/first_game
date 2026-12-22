@@ -36,7 +36,7 @@ HudRoot (CanvasLayer, process_mode = Always)
          ├─ %VictoryTitle (Label)      «Победа»
          ├─ %OutcomeWaveLabel (Label)  шаблон «Волна {0} из {1}»
          ├─ %RestartButton (Button)    «Начать заново (Enter)»
-         └─ %CampButton (Button)       «В лагерь»
+         └─ %CampButton (Button)       «В лагерь», скрыта, пока не включена SetCampAvailable
 ```
 
 Знак `%` — уникальное имя внутри сцены: скрипт находит узлы через `GetNode("%HealthBar")`, и узлы можно переставлять, не трогая код. Порядок детей — порядок рисования: стрелки лежат над полоской и счётчиком, но под панелями.
@@ -56,6 +56,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
 | щит героя | `[Export] _shield` | `SetupShield(Shield shield)` (так [[Main]] и [[ShieldTest]]) |
 | слоты оружия героя | `[Export] _weaponsOwner` | `SetupWeapons(Hero hero)` (так [[Main]]) |
+| кнопка «В лагерь» | `[Export] _campAvailable` (по умолчанию `false`) | `SetCampAvailable(bool)` (так [[Main]]) |
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
 
 `Setup`, `SetupRun`, `SetupShield` и `SetupWeapons` можно вызывать до добавления HUD в дерево и после.
@@ -102,7 +103,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 |---|---|
 | `NextWaveButton` | `RunController.StartNextWave()`. Двойное нажатие безопасно по контракту: вне перерыва метод ничего не делает. Панель прячет не кнопка, а сигнал `WaveStarted` |
 | `RestartButton` | сигнал `RestartRequested()` |
-| `CampButton` | сигнал `CampRequested()` |
+| `CampButton` | сигнал `CampRequested()`. Видна, только если включена: `SetCampAvailable(true)` или `_campAvailable` в инспекторе |
 
 ## Сигналы
 
@@ -111,7 +112,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | `RestartRequested()` | игрок нажал «Начать заново» мышью или клавишей |
 | `CampRequested()` | игрок нажал «В лагерь» (шаг 10) |
 
-Слушает их корень игровой сцены и сам решает, что делать. `RestartRequested`: в главной сцене [[Main]], в тестовых [[HudTest]] и [[RunHudTest]]. `CampRequested` слушает только [[Main]] и переходит в лагерь через [[SceneRouter]] ([[Цикл игры]]); в тестовых сценах кнопка ничего не делает.
+Слушает их корень игровой сцены и сам решает, что делать. `RestartRequested`: в главной сцене [[Main]], в тестовых [[HudTest]] и [[RunHudTest]]. `CampRequested` слушает только [[Main]] и переходит в лагерь через [[SceneRouter]] ([[Цикл игры]]). Поэтому кнопка «В лагерь» по умолчанию скрыта и её включает тот, кто слушает сигнал: `Main` зовёт `SetCampAvailable(true)` при сборке. В тестовых сценах ([[HudTest]], [[RunHudTest]] и других) кнопки нет.
 
 ## Как проверено
 

@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Game.App;
 using Game.Core.Save;
 using Godot;
@@ -21,6 +23,11 @@ public partial class MainMenu : Control
     // при каждом возврате, а это значение переживает её. По нему сообщение о загрузке показывается до первого
     // ухода из меню, а не при каждом возврате из лагеря.
     private static SessionLoadResult? _acknowledgedLoad;
+
+    // Неудачная загрузка, после которой файл остался на месте (отложить его не удалось), и время записи файла
+    // в тот момент. Пока файл тот же, «Продолжить» лишь повторила бы ту же ошибку, поэтому она скрыта.
+    private static SessionLoadResult? _stuckLoad;
+    private static DateTime _stuckFileTime;
 
     [ExportGroup("Узлы")]
     [Export] private Button _continueButton = null!;
@@ -72,7 +79,8 @@ public partial class MainMenu : Control
     private void Refresh()
     {
         // Файл есть и эта версия его прочитает. Файл новее этой сборки лежит, но «Продолжить» его не откроет.
-        _continueButton.Visible = _session.HasSave && !_session.IsSaveBlocked;
+        // Файл, который уже не загрузился и с тех пор не менялся, тоже не откроет.
+        _continueButton.Visible = _session.HasSave && !_session.IsSaveBlocked && !LastLoadFailedOnSameFile();
 
         string message = LoadMessage();
         _message.Text = message;
@@ -80,6 +88,25 @@ public partial class MainMenu : Control
 
         // Кнопка в фокусе нажимается с клавиатуры (Enter, пробел).
         (_continueButton.Visible ? _continueButton : _newGameButton).GrabFocus();
+    }
+
+    // Последняя загрузка не удалась, файл не отложен и с тех пор не перезаписан (время записи то же).
+    private bool LastLoadFailedOnSameFile()
+    {
+        SessionLoadResult? load = _session.LastLoad;
+        if (load is null || load.IsSuccess || load.FileMissing || load.CorruptCopyPath is not null)
+            return false;
+
+        // GlobalizePath переводит user:// в путь системы. Время записи берётся из System.IO: у него точность
+        // выше секунды, и сохранение лагеря в ту же секунду тоже считается изменением файла.
+        DateTime fileTime = File.GetLastWriteTimeUtc(ProjectSettings.GlobalizePath(_session.SavePath));
+        if (!ReferenceEquals(load, _stuckLoad))
+        {
+            _stuckLoad = load;
+            _stuckFileTime = fileTime;
+        }
+
+        return fileTime == _stuckFileTime;
     }
 
     private string LoadMessage()
