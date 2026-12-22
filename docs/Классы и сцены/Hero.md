@@ -78,6 +78,6 @@ tags: [класс, сцена]
 
 - Читает ввод через [[InputActions]].
 - Не знает о [[FollowCamera]]: берёт активную камеру у окна.
-- Стоит в сценах [[Main]], [[MeleeTest]] и в тестовой сцене арены `features/arenas/arena_01_test.tscn` (см. [[Arena01]]).
+- Стоит в сценах [[Main]], [[MeleeTest]], [[RangedTest]] (с луком [[RangedWeapon]] вместо меча) и в тестовой сцене арены `features/arenas/arena_01_test.tscn` (см. [[Arena01]]).
 - `DamageDealt` слушает отладочная панель [[DebugPanel]] (строка «Последний удар»); в главной сцене её подключает [[Main]] через `Setup(hero.Stats, hero)`.
 - В главной сцене [[Main]] ставит героя в `HeroStart` арены и подключает его `Health` к [[HudRoot]], а заход ([[RunController]]) слушает его `Died`, и [[WaveSpawner]] передаёт его врагам целью (`Enemy.Setup`). Урон враги наносят через его `HurtboxComponent` (см. [[Урон через зоны]], [[Бой героя со скелетами]]).

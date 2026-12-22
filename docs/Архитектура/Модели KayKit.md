@@ -21,6 +21,7 @@ tags: [архитектура]
 ## Что есть в паках
 
 - `kaykit_adventurers/characters/Knight.glb`: рыцарь, 76 анимаций, рост около 2,3 м.
+- `kaykit_adventurers/props/`: оружие и предметы рыцарского пака. Стрела `arrow.gltf` — модель снаряда [[Projectile]]; одноручный арбалет `crossbow_1handed.gltf` — `Model` лука в `bow.tres` ([[RangedWeaponDef]]): модели лука в паке нет. Клип выстрела лука — `1H_Ranged_Shoot` рыцаря (1,07 с): правая кисть вытянута вперёд с 0,25 до 0,72 с клипа, около (0,27; 1,0; −0,65) м в осях героя (ниже, чем кажется по росту: у моделей KayKit крупная голова).
 - `kaykit_skeletons/characters/`: четыре скелета, по 95 анимаций.
 - `Skeleton_Minion.glb` используется в сцене мелкого скелета ([[Enemy]]). Рост около 2,2 м, оружия на модели нет. В `Skeleton_Minion.glb.import` зациклены `Idle` и `Running_A`.
 - `kaykit_dungeon/models/`: 203 модели окружения. Из них собрана арена [[Arena01]].
