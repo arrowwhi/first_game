@@ -19,6 +19,12 @@ public partial class Projectile : Node3D
     /// <summary>Снаряд исчез без попадания: о стену, по дальности или по времени жизни.</summary>
     [Signal] public delegate void ExpiredEventHandler();
 
+    /// <summary>
+    /// Удар снаряда целиком поглотил щит цели: урона нет, Hit не приходит, Expired тоже. После него снаряд
+    /// удаляется в точке попадания, как после Hit. absorbed — сколько поглощено.
+    /// </summary>
+    [Signal] public delegate void AbsorbedEventHandler(HurtboxComponent target, float absorbed);
+
     [Export] private HitboxComponent _hitbox = null!;
 
     /// <summary>Страховка: через столько секунд полёта снаряд исчезает, даже если дальность не пройдена.</summary>
@@ -59,6 +65,7 @@ public partial class Projectile : Node3D
         _hitbox.MaxTargets = 1;
         // Зона — дочерний узел и живёт столько же: отписка не нужна.
         _hitbox.HitLanded += OnHitLanded;
+        _hitbox.HitAbsorbed += OnHitAbsorbed;
         // До Launch снаряд не летит.
         SetPhysicsProcess(false);
     }
@@ -230,6 +237,16 @@ public partial class Projectile : Node3D
             return;
 
         EmitSignalHit(target, damage, isCritical);
+        Finish(hit: true);
+    }
+
+    // Щит цели принял снаряд: он гаснет о щит, а не летит сквозь цель дальше.
+    private void OnHitAbsorbed(HurtboxComponent target, float absorbed)
+    {
+        if (_finished)
+            return;
+
+        EmitSignalAbsorbed(target, absorbed);
         Finish(hit: true);
     }
 

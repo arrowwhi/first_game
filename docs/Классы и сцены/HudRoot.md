@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # HudRoot
 
-Интерфейс поверх игры: полоска здоровья героя, счётчик волны и врагов, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопкой перезапуска. Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
+Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, счётчик волны и врагов, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопкой перезапуска. Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
 
 По правилам интерфейса из `CLAUDE.md` (MVP) скрипт — это презентер, узлы `Control` — вид, а модели — [[HealthComponent]] и [[RunController]]. HUD модели только читает. Заход он меняет единственным вызовом `StartNextWave()` по кнопке «дальше»; сцену сам не перезагружает, а просит об этом сигналом `RestartRequested`. Классов героя HUD не знает, ему нужен только компонент здоровья.
 
@@ -14,6 +14,7 @@ tags: [класс, сцена, интерфейс]
 HudRoot (CanvasLayer, process_mode = Always)
 ├─ %HealthBar (ProgressBar)            левый верхний угол, отступ 20 px, 300 × 32 px
 │  └─ %HealthLabel (Label)             «75 / 100» по центру полоски
+├─ %ShieldBar (ShieldBar)              под полоской здоровья, 300 × 22 px, скрыта без щита
 ├─ %WaveCounter (VBoxContainer)        вверху по центру, скрыт без захода
 │  ├─ %WaveLabel (Label)               шаблон «Волна {0} / {1}»
 │  └─ %EnemiesLabel (Label)            шаблон «Осталось: {0} / {1}»
@@ -48,8 +49,11 @@ HudRoot (CanvasLayer, process_mode = Always)
 |---|---|---|
 | здоровье | `[Export] _health` (так в [[HudTest]]) | `Setup(HealthComponent health)` (так [[Main]] и [[RunHudTest]]) |
 | заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
+| щит героя | `[Export] _shield` | `SetupShield(Shield shield)` (так [[Main]] и [[ShieldTest]]) |
 
-`Setup` и `SetupRun` можно вызывать до добавления HUD в дерево и после. До `_Ready` модель только запоминается, а привязку делает `_Ready`: раньше узлы ещё не найдены. После `_Ready` привязка происходит сразу. Повторный `Setup` отписывает HUD от прежней модели.
+`Setup`, `SetupRun` и `SetupShield` можно вызывать до добавления HUD в дерево и после.
+
+Щит HUD сам не слушает: `SetupShield` только передаёт его полоске [[ShieldBar]] (`ShieldBar.Setup`), а она подписывается, рисует и отписывается сама — маленькому элементу отдельный презентер не нужен (правило интерфейса 6 из `CLAUDE.md`). Без щита полоска скрыта, так в [[HudTest]] и [[RunHudTest]]. До `_Ready` модель только запоминается, а привязку делает `_Ready`: раньше узлы ещё не найдены. После `_Ready` привязка происходит сразу. Повторный `Setup` отписывает HUD от прежней модели.
 
 Метод для захода назван `SetupRun`, а не второй перегрузкой `Setup`: Godot регистрирует для вызовов из GDScript и через `Call` только одну перегрузку с данным именем. Вызов `hud.Setup(run)` из GDScript уходил в `Setup(HealthComponent)` и падал с `InvalidCastException`.
 
@@ -104,7 +108,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 ## Связи
 
-- Модели — [[HealthComponent]], [[RunController]].
+- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]).
 - Виджет стрелок — [[OffscreenArrows]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).
 - [[Интерфейс захода]], [[Стрелки на врагов за кадром]], [[Смерть и перезапуск]].
