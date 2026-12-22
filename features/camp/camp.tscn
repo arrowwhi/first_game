@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/CampScreen.cs" id="1_camp"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="Resource" path="res://data/levels/level_01/level_01.tres" id="3_level"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="4_items"]
+[ext_resource type="PackedScene" path="res://features/camp/inventory/inventory_screen.tscn" id="5_inventory"]
+[ext_resource type="PackedScene" path="res://features/camp/stats/stats_screen.tscn" id="6_stats"]
+
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_tierSelect", "_runButton", "_menuButton", "_status")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_camp")
+_level = ExtResource("3_level")
+_itemDatabase = ExtResource("4_items")
+_tabs = NodePath("Layout/Tabs")
+_inventory = NodePath("Layout/Tabs/InventoryScreen")
+_stats = NodePath("Layout/Tabs/StatsScreen")
+_tierSelect = NodePath("Layout/TopBar/Row/TierSelect")
+_runButton = NodePath("Layout/TopBar/Row/Run")
+_menuButton = NodePath("Layout/TopBar/Row/Menu")
+_status = NodePath("Layout/StatusBar/Status")
+_tierFormat = "Ступень {0}"
+_saveFailedFormat = "Игра не сохранена. {0}"
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.16, 0.15, 0.17, 1)
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="TopBar" type="MarginContainer" parent="Layout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 6
+
+[node name="Row" type="HBoxContainer" parent="Layout/TopBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Layout/TopBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_font_sizes/font_size = 26
+text = "Лагерь"
+
+[node name="TierLabel" type="Label" parent="Layout/TopBar/Row"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Сложность:"
+
+[node name="TierSelect" type="OptionButton" parent="Layout/TopBar/Row"]
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+
+[node name="Run" type="Button" parent="Layout/TopBar/Row"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+text = "В заход"
+
+[node name="Menu" type="Button" parent="Layout/TopBar/Row"]
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+text = "В меню"
+
+[node name="Tabs" type="TabContainer" parent="Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="InventoryScreen" parent="Layout/Tabs" instance=ExtResource("5_inventory")]
+layout_mode = 2
+metadata/_tab_index = 0
+metadata/_tab_name = "Снаряжение"
+
+[node name="StatsScreen" parent="Layout/Tabs" instance=ExtResource("6_stats")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 1
+metadata/_tab_name = "Характеристики"
+
+[node name="Shop" type="CenterContainer" parent="Layout/Tabs"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+metadata/_tab_index = 2
+metadata/_tab_name = "Магазин"
+
+[node name="Soon" type="Label" parent="Layout/Tabs/Shop"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+theme_override_font_sizes/font_size = 20
+text = "Магазин скоро откроется."
+
+[node name="StatusBar" type="MarginContainer" parent="Layout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 6
+
+[node name="Status" type="Label" parent="Layout/StatusBar"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.38, 0.33, 1)
+text = "Игра не сохранена."
+autowrap_mode = 3

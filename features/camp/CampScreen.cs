@@ -1,0 +1,150 @@
+using Game.App;
+using Game.Core.Progression;
+using Game.Items;
+using Game.Run;
+using Godot;
+
+namespace Game.Camp;
+
+/// <summary>
+/// Лагерь (PLAN.md, шаг 10; DESIGN.md, 9–10): вкладки «Снаряжение», «Характеристики», «Магазин», выбор ступени
+/// сложности, переходы в заход и в главное меню, строка состояния сохранения.
+/// <para>
+/// Корневой скрипт экрана и его презентер (CLAUDE.md, «Интерфейс»). Модель — профиль героя из автозагрузки
+/// <see cref="Session"/>; экраны вкладок получают его через <c>Setup</c> и сообщают об изменениях сигналами,
+/// а лагерь по каждому такому сигналу сохраняет игру (<see cref="Session.Save"/>). Ещё одно сохранение — при входе
+/// в лагерь: так прогресс захода попадает на диск при возврате (DESIGN.md, 10).
+/// </para>
+/// </summary>
+public partial class CampScreen : Control
+{
+    /// <summary>Уровень, на который ведёт «В заход». Уровень пока один.</summary>
+    [Export] private LevelDef _level = null!;
+
+    /// <summary>Названия баз и бонусов для подсказки предметов.</summary>
+    [Export] private ItemDatabaseDef _itemDatabase = null!;
+
+    [ExportGroup("Узлы")]
+    [Export] private TabContainer _tabs = null!;
+    [Export] private InventoryScreen _inventory = null!;
+    [Export] private StatsScreen _stats = null!;
+    [Export] private OptionButton _tierSelect = null!;
+    [Export] private Button _runButton = null!;
+    [Export] private Button _menuButton = null!;
+    [Export] private Label _status = null!;
+
+    // Тексты. Значения записаны в camp.tscn; {0} — подстановка string.Format.
+    [ExportGroup("Тексты")]
+    /// <summary>Пункт списка ступеней: {0} — номер ступени.</summary>
+    [Export] private string _tierFormat = "";
+    /// <summary>Сохранить не удалось: {0} — текст ошибки Session.</summary>
+    [Export] private string _saveFailedFormat = "";
+
+    private Session _session = null!;
+    private SceneRouter _router = null!;
+
+    // Сохранение уже стоит в очереди на конец кадра: одно действие игрока может прислать несколько сигналов
+    // (надеть предмет из рюкзака — EquipmentChanged и BackpackChanged), а файл пишется один раз.
+    private bool _saveQueued;
+
+    // Вкладка, открытая до последнего переключения: уход с характеристик сбрасывает черновик раскладки.
+    private int _currentTab;
+
+    /// <summary>Текст строки состояния; пусто — всё сохранено. Для проверок скриптом.</summary>
+    public string StatusText => _status.Visible ? _status.Text : "";
+
+    /// <summary>Сколько ступеней в списке выбора. Для проверок скриптом.</summary>
+    public int TierCount => _tierSelect.ItemCount;
+
+    public override void _Ready()
+    {
+        _session = GetNode<Session>(Session.AutoloadPath);
+        _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
+
+        HeroProfile profile = _session.Profile;
+        _inventory.Setup(profile, new ItemDatabaseTexts(_itemDatabase));
+        _stats.Setup(profile);
+
+        // Экраны вкладок и кнопки — дети лагеря и живут столько же: отписка не нужна.
+        _inventory.EquipmentChanged += QueueSave;
+        _inventory.BackpackChanged += QueueSave;
+        _stats.AllocationApplied += OnAllocationApplied;
+        _tabs.TabChanged += OnTabChanged;
+        _tierSelect.ItemSelected += OnTierSelected;
+        _runButton.Pressed += OnRunPressed;
+        _menuButton.Pressed += OnMenuPressed;
+
+        _currentTab = _tabs.CurrentTab;
+        FillTiers(profile);
+
+        // Вход в лагерь — в том числе возврат из захода: сохранение автоматическое (DESIGN.md, 10).
+        SaveProfile();
+        _runButton.GrabFocus();
+    }
+
+    // Список открытых ступеней уровня. Выбранной становится прежний выбор, если он был на этом уровне,
+    // иначе высшая открытая ступень.
+    private void FillTiers(HeroProfile profile)
+    {
+        int highest = profile.Tiers.HighestUnlocked(_level.Id);
+        _tierSelect.Clear();
+        for (int tier = 1; tier <= highest; tier++)
+            _tierSelect.AddItem(string.Format(_tierFormat, tier), tier);
+
+        int wanted = _session.SelectedLevelId == _level.Id && profile.Tiers.IsUnlocked(_level.Id, _session.SelectedTier)
+            ? _session.SelectedTier
+            : highest;
+        // Select не шлёт ItemSelected: выбор в Session ставим сами.
+        _tierSelect.Select(_tierSelect.GetItemIndex(wanted));
+        SelectTier(wanted);
+    }
+
+    private void OnTierSelected(long index) => SelectTier(_tierSelect.GetItemId((int)index));
+
+    private void SelectTier(int tier)
+    {
+        if (!_session.TrySelectRun(_level.Id, tier))
+            GD.PushError($"{Name}: ступень {tier} уровня {_level.Id} не открыта, выбор не изменён.");
+    }
+
+    private void OnAllocationApplied(int points) => QueueSave();
+
+    private void QueueSave()
+    {
+        if (_saveQueued)
+            return;
+        _saveQueued = true;
+        // Отложенный вызов выполнится в конце кадра, раньше смены сцены, которую попросят позже в том же кадре:
+        // очередь отложенных вызовов идёт по порядку.
+        CallDeferred(MethodName.SaveProfile);
+    }
+
+    // Сохраняет профиль; при ошибке показывает её в строке состояния, игра продолжается.
+    private void SaveProfile()
+    {
+        _saveQueued = false;
+        bool saved = _session.Save();
+        _status.Text = saved ? "" : string.Format(_saveFailedFormat, _session.LastSaveError);
+        _status.Visible = !saved;
+    }
+
+    private void OnTabChanged(long tab)
+    {
+        // Неприменённая раскладка очков не переживает ухода с вкладки: вернувшись, игрок видит профиль как есть.
+        if (_tabs.GetTabControl(_currentTab) == _stats && _tabs.GetTabControl((int)tab) != _stats)
+            _stats.DiscardDraft();
+        _currentTab = (int)tab;
+    }
+
+    private void OnRunPressed()
+    {
+        _stats.DiscardDraft();
+        _router.GoToRun();
+    }
+
+    private void OnMenuPressed()
+    {
+        _stats.DiscardDraft();
+        _router.GoToMainMenu();
+    }
+}
