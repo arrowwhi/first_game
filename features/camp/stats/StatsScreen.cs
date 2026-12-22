@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Game.Core.Progression;
+using Game.Core.Stats;
+using Game.Shared;
+using Godot;
+
+namespace Game.Camp;
+
+/// <summary>
+/// Экран характеристик и уровня героя для лагеря (DESIGN.md, 6.1–6.2): уровень, полоска опыта, свободные очки,
+/// раскладка очков по четырём основным и итоги производных с предпросмотром.
+/// <para>
+/// Это презентер (CLAUDE.md, «Интерфейс»). Модель — объекты Core: <see cref="HeroProfile"/> и черновик раскладки
+/// <see cref="AllocationDraft"/>, который экран создаёт сам. Вид — сцена экрана: строки <see cref="PrimaryStatRow"/>
+/// и <see cref="StatRow"/>, полоска опыта, кнопки. По сигналам строк и кнопок экран зовёт черновик, по событиям
+/// модели (<see cref="HeroLevel.ExperienceChanged"/>, <see cref="HeroLevel.LeveledUp"/>,
+/// <see cref="HeroLevel.PointsChanged"/>, <see cref="StatBlock.Changed"/>, <see cref="AllocationDraft.Changed"/>)
+/// перерисовывает всё. Числа предпросмотра считает Core (<see cref="AllocationDraft.Preview"/>), экран их только пишет.
+/// </para>
+/// <para>
+/// Контракт для лагеря: модель приходит через <see cref="Setup"/>. <c>Session</c> экран не читает и не сохраняет:
+/// после «Применить» он шлёт <see cref="AllocationAppliedEventHandler"/>, и сохраняет игру корень лагеря.
+/// </para>
+/// </summary>
+public partial class StatsScreen : Control
+{
+    /// <summary>Раскладка применена к профилю; аргумент — сколько очков разложено.</summary>
+    [Signal]
+    public delegate void AllocationAppliedEventHandler(int points);
+
+    // Порядок строк производных: по основной, от которой они считаются (DESIGN.md, 6.1), затем без связи.
+    private static readonly StatId[] DerivedOrder =
+    [
+        StatId.MaxHealth, StatId.HealthRegen,
+        StatId.MaxMana, StatId.ManaRegen, StatId.MagicPower,
+        StatId.MeleePower, StatId.ShieldDurability,
+        StatId.RangedPower, StatId.AttackSpeed,
+        StatId.Armor, StatId.MoveSpeed, StatId.CritChance, StatId.ExtraLives,
+    ];
+
+    private static readonly StatId[] Primaries = Enum.GetValues<StatId>().Where(id => id.IsPrimary()).ToArray();
+
+    [Export] private PackedScene _primaryRowScene = null!;
+    [Export] private PackedScene _statRowScene = null!;
+
+    [ExportGroup("Узлы")]
+    [Export] private Label _levelLabel = null!;
+    [Export] private ProgressBar _experienceBar = null!;
+    [Export] private Label _experienceLabel = null!;
+    [Export] private Label _pointsLabel = null!;
+    [Export] private Container _primaryBox = null!;
+    [Export] private Label _draftLabel = null!;
+    [Export] private Button _applyButton = null!;
+    [Export] private Button _resetButton = null!;
+    [Export] private Container _derivedBox = null!;
+
+    private readonly Dictionary<StatId, PrimaryStatRow> _primaryRows = new();
+    private readonly Dictionary<StatId, StatRow> _derivedRows = new();
+
+    private HeroProfile? _profile;
+    private AllocationDraft? _draft;
+
+    // Подписан ли экран на события модели: подписка живёт, пока экран в дереве (CLAUDE.md, «Имена», правило 7).
+    private bool _subscribed;
+
+    /// <summary>Кнопка «Применить». Для проверок скриптом.</summary>
+    public Button ApplyButton => _applyButton;
+
+    /// <summary>Кнопка «Сбросить». Для проверок скриптом.</summary>
+    public Button ResetButton => _resetButton;
+
+    /// <summary>Полоска опыта. Для проверок скриптом.</summary>
+    public ProgressBar ExperienceBar => _experienceBar;
+
+    /// <summary>Свободные очки, не занятые черновиком; 0 до <see cref="Setup"/>. Для проверок скриптом.</summary>
+    public int Remaining => _draft?.Remaining ?? 0;
+
+    /// <summary>
+    /// Отдаёт экрану профиль героя. Правила (уровни, характеристики) берутся из него же. Можно вызвать до входа
+    /// в дерево и после; повторный вызов с другим профилем (например, после <c>Session.ProfileReplaced</c>)
+    /// отписывается от старого и начинает раскладку заново.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Профиль равен <c>null</c>.</exception>
+    public void Setup(HeroProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        Unsubscribe();
+        _profile = profile;
+        _draft = new AllocationDraft(profile);
+        if (IsInsideTree() && IsNodeReady())
+        {
+            Subscribe();
+            Refresh();
+        }
+    }
+
+    /// <summary>Строка основной характеристики (число <c>StatId</c>); <c>null</c> — нет такой. Для проверок скриптом.</summary>
+    public PrimaryStatRow? PrimaryRow(int stat) => _primaryRows.GetValueOrDefault((StatId)stat);
+
+    /// <summary>Строка производной характеристики (число <c>StatId</c>); <c>null</c> — нет такой. Для проверок скриптом.</summary>
+    public StatRow? DerivedRow(int stat) => _derivedRows.GetValueOrDefault((StatId)stat);
+
+    /// <summary>Очков черновика в основной (число <c>StatId</c>); 0 до <see cref="Setup"/>. Для проверок скриптом.</summary>
+    public int PendingTo(int stat) => _draft?.PendingTo((StatId)stat) ?? 0;
+
+    public override void _Ready()
+    {
+        BuildRows();
+        // Кнопки — дети экрана и живут столько же: отписка не нужна.
+        _applyButton.Pressed += OnApplyPressed;
+        _resetButton.Pressed += OnResetPressed;
+
+        Subscribe();
+        Refresh();
+    }
+
+    public override void _EnterTree()
+    {
+        // Первый вход: строк ещё нет, подписку сделает _Ready. Повторный вход (экран убрали и вернули) — здесь.
+        if (!IsNodeReady())
+            return;
+        Subscribe();
+        Refresh();
+    }
+
+    public override void _ExitTree() => Unsubscribe();
+
+    private void BuildRows()
+    {
+        foreach (StatId primary in Primaries)
+        {
+            var row = _primaryRowScene.Instantiate<PrimaryStatRow>();
+            row.Stat = (int)primary;
+            _primaryBox.AddChild(row);
+            // Строки — дети экрана: отписка не нужна.
+            row.PlusClicked += OnPlusClicked;
+            row.MinusClicked += OnMinusClicked;
+            _primaryRows[primary] = row;
+        }
+
+        foreach (StatId derived in DerivedOrder)
+        {
+            var row = _statRowScene.Instantiate<StatRow>();
+            _derivedBox.AddChild(row);
+            _derivedRows[derived] = row;
+        }
+    }
+
+    // Профиль живёт в Session дольше экрана: подписки Core снимаются в _ExitTree, иначе события профиля
+    // вызывали бы удалённый экран.
+    private void Subscribe()
+    {
+        if (_subscribed || _profile is null || _draft is null)
+            return;
+
+        HeroLevel level = _profile.HeroLevel;
+        level.ExperienceChanged += Refresh;
+        level.LeveledUp += OnLeveledUp;
+        level.PointsChanged += Refresh;
+        _profile.Stats.Changed += OnStatChanged;
+        _draft.Changed += Refresh;
+        _subscribed = true;
+    }
+
+    private void Unsubscribe()
+    {
+        if (!_subscribed || _profile is null || _draft is null)
+            return;
+
+        HeroLevel level = _profile.HeroLevel;
+        level.ExperienceChanged -= Refresh;
+        level.LeveledUp -= OnLeveledUp;
+        level.PointsChanged -= Refresh;
+        _profile.Stats.Changed -= OnStatChanged;
+        _draft.Changed -= Refresh;
+        _subscribed = false;
+    }
+
+    private void OnLeveledUp(int level) => Refresh();
+
+    private void OnStatChanged(StatId stat) => Refresh();
+
+    private void OnPlusClicked(int stat) => _draft?.TryAdd((StatId)stat);
+
+    private void OnMinusClicked(int stat) => _draft?.TryRemove((StatId)stat);
+
+    private void OnResetPressed() => _draft?.Clear();
+
+    private void OnApplyPressed()
+    {
+        if (_draft is null)
+            return;
+
+        int points = _draft.TotalPending;
+        if (_draft.TryApply())
+            EmitSignal(SignalName.AllocationApplied, points);
+    }
+
+    // Перерисовка целиком: событий немного, строк семнадцать, а одно место для всех случаев проще держать верным.
+    private void Refresh()
+    {
+        if (!IsNodeReady() || _profile is null || _draft is null)
+            return;
+
+        HeroLevel level = _profile.HeroLevel;
+        _levelLabel.Text = $"Уровень {level.Level}";
+        _experienceBar.MaxValue = level.ExperienceToNext;
+        _experienceBar.Value = level.Experience;
+        _experienceLabel.Text = $"Опыт: {level.Experience} / {level.ExperienceToNext}";
+        _pointsLabel.Text = $"Свободные очки: {_draft.Remaining}";
+
+        StatBlock current = _profile.Stats;
+        StatBlock preview = _draft.Preview();
+        foreach ((StatId primary, PrimaryStatRow row) in _primaryRows)
+        {
+            (string text, Color? color) = ValueText(primary, current.Get(primary), preview.Get(primary));
+            row.SetState(ItemTextFormat.StatName(primary), text, color, _draft.CanAdd(primary), _draft.CanRemove(primary));
+        }
+
+        foreach ((StatId derived, StatRow row) in _derivedRows)
+        {
+            (string text, Color? color) = ValueText(derived, current.Get(derived), preview.Get(derived));
+            row.Set(ItemTextFormat.StatName(derived), text, color);
+        }
+
+        bool hasDraft = !_draft.IsEmpty;
+        _applyButton.Disabled = !hasDraft;
+        _resetButton.Disabled = !hasDraft;
+        _draftLabel.Text = hasDraft
+            ? $"Не применено очков: {_draft.TotalPending}"
+            : "Нажимайте «+», чтобы разложить свободные очки.";
+    }
+
+    // «120» без черновика или когда число на экране не меняется; «120 → 150» цветом лучше или хуже — когда меняется.
+    private (string Text, Color? Color) ValueText(StatId stat, float current, float preview)
+    {
+        string now = ItemTextFormat.StatTotal(stat, current);
+        string next = ItemTextFormat.StatTotal(stat, preview);
+        if (now == next)
+            return (now, null);
+
+        int sign = ItemTextFormat.StatBonusSign(stat, ModifierKind.Flat, preview - current);
+        return ($"{now} → {next}", UiColors.Delta(this, sign));
+    }
+}

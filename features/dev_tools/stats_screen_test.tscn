@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/StatsScreenTest.cs" id="1_test"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="Resource" path="res://data/progression/profile_rules.tres" id="3_rules"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="4_database"]
+[ext_resource type="PackedScene" path="res://features/camp/stats/stats_screen.tscn" id="5_screen"]
+
+[node name="StatsScreenTest" type="Control" node_paths=PackedStringArray("_screen", "_giveExperienceButton", "_giveLevelButton", "_status")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_test")
+_profileRules = ExtResource("3_rules")
+_database = ExtResource("4_database")
+_screen = NodePath("StatsScreen")
+_giveExperienceButton = NodePath("DevBar/GiveExperience")
+_giveLevelButton = NodePath("DevBar/GiveLevel")
+_status = NodePath("DevBar/Status")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.16, 0.15, 0.17, 1)
+
+[node name="StatsScreen" parent="." instance=ExtResource("5_screen")]
+layout_mode = 1
+
+[node name="DevBar" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -52.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="GiveExperience" type="Button" parent="DevBar"]
+layout_mode = 2
+focus_mode = 0
+text = "Дать опыт"
+
+[node name="GiveLevel" type="Button" parent="DevBar"]
+layout_mode = 2
+focus_mode = 0
+text = "Дать уровень"
+
+[node name="Status" type="Label" parent="DevBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
