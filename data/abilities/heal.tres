@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="HealDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/active/HealDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/abilities/active/heal_flash.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_def")
+ManaCost = 25.0
+Cooldown = 8.0
+Amount = 35.0
+FlashScene = ExtResource("2_ext")
+Id = "heal"
+DisplayName = "Лечение"
+Description = "Q/E: восстанавливает 35 здоровья. При полном здоровье не тратит ману."
+Kind = 2
+Weapon = 0
+MaxTakes = 1
+Weight = 1.0

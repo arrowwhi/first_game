@@ -81,5 +81,6 @@ tags: [класс, сцена]
 ## Связи
 
 - Ставит [[MagicWeapon]] с числами из [[MagicWeaponDef]] и [[AreaAttackState]] врага с числами из [[IAreaAttackDef]].
+- Способности (шаг 8): взрыв [[FireballProjectile]], вихрь клинков ([[WhirlwindEffect]], удар — дочерний узел героя), ледяная волна ([[IceWaveEffect]], по сигналу `Hit` замедляет цели), «Горящая земля» и «Двойной оборот» — задержкой `Delay` ([[Усиления применяемых]]). Свои цвета — наследные сцены `whirlwind_strike.tscn` и `ice_wave_strike.tscn` в `features/abilities/active/`.
 - Путь урона: [[Урон через зоны]], [[Расчёт урона]].
 - Механизм: [[Магическое оружие]]. Проверка: [[MagicWeaponTest]].

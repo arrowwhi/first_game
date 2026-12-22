@@ -12,8 +12,27 @@
 [ext_resource type="Resource" path="res://data/abilities/mana_regen.tres" id="10_mana_regen"]
 [ext_resource type="Resource" path="res://data/abilities/heal_on_kill.tres" id="11_heal_on_kill"]
 [ext_resource type="Resource" path="res://data/abilities/extra_life.tres" id="12_extra_life"]
+[ext_resource type="Resource" path="res://data/abilities/whirlwind.tres" id="13_whirlwind"]
+[ext_resource type="Resource" path="res://data/abilities/heal.tres" id="14_heal"]
+[ext_resource type="Resource" path="res://data/abilities/ice_wave.tres" id="15_ice_wave"]
+[ext_resource type="Resource" path="res://data/abilities/fireball_damage.tres" id="16_fireball_damage"]
+[ext_resource type="Resource" path="res://data/abilities/fireball_area.tres" id="17_fireball_area"]
+[ext_resource type="Resource" path="res://data/abilities/fireball_mana.tres" id="18_fireball_mana"]
+[ext_resource type="Resource" path="res://data/abilities/fireball_burning_ground.tres" id="19_fireball_burning_ground"]
+[ext_resource type="Resource" path="res://data/abilities/whirlwind_damage.tres" id="20_whirlwind_damage"]
+[ext_resource type="Resource" path="res://data/abilities/whirlwind_area.tres" id="21_whirlwind_area"]
+[ext_resource type="Resource" path="res://data/abilities/whirlwind_cooldown.tres" id="22_whirlwind_cooldown"]
+[ext_resource type="Resource" path="res://data/abilities/whirlwind_double_spin.tres" id="23_whirlwind_double_spin"]
+[ext_resource type="Resource" path="res://data/abilities/heal_power.tres" id="24_heal_power"]
+[ext_resource type="Resource" path="res://data/abilities/heal_mana.tres" id="25_heal_mana"]
+[ext_resource type="Resource" path="res://data/abilities/heal_cooldown.tres" id="26_heal_cooldown"]
+[ext_resource type="Resource" path="res://data/abilities/heal_protective_flash.tres" id="27_heal_protective_flash"]
+[ext_resource type="Resource" path="res://data/abilities/ice_wave_damage.tres" id="28_ice_wave_damage"]
+[ext_resource type="Resource" path="res://data/abilities/ice_wave_area.tres" id="29_ice_wave_area"]
+[ext_resource type="Resource" path="res://data/abilities/ice_wave_duration.tres" id="30_ice_wave_duration"]
+[ext_resource type="Resource" path="res://data/abilities/ice_wave_freeze.tres" id="31_ice_wave_freeze"]
 
 [resource]
 script = ExtResource("1_pool")
 Id = "ability_pool"
-Abilities = Array[ExtResource("2_def")]([ExtResource("3_fireball"), ExtResource("4_crit"), ExtResource("5_split"), ExtResource("6_attack_speed"), ExtResource("7_max_health"), ExtResource("8_move_speed"), ExtResource("9_armor"), ExtResource("10_mana_regen"), ExtResource("11_heal_on_kill"), ExtResource("12_extra_life")])
+Abilities = Array[ExtResource("2_def")]([ExtResource("3_fireball"), ExtResource("4_crit"), ExtResource("5_split"), ExtResource("6_attack_speed"), ExtResource("7_max_health"), ExtResource("8_move_speed"), ExtResource("9_armor"), ExtResource("10_mana_regen"), ExtResource("11_heal_on_kill"), ExtResource("12_extra_life"), ExtResource("13_whirlwind"), ExtResource("14_heal"), ExtResource("15_ice_wave"), ExtResource("16_fireball_damage"), ExtResource("17_fireball_area"), ExtResource("18_fireball_mana"), ExtResource("19_fireball_burning_ground"), ExtResource("20_whirlwind_damage"), ExtResource("21_whirlwind_area"), ExtResource("22_whirlwind_cooldown"), ExtResource("23_whirlwind_double_spin"), ExtResource("24_heal_power"), ExtResource("25_heal_mana"), ExtResource("26_heal_cooldown"), ExtResource("27_heal_protective_flash"), ExtResource("28_ice_wave_damage"), ExtResource("29_ice_wave_area"), ExtResource("30_ice_wave_duration"), ExtResource("31_ice_wave_freeze")])

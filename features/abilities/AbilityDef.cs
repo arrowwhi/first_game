@@ -61,6 +61,12 @@ public partial class AbilityDef : Resource
         new(Id, Kind, WeaponTypeOrNull, MaxTakes, Weight, string.IsNullOrWhiteSpace(Upgrades) ? null : Upgrades);
 
     /// <summary>
+    /// Ошибка данных наследника, которую не ловит <see cref="AbilitySpec"/> (например, неизвестное число перечисления);
+    /// null — данные в порядке. Проверяет <see cref="RunAbilitiesController"/> при загрузке набора и пишет ошибку в журнал.
+    /// </summary>
+    public virtual string? DataError => null;
+
+    /// <summary>
     /// Новый эффект способности на один заход (<see cref="AbilityEffect"/>). Зовёт <see cref="RunAbilitiesController"/>
     /// при первом взятии. null — у способности нет эффекта: она берётся без действия (контроллер пишет предупреждение).
     /// Применяемая обязана вернуть <see cref="ActiveAbilityEffect"/>.

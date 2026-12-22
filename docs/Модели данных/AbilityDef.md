@@ -6,7 +6,7 @@ tags: [модель, ресурс]
 
 Описание способности: что показать на карточке и что нужно правилам выбора. Класс ресурса `Game.Abilities.AbilityDef : Resource`, файл `features/abilities/AbilityDef.cs`, помечен `[GlobalClass]`. Экземпляры лежат в `data/abilities/`, набор собирает [[AbilityPoolDef]]. Во время игры только читается.
 
-В Core уходит через `ToSpec()` как [[AbilitySpec]]. Числа эффекта лежат в наследнике: [[StatModifierAbilityDef]], [[FireballDef]], [[SplitArrowDef]], [[HealOnKillDef]]. Поведение — в объекте эффекта ([[AbilityEffect]]), который наследник создаёт на заход:
+В Core уходит через `ToSpec()` как [[AbilitySpec]]. Числа эффекта лежат в наследнике: пассивные — [[StatModifierAbilityDef]], [[SplitArrowDef]], [[HealOnKillDef]]; применяемые — [[FireballDef]], [[WhirlwindDef]], [[HealDef]], [[IceWaveDef]]; усиления — [[ActiveUpgradeDef]] (числовые), [[BurningGroundDef]], [[DoubleSpinDef]], [[ProtectiveFlashDef]], [[FreezeDef]] (механические). Поведение — в объекте эффекта ([[AbilityEffect]]), который наследник создаёт на заход:
 
 ```csharp
 public virtual AbilityEffect? CreateEffect() => null;
@@ -30,11 +30,11 @@ public virtual AbilityEffect? CreateEffect() => null;
 
 `Weapon` — `int`, а не `WeaponType?`: Godot не экспортирует перечисление, которого может не быть. Поэтому «нет привязки» — отдельное число 0, которого в `WeaponType` нет (там числа с 1). В инспекторе поле — выпадающий список. Свойство `WeaponTypeOrNull` переводит его в `WeaponType?` (как `std::optional<WeaponType>`).
 
-`ToSpec()` бросает исключение конструктора [[AbilitySpec]] на неверных данных; [[AbilityPoolDef]] пропускает пустые элементы.
+`ToSpec()` бросает исключение конструктора [[AbilitySpec]] на неверных данных; [[AbilityPoolDef]] пропускает пустые элементы. Ошибки данных наследника, которых `AbilitySpec` не видит, сообщает виртуальное свойство `string? DataError` (по умолчанию `null`): [[RunAbilitiesController]] при загрузке набора пишет их в журнал. Сейчас его переопределяет [[ActiveUpgradeDef]].
 
 ## Экземпляры
 
-Все в `data/abilities/`, набор — `ability_pool.tres`. Числа эффектов — в заметках классов и в [[Выбор способности]].
+Все в `data/abilities/`, набор — `ability_pool.tres`, 29 способностей. Полная таблица с числами — [[Список способностей]]. Первые десять:
 
 | Файл | Класс | Вид | Оружие | `MaxTakes` | `Weight` |
 |---|---|---|---|---|---|
@@ -49,7 +49,9 @@ public virtual AbilityEffect? CreateEffect() => null;
 | `heal_on_kill.tres` | [[HealOnKillDef]] | пассивная | общая | 3 | 1 |
 | `extra_life.tres` | [[StatModifierAbilityDef]] | пассивная (редкая) | общая | 2 | 0,2 |
 
-Огненный шар общий, а не магический: иначе без посоха он не выпал бы перед первой волной (черновое решение).
+Дальше — применяемые `whirlwind.tres` ([[WhirlwindDef]]), `heal.tres` ([[HealDef]]), `ice_wave.tres` ([[IceWaveDef]]) и 16 усилений: по 3 числовых ([[ActiveUpgradeDef]]) и 1 механическому на каждую применяемую.
+
+Все четыре применяемые общие, а не привязанные к оружию: иначе без посоха огненный шар не выпал бы перед первой волной, а у лучника и мага выбор второй применяемой был бы беднее (черновое решение).
 
 ## Связи
 
