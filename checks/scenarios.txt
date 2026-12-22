@@ -70,6 +70,10 @@ weapons/weapon_slots                  weapons/weapon_slots.gd                   
 weapons/shield                        weapons/shield.gd                          32      -
 weapons/axe_crossbow                  weapons/axe_crossbow.gd                    10      -
 
+player/dodge_roll                     player/dodge_roll.gd                       20      -
+player/barrier                        player/barrier.gd                          20      -
+player/moves_in_run                   player/moves_in_run.gd                     20      -
+
 hud/hit_feedback                      hud/hit_feedback.gd                        20      -
 hud/run_hit_feedback                  hud/run_hit_feedback.gd                    152     long
 hud/ability_hit_feedback              hud/ability_hit_feedback.gd                74      -

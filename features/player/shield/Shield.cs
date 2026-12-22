@@ -11,6 +11,7 @@ namespace Game.Player;
 /// получения урона героя (<see cref="IHitGuard"/>). Удар идёт в щит, если щит поднят, не пробит, доступен
 /// и источник в секторе перед героем. Максимальная прочность — характеристика ShieldDurability владельца.
 /// Надет ли щит, задаёт <see cref="ShieldDef"/>: без него (<see cref="SetDef"/> с null) щита нет — ПКМ ничего не делает.
+/// Щит работает, только если блок щитом — приём класса героя (<see cref="ClassAllows"/>, шаг 13).
 /// Узел стоит дочерним у героя в его начале координат: «вперёд» щита — локальная −Z, как у героя.
 /// Когда поднимать и опускать, решает герой; щит только отказывает, если поднять нельзя.
 /// </summary>
@@ -52,6 +53,9 @@ public partial class Shield : Node3D, IHitGuard
     // Разрешает ли щит оружие в руках (ближнего боя). Вместе с надетым щитом даёт Available.
     private bool _weaponAllows = true;
 
+    // Блок щитом — приём героя на ПКМ (у воина). Задаёт герой по приёму класса (Hero.SetupMove).
+    private bool _classAllows = true;
+
     /// <summary>Текущая прочность. До Setup — 0.</summary>
     public float Durability => _state?.Durability ?? 0f;
 
@@ -86,11 +90,27 @@ public partial class Shield : Node3D, IHitGuard
     }
 
     /// <summary>
-    /// Доступен ли щит: надет (<see cref="IsEquipped"/>) и оружие в руках его разрешает (<see cref="WeaponAllows"/>).
+    /// Разрешает ли щит класс героя: блок щитом — его приём на ПКМ (<see cref="ShieldBlockMoveDef"/>). Задаёт герой
+    /// при смене приёма (Hero.SetupMove). По умолчанию да: герой без приёма из профиля (тестовые сцены) блокирует, как раньше.
+    /// </summary>
+    public bool ClassAllows
+    {
+        get => _classAllows;
+        set
+        {
+            bool was = Available;
+            _classAllows = value;
+            OnAvailabilityChanged(was);
+        }
+    }
+
+    /// <summary>
+    /// Доступен ли щит: надет (<see cref="IsEquipped"/>), оружие в руках его разрешает (<see cref="WeaponAllows"/>)
+    /// и блок щитом — приём класса (<see cref="ClassAllows"/>).
     /// Недоступный щит опускается, не поднимается, ударов не перехватывает и не виден в руке.
     /// Прочность и пробитие при этом идут как обычно.
     /// </summary>
-    public bool Available => _weaponAllows && IsEquipped;
+    public bool Available => _weaponAllows && _classAllows && IsEquipped;
 
     public override void _Ready()
     {

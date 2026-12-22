@@ -9,6 +9,10 @@
 [ext_resource type="Script" path="res://features/player/shield/Shield.cs" id="9_shield"]
 [ext_resource type="Resource" path="res://data/shields/hero_shield.tres" id="10_shield_def"]
 [ext_resource type="Script" path="res://features/player/ManaComponent.cs" id="11_mana"]
+[ext_resource type="Script" path="res://features/player/moves/DodgeRoll.cs" id="12_dodge"]
+[ext_resource type="Script" path="res://features/player/moves/Barrier.cs" id="13_barrier"]
+[ext_resource type="Material" path="res://assets/own/materials/barrier.tres" id="14_barrier_mat"]
+[ext_resource type="Resource" path="res://data/moves/shield_block.tres" id="15_move"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 height = 2.4
@@ -73,6 +77,15 @@ filters = ["Rig/Skeleton3D:chest", "Rig/Skeleton3D:elbowIK.l", "Rig/Skeleton3D:e
 fadein_time = 0.05
 fadeout_time = 0.1
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_dodge"]
+animation = &"Dodge_Forward"
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_dodge"]
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_dodge"]
+fadein_time = 0.03
+fadeout_time = 0.08
+
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_death"]
 animation = &"Death_A"
 
@@ -106,16 +119,28 @@ nodes/AttackSpeed/node = SubResource("AnimationNodeTimeScale_attack")
 nodes/AttackSpeed/position = Vector2(200, 200)
 nodes/Attack/node = SubResource("AnimationNodeOneShot_attack")
 nodes/Attack/position = Vector2(400, 0)
+nodes/DodgeClip/node = SubResource("AnimationNodeAnimation_dodge")
+nodes/DodgeClip/position = Vector2(400, 400)
+nodes/DodgeSpeed/node = SubResource("AnimationNodeTimeScale_dodge")
+nodes/DodgeSpeed/position = Vector2(500, 300)
+nodes/Dodge/node = SubResource("AnimationNodeOneShot_dodge")
+nodes/Dodge/position = Vector2(500, 0)
 nodes/Death/node = SubResource("AnimationNodeAnimation_death")
 nodes/Death/position = Vector2(400, 200)
 nodes/Life/node = SubResource("AnimationNodeTransition_life")
 nodes/Life/position = Vector2(600, 0)
-node_connections = [&"output", 0, &"Life", &"Block", 0, &"Move", &"Block", 1, &"BlockClip", &"BlockHit", 0, &"Block", &"BlockHit", 1, &"BlockHitClip", &"AttackSpeed", 0, &"AttackClip", &"Attack", 0, &"BlockHit", &"Attack", 1, &"AttackSpeed", &"Life", 0, &"Attack", &"Life", 1, &"Death"]
+node_connections = [&"output", 0, &"Life", &"Block", 0, &"Move", &"Block", 1, &"BlockClip", &"BlockHit", 0, &"Block", &"BlockHit", 1, &"BlockHitClip", &"AttackSpeed", 0, &"AttackClip", &"Attack", 0, &"BlockHit", &"Attack", 1, &"AttackSpeed", &"Dodge", 0, &"Attack", &"Dodge", 1, &"DodgeSpeed", &"DodgeSpeed", 0, &"DodgeClip", &"Life", 0, &"Dodge", &"Life", 1, &"Death"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
 height = 2.4
 
-[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weaponHold", "_health", "_stats", "_hurtbox", "_shield", "_mana", "_model")]
+[sub_resource type="SphereMesh" id="SphereMesh_barrier"]
+radius = 1.3
+height = 2.6
+radial_segments = 32
+rings = 16
+
+[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weaponHold", "_health", "_stats", "_hurtbox", "_shield", "_mana", "_model", "_dodgeRoll", "_barrier")]
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("1_hero")
@@ -128,6 +153,9 @@ _hurtbox = NodePath("HurtboxComponent")
 _shield = NodePath("Shield")
 _mana = NodePath("ManaComponent")
 _model = NodePath("Model")
+_dodgeRoll = NodePath("DodgeRoll")
+_barrier = NodePath("Barrier")
+_move = ExtResource("15_move")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -190,5 +218,19 @@ shape = SubResource("CapsuleShape3D_hurtbox")
 script = ExtResource("9_shield")
 _def = ExtResource("10_shield_def")
 _model = NodePath("../Model/Rig/Skeleton3D/handslot_l/Round_Shield")
+
+[node name="DodgeRoll" type="Node" parent="."]
+script = ExtResource("12_dodge")
+
+[node name="Barrier" type="Node3D" parent="." node_paths=PackedStringArray("_sphere")]
+script = ExtResource("13_barrier")
+_sphere = NodePath("Sphere")
+
+[node name="Sphere" type="MeshInstance3D" parent="Barrier"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_barrier")
+surface_material_override/0 = ExtResource("14_barrier_mat")
 
 [editable path="Model"]

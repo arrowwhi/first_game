@@ -12,6 +12,7 @@ public class StatRulesTests
     [InlineData(StatId.MagicPower, StatId.Intelligence)]
     [InlineData(StatId.MaxMana, StatId.Intelligence)]
     [InlineData(StatId.ManaRegen, StatId.Intelligence)]
+    [InlineData(StatId.BarrierCapacity, StatId.Intelligence)]
     [InlineData(StatId.MaxHealth, StatId.Endurance)]
     [InlineData(StatId.HealthRegen, StatId.Endurance)]
     public void Default_LinksDerivedToPrimary_AsInDesignTable(StatId derived, StatId primary)

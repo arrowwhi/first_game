@@ -13,7 +13,7 @@ const AGI := 2
 const INT := 3
 const END := 4
 const PRIMARIES := [1, 2, 3, 4]
-const DERIVED := [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+const DERIVED := [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
 const SHIELD_DUR := 21
 const ARROW := " → "
 

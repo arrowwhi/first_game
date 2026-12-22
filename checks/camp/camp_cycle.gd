@@ -755,7 +755,7 @@ func cycle10() -> void:
 	var bag_index: int = Array(probe.BagIds(session).split(",")).find(found_id)
 	var slot := -1
 	var before_equip := {}
-	for id in [1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]:
+	for id in [1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]:
 		before_equip[id] = probe.ProfileStat(session, id)
 	if bag_index >= 0:
 		inv.CellAt(Vector2i(1, bag_index)).DoubleClicked.emit(Vector2i(1, bag_index))

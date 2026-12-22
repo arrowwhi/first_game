@@ -27,6 +27,8 @@ tags: [класс, звук]
 | `RunCombatEvents.ShotFired` | лук — `bow_shot`, посох — `magic_cast` | мир, у снаряда |
 | `RunCombatEvents.StrikePlaced` | `magic_cast` | мир, у героя |
 | `RunCombatEvents.Blocked`, `Shield.BrokenChanged(true)` | `shield_block`, `shield_break` | мир, у героя |
+| `RunCombatEvents.DodgeStarted` (шаг 13) | `dodge_roll` | мир, где начался перекат |
+| `RunCombatEvents.BarrierRaised`, `BarrierAbsorbed` (только остаток больше 0), `BarrierBroken` | `barrier_raise`, `barrier_hit`, `barrier_break` | мир, у героя. Удар, разбивший барьер, звучит только разбитием: один звук на удар |
 | зона урона героя `HitResolved` с `dealt > 0` | `hero_hurt` | мир |
 | `Hero.Died`, `Hero.Revived` | `hero_death`, `hero_revive` | мир |
 | `RunCombatEvents.EnemyKilled` | `enemy_death` | мир, у врага |

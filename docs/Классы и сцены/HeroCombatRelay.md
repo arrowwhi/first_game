@@ -4,7 +4,7 @@ tags: [класс]
 
 # HeroCombatRelay
 
-Пересылка сигналов оружия и щита героя в события боя захода. Обычный класс C# `Game.Abilities.HeroCombatRelay` (не узел), файл `features/abilities/HeroCombatRelay.cs`. Как устроено: [[События боя захода]].
+Пересылка сигналов оружия, щита, переката и барьера героя в события боя захода. Обычный класс C# `Game.Abilities.HeroCombatRelay` (не узел), файл `features/abilities/HeroCombatRelay.cs`. Как устроено: [[События боя захода]].
 
 | Сигнал | Событие [[RunCombatEvents]] |
 |---|---|
@@ -12,8 +12,12 @@ tags: [класс]
 | `Weapon.ProjectileSpawned` | `ProjectileLaunched` («снаряд выпущен») |
 | `MagicWeapon.StrikePlaced` | `StrikePlaced` («удар по площади поставлен») |
 | `Shield.Blocked` | `Blocked` («при блоке»; тип оружия 0 → null) |
+| `DodgeRoll.Started` | `DodgeStarted` (шаг 13; место — позиция героя в момент рывка) |
+| `Barrier.Raised` | `BarrierRaised` |
+| `Barrier.Absorbed` | `BarrierAbsorbed` |
+| `Barrier.Ended(broken)` | `BarrierBroken`, только при `broken = true`; истечение времени не пересылается |
 
-- `Connect(Hero hero, RunCombatEvents events)` — подписаться на героя (`WeaponsChanged`, `Ready`), его щит и оружие в обоих слотах. Уже подключён — сначала отключается.
+- `Connect(Hero hero, RunCombatEvents events)` — подписаться на героя (`WeaponsChanged`, `Ready`), его щит, перекат, барьер и оружие в обоих слотах. Узлы переката и барьера есть у героя всегда (`[Export]`), сигналы шлёт только включённый приём класса. Уже подключён — сначала отключается.
 - `Disconnect()` — снять все подписки; удалённые узлы пропускаются.
 - Переподписка по `Hero.WeaponsChanged`: новое оружие в слоте подписывается, удалённое выбрасывается из словаря. Прежнее оружие остаётся подписанным, пока его не удалили: стрела, выпущенная до смены оружия, долетает и даёт «при попадании оружием».
 - `Hero.Ready`: заход подключается в своём `_EnterTree`, а стартовое оружие герой создаёт в `_Ready` без `WeaponsChanged`; сигнал `Ready` догоняет его.

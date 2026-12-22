@@ -22,7 +22,7 @@ tags: [класс, сцена, интерфейс]
 | `_maxEffects` | 24 | вспышек одновременно, вместе с ждущими удаления в конце кадра; сверх предела новая вспышка не создаётся |
 | `_enemyHitColor`, `_critColor`, `_heroHitColor`, `_healColor`, `_blockColor` | см. [[Отклик на попадание]] | цвета надписей |
 | `_fontSize`, `_critFontSize` | 40, 64 | размер шрифта |
-| `_blockText`, `_critSuffix` | «Блок», «!» | тексты |
+| `_blockText`, `_barrierText`, `_critSuffix` | «Блок», «Барьер», «!» (первые два записаны и в `hit_feedback.tscn`) | тексты; «Барьер» — когда удар поглотил барьер мага (перехватчик зоны цели — [[Barrier]]), «Блок» — щит |
 | `_numberHeight`, `_numberSpread` | 2,5 м, 0,35 м | где появляется надпись |
 | `_effectHeight`, `_effectTowardSource` | 1,2 м, 0,4 м | где вспышка |
 | `_shakeHeroHit`, `_shakeShieldBreak`, `_shakeBossArea`, `_shakeBossDeath` | 0,3, 0,5, 0,45, 0,8 | сила тряски |
@@ -33,7 +33,7 @@ tags: [класс, сцена, интерфейс]
 
 | Член | Что делает |
 |---|---|
-| `SetupHero(Hero hero)` | подписка на героя: красные цифры, «Блок», зелёное лечение, тряска при уроне и пробитии щита. Зовёт [[HudRoot]] вместе со слотами оружия |
+| `SetupHero(Hero hero)` | подписка на героя: красные цифры, «Блок» или «Барьер», зелёное лечение, тряска при уроне и пробитии щита. Зовёт [[HudRoot]] вместе со слотами оружия |
 | `TrackEnemy(Enemy enemy)` | подписка на врага; у босса ещё тряска при смерти и при каждом его круге. Повторный вызов ничего не делает. Зовёт [[HudRoot]] по `EnemySpawned` |
 | `TrackTarget(Node3D owner)` | любая цель с дочерними `HurtboxComponent` и `HealthComponent` (мишень [[HitFeedbackTest]]) |
 | `DamageNumbersEnabled`, `HitEffectsEnabled` | переключатели цифр и вспышек (`[Export]`, по умолчанию `true`); выключение убирает видимые |

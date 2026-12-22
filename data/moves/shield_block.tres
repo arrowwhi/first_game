@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="ShieldBlockMoveDef" format=3]
+
+[ext_resource type="Script" path="res://shared/moves/ShieldBlockMoveDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "shield_block"
+DisplayName = "Блок щитом"

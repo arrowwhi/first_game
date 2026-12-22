@@ -36,7 +36,7 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 |---|---|
 | Сила | `MeleePower`, `ShieldDurability` |
 | Ловкость | `RangedPower`, `AttackSpeed` |
-| Интеллект | `MagicPower`, `MaxMana`, `ManaRegen` |
+| Интеллект | `MagicPower`, `MaxMana`, `ManaRegen`, `BarrierCapacity` |
 | Выносливость | `MaxHealth`, `HealthRegen` |
 
 `Armor`, `MoveSpeed`, `CritChance`, `ExtraLives` имеют только базу.
@@ -53,6 +53,7 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 | `MaxMana` | 50 | +5 за Интеллект |
 | `ManaRegen` | 1 | +0,1 за Интеллект |
 | `MagicPower` | 0 | +0,02 за Интеллект |
+| `BarrierCapacity` | 0 | +2 за Интеллект (в `hero_stat_rules.tres` база 30) |
 | `MeleePower` | 0 | +0,02 за Силу |
 | `ShieldDurability` | 0 | +2 за Силу |
 | `RangedPower` | 0 | +0,02 за Ловкость |

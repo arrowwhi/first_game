@@ -35,6 +35,18 @@ public static class SoundIds
     /// <summary>Щит героя пробит.</summary>
     public static readonly StringName ShieldBreak = "shield_break";
 
+    /// <summary>Лучник начал перекат (шаг 13).</summary>
+    public static readonly StringName DodgeRoll = "dodge_roll";
+
+    /// <summary>Маг поднял барьер (шаг 13).</summary>
+    public static readonly StringName BarrierRaise = "barrier_raise";
+
+    /// <summary>Барьер принял удар и устоял (шаг 13).</summary>
+    public static readonly StringName BarrierHit = "barrier_hit";
+
+    /// <summary>Удар разбил барьер (шаг 13).</summary>
+    public static readonly StringName BarrierBreak = "barrier_break";
+
     /// <summary>Урон по герою дошёл до здоровья.</summary>
     public static readonly StringName HeroHurt = "hero_hurt";
 

@@ -207,6 +207,44 @@ def sfx_shield_break(r):
     return b
 
 
+def sfx_dodge_roll(r):
+    # Короткий свист рывка: шум с открывающимся фильтром и низкий «шорох» снизу.
+    b = Buf(0.34)
+    noise(b, r, 0, 0.32, amp=0.7, attack=0.04, decay=0.09, sweep=(0.08, 0.55))
+    tone(b, 0, 0.26, 180, 120, amp=0.25, attack=0.02, decay=0.08)
+    return b
+
+
+def sfx_barrier_raise(r):
+    # Барьер поднят: восходящее мерцание и мягкий аккорд.
+    b = Buf(0.6)
+    tone(b, 0, 0.55, 420, 1260, amp=0.35, attack=0.04, decay=0.3, vibrato=0.02, vib_rate=14, curve=0.6)
+    chord(b, 0.04, 0.52, [69, 76, 81], amp=0.35, kind="sine", attack=0.04, decay=0.25, release=0.08)
+    noise(b, r, 0, 0.3, amp=0.12, attack=0.05, decay=0.1, lowpass=0.7, highpass=True)
+    return b
+
+
+def sfx_barrier_hit(r):
+    # Удар о барьер: стеклянный звон без металла щита.
+    b = Buf(0.36)
+    noise(b, r, 0, 0.03, amp=0.35, decay=0.008, lowpass=0.8, highpass=True)
+    for f, a, d in ((880, 0.4, 0.1), (1760, 0.3, 0.07), (2640, 0.18, 0.05)):
+        tone(b, 0, 0.34, f, f * 0.98, amp=a, attack=0.001, decay=d, vibrato=0.01, vib_rate=20)
+    return b
+
+
+def sfx_barrier_break(r):
+    # Барьер разбит: осыпающееся стекло и нисходящий тон.
+    b = Buf(0.8)
+    t = 0.0
+    for k in range(8):
+        tone(b, t, 0.12, r.uniform(1500, 3200), amp=0.18, attack=0.001, decay=0.04)
+        t += r.uniform(0.03, 0.07)
+    noise(b, r, 0, 0.6, amp=0.5, decay=0.15, lowpass=0.75, highpass=True)
+    tone(b, 0, 0.7, 900, 240, amp=0.35, decay=0.25, curve=0.7)
+    return b
+
+
 def sfx_hero_hurt(r):
     b = Buf(0.26)
     tone(b, 0, 0.24, 190, 120, amp=0.7, kind="saw", attack=0.005, decay=0.09)
@@ -379,6 +417,10 @@ SFX = {
     "magic_cast": sfx_magic_cast,
     "shield_block": sfx_shield_block,
     "shield_break": sfx_shield_break,
+    "dodge_roll": sfx_dodge_roll,
+    "barrier_raise": sfx_barrier_raise,
+    "barrier_hit": sfx_barrier_hit,
+    "barrier_break": sfx_barrier_break,
     "hero_hurt": sfx_hero_hurt,
     "hero_death": sfx_hero_death,
     "hero_revive": sfx_hero_revive,

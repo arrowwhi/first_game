@@ -43,6 +43,7 @@ public static class ItemTextFormat
         StatId.RangedPower => "Урон дальнего боя",
         StatId.MagicPower => "Урон магии",
         StatId.ShieldDurability => "Прочность щита",
+        StatId.BarrierCapacity => "Прочность барьера",
         StatId.ExtraLives => "Доп. жизни",
         StatId.DamageBonus => "Бонус к урону",
         _ => stat.ToString(),

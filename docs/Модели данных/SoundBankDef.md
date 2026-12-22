@@ -20,7 +20,7 @@ tags: [модель, ресурс, звук]
 
 ## Экземпляр `sound_bank.tres`
 
-29 звуков и 3 трека, файлы из `assets/own/audio/`. Числа черновые; громкость в дБ, интервал в секундах.
+33 звука и 3 трека, файлы из `assets/own/audio/`. Числа черновые; громкость в дБ, интервал в секундах.
 
 | Id | `VolumeDb` | `PitchJitter` | `MaxPolyphony` | `MinInterval` |
 |---|---|---|---|---|
@@ -31,6 +31,10 @@ tags: [модель, ресурс, звук]
 | `bow_shot`, `magic_cast` | −6, −7 | 0,05 | 3 | 0,05 |
 | `shield_block` | −4 | 0,05 | 3 | 0,05 |
 | `shield_break` | −1 | 0 | 1 | 0,3 |
+| `dodge_roll` | −6 | 0,06 | 2 | 0,1 |
+| `barrier_raise` | −4 | 0 | 1 | 0,2 |
+| `barrier_hit` | −6 | 0,06 | 3 | 0,05 |
+| `barrier_break` | −2 | 0 | 1 | 0,3 |
 | `hero_hurt` | −4 | 0,06 | 2 | 0,12 |
 | `hero_death`, `hero_revive` | 0, −2 | 0 | 1 | 0,5 |
 | `enemy_death` | −6 | 0,1 | 4 | 0,05 |

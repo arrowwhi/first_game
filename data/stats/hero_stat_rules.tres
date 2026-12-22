@@ -38,6 +38,13 @@ Base = 0.0
 Primary = 3
 PerPoint = 0.02
 
+[sub_resource type="Resource" id="Resource_barrier_capacity"]
+script = ExtResource("2_rule")
+Stat = 24
+Base = 30.0
+Primary = 3
+PerPoint = 2.0
+
 [sub_resource type="Resource" id="Resource_melee_power"]
 script = ExtResource("2_rule")
 Stat = 18
@@ -97,4 +104,4 @@ PerPoint = 0.0
 [resource]
 script = ExtResource("1_rules")
 Id = "hero_stat_rules"
-Rules = Array[ExtResource("2_rule")]([SubResource("Resource_max_health"), SubResource("Resource_health_regen"), SubResource("Resource_max_mana"), SubResource("Resource_mana_regen"), SubResource("Resource_magic_power"), SubResource("Resource_melee_power"), SubResource("Resource_shield_durability"), SubResource("Resource_ranged_power"), SubResource("Resource_attack_speed"), SubResource("Resource_armor"), SubResource("Resource_move_speed"), SubResource("Resource_crit_chance"), SubResource("Resource_extra_lives")])
+Rules = Array[ExtResource("2_rule")]([SubResource("Resource_max_health"), SubResource("Resource_health_regen"), SubResource("Resource_max_mana"), SubResource("Resource_mana_regen"), SubResource("Resource_magic_power"), SubResource("Resource_barrier_capacity"), SubResource("Resource_melee_power"), SubResource("Resource_shield_durability"), SubResource("Resource_ranged_power"), SubResource("Resource_attack_speed"), SubResource("Resource_armor"), SubResource("Resource_move_speed"), SubResource("Resource_crit_chance"), SubResource("Resource_extra_lives")])

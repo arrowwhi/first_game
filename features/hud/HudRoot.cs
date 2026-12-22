@@ -21,6 +21,7 @@ namespace Game.Hud;
 /// Шаг 7: полоска здоровья босса (BossHealthBar). Босса HUD узнаёт по RunController.EnemySpawned (EnemyDef.IsBoss)
 /// и передаёт полоске его здоровье и имя; подписки на здоровье держит и снимает сама полоска.
 /// Шаг 11: рядом со строкой волны — ступень сложности захода (RunController.Tier).
+/// Шаг 13: полоски переката и барьера (приёмы на ПКМ лучника и мага) на месте полоски щита.
 /// Шаг 12: отклик на попадание (HitFeedback, свой презентер) получает героя вместе со слотами оружия и каждого врага
 /// по EnemySpawned; подписки держит и снимает сам.
 /// </summary>
@@ -40,6 +41,8 @@ public partial class HudRoot : CanvasLayer
     [Export] private HealthComponent? _health;
     [Export] private RunController? _run;
     [Export] private Shield? _shield;
+    [Export] private DodgeRoll? _dodgeRoll;
+    [Export] private Barrier? _barrier;
     [Export] private Hero? _weaponsOwner;
 
     // Показывать ли «В лагерь» на панели исхода. По умолчанию нет: в тестовых сценах сигнал CampRequested
@@ -58,6 +61,11 @@ public partial class HudRoot : CanvasLayer
 
     // Полоска щита сама слушает щит и сама отписывается: HUD только передаёт ей модель.
     private ShieldBar _shieldBar = null!;
+
+    // Шаг 13: перекат и барьер — приёмы на ПКМ лучника и мага. Полоски на месте полоски щита (видна одна: приём у
+    // героя один), сами слушают свой приём и сами отписываются.
+    private DodgeRollBar _dodgeRollBar = null!;
+    private BarrierBar _barrierBar = null!;
 
     // Строка слотов оружия сама слушает героя и сама отписывается, как полоска щита.
     private WeaponSlotsBar _weaponSlotsBar = null!;
@@ -150,6 +158,28 @@ public partial class HudRoot : CanvasLayer
     }
 
     /// <summary>
+    /// Подключает перекат героя к полоске перезарядки. Можно вызывать и до добавления в дерево, и после.
+    /// Пока перекат не приём класса, полоска скрыта.
+    /// </summary>
+    public void SetupDodgeRoll(DodgeRoll roll)
+    {
+        _dodgeRoll = roll;
+        if (IsNodeReady())
+            _dodgeRollBar.Setup(roll);
+    }
+
+    /// <summary>
+    /// Подключает барьер героя к его полоске. Можно вызывать и до добавления в дерево, и после.
+    /// Пока барьер не приём класса, полоска скрыта.
+    /// </summary>
+    public void SetupBarrier(Barrier barrier)
+    {
+        _barrier = barrier;
+        if (IsNodeReady())
+            _barrierBar.Setup(barrier);
+    }
+
+    /// <summary>
     /// Подключает героя к строке слотов оружия (что в руках и что в запасе) и к счётчику дополнительных жизней.
     /// Можно вызывать и до добавления в дерево, и после. Без героя строка и счётчик скрыты.
     /// </summary>
@@ -209,6 +239,12 @@ public partial class HudRoot : CanvasLayer
         _shieldBar = GetNode<ShieldBar>("%ShieldBar");
         if (_shield != null)
             _shieldBar.Setup(_shield);
+        _dodgeRollBar = GetNode<DodgeRollBar>("%DodgeRollBar");
+        if (_dodgeRoll != null)
+            _dodgeRollBar.Setup(_dodgeRoll);
+        _barrierBar = GetNode<BarrierBar>("%BarrierBar");
+        if (_barrier != null)
+            _barrierBar.Setup(_barrier);
         _weaponSlotsBar = GetNode<WeaponSlotsBar>("%WeaponSlotsBar");
         // Шаг 8: счётчик жизней сам слушает героя и сам отписывается, как строка слотов.
         _extraLives = GetNode<ExtraLivesCounter>("%ExtraLivesCounter");

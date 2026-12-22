@@ -15,6 +15,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 ├─ %HealthBar (ProgressBar)            левый верхний угол, отступ 20 px, 300 × 32 px
 │  └─ %HealthLabel (Label)             «75 / 100» по центру полоски
 ├─ %ShieldBar (ShieldBar)              под полоской здоровья, 300 × 22 px, скрыта без щита
+├─ %DodgeRollBar (DodgeRollBar)        на месте щита, 300 × 22 px, видна только с перекатом (шаг 13)
+├─ %BarrierBar (BarrierBar)            на месте щита, 300 × 22 px, видна только с барьером (шаг 13)
 ├─ %ManaBar (ManaBar)                  под щитом (y 86–108), 300 × 22 px, скрыта без маны
 ├─ %ExtraLivesCounter (ExtraLivesCounter)  справа от полоски здоровья (328, 20), 80 × 32 px, скрыт без жизней
 ├─ %GoldCounter (GoldCounter)          правый верхний угол, 180 × 34 px, скрыт без добычи
@@ -63,6 +65,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 | здоровье | `[Export] _health` (так в [[HudTest]]) | `Setup(HealthComponent health)` (так [[Main]] и [[RunHudTest]]) |
 | заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
 | щит героя | `[Export] _shield` | `SetupShield(Shield shield)` (так [[Main]] и [[ShieldTest]]) |
+| перекат героя | `[Export] _dodgeRoll` | `SetupDodgeRoll(DodgeRoll roll)` (так [[Main]] и [[MovesTest]]): передаёт его [[DodgeRollBar]] |
+| барьер героя | `[Export] _barrier` | `SetupBarrier(Barrier barrier)` (так [[Main]] и [[MovesTest]]): передаёт его [[BarrierBar]] |
 | слоты оружия героя | `[Export] _weaponsOwner` | `SetupWeapons(Hero hero)` (так [[Main]]) |
 | запас жизней героя | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя и счётчику [[ExtraLivesCounter]] |
 | мана героя | — | `SetupMana(ManaComponent mana)` (так [[Main]] и [[AbilityTest]]): передаёт её [[ManaBar]] |
@@ -141,7 +145,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 ## Связи
 
-- Модели — [[HealthComponent]], [[RunController]] (и босс через [[BossHealthBar]]), [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
+- Модели — [[HealthComponent]], [[RunController]] (и босс через [[BossHealthBar]]), [[Shield]] (через [[ShieldBar]]), [[DodgeRoll]] и [[Barrier]] (через [[DodgeRollBar]] и [[BarrierBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
 - Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).

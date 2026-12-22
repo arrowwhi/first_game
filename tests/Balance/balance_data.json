@@ -94,6 +94,12 @@
       "base": 0,
       "primary": null,
       "perPoint": 0
+    },
+    {
+      "stat": "BarrierCapacity",
+      "base": 30,
+      "primary": "Intelligence",
+      "perPoint": 2
     }
   ],
   "combat": {

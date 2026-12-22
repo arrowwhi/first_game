@@ -18,6 +18,9 @@ namespace Game.Player;
 /// Модель оружия в руке и клип атаки берутся из WeaponDef текущего оружия.
 /// Щит (дочерний Shield) поднимается, пока зажата ПКМ, и только если он надет и в руках оружие ближнего боя: с ним
 /// герой идёт медленнее и не атакует, а удары спереди перехватывает щит через HurtboxComponent.Guard.
+/// Шаг 13: ПКМ — приём класса (<see cref="SetupMove"/>, ресурс <see cref="HeroMoveDef"/>): блок щитом (Shield),
+/// перекат (DodgeRoll) или барьер (Barrier). Какой узел работает, решает тип ресурса. Без связки с профилем приём
+/// берётся из сцены (_move, блок щитом).
 /// Без связки с профилем герой стоит на HeroDef: стартовые основные, пара оружия, щит из сцены. В заходе характеристики,
 /// оружие и щит задаёт связка HeroProfileBinder (фича items) через SetWeaponInSlot, Stats и Shield.SetDef.
 /// Оба слота пусты — атака ничего не делает (TryAttack возвращает false), ошибок нет.
@@ -84,12 +87,28 @@ public partial class Hero : CharacterBody3D
     /// <summary>Мана: тратят применяемые способности (шаг 8).</summary>
     [Export] private ManaComponent _mana = null!;
 
+    /// <summary>Перекат — приём на ПКМ, если его задал класс (шаг 13).</summary>
+    [Export] private DodgeRoll _dodgeRoll = null!;
+
+    /// <summary>Барьер — приём на ПКМ, если его задал класс (шаг 13).</summary>
+    [Export] private Barrier _barrier = null!;
+
+    /// <summary>
+    /// Приём на ПКМ без связки с профилем (тестовые сцены): в hero.tscn — блок щитом. В заходе его заменяет приём
+    /// класса героя (<see cref="SetupMove"/> из корня захода). Пусто — ПКМ ничего не делает.
+    /// </summary>
+    [Export] private HeroMoveDef? _move;
+
     private static readonly StringName BlendPositionParam = "parameters/Move/blend_position";
     private static readonly StringName AttackRequestParam = "parameters/Attack/request";
     private static readonly StringName AttackSpeedParam = "parameters/AttackSpeed/scale";
     private static readonly StringName LifeRequestParam = "parameters/Life/transition_request";
     private static readonly StringName BlockAmountParam = "parameters/Block/blend_amount";
     private static readonly StringName BlockHitRequestParam = "parameters/BlockHit/request";
+    private static readonly StringName DodgeRequestParam = "parameters/Dodge/request";
+    private static readonly StringName DodgeSpeedParam = "parameters/DodgeSpeed/scale";
+    // Клип рывка в дереве анимаций hero.tscn: его длина нужна, чтобы уложить клип в длительность переката.
+    private static readonly StringName DodgeClipNode = "DodgeClip";
     // Узел клипа атаки в дереве анимаций hero.tscn: его Animation меняется на клип текущего оружия.
     private static readonly StringName AttackClipNode = "AttackClip";
     private const string LifeAliveState = "alive";
@@ -129,6 +148,10 @@ public partial class Hero : CharacterBody3D
 
     // То же для block: щелчок ПКМ, забранный интерфейсом, щит не поднимает.
     private bool _blockHeld;
+
+    // Нажатие block дошло до _UnhandledInput и ещё не обработано: перекат и барьер срабатывают по нажатию, а не
+    // по удержанию. Снимается в ближайшем физическом кадре, сработал приём или отказал (перезарядка, нет маны).
+    private bool _movePressed;
 
     /// <summary>Здоровье героя: для полоски HP и всего, что слушает HealthChanged и Died.</summary>
     // Свойство только для чтения через =>: снаружи можно взять компонент, но не подменить ссылку.
@@ -185,11 +208,22 @@ public partial class Hero : CharacterBody3D
     /// <summary>Щит героя: прочность и пробитие для HUD, только для чтения ссылки.</summary>
     public Shield Shield => _shield;
 
+    /// <summary>Перекат героя (работает, если это приём класса): для HUD и событий боя.</summary>
+    public DodgeRoll DodgeRoll => _dodgeRoll;
+
+    /// <summary>Барьер героя (работает, если это приём класса): для HUD и событий боя.</summary>
+    public Barrier Barrier => _barrier;
+
+    /// <summary>Приём на ПКМ сейчас; null — ПКМ ничего не делает.</summary>
+    public HeroMoveDef? SecondaryMove => _move;
+
     public override void _Ready()
     {
         AddToGroup(Groups.Hero);
 
-        // Основные по умолчанию — стартовые из правил уровней, как у нового профиля. В заходе их заменит связка с профилем.
+        // Основные по умолчанию — общая база из правил уровней (level_rules.tres): так стоит герой без профиля
+        // (тестовые сцены). В заходе их заменит связка с профилем, а там стартовая база — из данных класса героя
+        // (HeroClassDef.BaseStrength…BaseEndurance, docs/Механизмы/Классы героя.md).
         if (_def?.StatRules == null || _def.Levels == null)
         {
             GD.PushError($"{Name}: не задан HeroDef (_def), его StatRules или Levels. Характеристики героя нулевые.");
@@ -202,9 +236,13 @@ public partial class Hero : CharacterBody3D
         }
         // Щит читает максимум прочности из характеристик, поэтому после их Setup; доступность выставит BindWeapon.
         _shield.Setup(_stats);
-        _hurtbox.Guard = _shield;
         // Мана тоже читает максимум из характеристик: после их Setup.
         _mana.Setup(_stats, _health);
+        // Шаг 13: приёмы на ПКМ. Перекат двигает тело героя и даёт неуязвимость, барьер берёт предел из характеристик
+        // и тратит ману. Какой из них (или щит) работает и кто перехватывает удары, решает SetupMove.
+        _dodgeRoll.Setup(this, _health);
+        _barrier.Setup(_stats, _mana, _health);
+        SetupMove(_move);
 
         // Оружие после характеристик: оно сразу получает владельца и скорость атаки.
         _slots[0] = _def?.Weapon1 != null ? CreateWeapon(_def.Weapon1, 0) : null;
@@ -234,7 +272,10 @@ public partial class Hero : CharacterBody3D
         if (@event.IsActionPressed(InputActions.Attack))
             _attackHeld = true;
         if (@event.IsActionPressed(InputActions.Block))
+        {
             _blockHeld = true;
+            _movePressed = true;
+        }
         // IsActionPressed без allowEcho не видит повторов зажатой клавиши: одно нажатие — одна смена.
         if (@event.IsActionPressed(InputActions.SwapWeapon) && !_isDead)
             SwapWeapon();
@@ -246,8 +287,9 @@ public partial class Hero : CharacterBody3D
 
         // Сначала прицел, потом удар: замах уходит туда, куда указывал курсор в кадре нажатия.
         AimAtScreenPoint(GetViewport().GetMousePosition());
-        // Щит до удара: поднятый в этом кадре щит уже не даёт ударить.
+        // Щит и приёмы до удара: поднятый в этом кадре щит или начатый перекат уже не дают ударить.
         UpdateShield();
+        UpdateMovePress();
         // Удержание ЛКМ бьёт повторно: оружие само откажет, пока идёт замах или задержка.
         // Флаг снимается после попытки удара: короткий щелчок, отпущенный до этого кадра, всё равно бьёт.
         if (_attackHeld)
@@ -269,8 +311,8 @@ public partial class Hero : CharacterBody3D
     /// </summary>
     public bool TryAttack()
     {
-        // С поднятым щитом атаковать нельзя (DESIGN.md, 5).
-        if (_isDead || _shield.IsRaised || _weapon == null)
+        // С поднятым щитом атаковать нельзя (DESIGN.md, 5), во время переката тоже (DESIGN.md, 6.6).
+        if (_isDead || _shield.IsRaised || _dodgeRoll.IsRolling || _weapon == null)
             return false;
 
         WeaponAim aim = _aim.HasAim
@@ -326,7 +368,8 @@ public partial class Hero : CharacterBody3D
     }
 
     // ?. и == true: null у оружия значит «не занято» (bool? в C# — как std::optional<bool>).
-    private bool CanAim() => !_isDead && _weapon?.IsBusy != true;
+    // Во время переката герой смотрит туда, куда катится: прицел вернётся после рывка.
+    private bool CanAim() => !_isDead && _weapon?.IsBusy != true && !_dodgeRoll.IsRolling;
 
     private void SetAim(Vector3 aimPoint, Vector3 floorPoint)
     {
@@ -504,6 +547,88 @@ public partial class Hero : CharacterBody3D
             _blockHeld = false;
     }
 
+    // ---------- Приём на ПКМ (шаг 13) ----------
+
+    /// <summary>
+    /// Ставит приём на ПКМ: блок щитом (<see cref="ShieldBlockMoveDef"/>), перекат (<see cref="DodgeRollMoveDef"/>)
+    /// или барьер (<see cref="BarrierMoveDef"/>); null — ПКМ ничего не делает. Узел приёма выбирается по типу ресурса,
+    /// остальные выключаются: поднятый щит опускается, рывок обрывается, барьер гаснет. Удары перехватывает барьер,
+    /// если он приём, иначе щит (он сам пропускает удар, пока не поднят). Зовёт корень захода по классу героя
+    /// (HeroClassDef.SecondaryMove); без него — _Ready с приёмом из сцены. Тот же приём второй раз ничего не меняет.
+    /// </summary>
+    public void SetupMove(HeroMoveDef? move)
+    {
+        // Тот же приём повторно — ранний выход: зажатое нажатие не сбрасывается, узлы не трогаются.
+        if (_moveApplied && move == _move)
+            return;
+        _moveApplied = true;
+        _move = move;
+        // as — приведение, которое при чужом типе даёт null, а не исключение (как dynamic_cast указателя в C++).
+        _shield.ClassAllows = move is ShieldBlockMoveDef;
+        _dodgeRoll.SetDef(move as DodgeRollMoveDef);
+        _barrier.SetDef(move as BarrierMoveDef);
+        _hurtbox.Guard = move is BarrierMoveDef && _barrier.Available ? _barrier : _shield;
+        _movePressed = false;
+    }
+
+    // Приём уже ставился (в _Ready или корнем захода): до этого _move из сцены ещё не применён к узлам.
+    private bool _moveApplied;
+
+    // Нажатие ПКМ для приёмов «по нажатию»: перекат и барьер. Щит держится удержанием (UpdateShield).
+    private void UpdateMovePress()
+    {
+        if (!_movePressed)
+            return;
+        _movePressed = false;
+        if (_isDead)
+            return;
+
+        if (_dodgeRoll.Available)
+            TryStartDodge();
+        else if (_barrier.Available)
+            _barrier.TryRaise();
+    }
+
+    // Рывок в сторону движения (WASD), а если герой стоит — от курсора (от точки прицела); без прицела — назад от взгляда.
+    private void TryStartDodge()
+    {
+        Vector2 input = Input.GetVector(InputActions.MoveLeft, InputActions.MoveRight, InputActions.MoveUp, InputActions.MoveDown);
+        Vector3 direction;
+        if (input.LengthSquared() > 1e-6f)
+            direction = new Vector3(input.X, 0f, input.Y);
+        else if (_aim.HasAim)
+            direction = GlobalPosition - _aim.AimPoint;
+        else
+            direction = GlobalBasis.Z;
+        direction.Y = 0f;
+        // Курсор ровно над героем (мёртвая зона прицела отключена в проверках): направление — назад от взгляда.
+        if (direction.LengthSquared() < 1e-6f)
+            direction = GlobalBasis.Z;
+
+        if (!_dodgeRoll.TryStart(direction))
+            return;
+
+        // Рывок прерывает замах, как поднятие щита: удар и перекат одновременно не бывают.
+        _weapon?.Cancel();
+        _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
+        Vector3 dir = _dodgeRoll.Direction;
+        Rotation = new Vector3(0f, Mathf.Atan2(-dir.X, -dir.Z), 0f);
+        PlayDodgeAnimation();
+    }
+
+    // Клип рывка укладывается в длительность переката: скорость = длина клипа / длительность.
+    private void PlayDodgeAnimation()
+    {
+        float duration = _dodgeRoll.Def?.Duration ?? 0f;
+        float length = 0f;
+        if (_animationTree.TreeRoot is AnimationNodeBlendTree tree
+            && tree.GetNode(DodgeClipNode) is AnimationNodeAnimation clip
+            && _animationTree.HasAnimation(clip.Animation))
+            length = (float)_animationTree.GetAnimation(clip.Animation).Length;
+        _animationTree.Set(DodgeSpeedParam, duration > 0f && length > 0f ? length / duration : 1f);
+        _animationTree.Set(DodgeRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+    }
+
     private void Move(float dt)
     {
         // GetVector нормирует длину до 1, поэтому по диагонали герой не быстрее.
@@ -523,6 +648,13 @@ public partial class Hero : CharacterBody3D
         Vector3 velocity = Velocity;
         velocity.X = input.X * speed;
         velocity.Z = input.Y * speed;
+        // Перекат: постоянная скорость рывка вместо бега. Стены его останавливают (обычный MoveAndSlide).
+        if (_dodgeRoll.IsRolling)
+        {
+            Vector3 roll = _dodgeRoll.Velocity;
+            velocity.X = roll.X;
+            velocity.Z = roll.Z;
+        }
         if (IsOnFloor())
             velocity.Y = 0f;
         else
@@ -667,10 +799,11 @@ public partial class Hero : CharacterBody3D
         _animationTree.Set(AttackSpeedParam, scale);
     }
 
-    // Щит принял удар: короткий клип отдачи поверх стойки.
+    // Щит принял удар: короткий клип отдачи поверх стойки. Удар, принятый барьером, отдачи щитом не даёт.
     private void OnHitBlocked(float absorbed, Vector3 sourcePosition)
     {
-        _animationTree.Set(BlockHitRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+        if (_shield.IsRaised)
+            _animationTree.Set(BlockHitRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
     }
 
     private void OnAttackStarted()
@@ -701,6 +834,10 @@ public partial class Hero : CharacterBody3D
         if (_weapon != null)
             _weapon.Enabled = false;
         _shield.Lower();
+        // Шаг 13: рывок обрывается (маска тела прежняя), барьер гаснет; перезарядки идут дальше.
+        _dodgeRoll.Cancel();
+        _barrier.Cancel();
+        _animationTree.Set(DodgeRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
 
         Vector3 velocity = Velocity;
         velocity.X = 0f;
@@ -765,7 +902,8 @@ public partial class Hero : CharacterBody3D
     {
         if (_model == null)
             return;
-        if (!_health.IsInvulnerable || _invulnerableBlinkPeriod <= 0f)
+        // Неуязвимость переката не мигает: это рывок, а не «пощада» после воскрешения.
+        if (!_health.IsInvulnerable || _invulnerableBlinkPeriod <= 0f || _dodgeRoll.IsRolling)
         {
             _model.Visible = true;
             return;

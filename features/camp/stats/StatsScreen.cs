@@ -36,7 +36,7 @@ public partial class StatsScreen : Control
     private static readonly StatId[] PreferredDerivedOrder =
     [
         StatId.MaxHealth, StatId.HealthRegen,
-        StatId.MaxMana, StatId.ManaRegen, StatId.MagicPower,
+        StatId.MaxMana, StatId.ManaRegen, StatId.MagicPower, StatId.BarrierCapacity,
         StatId.MeleePower, StatId.ShieldDurability,
         StatId.RangedPower, StatId.AttackSpeed,
         StatId.Armor, StatId.MoveSpeed, StatId.CritChance, StatId.ExtraLives,

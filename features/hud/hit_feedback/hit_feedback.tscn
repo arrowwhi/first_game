@@ -13,3 +13,5 @@ _numberScene = ExtResource("2_number")
 _hitEffect = ExtResource("3_hit")
 _critEffect = ExtResource("4_crit")
 _blockEffect = ExtResource("5_block")
+_blockText = "Блок"
+_barrierText = "Барьер"

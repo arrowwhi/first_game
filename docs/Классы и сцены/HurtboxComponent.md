@@ -4,7 +4,7 @@ tags: [класс, компонент]
 
 # HurtboxComponent
 
-Зона получения урона: место на теле, по которому можно попасть. Удар можно перехватить: свойство `Guard` ([[IHitGuard]]), у героя это щит. Класс `Game.Shared.HurtboxComponent` наследует `Area3D`, файл `shared/components/HurtboxComponent.cs`, помечен `[GlobalClass]`. Форму задаёт дочерний `CollisionShape3D` в сцене владельца.
+Зона получения урона: место на теле, по которому можно попасть. Удар можно перехватить: свойство `Guard` ([[IHitGuard]]), у героя это щит или барьер мага. Класс `Game.Shared.HurtboxComponent` наследует `Area3D`, файл `shared/components/HurtboxComponent.cs`, помечен `[GlobalClass]`. Форму задаёт дочерний `CollisionShape3D` в сцене владельца.
 
 ## Настройки
 
@@ -12,7 +12,7 @@ tags: [класс, компонент]
 |---|---|---|
 | `_health` (`[Export]`) | узел [[HealthComponent]] владельца | сцена владельца |
 | `Stats` (`[Export]`, открытое, может быть пустым) | узел [[StatsComponent]] владельца | сцена владельца |
-| `Guard` (открытое, не `[Export]`, может быть пустым) | перехватчик удара [[IHitGuard]] | владелец из кода: [[Hero]] ставит свой [[Shield]] |
+| `Guard` (открытое, не `[Export]`, может быть пустым) | перехватчик удара [[IHitGuard]] | владелец из кода: [[Hero]] ставит свой [[Shield]] или [[Barrier]] по приёму класса (`Hero.SetupMove`) |
 | слой | `HeroHurtbox` (4) у героя, `EnemyHurtbox` (5) у врагов | сцена владельца, константы в [[Layers]] |
 | маска | 0 | компонент в `_Ready` |
 | `Monitoring` / `Monitorable` | `false` / `true` | компонент в `_Ready`, через `SetDeferred` |
@@ -23,7 +23,7 @@ tags: [класс, компонент]
 
 - `bool TakeHit(float damage, Vector3 sourcePosition)` — если владелец мёртв или `damage <= 0`, ничего не делает и возвращает `false`. Если задан `Guard`, урон сначала идёт через `Guard.Filter(damage, sourcePosition)` (результат обрезается до `[0; damage]`): поглощённая часть больше нуля — сигнал `HitBlocked`; прошло 0 — здоровье не трогается, `HitTaken` нет, возврат `false`. Иначе (и без `Guard`) `_health.TakeDamage(прошедшее)`, сигнал `HitTaken` с прошедшим уроном и `true`. Удалённый узел-перехватчик (`IsInstanceValid`) зона забывает. Сам вызов — обёртка над `TakeHitDetailed(...).IsDealt`.
 - `HitResult TakeHitFrom(float damage, in HitSource source, bool unblockable = false, bool isCritical = false, bool react = true)` — главный вход: то же, что `TakeHitDetailed`, но с полным источником удара ([[HitSource]]: место, характеристики атакующего, тип оружия). Перехватчик получает его в `FilterHit` ([[IHitGuard]]). Так щит узнаёт, кто ударил ([[Шипы на щите]]). Зовёт [[HitboxComponent]].
-- `HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false, bool isCritical = false, bool react = true)` — обёртка над `TakeHitFrom` с источником без атакующего; то же самое, но возвращает подробный итог. `isCritical` (шаг 12) на урон не влияет, только уходит в сигнал `HitResolved`. `react = false` — удар «без реакции»: урон проходит и `HitResolved` (цифра урона) приходит, а `HitTaken` нет — владелец не вспыхивает и не оглушается. Так бьют [[Шипы на щите]]; все остальные вызовы — с `true` по умолчанию. При `unblockable = true` (`HitboxComponent.Unblockable`, удар по площади) `Guard` не зовётся: урон идёт в здоровье целиком, `HitBlocked` нет, `Absorbed` 0. Итог: `Dealt` (сколько дошло до здоровья) и `Absorbed` (сколько поглотил `Guard`). Оба 0 — удар не прошёл (мёртв или урон не положительный); `Dealt == 0` и `Absorbed > 0` — удар целиком принял щит (`IsFullyAbsorbed`). Им пользуется [[HitboxComponent]]: по итогу она шлёт `HitLanded` с `Dealt` или `HitAbsorbed`.
+- `HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false, bool isCritical = false, bool react = true)` — обёртка над `TakeHitFrom` с источником без атакующего; то же самое, но возвращает подробный итог. `isCritical` (шаг 12) на урон не влияет, только уходит в сигнал `HitResolved`. `react = false` — удар «без реакции»: урон проходит и `HitResolved` (цифра урона) приходит, а `HitTaken` нет — владелец не вспыхивает и не оглушается. Так бьют [[Шипы на щите]]; все остальные вызовы — с `true` по умолчанию. При `unblockable = true` (`HitboxComponent.Unblockable`, удар по площади) `Guard` не зовётся, если его `CatchesUnblockable` ложно (щит): урон идёт в здоровье целиком, `HitBlocked` нет, `Absorbed` 0. Барьер ([[Barrier]], `CatchesUnblockable = true`) зовётся и для такого удара. Итог: `Dealt` (сколько дошло до здоровья) и `Absorbed` (сколько поглотил `Guard`). Оба 0 — удар не прошёл (мёртв или урон не положительный); `Dealt == 0` и `Absorbed > 0` — удар целиком принял щит (`IsFullyAbsorbed`). Им пользуется [[HitboxComponent]]: по итогу она шлёт `HitLanded` с `Dealt` или `HitAbsorbed`.
 
 `HitResult` — `readonly record struct` в `shared/components/HitResult.cs` (неизменяемая структура-значение, как `struct` с `const`-полями в C++), свойства `IsDealt` и `IsFullyAbsorbed`. Из GDScript метод не виден: тип не помещается в `Variant`. `damage` — готовый урон: броню и прочее зона атаки уже учла. Вызывает [[HitboxComponent]]; по результату она решает, слать ли `HitLanded`. Напрямую, мимо формулы, зовут отладочные щелчки [[EnemySandbox]].
 

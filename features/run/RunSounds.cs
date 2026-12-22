@@ -94,6 +94,10 @@ public partial class RunSounds : Node
         _boundEvents.WeaponHit += OnWeaponHit;
         _boundEvents.Blocked += OnBlocked;
         _boundEvents.EnemyKilled += OnEnemyKilled;
+        _boundEvents.DodgeStarted += OnDodgeStarted;
+        _boundEvents.BarrierRaised += OnBarrierRaised;
+        _boundEvents.BarrierAbsorbed += OnBarrierAbsorbed;
+        _boundEvents.BarrierBroken += OnBarrierBroken;
 
         _boundAbilities = _run.Abilities;
         if (_boundAbilities != null)
@@ -151,6 +155,10 @@ public partial class RunSounds : Node
             _boundEvents.WeaponHit -= OnWeaponHit;
             _boundEvents.Blocked -= OnBlocked;
             _boundEvents.EnemyKilled -= OnEnemyKilled;
+            _boundEvents.DodgeStarted -= OnDodgeStarted;
+            _boundEvents.BarrierRaised -= OnBarrierRaised;
+            _boundEvents.BarrierAbsorbed -= OnBarrierAbsorbed;
+            _boundEvents.BarrierBroken -= OnBarrierBroken;
         }
         if (_boundAbilities != null && IsInstanceValid(_boundAbilities))
         {
@@ -266,6 +274,21 @@ public partial class RunSounds : Node
         if (dealt > 0f)
             PlayAt(SoundIds.HeroHurt, HeroPosition());
     }
+
+    // ---------- Приёмы на ПКМ (шаг 13) ----------
+
+    private void OnDodgeStarted(Vector3 position, Vector3 direction) => PlayAt(SoundIds.DodgeRoll, position);
+
+    private void OnBarrierRaised(float capacity) => PlayAt(SoundIds.BarrierRaise, HeroPosition());
+
+    // Удар, который разбил барьер (остаток 0), звучит разбитием (OnBarrierBroken), а не попаданием: один звук на удар.
+    private void OnBarrierAbsorbed(float absorbed, float left, Vector3 sourcePosition)
+    {
+        if (left > 0f)
+            PlayAt(SoundIds.BarrierHit, HeroPosition());
+    }
+
+    private void OnBarrierBroken() => PlayAt(SoundIds.BarrierBreak, HeroPosition());
 
     private void OnHeroDied() => PlayAt(SoundIds.HeroDeath, HeroPosition());
 
