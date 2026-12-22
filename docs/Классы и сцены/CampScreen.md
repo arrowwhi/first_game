@@ -36,7 +36,7 @@ CampScreen (Control, тема ui_theme.tres)
 | `_level` | `data/levels/level_01/level_01.tres` | уровень захода; уровень пока один ([[LevelDef]]) |
 | `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
 | узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_shop`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
-| `_tierFormat` | «Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}» | пункт списка ступеней: номер и множители из правил ступеней ([[TierSpec]]), числа через `ItemTextFormat.Number` (запятая, один знак) |
+| `_tierFormat` | «Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}» | пункт списка ступеней: номер и множители из правил ступеней ([[TierSpec]]), числа до двух знаков после запятой без лишних нулей (`Multiplier`: 1,4; 1,25; 2). `ItemTextFormat.Number` не подходит: он округляет до одного знака |
 | `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
 
 ## Что делает

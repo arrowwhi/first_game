@@ -236,11 +236,18 @@ public partial class Main : Node3D
     // ---------- Ступень сложности (шаг 11) ----------
 
     // Ступень выбрана в лагере (Session.TrySelectRun проверил, что она открыта); без Session — ступень 1.
+    // Выбор относится к уровню SelectedLevelId: заход другого уровня (или без выбора) идёт на ступени 1,
+    // как OnRunWon не отмечает ступень при таком несовпадении. Добыча берёт ту же ступень (_run.Tier).
     // Числа ступени — из правил профиля: те же, по которым лагерь открывает ступени.
     private void SetupTier()
     {
         DifficultyRules rules = _profile.Tiers.Rules;
-        int tier = GetNodeOrNull<Session>(Session.AutoloadPath)?.SelectedTier ?? 1;
+        Session? session = GetNodeOrNull<Session>(Session.AutoloadPath);
+        string runLevelId = _run.Level?.Id ?? "";
+        int tier = session != null && session.SelectedLevelId == runLevelId ? session.SelectedTier : 1;
+        if (session != null && session.SelectedLevelId.Length > 0 && session.SelectedLevelId != runLevelId)
+            GD.PushWarning($"{Name}: уровень захода {runLevelId} не совпадает с выбранным в лагере "
+                + $"{session.SelectedLevelId}, заход идёт на ступени 1.");
         if (tier < 1 || tier > rules.MaxTier)
         {
             GD.PushError($"{Name}: ступени {tier} нет в правилах (1–{rules.MaxTier}), заход идёт на ступени 1.");
