@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "crit_chance"
+DisplayName = "Шанс крита"
 Stat = 17
 Kind = 1
 Min = 0.01

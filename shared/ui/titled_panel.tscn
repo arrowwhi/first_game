@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://shared/ui/TitledPanel.cs" id="1_panel"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+
+[node name="TitledPanel" type="Container"]
+theme = ExtResource("2_theme")
+script = ExtResource("1_panel")
+Title = "Заголовок"

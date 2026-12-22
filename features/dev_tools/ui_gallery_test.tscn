@@ -1,0 +1,223 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/UiGalleryTest.cs" id="1_gallery"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="3_database"]
+[ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="4_rules"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_cell.tscn" id="5_cell"]
+[ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="6_row"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="7_panel"]
+[ext_resource type="PackedScene" path="res://shared/ui/gold_label.tscn" id="8_gold"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_tooltip.tscn" id="9_tooltip"]
+
+[node name="UiGalleryTest" type="Control" node_paths=PackedStringArray("_equipmentGrid", "_backpackGrid", "_statsBox", "_gold", "_addItemButton", "_sellButton", "_status", "_tooltip", "_demoEmpty", "_demoSelected", "_demoDisabled", "_demoDisabledEmpty")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_gallery")
+_database = ExtResource("3_database")
+_heroStatRules = ExtResource("4_rules")
+_cellScene = ExtResource("5_cell")
+_statRowScene = ExtResource("6_row")
+_equipmentGrid = NodePath("Margin/Columns/EquipmentPanel/Box/EquipmentGrid")
+_backpackGrid = NodePath("Margin/Columns/BackpackPanel/Box/BackpackGrid")
+_statsBox = NodePath("Margin/Columns/EquipmentPanel/Box/Stats")
+_gold = NodePath("Margin/Columns/BackpackPanel/Box/GoldRow/Gold")
+_addItemButton = NodePath("Margin/Columns/BackpackPanel/Box/Buttons/AddItem")
+_sellButton = NodePath("Margin/Columns/BackpackPanel/Box/Buttons/Sell")
+_status = NodePath("Margin/Columns/BackpackPanel/Box/Status")
+_tooltip = NodePath("Tooltip")
+_demoEmpty = NodePath("Margin/Columns/WidgetsPanel/Box/Cells/DemoEmpty")
+_demoSelected = NodePath("Margin/Columns/WidgetsPanel/Box/Cells/DemoSelected")
+_demoDisabled = NodePath("Margin/Columns/WidgetsPanel/Box/Cells/DemoDisabled")
+_demoDisabledEmpty = NodePath("Margin/Columns/WidgetsPanel/Box/Cells/DemoDisabledEmpty")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.16, 0.15, 0.17, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Columns" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="EquipmentPanel" parent="Margin/Columns" instance=ExtResource("7_panel")]
+layout_mode = 2
+Title = "Снаряжение"
+
+[node name="Box" type="VBoxContainer" parent="Margin/Columns/EquipmentPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="EquipmentGrid" type="GridContainer" parent="Margin/Columns/EquipmentPanel/Box"]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+columns = 4
+
+[node name="StatsCaption" type="Label" parent="Margin/Columns/EquipmentPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Характеристики (StatRow)"
+
+[node name="Stats" type="VBoxContainer" parent="Margin/Columns/EquipmentPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="BackpackPanel" parent="Margin/Columns" instance=ExtResource("7_panel")]
+layout_mode = 2
+Title = "Рюкзак"
+
+[node name="Box" type="VBoxContainer" parent="Margin/Columns/BackpackPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="BackpackGrid" type="GridContainer" parent="Margin/Columns/BackpackPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+columns = 5
+
+[node name="GoldRow" type="HBoxContainer" parent="Margin/Columns/BackpackPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="GoldCaption" type="Label" parent="Margin/Columns/BackpackPanel/Box/GoldRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Золото"
+
+[node name="Gold" parent="Margin/Columns/BackpackPanel/Box/GoldRow" instance=ExtResource("8_gold")]
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Columns/BackpackPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="AddItem" type="Button" parent="Margin/Columns/BackpackPanel/Box/Buttons"]
+layout_mode = 2
+text = "Добавить предмет"
+
+[node name="Sell" type="Button" parent="Margin/Columns/BackpackPanel/Box/Buttons"]
+layout_mode = 2
+disabled = true
+text = "Продать"
+
+[node name="Status" type="Label" parent="Margin/Columns/BackpackPanel/Box"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+autowrap_mode = 3
+
+[node name="WidgetsPanel" parent="Margin/Columns" instance=ExtResource("7_panel")]
+layout_mode = 2
+size_flags_horizontal = 3
+Title = "Виджеты"
+
+[node name="Box" type="VBoxContainer" parent="Margin/Columns/WidgetsPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="CellsCaption" type="Label" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Ячейка: пустая, выделенная, недоступная"
+
+[node name="Cells" type="HBoxContainer" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="DemoEmpty" parent="Margin/Columns/WidgetsPanel/Box/Cells" instance=ExtResource("5_cell")]
+layout_mode = 2
+
+[node name="DemoSelected" parent="Margin/Columns/WidgetsPanel/Box/Cells" instance=ExtResource("5_cell")]
+layout_mode = 2
+
+[node name="DemoDisabled" parent="Margin/Columns/WidgetsPanel/Box/Cells" instance=ExtResource("5_cell")]
+layout_mode = 2
+
+[node name="DemoDisabledEmpty" parent="Margin/Columns/WidgetsPanel/Box/Cells" instance=ExtResource("5_cell")]
+layout_mode = 2
+
+[node name="RowsCaption" type="Label" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "StatRow"
+
+[node name="RowPlain" parent="Margin/Columns/WidgetsPanel/Box" instance=ExtResource("6_row")]
+layout_mode = 2
+Caption = "Очки характеристик"
+Value = "3"
+
+[node name="RowLong" parent="Margin/Columns/WidgetsPanel/Box" instance=ExtResource("6_row")]
+layout_mode = 2
+Caption = "Восстановление здоровья"
+Value = "1,5"
+
+[node name="GoldCaption" type="Label" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "GoldLabel: хватает и не хватает"
+
+[node name="GoldRow" type="HBoxContainer" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="GoldRich" parent="Margin/Columns/WidgetsPanel/Box/GoldRow" instance=ExtResource("8_gold")]
+layout_mode = 2
+Amount = 12500
+
+[node name="GoldShort" parent="Margin/Columns/WidgetsPanel/Box/GoldRow" instance=ExtResource("8_gold")]
+layout_mode = 2
+Amount = 40
+Short = true
+
+[node name="ButtonsCaption" type="Label" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Кнопки из темы"
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Columns/WidgetsPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Normal" type="Button" parent="Margin/Columns/WidgetsPanel/Box/Buttons"]
+layout_mode = 2
+text = "Кнопка"
+
+[node name="Disabled" type="Button" parent="Margin/Columns/WidgetsPanel/Box/Buttons"]
+layout_mode = 2
+disabled = true
+text = "Недоступна"
+
+[node name="Tooltip" parent="." instance=ExtResource("9_tooltip")]
+layout_mode = 0

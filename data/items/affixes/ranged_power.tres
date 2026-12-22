@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "ranged_power"
+DisplayName = "Урон дальнего боя"
 Stat = 19
 Kind = 1
 Min = 0.04

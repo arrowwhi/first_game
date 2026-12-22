@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "magic_power"
+DisplayName = "Урон магии"
 Stat = 20
 Kind = 1
 Min = 0.04

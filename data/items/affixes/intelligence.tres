@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "intelligence"
+DisplayName = "Интеллект"
 Stat = 3
 Kind = 1
 Min = 1.0
