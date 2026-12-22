@@ -22,7 +22,7 @@ tags: [класс, компонент]
 ## Методы
 
 - `bool TakeHit(float damage, Vector3 sourcePosition)` — если владелец мёртв или `damage <= 0`, ничего не делает и возвращает `false`. Если задан `Guard`, урон сначала идёт через `Guard.Filter(damage, sourcePosition)` (результат обрезается до `[0; damage]`): поглощённая часть больше нуля — сигнал `HitBlocked`; прошло 0 — здоровье не трогается, `HitTaken` нет, возврат `false`. Иначе (и без `Guard`) `_health.TakeDamage(прошедшее)`, сигнал `HitTaken` с прошедшим уроном и `true`. Удалённый узел-перехватчик (`IsInstanceValid`) зона забывает. Сам вызов — обёртка над `TakeHitDetailed(...).IsDealt`.
-- `HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false)` — то же самое, но возвращает подробный итог. При `unblockable = true` (`HitboxComponent.Unblockable`, удар по площади) `Guard` не зовётся: урон идёт в здоровье целиком, `HitBlocked` нет, `Absorbed` 0. Итог: `Dealt` (сколько дошло до здоровья) и `Absorbed` (сколько поглотил `Guard`). Оба 0 — удар не прошёл (мёртв или урон не положительный); `Dealt == 0` и `Absorbed > 0` — удар целиком принял щит (`IsFullyAbsorbed`). Им пользуется [[HitboxComponent]]: по итогу она шлёт `HitLanded` с `Dealt` или `HitAbsorbed`.
+- `HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false, bool isCritical = false)` — то же самое, но возвращает подробный итог. `isCritical` (шаг 12) на урон не влияет, только уходит в сигнал `HitResolved`; его передаёт [[HitboxComponent]]. При `unblockable = true` (`HitboxComponent.Unblockable`, удар по площади) `Guard` не зовётся: урон идёт в здоровье целиком, `HitBlocked` нет, `Absorbed` 0. Итог: `Dealt` (сколько дошло до здоровья) и `Absorbed` (сколько поглотил `Guard`). Оба 0 — удар не прошёл (мёртв или урон не положительный); `Dealt == 0` и `Absorbed > 0` — удар целиком принял щит (`IsFullyAbsorbed`). Им пользуется [[HitboxComponent]]: по итогу она шлёт `HitLanded` с `Dealt` или `HitAbsorbed`.
 
 `HitResult` — `readonly record struct` в `shared/components/HitResult.cs` (неизменяемая структура-значение, как `struct` с `const`-полями в C++), свойства `IsDealt` и `IsFullyAbsorbed`. Из GDScript метод не виден: тип не помещается в `Variant`. `damage` — готовый урон: броню и прочее зона атаки уже учла. Вызывает [[HitboxComponent]]; по результату она решает, слать ли `HitLanded`. Напрямую, мимо формулы, зовут отладочные щелчки [[EnemySandbox]].
 
@@ -32,6 +32,8 @@ tags: [класс, компонент]
 
 - `HitTaken(float damage, Vector3 sourcePosition)` — по нему владелец делает вспышку и отброс. `sourcePosition` — позиция атакующего, отброс идёт от неё. `damage` — то, что дошло до здоровья (после перехватчика).
 - `HitBlocked(float absorbed, Vector3 sourcePosition)` — перехватчик поглотил часть удара или весь удар. Приходит до сигналов здоровья и `HitTaken`; при полном поглощении приходит только он. По нему герой играет клип `Block_Hit`.
+
+- `HitResolved(float dealt, float absorbed, bool isCritical, Vector3 sourcePosition)` — шаг 12, итог удара для отклика ([[Отклик на попадание]]): один раз на удар и последним, после `HitBlocked`, сигналов здоровья и `HitTaken`. `dealt` — урон, дошедший до здоровья, но 0, если здоровье удар не приняло (неуязвимость, перехват смерти дополнительной жизнью — `HitTaken` в этих случаях приходит); `absorbed` — сколько поглотил перехватчик. Оба 0 — сигнала нет. Слушает [[HitFeedback]].
 
 `HitTaken` приходит после сигналов здоровья, в том числе после `Died`, если удар смертельный.
 
