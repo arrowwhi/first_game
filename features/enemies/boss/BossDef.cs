@@ -78,7 +78,7 @@ public partial class BossDef : EnemyDef, IDashDef, IAreaAttackDef
     [Export] public float SummonCooldown { get; set; } = 14f;
 
     /// <summary>То же во второй фазе, с.</summary>
-    [Export] public float SummonCooldownEnraged { get; set; } = 9f;
+    [Export] public float SummonCooldownEnraged { get; set; } = 8f;
 
     /// <summary>Через сколько секунд жизни босса доступен первый призыв.</summary>
     [Export] public float SummonFirstDelay { get; set; } = 5f;
