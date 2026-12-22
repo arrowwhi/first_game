@@ -15,6 +15,7 @@ tags: [класс]
 | `MoveUp` | `move_up` |
 | `MoveDown` | `move_down` |
 | `Attack` | `attack` |
+| `ToggleDebugPanel` | `toggle_debug_panel` (F3 или `` ` ``; на Mac F3 перехватывает система, если не включены стандартные F-клавиши) |
 
 ## Почему `static readonly`, а не `const`
 
@@ -25,7 +26,7 @@ tags: [класс]
 ## Связи
 
 - Сами действия и клавиши описаны в заметке [[Ввод]].
-- Использует [[Hero]].
+- Используют [[Hero]] и [[DebugPanel]].
 
 ## Что добавится
 

@@ -1,3 +1,4 @@
+using Game.DevTools;
 using Game.Hud;
 using Game.Player;
 using Game.Run;
@@ -9,12 +10,14 @@ namespace Game.App;
 /// Корень главной сцены: собирает заход шага 3. Ставит героя в точку старта арены, подключает HUD
 /// к здоровью героя и к заходу, запускает заход и по просьбе HUD перезапускает его перезагрузкой сцены.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
+/// Подключает к характеристикам героя отладочную панель (F3 или `).
 /// </summary>
 public partial class Main : Node3D
 {
     [Export] private Hero _hero = null!;
     [Export] private HudRoot _hud = null!;
     [Export] private RunController _run = null!;
+    [Export] private DebugPanel _debugPanel = null!;
 
     /// <summary>Родитель врагов захода. После поражения его обработка выключается.</summary>
     [Export] private Node3D _enemiesRoot = null!;
@@ -34,6 +37,10 @@ public partial class Main : Node3D
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.
         _hud.Setup(_hero.Health);
         _hud.SetupRun(_run);
+        // Источника ударов героя пока нет: оружие героя наружу не отдаётся и на шаге 5 переделывается
+        // (общий класс оружия, снаряды). Тогда панель получит общий источник ударов, а пока строки удара у неё нет.
+        // Панель не зависит ни от паузы, ни от выключения Enemies после поражения: у неё process_mode = Always.
+        _debugPanel.Setup(_hero.Stats, null);
         // HUD и заход — дочерние узлы и живут столько же, сколько Main. Отписка в _ExitTree — для симметрии
         // с подпиской: если Main когда-нибудь вынут из дерева, они не позовут его зря.
         _hud.RestartRequested += OnRestartRequested;

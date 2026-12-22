@@ -40,6 +40,12 @@ public sealed class StatBlock
     /// <summary>Итоговое значение с учётом модификаторов.</summary>
     public float Get(StatId id) => _stats[id].Value;
 
+    /// <summary>
+    /// База без модификаторов: у основной — то, что задано <see cref="SetBase"/>, у производной — значение
+    /// по правилам из итогов основных.
+    /// </summary>
+    public float GetBase(StatId id) => _stats[id].Base;
+
     /// <summary>Задаёт базовое значение основной характеристики (очки игрока).</summary>
     /// <exception cref="ArgumentException">Характеристика производная: её база считается из основных.</exception>
     public void SetBase(StatId primary, float value)

@@ -23,11 +23,12 @@ tags: [класс, компонент]
 | `StatBlock Block` | Блок характеристик. До `Setup` — нейтральный: правил нет, все характеристики 0. |
 | `Setup(StatRules rules, float strength, float agility, float intelligence, float endurance)` | Создаёт рабочий блок по правилам и базам основных; если задан `_health`, ставит ему `MaxHealth` и полное здоровье (`Restore()`). Вызывается один раз владельцем в его `_Ready`; повторный вызов пишет ошибку и ничего не меняет. |
 | `float GetStat(int statId)` | Итог характеристики по числу [[StatId]]. Для GDScript и отладочной панели. Неизвестное число — 0 и ошибка в журнале. |
+| `float GetPrimaryBase(int statId)` | База основной (без модификаторов) по её числу (1–4). Для GDScript. Не основная — 0 и ошибка в журнале. |
 | `void SetPrimaryBase(int statId, float value)` | База основной характеристики по её числу (1–4). Для GDScript и отладочной панели. Не основная — ошибка в журнале, блок не меняется. |
 
 `Setup` заменяет объект `Block`, поэтому на `Block.Changed` подписываются после `Setup`. Владельцы так и делают: [[Hero]] и [[Enemy]] подписываются в своём `_Ready` сразу после вызова.
 
-Числа `StatId` в `GetStat` и `SetPrimaryBase` нужны потому, что перечисление Core из GDScript не видно, а `Modifier` из GDScript не создать. Код на C# работает с `Block` напрямую: `Block.Get(StatId.Armor)`, `Block.AddModifier(...)`.
+Числа `StatId` в `GetStat`, `GetPrimaryBase` и `SetPrimaryBase` нужны потому, что перечисление Core из GDScript не видно, а `Modifier` из GDScript не создать. Код на C# работает с `Block` напрямую: `Block.Get(StatId.Armor)`, `Block.GetBase(StatId.Strength)`, `Block.AddModifier(...)`.
 
 ## Сигналы
 

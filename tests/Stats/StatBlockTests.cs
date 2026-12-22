@@ -57,6 +57,40 @@ public class StatBlockTests
     }
 
     [Fact]
+    public void GetBase_Primary_IsSetBaseValue_WithoutModifiers()
+    {
+        var block = new StatBlock(Rules);
+        block.SetBase(StatId.Strength, 10f);
+        block.AddModifier(new Modifier(StatId.Strength, ModifierKind.Flat, 5f, Item));
+
+        Assert.Equal(10f, block.GetBase(StatId.Strength));
+        Assert.Equal(15f, block.Get(StatId.Strength));
+    }
+
+    [Fact]
+    public void GetBase_Derived_IsFromRules_WithoutOwnModifiers()
+    {
+        var block = new StatBlock(Rules);
+        block.SetBase(StatId.Endurance, 3f);
+        block.AddModifier(new Modifier(StatId.MaxHealth, ModifierKind.Flat, 20f, Item));
+
+        // База 100 + 3 × 10 = 130; модификатор +20 только в итоге.
+        Assert.Equal(130f, block.GetBase(StatId.MaxHealth), 4);
+        Assert.Equal(150f, block.Get(StatId.MaxHealth), 4);
+    }
+
+    [Fact]
+    public void GetBase_Derived_FollowsPrimaryTotal_IncludingPrimaryModifiers()
+    {
+        var block = new StatBlock(Rules);
+        block.SetBase(StatId.Strength, 10f);
+        block.AddModifier(new Modifier(StatId.Strength, ModifierKind.Flat, 5f, Item));
+
+        // База производной считается от итога основной (15), а не от её базы (10).
+        Assert.Equal(125f, block.GetBase(StatId.ShieldDurability), 4);
+    }
+
+    [Fact]
     public void ModifierOnPrimary_RecalculatesAllDependentDerived()
     {
         var block = new StatBlock(Rules);

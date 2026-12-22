@@ -76,6 +76,18 @@ public partial class StatsComponent : Node
         return Block.Get((StatId)statId);
     }
 
+    /// <summary>База основной характеристики (без модификаторов) по её числу (1–4). Для GDScript. Не основная — 0 и ошибка.</summary>
+    public float GetPrimaryBase(int statId)
+    {
+        var id = (StatId)statId;
+        if (!id.IsPrimary())
+        {
+            GD.PushError($"{Name}: {statId} не основная характеристика (нужно 1–4).");
+            return 0f;
+        }
+        return Block.GetBase(id);
+    }
+
     /// <summary>Задаёт базу основной характеристики по её числу (1–4). Для GDScript и отладочной панели.</summary>
     public void SetPrimaryBase(int statId, float value)
     {
