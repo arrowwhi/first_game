@@ -69,6 +69,12 @@ godot-mono --headless --path . --import       # переимпортироват
 - Без окна прицел героя тоже поворачивает его к позиции мыши, и для проверок удара это мешает. Поворот выключается так: `hero.set("_aimDeadZone", 100000)`.
 - `SceneTree.physics_frame` срабатывает до `_physics_process` узлов того же кадра: на первом сигнале счётчик кадров узла ещё 0, поэтому счёт кадров в скрипте сдвинут на 1.
 - В GDScript параметр `info := ""` получает тип `String` по значению по умолчанию: вызов с `int` падает с ошибкой «Cannot convert argument 1 from int to String».
+- Умолчания `mouse_filter`: у `PanelContainer` и `Button` — `Stop`, у контейнеров вроде `VBoxContainer` — `Pass`, у `Label` — `Ignore`. Щелчок по подписи внутри панели доходит до фона `PanelContainer` и там останавливается, до `_UnhandledInput` героя не доходит. Скрытый `Control` щелчков не ловит.
+- `_Input` первыми получают узлы, стоящие в дереве позже. `SetInputAsHandled()` в `_Input` останавливает событие для всех остальных узлов.
+- `String.num(10.0, 2)` в GDScript даёт «10.0», а `ToString("0.##")` в C# — «10». При сравнении текста надписей в проверке хвост «.0» нужно отрезать.
+- Классы Core (`StatBlock`, `Modifier`) из GDScript недоступны. Если проверке нужен модификатор, его вешает временный узел на C# под `res://`; до коммита узел удаляется, после удаления нужен `dotnet build`.
+- Клавиши действий в `project.godot` заданы через `physical_keycode` (F3 = 4194334, `` ` `` = 96), несколько событий одного действия идут в `"events"` через запятую.
+- На Mac F3 по умолчанию забирает система (Mission Control), поэтому у `toggle_debug_panel` второе событие — `` ` ``. Это та же физическая клавиша, что «ё»: при фокусе на `LineEdit` или `TextEdit` панель её не перехватывает.
 
 ## Архитектура
 
@@ -101,7 +107,7 @@ game/
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] щит; [8] выбор способности, мана
-│  ├─ dev_tools/    [4] отладочная панель; [6] тестовая турель; [9] отладочные команды
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [6] тестовая турель; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
@@ -147,7 +153,7 @@ game/
 5. Суффиксы: `*Def` для класса ресурса, `*Spec` для его записи в Core, `*Component` для узла-компонента, `*Controller` для узла-оркестратора, `*Screen` для полноэкранного интерфейса.
 6. Узлы в сцене пишутся в PascalCase. Корень называется как сцена (`SkeletonMinion`), компонент как его класс.
 7. Между узлами используется `[Signal]` с делегатом `XxxEventHandler`, имя в прошедшем времени (`Died`, `HealthChanged`, `WaveCleared`). Подписка идёт через `+=`, строк нет. Если подписчик живёт меньше источника, отписываться в `_ExitTree`. В Core используются обычные `event Action<...>`.
-8. Действия ввода в snake_case: `move_left`, `move_right`, `move_up`, `move_down`, `attack`, `block`, `swap_weapon`, `ability_1`, `ability_2`, `pause`. В коде только константы из `shared/InputActions.cs`.
+8. Действия ввода в snake_case: `move_left`, `move_right`, `move_up`, `move_down`, `attack`, `block`, `swap_weapon`, `ability_1`, `ability_2`, `pause`, `toggle_debug_panel`. В коде только константы из `shared/InputActions.cs`.
 9. Слои 3D-физики. Имена заданы в настройках проекта, константы лежат в `shared/Layers.cs`:
 
    | № | Имя | Кто на слое |
