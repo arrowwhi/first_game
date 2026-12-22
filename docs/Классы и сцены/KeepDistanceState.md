@@ -8,6 +8,8 @@ tags: [класс]
 
 Числа — из [[EnemyDef]]: `MinRange`, `PreferredRange`, `AttackRange`.
 
+Кто использует: скелет-маг ([[SkeletonMage]]), `_attack` перепривязан на `AreaAttack`.
+
 - Вход: клип стойки.
 - Кадр, по порядку:
   1. цель дальше `PreferredRange + _hysteresis` — в `_chase`;
