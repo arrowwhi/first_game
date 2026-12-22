@@ -87,6 +87,14 @@ godot-mono --headless --path . --import       # переимпортироват
 - `[Export]`-ссылку у экземпляра сцены можно перенаправить на узел, добавленный в сцене-владельце: `node_paths=PackedStringArray("_weapon")` и `_weapon = NodePath("RangedWeapon")` у экземпляра героя. Так тестовая сцена даёт герою другое оружие без правки `hero.tscn`.
 - `GeometryInstance3D.Transparency` своя у каждого узла: эффект можно гасить, не меняя общий материал.
 
+Проверено на шаге 6:
+
+- Новая зацикленная анимация в `.import` модели добавляется копией блока соседней анимации (со всеми `slice_*`) под новым именем, в алфавитном порядке ключей. После `--import` дифф состоит ровно из этого блока.
+- Фильтр костей у `AnimationNodeBlend2` и `AnimationNodeOneShot` в `.tscn`: `filter_enabled = true` и `filters = ["Rig/Skeleton3D:chest", …]`, путь считается от `root_node` дерева анимаций. Неотфильтрованные кости берутся со входа 0.
+- Без окна ПКМ или ЛКМ через `Input.parse_input_event` по `Button` или фону `PanelContainer` поглощается интерфейсом и до `_UnhandledInput` не доходит, хотя `Input.is_action_pressed` для действия становится `true`. Игровой ввод, который не должен срабатывать по щелчку в интерфейсе, читается в `_UnhandledInput`, а не опросом `Input`.
+- В первых кадрах без окна прицел поворачивает героя к курсору в (0, 0). Проверкам с направлением после `hero.set("_aimDeadZone", 100000)` нужно вернуть `hero.rotation = Vector3.ZERO`.
+- Свойство C# интерфейсного типа (`IHitGuard? Guard`) в инспектор не экспортируется, оно задаётся только из кода. Метод, возвращающий `record struct` (`TakeHitDetailed`), Godot для GDScript не регистрирует.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -108,17 +116,17 @@ game/
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
 ├─ app/             [0] main.tscn, Main.cs; [9–10] автозагрузки Session, SceneRouter
-├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs
-│  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [9] LootDropComponent
+├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs
+│  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [9] LootDropComponent
 │  └─ ui/           [10] общие виджеты (ячейка предмета, подсказка), тема
 ├─ features/
-│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/
+│  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
 │  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
-│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] щит; [8] выбор способности, мана
-│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] тестовая турель; [9] отладочные команды
+│  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, LootTableDef.cs, pickups/ (монета, зелье, предмет)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
@@ -129,6 +137,7 @@ game/
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
 │  ├─ weapons/                          [5] sword.tres, bow.tres, staff.tres, meteor_staff.tres
+│  ├─ shields/                          [6] hero_shield.tres
 │  ├─ abilities/                        [8]
 │  ├─ items/bases/  items/affixes/  loot/   [9]
 │  └─ items/named/  difficulty/         [11]
