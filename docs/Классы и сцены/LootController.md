@@ -1,0 +1,92 @@
+---
+tags: [класс, сцена]
+---
+
+# LootController
+
+Оркестратор добычи захода (`DESIGN.md`, раздел 8): по смерти врага бросает его таблицу, раскладывает на арене монеты, зелья, усиление и предмет, применяет подобранное к герою и копит добычу захода до переноса в профиль. Класс `Game.Items.LootController` наследует `Node`, файлы `features/items/LootController.cs` и `features/items/loot_controller.tscn`. Шаг 9.
+
+О заходе и интерфейсе не знает (`CLAUDE.md`, правила 3 и 4 зависимостей). Смерти врагов ему передаёт сборщик: [[Main]] подписывает `DropFor` на сигнал `EnemyDied` у [[RunController]]. Интерфейс слушает его сигналы ([[HudRoot]]). Героя знает только через компоненты [[HealthComponent]] и [[StatsComponent]] и цель типа `Node3D`.
+
+## Порядок работы
+
+1. `Setup(...)` в начале захода.
+2. `DropFor(enemyId, position)` на каждую смерть врага.
+3. `TakeRunLoot()` в конце захода — забрать накопленное (делает [[Main]]).
+
+Повторный `Setup` начинает новый заход: убирает лежащее, снимает усиления, обнуляет добычу захода. Не забранное через `TakeRunLoot` при этом пропадает, поэтому забирать до него.
+
+## Setup
+
+`Setup(Node3D target, HealthComponent heroHealth, StatsComponent heroStats, Node3D pickupsRoot, ItemDatabaseDef database, LootTableMapDef lootMap, int tier, ulong seed, int freeBackpackSlots)`:
+
+| Параметр | Смысл |
+|---|---|
+| `target` | цель притяжения монет: герой как `Node3D` |
+| `heroHealth` | лечение зельем; мёртвый герой ничего не подбирает; по `Died` снимаются усиления |
+| `heroStats` | на `Block` вешаются модификаторы усилений |
+| `pickupsRoot` | куда класть объекты на арене (в [[Main]] — узел `Pickups`) |
+| `database` | базы и бонусы предметов ([[ItemDatabaseDef]]) |
+| `lootMap` | какая таблица у какого врага ([[LootTableMapDef]]) |
+| `tier` | ступень сложности: уровень выпадающих предметов, не меньше 1 (в [[Main]] — `Session.SelectedTier`) |
+| `seed` | зерно генератора: одинаковое зерно и одинаковые смерти дают одинаковую добычу |
+| `freeBackpackSlots` | сколько ячеек рюкзака профиля свободно: вместимость рюкзака захода ([[RunLoot]]) |
+
+Один `System.Random` на заход; `ulong` превращается в зерно `int` смешиванием (XOR) двух половин. Если чего-то не хватает (правил, сцен, усилений обоих видов, неверная карта), добыча выключается (`IsSetUp == false`) с ошибкой в журнале, и `DropFor` ничего не делает.
+
+## DropFor
+
+1. Таблица по карте: `lootMap.TableFor(enemyId)`, затем `LootRoller.Roll(spec, rng)` ([[LootRoller]]).
+2. Выпал предмет — `LootRoller.PickBase(database.BaseSpecs(), rng)` и `ItemGenerator.Generate(база, уровень = ступень, редкость, database.AffixesFor(база), rng)` ([[ItemGenerator]]).
+3. Раскладка **в конце кадра** (`Callable.From(...).CallDeferred()`): смерть обычно приходит из сигнала зоны, пока движок рассылает события физики, а добавлять в это время новые зоны в дерево нельзя. Бросок при этом делается сразу, поэтому порядок бросков — порядок смертей. `ClearArena` и новый `Setup` отменяют ещё не появившуюся добычу (номер захода `_generation`).
+4. Объекты: монеты ([[CoinSplit]]: до `MaxCoinsPerDrop` монет, золото поровну), зелье здоровья, зелье маны, усиление, предмет. Один объект ложится в точку смерти, несколько — по кругу радиуса `ScatterRadius` через равные углы. Разброс без случайности: порядок бросков не зависит от числа объектов.
+
+## Подбор
+
+Каждый [[Pickup]] шлёт `Touched(pickup)` при входе тела героя. Контроллер решает:
+
+| Вид | Подбор | Отказ (объект лежит дальше) |
+|---|---|---|
+| монета | золото в добычу захода, `GoldChanged` | — |
+| зелье здоровья | `Heal(HealthPotionFraction × MaxHealth)` | здоровье полное (черновик) |
+| зелье маны | `ManaPotionPicked(ManaPotionFraction)` | — |
+| усиление | [[Временные усиления]], `BuffStarted` | — |
+| предмет | в рюкзак захода, `ItemPicked` | места нет: `BackpackFull` (черновик) |
+
+Мёртвый герой ничего не подбирает: лежащее после поражения в профиль не попадает. После смерти героя монеты перестают лететь к нему. Если герой стоит на зелье, которое не подобралось при полном здоровье, и получил урон, зелье подбирается без нового входа (проверка по `HealthChanged`).
+
+## Сигналы
+
+| Сигнал | Когда |
+|---|---|
+| `GoldChanged(int total)` | изменилось золото захода; `total` — всё подобранное за заход, включая уже перенесённое в профиль (счётчик в HUD после победы не обнуляется). Приходит и в `Setup` (0) |
+| `ItemPicked(string name, int rarity)` | подобран предмет; `name` — Id базы (названий у баз пока нет), `rarity` — число [[Rarity]] |
+| `BackpackFull()` | герой коснулся предмета, а места нет |
+| `BuffStarted(int kind, float duration)` | усиление началось или продлено; `duration` — сколько осталось теперь |
+| `BuffEnded(int kind)` | усиление кончилось или снято |
+| `ManaPotionPicked(float fraction)` | подобрано зелье маны; маны у героя пока нет (шаг 8), сигнал пока никто не слушает |
+
+## Методы и свойства
+
+- `ClearArena()` — убрать всё лежащее, в том числе отложенную раскладку.
+- `ClearBuffs()` — снять все усиления (на каждое `BuffEnded`).
+- `TakeRunLoot()` → `RunLootTaken` — забрать накопленное и обнулить ([[RunLoot]]). Повторный вызов без нового подбора пуст. Подбирать после этого можно дальше (после победы), но предметов не больше, чем осталось места в рюкзаке профиля.
+- `IsSetUp`, `Seed`, `Tier`, `RunGold` (не забрано), `GoldCollected` (всё за заход), `RunItems`, `FreeItemSlots`, `BuffTimeLeft(kind)`.
+- Для проверок скриптом на GDScript: `GetPickups()` (массив Godot), `RunItemCount`, `GetRunItemIds()`.
+
+Время усилений идёт в `_PhysicsProcess`: с `--fixed-fps` результат повторяется. Подписка на здоровье героя снимается в `_ExitTree` и при новом `Setup`, восстанавливается в `_EnterTree`.
+
+## Сцена `loot_controller.tscn`
+
+| Поле | Значение |
+|---|---|
+| `_rules` | `data/loot/pickup_rules.tres` ([[PickupRulesDef]]) |
+| `_buffs` | `data/loot/buffs/double_damage.tres`, `speed.tres` ([[BuffDef]]) |
+| `_coinScene`, `_healthPotionScene`, `_manaPotionScene`, `_buffScene`, `_itemScene` | сцены видов [[Pickup]] в `features/items/pickups/` |
+
+## Связи
+
+- Данные: [[LootTableMapDef]], [[LootTableDef]], [[PickupRulesDef]], [[BuffDef]], [[ItemDatabaseDef]].
+- Core: [[LootRoller]], [[ItemGenerator]], [[CoinSplit]], [[RunLoot]], [[BuffTimers]], [[BuffSpec]].
+- Объекты: [[Pickup]]. Подключение: [[Main]], [[HudRoot]], [[PickupSandbox]].
+- Механизмы: [[Добыча с монстров]], [[Временные усиления]].

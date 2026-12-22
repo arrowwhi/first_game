@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # HudRoot
 
-Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, строка слотов оружия, счётчик волны и врагов, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопкой перезапуска. Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
+Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, строка слотов оружия, золото захода, значки усилений, сообщение о подборе, счётчик волны и врагов, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопкой перезапуска. Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
 
 По правилам интерфейса из `CLAUDE.md` (MVP) скрипт — это презентер, узлы `Control` — вид, а модели — [[HealthComponent]] и [[RunController]]. HUD модели только читает. Заход он меняет единственным вызовом `StartNextWave()` по кнопке «дальше»; сцену сам не перезагружает, а просит об этом сигналом `RestartRequested`. Сам презентер класса героя не использует, кроме передачи героя строке слотов оружия ([[WeaponSlotsBar]]): ей нужен `Hero` (слоты и `WeaponsChanged`). Порядок фич это разрешает: `hud` правее `player`.
 
@@ -15,6 +15,9 @@ HudRoot (CanvasLayer, process_mode = Always)
 ├─ %HealthBar (ProgressBar)            левый верхний угол, отступ 20 px, 300 × 32 px
 │  └─ %HealthLabel (Label)             «75 / 100» по центру полоски
 ├─ %ShieldBar (ShieldBar)              под полоской здоровья, 300 × 22 px, скрыта без щита
+├─ %GoldCounter (GoldCounter)          правый верхний угол, 180 × 34 px, скрыт без добычи
+├─ %BuffIcons (BuffIcons)              слева под щитом (20, 88), значки усилений
+├─ %LootToast (LootToast)              вверху по центру под счётчиком волны, 400 × 40 px, скрыто
 ├─ %WeaponSlotsBar (WeaponSlotsBar)    левый нижний угол, отступ 20 px, 300 × 30 px, скрыта без героя
 ├─ %WaveCounter (VBoxContainer)        вверху по центру, скрыт без захода
 │  ├─ %WaveLabel (Label)               шаблон «Волна {0} / {1}»
@@ -52,6 +55,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
 | щит героя | `[Export] _shield` | `SetupShield(Shield shield)` (так [[Main]] и [[ShieldTest]]) |
 | слоты оружия героя | `[Export] _weaponsOwner` | `SetupWeapons(Hero hero)` (так [[Main]]) |
+| добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
 
 `Setup`, `SetupRun`, `SetupShield` и `SetupWeapons` можно вызывать до добавления HUD в дерево и после.
 
@@ -59,13 +63,15 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 Метод для захода назван `SetupRun`, а не второй перегрузкой `Setup`: Godot регистрирует для вызовов из GDScript и через `Call` только одну перегрузку с данным именем. Вызов `hud.Setup(run)` из GDScript уходил в `Setup(HealthComponent)` и падал с `InvalidCastException`.
 
+Привязка добычи (шаг 9): методы виджетов подписаны на сигналы [[LootController]] напрямую, без своих обработчиков: `GoldChanged` → `GoldCounter.ShowGold`, `ItemPicked` → `LootToast.ShowItem`, `BackpackFull` → `LootToast.ShowBackpackFull`, `BuffStarted` → `BuffIcons.ShowBuff`, `BuffEnded` → `BuffIcons.HideBuff`. Начальное золото HUD читает сам (`GoldCollected`): `Setup` добычи мог прислать `GoldChanged` до подключения. Ссылка `hud → items` разрешена порядком фич. Виджеты: [[GoldCounter]], [[LootToast]], [[BuffIcons]].
+
 Привязка здоровья: подписка на `HealthChanged` и `Died`, затем показ `Current` и `MaxHealth`, а если компонент уже мёртв — то же, что по `Died`.
 
 Привязка захода: подписка на `WaveStarted`, `EnemiesRemainingChanged`, `IntermissionStarted`, `RunWon`, `RunLost`, затем HUD рисует текущее состояние по свойствам `State`, `CurrentWave`, `TotalWaves`, `EnemiesRemaining`, `EnemiesTotal`. Поэтому подключение после `StartRun()`, в перерыве или после исхода даёт ту же картинку, что и сигналы. Лучше всего подключать до `StartRun()`: первые сигналы приходят прямо внутри него. `WaveCleared` HUD не слушает: за ним всегда приходит `IntermissionStarted` или `RunWon`.
 
 Порядок при входе в дерево: сначала заход, потом здоровье, чтобы мёртвое здоровье при подключённом заходе не успело открыть «Вы погибли».
 
-В `_ExitTree` HUD отписывается от обеих моделей (они могут быть уже удалены: перед отпиской проверяется `IsInstanceValid`); если узел вернут в дерево, `_EnterTree` подпишет его снова и перерисует состояние. Фокус кнопке в этот момент дать нельзя (`_EnterTree` корня вызывается раньше, чем дети входят в дерево), поэтому `GrabFocus` тогда откладывается до конца кадра.
+В `_ExitTree` HUD отписывается от всех моделей (здоровье, заход, добыча; они могут быть уже удалены: перед отпиской проверяется `IsInstanceValid`); если узел вернут в дерево, `_EnterTree` подпишет его снова и перерисует состояние. Фокус кнопке в этот момент дать нельзя (`_EnterTree` корня вызывается раньше, чем дети входят в дерево), поэтому `GrabFocus` тогда откладывается до конца кадра.
 
 ## Что показывает
 
@@ -110,7 +116,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 ## Связи
 
-- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]).
+- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]).
 - Виджет стрелок — [[OffscreenArrows]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).
 - [[Интерфейс захода]], [[Стрелки на врагов за кадром]], [[Смерть и перезапуск]].
