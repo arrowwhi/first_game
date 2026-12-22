@@ -5,7 +5,8 @@ namespace Game.Weapons;
 
 /// <summary>
 /// Магическое оружие (посох). Атака — короткий каст (CastTime), в конце которого оружие либо выпускает
-/// наводящийся снаряд в сторону точки прицела, либо ставит удар по площади в эту точку на полу.
+/// наводящийся снаряд в сторону WeaponAim.AimPoint, либо ставит удар по площади в WeaponAim.FloorPoint
+/// (точку пола под курсором; без прицела — под ноги владельца). Точку пола считает владелец, камеру оружие не знает.
 /// Форма и числа — из MagicWeaponDef; задержка между атаками — 1 / WeaponDef.AttackSpeed.
 /// Каст и задержка заданы для скорости атаки 1 и делятся на Weapon.AttackSpeed; задержку удара по площади
 /// владелец не ускоряет. Маны обычная атака не тратит.
@@ -15,9 +16,6 @@ public partial class MagicWeapon : Weapon
 {
     // Меньше этого (с) задержка считается кончившейся. const — константа времени компиляции, как constexpr в C++.
     private const float CooldownEpsilon = 1e-4f;
-
-    // Наименьшая доля «вниз» у луча камеры (синус угла к полу), при которой точка пола под курсором считается.
-    private const float MinRayDownward = 0.05f;
 
     /// <summary>Высота выпуска снаряда над началом координат оружия (ногами владельца), м.</summary>
     [Export] private float _muzzleHeight = 1.2f;
@@ -31,12 +29,14 @@ public partial class MagicWeapon : Weapon
     private float _cooldownLeft;
     private Vector3 _aimPoint;
 
-    // Точка на полу под курсором для удара по площади: считается в момент нажатия, пока камера там же,
-    // где была, когда игрок целился (за время каста она сдвинется вслед за владельцем).
+    // Точка пола для удара по площади: берётся из прицела в момент нажатия (за время каста владелец может сдвинуться).
     private Vector3 _floorPoint;
 
-    /// <summary>Идёт каст.</summary>
+    /// <summary>Идёт каст. Задержка после каста — «не готов», но не «занят».</summary>
     public override bool IsBusy => _castElapsed >= 0f;
+
+    /// <summary>Видимое действие — каст: MagicWeaponDef.CastTime.</summary>
+    public override float ActionDuration => _castTime;
 
     /// <summary>Форма атаки текущего описания; без MagicWeaponDef — Homing.</summary>
     public MagicForm Form => _magic?.Form ?? MagicForm.Homing;
@@ -73,16 +73,16 @@ public partial class MagicWeapon : Weapon
     }
 
     /// <summary>
-    /// Начинает каст в сторону точки прицела. Снаряд или удар появятся в конце каста (CastTime);
-    /// точка запоминается сейчас. Возвращает false во время каста, до конца задержки и у выключенного оружия.
+    /// Начинает каст по прицелу. Снаряд или удар появятся в конце каста (CastTime); точки прицела запоминаются сейчас.
+    /// Возвращает false во время каста, до конца задержки и у выключенного оружия.
     /// </summary>
-    public override bool TryAttack(Vector3 aimPoint)
+    public override bool TryAttack(in WeaponAim aim)
     {
         if (!Enabled || IsBusy || _cooldownLeft > 0f || _magic == null)
             return false;
 
-        _aimPoint = aimPoint;
-        _floorPoint = ProjectToFloor(aimPoint);
+        _aimPoint = aim.AimPoint;
+        _floorPoint = aim.FloorPoint;
         _castElapsed = 0f;
         _cooldownLeft = _cooldown;
         EmitSignalAttackStarted();
@@ -157,39 +157,10 @@ public partial class MagicWeapon : Weapon
     }
 
     /// <summary>
-    /// Точка на полу (Y = 0), которую камера видит там же, где точку прицела. Владелец отдаёт точку прицела
-    /// над полом (у героя — на высоте груди), а курсор указывает на пол дальше по тому же лучу камеры:
-    /// поэтому луч камеры через точку прицела продлевается до пола. Если во вьюпорте нет камеры (сцена без камеры)
-    /// или луч почти параллелен полу — точка прицела, опущенная по вертикали.
-    /// Годится только для оружия героя: в игре камера во вьюпорте — камера игрока для любого оружия, и удар
-    /// врага, целящегося в грудь героя, сместился бы вдоль её луча (около 0,8 м). Оружию врага (шаг 7) нужно
-    /// целиться точкой на полу. Временное решение: точку пола должен отдавать владелец вместе с точкой прицела.
+    /// Точка удара по площади для точки пола: не дальше Range от оружия по горизонтали, в ту же сторону,
+    /// на высоте точки пола. Открыт для проверок.
     /// </summary>
-    public Vector3 ProjectToFloor(Vector3 aimPoint)
-    {
-        var fallback = new Vector3(aimPoint.X, 0f, aimPoint.Z);
-        Camera3D? camera = IsInsideTree() ? GetViewport().GetCamera3D() : null;
-        if (camera == null || camera.IsPositionBehind(aimPoint))
-            return fallback;
-
-        // Через экранную точку, а не через позицию камеры: так годится и ортогональная камера (лучи параллельны).
-        Vector2 screen = camera.UnprojectPosition(aimPoint);
-        Vector3 rayNormal = camera.ProjectRayNormal(screen);
-        // Почти горизонтальный луч уходит к полу на сотни метров: такой точке не верим.
-        if (rayNormal.Y > -MinRayDownward)
-            return fallback;
-        var floor = new Plane(Vector3.Up, 0f);
-        // Vector3? — значение, которого может не быть (как std::optional); is not ... — нет пересечения.
-        if (floor.IntersectsRay(camera.ProjectRayOrigin(screen), rayNormal) is not Vector3 hit)
-            return fallback;
-        return new Vector3(hit.X, 0f, hit.Z);
-    }
-
-    /// <summary>
-    /// Точка удара по площади для точки прицела: луч камеры через неё до пола (ProjectToFloor),
-    /// затем не дальше Range от оружия по горизонтали. Открыт для проверок.
-    /// </summary>
-    public Vector3 ClampStrikePoint(Vector3 aimPoint) => ClampToRange(ProjectToFloor(aimPoint));
+    public Vector3 ClampStrikePoint(Vector3 floorPoint) => ClampToRange(floorPoint);
 
     // Точка на полу не дальше Range от оружия по горизонтали, в ту же сторону.
     private Vector3 ClampToRange(Vector3 floorPoint)
@@ -199,7 +170,7 @@ public partial class MagicWeapon : Weapon
         if (offset.Length() > Range)
             offset = offset.Normalized() * Range;
         Vector3 point = GlobalPosition + offset;
-        point.Y = 0f;
+        point.Y = floorPoint.Y;
         return point;
     }
 
