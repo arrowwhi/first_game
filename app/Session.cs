@@ -26,6 +26,9 @@ public partial class Session : Node
     /// <summary>Путь сохранения по умолчанию.</summary>
     public const string DefaultSavePath = "user://save.json";
 
+    /// <summary>Путь узла автозагрузки в дереве: автозагрузки — дети корня с именем из <c>project.godot</c>.</summary>
+    public const string AutoloadPath = "/root/Session";
+
     // Сколько номеров перебирать для копии повреждённого файла, если имена с той же секундой уже заняты.
     private const int MaxCorruptCopyAttempts = 100;
 
