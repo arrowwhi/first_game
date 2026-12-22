@@ -418,11 +418,12 @@ public partial class InventoryScreen : Control
             }
 
             // Из снаряжения в рюкзак: на подходящий предмет — обмен (место в рюкзаке не нужно), иначе — в конец.
+            // Обмен — это «надеть предмет из рюкзака», поэтому предмет чужого класса так не надеть (шаг 13).
             case (EquipmentContainer, BackpackContainer):
             {
                 var slot = (EquipSlot)from.Y;
                 if (BackpackItem(to.Y) is { } target && slot.Accepts(target.Slot))
-                    return null;
+                    return ClassRefusalText(target);
                 return _profile.Backpack.IsFull ? _backpackFullText : null;
             }
 
@@ -453,9 +454,9 @@ public partial class InventoryScreen : Control
                 if (BackpackItem(to.Y) is { } target && slot.Accepts(target.Slot))
                 {
                     // Обмен — то же, что надеть предмет из этой ячейки: прежний встанет на его место.
-                    return ItemTransfer.EquipFromBackpack(profile.Equipment, profile.Backpack, to.Y, slot)
+                    return ItemTransfer.EquipFromBackpack(profile.Equipment, profile.Backpack, to.Y, slot, out EquipRefusal reason)
                         ? Format(_replacedFormat, Describe(target), Describe(item))
-                        : _refusedText;
+                        : RefusalText(target, reason);
                 }
 
                 return Unequip(slot);
