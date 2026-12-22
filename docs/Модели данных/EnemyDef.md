@@ -34,11 +34,12 @@ tags: [модель, ресурс]
 
 ## Наследники
 
-Числа, которые нужны одному виду врага, лежат в наследнике ресурса в папке этого врага — так же, как `MeleeWeaponDef : WeaponDef` у оружия ([[MeleeWeaponDef]]). Например, ветка стрелка: `ArcherDef : EnemyDef` в `features/enemies/archer/` (план) с `ProjectileScene` и `ProjectileSpeed`, экземпляр `data/enemies/skeleton_archer.tres`. Поле `_def` врага принимает наследника, в `.tres` записан его скрипт. Состояние берёт свой тип приведением в `OnSetup`: `_def = (ArcherDef)Enemy.Def!`. Есть наследник [[EliteWarriorDef]] (`features/enemies/elite/`) с числами рывка; его состояние [[DashState]] берёт числа не по классу, а по интерфейсу [[IDashDef]], чтобы тот же рывок работал у босса.
+Числа, которые нужны одному виду врага, лежат в наследнике ресурса в папке этого врага — так же, как `MeleeWeaponDef : WeaponDef` у оружия ([[MeleeWeaponDef]]). Поле `_def` врага принимает наследника, в `.tres` записан его скрипт. Состояние берёт свой тип приведением в `OnSetup` — к классу (`Enemy.Def as ArcherDef`) или к интерфейсу, если те же числа понадобятся боссу.
 
 Наследники:
 
-- [[EliteWarriorDef]] (`features/enemies/elite/`) — числа рывка через [[IDashDef]].
+- [[ArcherDef]] (`features/enemies/archer/`) — стрела и пауза между выстрелами, экземпляр `data/enemies/skeleton_archer.tres`; читает [[RangedAttackState]].
+- [[EliteWarriorDef]] (`features/enemies/elite/`) — числа рывка через [[IDashDef]]: [[DashState]] берёт их по интерфейсу, а не по классу, чтобы тот же рывок работал у босса.
 - [[MageDef]] (`features/enemies/mage/`) — сцена, радиус и задержка удара по площади; реализует интерфейс [[IAreaAttackDef]], через который числа читает [[AreaAttackState]]. Состояние приводит `Enemy.Def` к интерфейсу, а не к `MageDef`: так его сможет взять босс.
 
 Как эти числа работают в бою: [[Поведение врага]].
@@ -50,6 +51,7 @@ tags: [модель, ресурс]
 | Файл | `Id` | `DisplayName` | Основные | Правила | Урон | Дальность | Замах / окно / пауза | Отброс |
 |---|---|---|---|---|---|---|---|---|
 | `data/enemies/skeleton_minion.tres` | `skeleton_minion` | Мелкий скелет | Выносливость 2, остальные 0 | `enemy_stat_rules` | 10 | 1,4 м, дистанцию не держит | 0,45 / 0,2 / 1,0 с | 6 м/с, 0,25 с |
+| `data/enemies/skeleton_archer.tres` ([[ArcherDef]]) | `skeleton_archer` | Скелет-стрелок | Выносливость 1, остальные 0 | `enemy_stat_rules` | 12 | 10 м, держит 7 м, отходит ближе 4 м | 0,9 / 0,2 / 0,5 с | 6 м/с, 0,3 с |
 | `data/enemies/skeleton_mage.tres` ([[MageDef]]) | `skeleton_mage` | Скелет-маг | все 0 | свои, вложенные: бег 3,5 м/с | 15 | каст с 9 м, держит 7 м, отходит ближе 4 м | 0,8 / 0,1 / 2,5 с | 6 м/с, 0,3 с |
 | `data/enemies/skeleton_warrior.tres` | `skeleton_warrior` | Скелет-воин | Выносливость 12, остальные 0 | свои, подресурсом: как `enemy_stat_rules`, `MoveSpeed` 3 | 20 | 1,8 м | 0,75 / 0,25 / 1,6 с | нет (оглушение отключено в сцене) |
 | `data/enemies/elite_warrior.tres` ([[EliteWarriorDef]]) | `elite_warrior` | Усиленный воин | Выносливость 38, остальные 0 | свои, подресурсом: `MoveSpeed` 3,8 | 25, рывок 30 | 2,3 м, рывок 4–9 м | 0,75 / 0,25 / 1,4 с | нет |
