@@ -22,6 +22,13 @@ namespace Game.Run;
 /// показ маркера откладывается до первого кадра, где она освободилась; враг появляется через warningTime
 /// после фактического показа маркера.
 /// </para>
+/// <para>
+/// Призыв (шаг 7). Спаунер подписан на <see cref="Enemy.SummonRequested"/> каждого своего врага и исполняет просьбу:
+/// точки на кольце приводятся к навигационной сетке, в каждой на warningTime показывается такой же маркер, как у врага
+/// волны, затем появляется призванный враг и приходит EnemySpawned. Место ставится отложенно (CallDeferred): просьба
+/// приходит из кадра физики самого врага. Одновременно живых призванных (вместе с ещё не появившимися) не больше
+/// <see cref="MaxAliveSummoned"/>, лишние из просьбы не создаются. Призванного отличает <see cref="IsSummoned"/>.
+/// </para>
 /// </remarks>
 public partial class WaveSpawner : Node3D
 {
@@ -55,6 +62,9 @@ public partial class WaveSpawner : Node3D
     /// <summary>Зерно выбора точек. 0 — случайное при каждом запуске.</summary>
     [Export] private ulong _seed;
 
+    /// <summary>Сколько призванных может быть живо одновременно. Заход ставит число из LevelDef.MaxAliveSummoned.</summary>
+    [Export] private int _maxAliveSummoned = 6;
+
     // Запланированный показ маркера: когда (секунды от начала волны) и какого врага.
     // record struct — значимый тип с готовыми конструктором и сравнением, как простая struct в C++.
     private readonly record struct PendingWarning(double WarnAt, PackedScene EnemyScene);
@@ -78,6 +88,25 @@ public partial class WaveSpawner : Node3D
     private readonly List<Node3D> _farFree = new();
     private readonly List<Node3D> _nearFree = new();
 
+    // Призыв: место показано, призванный ещё не появился. Точки появления здесь нет, только позиция.
+    private sealed class WaitingSummon
+    {
+        public required Node3D Marker { get; init; }
+        public required double SpawnAt { get; init; }
+        public required PackedScene EnemyScene { get; init; }
+        public required Vector3 Position { get; init; }
+    }
+
+    private readonly List<WaitingSummon> _waitingSummons = new();
+    // Появившиеся призванные. Мёртвые и удалённые вычищаются перед подсчётом. HashSet — как std::unordered_set.
+    private readonly HashSet<Enemy> _summoned = new();
+    // Враги, на чей SummonRequested спаунер подписан. Отписка — в _ExitTree.
+    private readonly List<Enemy> _summonSources = new();
+    // Места призыва, отложенные до конца кадра (CallDeferred), но ещё не показанные.
+    private int _summonsDeferred;
+    // Меняется в Stop: отложенное до Stop место призыва после него не показывается.
+    private int _summonGeneration;
+
     private Node3D? _target;
     private Node3D? _enemiesRoot;
     private Node3D? _spawnPoints;
@@ -89,6 +118,29 @@ public partial class WaveSpawner : Node3D
 
     /// <summary>Сколько врагов ещё не появилось: ждут показа маркера или самого появления.</summary>
     public int PendingCount => _pending.Count + _waiting.Count;
+
+    /// <summary>Сколько призванных может быть живо одновременно (вместе с ещё не появившимися). Не меньше 0.</summary>
+    public int MaxAliveSummoned
+    {
+        get => _maxAliveSummoned;
+        set => _maxAliveSummoned = Mathf.Max(value, 0);
+    }
+
+    /// <summary>Сколько призванных занимает лимит сейчас: живые, ждущие у маркера и отложенные до конца кадра.</summary>
+    public int SummonedReserved
+    {
+        get
+        {
+            PruneSummoned();
+            return _summoned.Count + _waitingSummons.Count + _summonsDeferred;
+        }
+    }
+
+    /// <summary>
+    /// Враг появился по призыву, а не по расписанию волны. Верно, пока он жив: так заход в обработчике
+    /// EnemySpawned отличает призванного.
+    /// </summary>
+    public bool IsSummoned(Enemy enemy) => _summoned.Contains(enemy);
 
     public override void _Ready()
     {
@@ -157,8 +209,8 @@ public partial class WaveSpawner : Node3D
     }
 
     /// <summary>
-    /// Отменяет все ждущие показы и появления, удаляет маркеры. Уже появившихся врагов не трогает.
-    /// После Stop ничего не появляется, пока не вызван StartWave.
+    /// Отменяет все ждущие показы и появления (и призыв), удаляет маркеры. Уже появившихся врагов не трогает.
+    /// После Stop ничего не появляется, пока не вызван StartWave или не пришла новая просьба о призыве.
     /// </summary>
     public void Stop()
     {
@@ -169,17 +221,38 @@ public partial class WaveSpawner : Node3D
         }
         _waiting.Clear();
         _pending.Clear();
+
+        foreach (WaitingSummon summon in _waitingSummons)
+        {
+            if (IsInstanceValid(summon.Marker))
+                summon.Marker.QueueFree();
+        }
+        _waitingSummons.Clear();
+        _summonGeneration++;
+    }
+
+    public override void _ExitTree()
+    {
+        // Враги живут меньше спаунера, но подписка += хранится в них: снимаем её сами, чтобы просьба
+        // врага, пережившего спаунер, не позвала удалённый объект.
+        foreach (Enemy source in _summonSources)
+        {
+            if (IsInstanceValid(source))
+                source.SummonRequested -= OnSummonRequested;
+        }
+        _summonSources.Clear();
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_pending.Count == 0 && _waiting.Count == 0)
+        if (_pending.Count == 0 && _waiting.Count == 0 && _waitingSummons.Count == 0)
             return;
 
         _elapsed += delta;
 
         ShowDueMarkers();
         SpawnDueEnemies();
+        SpawnDueSummons();
     }
 
     private void ShowDueMarkers()
@@ -241,13 +314,109 @@ public partial class WaveSpawner : Node3D
         // Instantiate<T> создаёт копию сцены и приводит корень к типу, как static_cast после new в C++.
         // Тип корня проверил RunController перед стартом захода.
         var enemy = enemyScene.Instantiate<Enemy>();
+        AddEnemy(enemy, point.GlobalPosition);
+    }
+
+    // Общий конец появления: позиция, цель, подписка на призыв, в дерево, сигнал.
+    private void AddEnemy(Enemy enemy, Vector3 globalPosition)
+    {
         // Position — координата относительно родителя, а точка дана в мировых: переводим в систему enemiesRoot.
-        enemy.Position = _enemiesRoot!.ToLocal(point.GlobalPosition);
+        enemy.Position = _enemiesRoot!.ToLocal(globalPosition);
         enemy.Setup(_target!);
+        // Просить призыв может любой враг (в игре — босс). Удалённых из списка вычищаем, чтобы он не рос.
+        _summonSources.RemoveAll(source => !IsInstanceValid(source));
+        enemy.SummonRequested += OnSummonRequested;
+        _summonSources.Add(enemy);
         // forceReadableName: имена SkeletonMinion2, SkeletonMinion3 вместо служебных @CharacterBody3D@N.
         _enemiesRoot.AddChild(enemy, forceReadableName: true);
 
         EmitSignalEnemySpawned(enemy);
+    }
+
+    // ---------- Призыв ----------
+
+    // Просьба врага о призыве (Enemy.SummonRequested): count врагов из scene по кругу радиуса radius вокруг center.
+    private void OnSummonRequested(PackedScene scene, int count, Vector3 center, float radius)
+    {
+        if (scene == null)
+        {
+            GD.PushWarning($"{Name}: просьба о призыве без сцены, пропущена.");
+            return;
+        }
+
+        int allowed = Mathf.Min(count, _maxAliveSummoned - SummonedReserved);
+        for (int i = 0; i < allowed; i++)
+        {
+            float angle = Mathf.Tau * i / allowed;
+            Vector3 position = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            // Считаем сразу, а не при показе: две просьбы в одном кадре не обойдут лимит.
+            _summonsDeferred++;
+            // Отложенный вызов метода этого узла, а не лямбды: если спаунер удалят до конца кадра,
+            // движок просто не позовёт метод удалённого узла. С лямбдой в боях ботов бывало «Handle is not initialized».
+            CallDeferred(MethodName.ShowSummonMarker, scene, position, _summonGeneration);
+        }
+    }
+
+    private void ShowSummonMarker(PackedScene scene, Vector3 position, int generation)
+    {
+        _summonsDeferred--;
+        // Между просьбой и концом кадра был Stop (поражение): место не показываем.
+        if (generation != _summonGeneration || _markerScene == null)
+            return;
+
+        // Точка на кольце может оказаться в стене или за краем: ставим в ближайшую точку сетки. Сетка лежит выше пола,
+        // поэтому высоту оставляем от просьбы (кольцо на полу).
+        Vector3 onMesh = NavigationServer3D.MapGetClosestPoint(GetWorld3D().NavigationMap, position);
+        onMesh.Y = position.Y;
+
+        var marker = _markerScene.Instantiate<Node3D>();
+        marker.Position = ToLocal(onMesh);
+        AddChild(marker, forceReadableName: true);
+
+        _waitingSummons.Add(new WaitingSummon
+        {
+            Marker = marker,
+            SpawnAt = _elapsed + _warningTime,
+            EnemyScene = scene,
+            Position = onMesh,
+        });
+
+        EmitSignalSpawnWarned(onMesh);
+    }
+
+    private void SpawnDueSummons()
+    {
+        // Копия, как в SpawnDueEnemies: обработчик EnemySpawned может вызвать Stop посреди обхода.
+        List<WaitingSummon> due = _waitingSummons.FindAll(w => w.SpawnAt <= _elapsed);
+
+        foreach (WaitingSummon summon in due)
+        {
+            if (!_waitingSummons.Remove(summon))
+                continue;
+
+            if (IsInstanceValid(summon.Marker))
+                summon.Marker.QueueFree();
+
+            Node node = summon.EnemyScene.Instantiate();
+            if (node is not Enemy enemy)
+            {
+                GD.PushError($"{Name}: корень сцены призыва {summon.EnemyScene.ResourcePath} не Enemy.");
+                // Узел не попал в дерево, его никто не удалит: освобождаем сразу, как delete в C++.
+                node.Free();
+                continue;
+            }
+
+            // В список до сигнала: обработчик EnemySpawned уже видит IsSummoned.
+            _summoned.Add(enemy);
+            AddEnemy(enemy, summon.Position);
+        }
+    }
+
+    // Мёртвые и удалённые призванные лимит не занимают.
+    private void PruneSummoned()
+    {
+        // RemoveWhere — удалить из множества всё, что подходит под условие, как std::erase_if в C++20.
+        _summoned.RemoveWhere(enemy => !IsInstanceValid(enemy) || enemy.IsDead);
     }
 
     // Свободная точка: нет ждущего маркера и враг появлялся в ней не позже чем _pointCooldown назад.
