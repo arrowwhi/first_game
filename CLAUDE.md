@@ -114,6 +114,11 @@ godot-mono --headless --path . --import       # переимпортироват
 - В `PanelContainer` дочерний `Label` по умолчанию стоит по центру по вертикали; чтобы прижать его к краю, нужен `size_flags_vertical = 3` (Expand Fill).
 - Данные перетаскивания (`_GetDragData`, `_CanDropData`, `_DropData`) идут как `Variant`; объект C# в нём должен наследовать `GodotObject` (`ItemDragData : RefCounted`). Пустой `Variant` из `_GetDragData` перетаскивание не начинает.
 - Сценарию `-s` для чтения объектов Core (предмет в ячейке) нужен временный узел на C# под `res://`, как на шаге 4.
+- `mouse_entered` приходит и во время перетаскивания. `NotificationDragBegin` и `NotificationDragEnd` получают все узлы: в начале данные даёт `Viewport.GuiGetDragData()`, в конце итог даёт `GuiIsDragSuccessful()`.
+- `_DropData` приходит раньше, чем движок сбрасывает перетаскивание: внутри обработчика `GuiIsDragging()` ещё `true`. То, что нужно сделать после переноса, делается по `NotificationDragEnd`.
+- В окне `GetGlobalMousePosition()` читает системный курсор, синтетическая мышь скрипта `-s` его не двигает. Ячейку под курсором экран берёт по наведению.
+- Метод C# с параметром по умолчанию из GDScript с меньшим числом аргументов не вызывается: ошибка «Nonexistent function».
+- Тестовая сцена экрана лагеря строит профиль в памяти (`HeroProfile` из `profile_rules.tres`), `Session` и `user://save.json` не трогает. Экран получает модель через `Setup(profile, …)` и сообщает о подтверждённых изменениях сигналом; сохраняет корневой скрипт лагеря.
 
 ## Архитектура
 
@@ -131,7 +136,7 @@ game/
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
 │  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison
-│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules
+│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules; черновик раскладки очков AllocationDraft
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
@@ -143,16 +148,16 @@ game/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), WeaponAim.cs (прицел владельца), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
-│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), archer/, mage/, boss/
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), mage/ (skeleton_mage.tscn, MageDef.cs, IAreaAttackDef.cs, AreaAttackState.cs, mage_area_strike.tscn), archer/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
-│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов)
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
 │  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, pickups/ (монета, зелье, предмет); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов)
-│  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
+│  ├─ camp/         [10] camp.tscn, inventory/ (inventory_screen.tscn, InventoryScreen.cs — экран экипировки и рюкзака), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — экран характеристик и уровня), shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
-│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres
+│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres, skeleton_mage.tres
 │  ├─ heroes/                           [4] hero.tres
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
