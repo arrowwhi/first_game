@@ -2,6 +2,7 @@ using Game.App;
 using Game.Core.Progression;
 using Game.Items;
 using Game.Run;
+using Game.Shared;
 using Godot;
 
 namespace Game.Camp;
@@ -36,7 +37,10 @@ public partial class CampScreen : Control
 
     // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
-    /// <summary>Пункт списка ступеней: {0} — номер ступени.</summary>
+    /// <summary>
+    /// Пункт списка ступеней: {0} — номер ступени, {1}, {2}, {3} — множители здоровья и урона врагов и опыта
+    /// из правил ступеней (числа уже с запятой: «1,4»).
+    /// </summary>
     [Export] private string _tierFormat = "";
     /// <summary>Сохранить не удалось: {0} — текст ошибки Session.</summary>
     [Export] private string _saveFailedFormat = "";
@@ -120,7 +124,11 @@ public partial class CampScreen : Control
         int highest = profile.Tiers.HighestUnlocked(_level.Id);
         _tierSelect.Clear();
         for (int tier = 1; tier <= highest; tier++)
-            _tierSelect.AddItem(string.Format(_tierFormat, tier), tier);
+        {
+            TierSpec spec = profile.Tiers.Rules.Tier(tier);
+            _tierSelect.AddItem(string.Format(_tierFormat, tier, ItemTextFormat.Number(spec.EnemyHealthMultiplier),
+                ItemTextFormat.Number(spec.EnemyDamageMultiplier), ItemTextFormat.Number(spec.ExperienceMultiplier)), tier);
+        }
 
         int wanted = _session.SelectedLevelId == _level.Id && profile.Tiers.IsUnlocked(_level.Id, _session.SelectedTier)
             ? _session.SelectedTier
