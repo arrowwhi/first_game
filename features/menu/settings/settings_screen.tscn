@@ -1,0 +1,286 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/menu/settings/SettingsScreen.cs" id="1_screen"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://features/menu/settings/binding_row.tscn" id="3_row"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="4_panel"]
+
+[node name="SettingsScreen" type="Control" node_paths=PackedStringArray("_masterSlider", "_musicSlider", "_sfxSlider", "_masterValue", "_musicValue", "_sfxValue", "_windowMode", "_windowSize", "_vsync", "_damageNumbers", "_hitEffects", "_cameraShake", "_rows", "_resetBindingsButton", "_backButton", "_message")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_screen")
+_masterSlider = NodePath("Center/Panel/Box/Columns/Left/Sound/MasterSlider")
+_musicSlider = NodePath("Center/Panel/Box/Columns/Left/Sound/MusicSlider")
+_sfxSlider = NodePath("Center/Panel/Box/Columns/Left/Sound/SfxSlider")
+_masterValue = NodePath("Center/Panel/Box/Columns/Left/Sound/MasterValue")
+_musicValue = NodePath("Center/Panel/Box/Columns/Left/Sound/MusicValue")
+_sfxValue = NodePath("Center/Panel/Box/Columns/Left/Sound/SfxValue")
+_windowMode = NodePath("Center/Panel/Box/Columns/Left/Screen/WindowMode")
+_windowSize = NodePath("Center/Panel/Box/Columns/Left/Screen/WindowSize")
+_vsync = NodePath("Center/Panel/Box/Columns/Left/VSync")
+_damageNumbers = NodePath("Center/Panel/Box/Columns/Left/DamageNumbers")
+_hitEffects = NodePath("Center/Panel/Box/Columns/Left/HitEffects")
+_cameraShake = NodePath("Center/Panel/Box/Columns/Left/CameraShake")
+_rows = [NodePath("Center/Panel/Box/Columns/Right/Rows/MoveUp"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveLeft"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveDown"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveRight"), NodePath("Center/Panel/Box/Columns/Right/Rows/Attack"), NodePath("Center/Panel/Box/Columns/Right/Rows/Block"), NodePath("Center/Panel/Box/Columns/Right/Rows/SwapWeapon"), NodePath("Center/Panel/Box/Columns/Right/Rows/Ability1"), NodePath("Center/Panel/Box/Columns/Right/Rows/Ability2"), NodePath("Center/Panel/Box/Columns/Right/Rows/Pause")]
+_resetBindingsButton = NodePath("Center/Panel/Box/Columns/Right/ResetBindings")
+_backButton = NodePath("Center/Panel/Box/Footer/Back")
+_message = NodePath("Center/Panel/Box/Footer/Message")
+_percentFormat = "{0} %"
+_sizeFormat = "{0} × {1}"
+_waitingFormat = "Нажмите клавишу или кнопку мыши для действия «{0}». Esc — отмена."
+_conflictFormat = "Клавиша {0} уже назначена: «{1}». Выберите другую или нажмите Esc."
+_debugActionTitle = "отладочная панель"
+_uiAcceptTitle = "нажатие кнопки в меню"
+_uiFocusTitle = "переход по кнопкам меню"
+_resetDoneText = "Клавиши возвращены к исходным."
+_saveFailedFormat = "Настройки не записались: {0}"
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.7)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="Center" instance=ExtResource("4_panel")]
+custom_minimum_size = Vector2(920, 0)
+layout_mode = 2
+Title = "Настройки"
+
+[node name="Box" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Columns" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 40
+
+[node name="Left" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="SoundTitle" type="Label" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_font_sizes/font_size = 20
+text = "Звук"
+
+[node name="Sound" type="GridContainer" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="MasterLabel" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Общая"
+
+[node name="MasterSlider" type="HSlider" parent="Center/Panel/Box/Columns/Left/Sound"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 100.0
+
+[node name="MasterValue" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "100 %"
+horizontal_alignment = 2
+
+[node name="MusicLabel" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
+layout_mode = 2
+text = "Музыка"
+
+[node name="MusicSlider" type="HSlider" parent="Center/Panel/Box/Columns/Left/Sound"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 100.0
+
+[node name="MusicValue" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
+layout_mode = 2
+text = "100 %"
+horizontal_alignment = 2
+
+[node name="SfxLabel" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
+layout_mode = 2
+text = "Звуки"
+
+[node name="SfxSlider" type="HSlider" parent="Center/Panel/Box/Columns/Left/Sound"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 100.0
+
+[node name="SfxValue" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
+layout_mode = 2
+text = "100 %"
+horizontal_alignment = 2
+
+[node name="ScreenTitle" type="Label" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_font_sizes/font_size = 20
+text = "Экран"
+
+[node name="Screen" type="GridContainer" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="WindowModeLabel" type="Label" parent="Center/Panel/Box/Columns/Left/Screen"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Режим"
+
+[node name="WindowMode" type="OptionButton" parent="Center/Panel/Box/Columns/Left/Screen"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 2
+popup/item_0/text = "В окне"
+popup/item_0/id = 0
+popup/item_1/text = "Полный экран"
+popup/item_1/id = 1
+
+[node name="WindowSizeLabel" type="Label" parent="Center/Panel/Box/Columns/Left/Screen"]
+layout_mode = 2
+text = "Размер окна"
+
+[node name="WindowSize" type="OptionButton" parent="Center/Panel/Box/Columns/Left/Screen"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VSync" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+text = "Вертикальная синхронизация"
+
+[node name="GameTitle" type="Label" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_font_sizes/font_size = 20
+text = "Игра"
+
+[node name="DamageNumbers" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+text = "Цифры урона"
+
+[node name="HitEffects" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+text = "Вспышки попаданий"
+
+[node name="CameraShake" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+text = "Тряска камеры"
+
+[node name="Right" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="ControlsTitle" type="Label" parent="Center/Panel/Box/Columns/Right"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+theme_override_font_sizes/font_size = 20
+text = "Клавиши"
+
+[node name="Rows" type="VBoxContainer" parent="Center/Panel/Box/Columns/Right"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MoveUp" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"move_up"
+Title = "Движение вверх"
+
+[node name="MoveLeft" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"move_left"
+Title = "Движение влево"
+
+[node name="MoveDown" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"move_down"
+Title = "Движение вниз"
+
+[node name="MoveRight" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"move_right"
+Title = "Движение вправо"
+
+[node name="Attack" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"attack"
+Title = "Атака"
+
+[node name="Block" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"block"
+Title = "Блок щитом"
+
+[node name="SwapWeapon" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"swap_weapon"
+Title = "Сменить оружие"
+
+[node name="Ability1" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"ability_1"
+Title = "Способность 1"
+
+[node name="Ability2" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"ability_2"
+Title = "Способность 2"
+
+[node name="Pause" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
+layout_mode = 2
+Action = &"pause"
+Title = "Пауза"
+
+[node name="ResetBindings" type="Button" parent="Center/Panel/Box/Columns/Right"]
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Клавиши по умолчанию"
+
+[node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Message" type="Label" parent="Center/Panel/Box/Footer"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.62, 0.45, 1)
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="Center/Panel/Box/Footer"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Назад"

@@ -13,8 +13,9 @@
 [ext_resource type="Resource" path="res://data/loot/loot_map.tres" id="11_loot_map"]
 [ext_resource type="Script" path="res://features/items/HeroProfileBinder.cs" id="12_binder"]
 [ext_resource type="Resource" path="res://data/progression/profile_rules.tres" id="13_profile_rules"]
+[ext_resource type="PackedScene" path="res://features/menu/pause/pause_menu.tscn" id="20_pause_menu"]
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_heroStart", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot", "_profileBinder")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_heroStart", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot", "_profileBinder", "_pauseMenu", "_camera")]
 script = ExtResource("1_main")
 _hero = NodePath("Hero")
 _hud = NodePath("HudRoot")
@@ -27,6 +28,8 @@ _pickupsRoot = NodePath("Pickups")
 _itemDatabase = ExtResource("10_item_database")
 _lootMap = ExtResource("11_loot_map")
 _profileBinder = NodePath("HeroProfileBinder")
+_pauseMenu = NodePath("PauseMenu")
+_camera = NodePath("FollowCamera")
 _defaultProfileRules = ExtResource("13_profile_rules")
 
 [node name="Arena01" parent="." instance=ExtResource("2_arena")]
@@ -56,3 +59,5 @@ _spawnPoints = NodePath("../Arena01/SpawnPoints")
 
 [node name="HeroProfileBinder" type="Node" parent="."]
 script = ExtResource("12_binder")
+
+[node name="PauseMenu" parent="." instance=ExtResource("20_pause_menu")]
