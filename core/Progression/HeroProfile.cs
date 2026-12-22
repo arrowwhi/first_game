@@ -1,4 +1,5 @@
 using Game.Core.Items;
+using Game.Core.Save;
 using Game.Core.Stats;
 
 namespace Game.Core.Progression;
@@ -56,6 +57,39 @@ public sealed class HeroProfile
         HeroLevel.ApplyTo(Stats);
         // Подписка без отписки: уровень принадлежит профилю и живёт ровно столько же.
         HeroLevel.PointsChanged += () => HeroLevel.ApplyTo(Stats);
+    }
+
+    /// <summary>
+    /// Новая игра: новый профиль, на котором надеты стартовые предметы правил (<see cref="ProfileRules.StartingItems"/>).
+    /// Каждый — <see cref="ItemInstance"/> без бонусов с базой из справочника. Это единственный путь к новому герою:
+    /// им пользуются и новая игра в <c>Session</c>, и профиль по умолчанию для прямого запуска сцен.
+    /// Профиль из сохранения сюда не идёт: его экипировка — выбор игрока, в том числе пустые руки.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Правила или справочник равны <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Базы стартового предмета нет в справочнике или она не подходит к месту.</exception>
+    // Статический метод-фабрика, как static-функция класса в C++: конструктор остаётся «пустым» профилем,
+    // а заполнение по данным живёт здесь.
+    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        var profile = new HeroProfile(rules);
+        foreach (StartingItem start in rules.StartingItems)
+        {
+            if (!catalog.TryGetBase(start.BaseId, out ItemBaseSpec? itemBase))
+                throw new ArgumentException(
+                    $"Стартовый предмет для места {start.Slot}: базы «{start.BaseId}» нет в справочнике предметов.",
+                    nameof(rules));
+
+            var item = new ItemInstance(itemBase, start.Level, start.Rarity, Array.Empty<AffixRoll>());
+            if (!profile.Equipment.TryEquip(item, start.Slot, out _))
+                throw new ArgumentException(
+                    $"Стартовый предмет «{start.BaseId}» ({itemBase.Slot}) не подходит к месту {start.Slot}.",
+                    nameof(rules));
+        }
+
+        return profile;
     }
 
     public ProfileRules Rules { get; }

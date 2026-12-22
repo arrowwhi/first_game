@@ -451,4 +451,26 @@ public class EquipmentTests
     {
         Assert.Throws<ArgumentNullException>(() => _equipment.PreferredSlot(null!));
     }
+
+    [Fact]
+    public void ActiveItems_AllEquipped_ShieldOnlyWithMelee()
+    {
+        var equipment = new Equipment(new StatBlock(TestItems.Rules));
+        ItemInstance sword = TestItems.Make(TestItems.Sword);
+        ItemInstance bow = TestItems.Make(TestItems.Bow);
+        ItemInstance shield = TestItems.Make(TestItems.Shield);
+        ItemInstance helmet = TestItems.Make(TestItems.Helmet);
+        Assert.Empty(equipment.ActiveItems());
+
+        equipment.TryEquip(helmet, EquipSlot.Helmet, out _);
+        equipment.TryEquip(shield, EquipSlot.Shield, out _);
+        equipment.TryEquip(bow, EquipSlot.Weapon2, out _);
+        Assert.Equal([bow, helmet], equipment.ActiveItems());
+
+        equipment.TryEquip(sword, EquipSlot.Weapon1, out _);
+        Assert.Equal([sword, bow, shield, helmet], equipment.ActiveItems());
+
+        equipment.SetActiveWeapon(EquipSlot.Weapon2);
+        Assert.Equal([sword, bow, helmet], equipment.ActiveItems());
+    }
 }

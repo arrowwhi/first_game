@@ -124,3 +124,94 @@ public class HeroProfileTests
         Assert.Equal(Backpack.DefaultCapacity, new ProfileRules(Stats, Levels, Difficulty).BackpackCapacity);
     }
 }
+
+public class HeroProfileCreateNewTests
+{
+    private static readonly LevelRules Levels = new(100, 50, 3);
+    private static readonly StatRules Stats = new(new Dictionary<StatId, DerivedStatRule>());
+    private static readonly DifficultyRules Difficulty = new([new TierSpec(1, 1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]);
+
+    private static readonly Game.Core.Save.ItemCatalog Catalog = new(
+        [TestItems.Sword, TestItems.Bow, TestItems.Helmet], []);
+
+    private static ProfileRules RulesWith(params StartingItem[] items) => new(Stats, Levels, Difficulty, 5, items);
+
+    [Fact]
+    public void CreateNew_EquipsStartingItemsWithoutAffixes()
+    {
+        ProfileRules rules = RulesWith(
+            new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
+            new StartingItem(EquipSlot.Weapon2, "bow", Rarity.Uncommon, 2));
+
+        HeroProfile profile = HeroProfile.CreateNew(rules, Catalog);
+
+        ItemInstance sword = profile.Equipment.Get(EquipSlot.Weapon1)!;
+        ItemInstance bow = profile.Equipment.Get(EquipSlot.Weapon2)!;
+        Assert.Same(TestItems.Sword, sword.Base);
+        Assert.Equal(1, sword.Level);
+        Assert.Equal(Rarity.Common, sword.Rarity);
+        Assert.Empty(sword.Affixes);
+        Assert.Same(TestItems.Bow, bow.Base);
+        Assert.Equal(2, bow.Level);
+        Assert.Equal(Rarity.Uncommon, bow.Rarity);
+        Assert.Empty(bow.Affixes);
+        Assert.Equal(EquipSlot.Weapon1, profile.Equipment.ActiveWeapon);
+        Assert.Equal(0, profile.Backpack.Count);
+        Assert.Equal(1, profile.HeroLevel.Level);
+    }
+
+    [Fact]
+    public void CreateNew_NoStartingItems_Empty()
+    {
+        HeroProfile profile = HeroProfile.CreateNew(new ProfileRules(Stats, Levels, Difficulty), Catalog);
+        Assert.All(Enum.GetValues<EquipSlot>(), slot => Assert.Null(profile.Equipment.Get(slot)));
+    }
+
+    [Fact]
+    public void CreateNew_UnknownBase_ThrowsWithId()
+    {
+        ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "axe", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
+        Assert.Contains("axe", ex.Message);
+    }
+
+    [Fact]
+    public void CreateNew_BaseDoesNotFitSlot_Throws()
+    {
+        ProfileRules rules = RulesWith(new StartingItem(EquipSlot.Weapon1, "helmet", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog));
+        Assert.Contains("helmet", ex.Message);
+    }
+
+    [Fact]
+    public void CreateNew_Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(null!, Catalog));
+        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(RulesWith(), null!));
+    }
+
+    [Fact]
+    public void ProfileRules_StartingItems_Validated()
+    {
+        Assert.Empty(new ProfileRules(Stats, Levels, Difficulty).StartingItems);
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, null!));
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [null!]));
+        Assert.Throws<ArgumentException>(() => RulesWith(
+            new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
+            new StartingItem(EquipSlot.Weapon1, "bow", Rarity.Common, 1)));
+
+        var items = new List<StartingItem> { new(EquipSlot.Weapon1, "sword", Rarity.Common, 1) };
+        ProfileRules rules = new(Stats, Levels, Difficulty, 5, items);
+        items.Clear();
+        Assert.Single(rules.StartingItems);
+    }
+
+    [Fact]
+    public void StartingItem_Validates()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StartingItem((EquipSlot)99, "sword", Rarity.Common, 1));
+        Assert.Throws<ArgumentException>(() => new StartingItem(EquipSlot.Weapon1, " ", Rarity.Common, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StartingItem(EquipSlot.Weapon1, "sword", (Rarity)9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 0));
+    }
+}
