@@ -7,6 +7,7 @@ namespace Game.Run;
 /// <summary>
 /// Тестовая сцена захода: арена, герой, камера и run.tscn без интерфейса. Пишет в журнал всё, что делают
 /// RunController и WaveSpawner, сам начинает заход и сам закрывает перерывы через _nextWaveDelay секунд.
+/// Выбор способности (шаг 8) делает сам: берёт первый вариант.
 /// В игру не входит.
 /// </summary>
 public partial class RunSandbox : Node3D
@@ -37,6 +38,7 @@ public partial class RunSandbox : Node3D
         _run.RunLost += () => Log($"поражение на волне {_run.CurrentWave}, осталось врагов {_run.EnemiesRemaining}");
         _spawner.SpawnWarned += position => Log($"маркер в {position}");
         _spawner.EnemySpawned += OnEnemySpawned;
+        _run.AbilityChoiceRequested += OnAbilityChoiceRequested;
 
         // Подписчики подключены: первые сигналы волны 1 придут прямо внутри StartRun.
         _run.StartRun();
@@ -77,6 +79,21 @@ public partial class RunSandbox : Node3D
             return;
 
         _run.StartNextWave();
+    }
+
+    private void OnAbilityChoiceRequested(int kind)
+    {
+        // Отложенно: ChooseAbility из обработчика сигнала выбора сразу открыл бы следующий выбор внутри этого же вызова.
+        Callable.From(ChooseFirst).CallDeferred();
+    }
+
+    private void ChooseFirst()
+    {
+        if (!_run.IsChoosingAbility)
+            return;
+        string id = _run.CurrentChoiceList[0].Id;
+        Log($"выбор способности ({_run.ChoiceKind}): берём {id}");
+        _run.ChooseAbility(id);
     }
 
     private void Log(string message)

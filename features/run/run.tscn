@@ -4,12 +4,19 @@
 [ext_resource type="Resource" path="res://data/levels/level_01/level_01.tres" id="2_level"]
 [ext_resource type="Script" path="res://features/run/WaveSpawner.cs" id="3_spawner"]
 [ext_resource type="PackedScene" path="res://features/run/spawn_marker.tscn" id="4_marker"]
+[ext_resource type="Script" path="res://features/abilities/RunAbilitiesController.cs" id="5_abilities"]
+[ext_resource type="Resource" path="res://data/abilities/ability_pool.tres" id="6_pool"]
 
-[node name="Run" type="Node" node_paths=PackedStringArray("_spawner")]
+[node name="Run" type="Node" node_paths=PackedStringArray("_spawner", "_abilities")]
 script = ExtResource("1_run")
 _level = ExtResource("2_level")
 _spawner = NodePath("WaveSpawner")
+_abilities = NodePath("Abilities")
 
 [node name="WaveSpawner" type="Node3D" parent="."]
 script = ExtResource("3_spawner")
 _markerScene = ExtResource("4_marker")
+
+[node name="Abilities" type="Node" parent="."]
+script = ExtResource("5_abilities")
+_pool = ExtResource("6_pool")

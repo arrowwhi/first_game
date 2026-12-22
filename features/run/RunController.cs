@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Game.Abilities;
 using Game.Enemies;
 using Game.Player;
+using Game.Weapons;
 using Godot;
 
 namespace Game.Run;
@@ -29,6 +31,17 @@ namespace Game.Run;
 /// за SpawnWarningTime. Контроллер запускает его на старте волны, считает появившихся по EnemySpawned
 /// и останавливает при поражении.
 /// </para>
+/// <para>
+/// Способности (шаг 8). Если задан RunAbilitiesController (в run.tscn это дочерний узел Abilities), в перерыве
+/// перед волной идёт очередь выборов: сначала выбор применяемой (номер волны в Level.ActiveChoiceBeforeWaves),
+/// затем обычный выбор (перед волнами со 2-й, то есть после пройденной). Пустое предложение пропускается.
+/// Выбор начинается сигналом AbilityChoiceRequested, игрок отвечает ChooseAbility(id), конец очереди —
+/// AbilityChoicesFinished. Пока очередь не пуста, StartNextWave ничего не делает. Если перед волной 1 есть выбор,
+/// StartRun открывает перерыв перед ней (IntermissionStarted(1, total)) вместо волны 1.
+/// Игра на время выбора не на паузе: выбор идёт в перерыве, врагов нет. Без контроллера способностей
+/// выборов нет и всё идёт как раньше. Ещё контроллер создаёт события боя захода (RunCombatEvents) и пересылает в них
+/// Hero.ShotFired.
+/// </para>
 /// </remarks>
 public partial class RunController : Node
 {
@@ -54,8 +67,9 @@ public partial class RunController : Node
     /// <summary>
     /// Начался перерыв перед волной nextWave. Перерыв длится, пока кто-то не вызовет StartNextWave().
     /// В обработчике State == Intermission, CurrentWave == nextWave - 1.
-    /// Не рассчитывайте, что перед ним всегда был WaveCleared: на шаге 8 StartRun сможет открыть перерыв
-    /// перед волной 1 (IntermissionStarted(1, total)) для выбора первой способности.
+    /// Не рассчитывайте, что перед ним всегда был WaveCleared: StartRun открывает перерыв перед волной 1
+    /// (IntermissionStarted(1, total), CurrentWave == 0) для выбора первой применяемой способности.
+    /// Идёт ли в перерыве выбор, обработчик видит по IsChoosingAbility; сам выбор начнётся следом (AbilityChoiceRequested).
     /// </summary>
     [Signal] public delegate void IntermissionStartedEventHandler(int nextWave, int totalWaves);
 
@@ -68,6 +82,19 @@ public partial class RunController : Node
     /// контракт не изменится.
     /// </summary>
     [Signal] public delegate void RunLostEventHandler();
+
+    /// <summary>
+    /// Начался выбор способности: kind — число AbilityChoiceKind (1 — применяемая, 2 — обычный). Варианты — CurrentChoice.
+    /// Приходит после IntermissionStarted и после каждого ChooseAbility, если в очереди есть следующий выбор.
+    /// </summary>
+    [Signal] public delegate void AbilityChoiceRequestedEventHandler(int kind);
+
+    /// <summary>
+    /// Очередь выборов перерыва пуста: можно начинать следующую волну (StartNextWave). Приходит после последнего
+    /// ChooseAbility перерыва. Если в перерыве выборов не было вовсе, не приходит: тогда IsChoosingAbility == false
+    /// уже в обработчике IntermissionStarted.
+    /// </summary>
+    [Signal] public delegate void AbilityChoicesFinishedEventHandler();
 
     // Зависимости. В открытый контракт не входят: менеджер волн может их поменять.
 
@@ -88,11 +115,24 @@ public partial class RunController : Node
     /// </summary>
     [Export] private WaveSpawner _spawner = null!;
 
+    /// <summary>Способности захода. Не задан — выборов способностей нет (голый контроллер в тестовых сценах).</summary>
+    [Export] private RunAbilitiesController? _abilities;
+
+    /// <summary>Зерно генератора предложений способностей; 0 — случайное.</summary>
+    [Export] private int _abilitySeed;
+
     // List<T> — динамический массив, как std::vector в C++.
     private readonly List<Node3D> _alive = new();
     // Обёртка только для чтения над тем же списком, без копии: как отдать наружу const std::vector<Node3D*>&.
     // Вызывающий видит каждое изменение _alive, но сам ни добавить, ни убрать элемент не может.
     private readonly ReadOnlyCollection<Node3D> _aliveView;
+
+    // События боя захода: создаются вместе с заходом и раздаются способностям через Setup.
+    private readonly RunCombatEvents _combatEvents = new();
+
+    // Очередь выборов текущего перерыва и варианты текущего выбора. Queue — очередь, как std::queue.
+    private readonly Queue<AbilityChoiceKind> _pendingChoices = new();
+    private IReadOnlyList<AbilityDef> _currentChoice = System.Array.Empty<AbilityDef>();
 
     public RunController()
     {
@@ -132,6 +172,24 @@ public partial class RunController : Node
     /// </summary>
     public IReadOnlyList<Node3D> AliveEnemies => _aliveView;
 
+    /// <summary>Способности захода; null — в этом заходе их нет.</summary>
+    public RunAbilitiesController? Abilities => _abilities;
+
+    /// <summary>События боя захода («при выстреле»). Живут столько же, сколько контроллер.</summary>
+    public RunCombatEvents CombatEvents => _combatEvents;
+
+    /// <summary>Идёт выбор способности: есть варианты, ждём ChooseAbility.</summary>
+    public bool IsChoosingAbility => _currentChoice.Count > 0;
+
+    /// <summary>Какой выбор идёт сейчас; None — никакой.</summary>
+    public AbilityChoiceKind ChoiceKind { get; private set; } = AbilityChoiceKind.None;
+
+    /// <summary>Варианты текущего выбора (до трёх), в порядке показа. Пусто — выбора нет.</summary>
+    public IReadOnlyList<AbilityDef> CurrentChoiceList => _currentChoice;
+
+    /// <summary>То же, что CurrentChoiceList, массивом движка: для GDScript (IReadOnlyList оттуда не виден). Копия.</summary>
+    public Godot.Collections.Array<AbilityDef> CurrentChoice => new(_currentChoice);
+
     // Подписки на чужие узлы — в _EnterTree, отписки — в _ExitTree: если контроллер вынуть из дерева
     // и вернуть, подписки восстановятся (в C++ — пара «подключить в конструкторе, отключить в деструкторе»,
     // только привязанная ко входу в дерево, а не к жизни объекта).
@@ -149,7 +207,10 @@ public partial class RunController : Node
         // Герой не дочерний узел: он может уйти из дерева раньше контроллера или позже.
         // Пустое поле не роняет игру здесь: о нём сообщит проверка в StartRun.
         if (_hero != null)
+        {
             _hero.Died += OnHeroDied;
+            _hero.ShotFired += OnHeroShotFired;
+        }
     }
 
     public override void _ExitTree()
@@ -158,7 +219,10 @@ public partial class RunController : Node
             _spawner.EnemySpawned -= OnEnemySpawned;
 
         if (_hero != null && IsInstanceValid(_hero))
+        {
             _hero.Died -= OnHeroDied;
+            _hero.ShotFired -= OnHeroShotFired;
+        }
     }
 
     /// <summary>
@@ -166,7 +230,8 @@ public partial class RunController : Node
     /// WaveStarted(1, total) и EnemiesRemainingChanged(n, n). В любом другом состоянии ничего не делает.
     /// Подписчиков подключать до вызова. Перед стартом проверяет данные уровня и узлы; при ошибке
     /// пишет её в журнал (GD.PushError), и заход не начинается (State остаётся NotStarted).
-    /// На шаге 8 может сначала открыть перерыв перед волной 1 (IntermissionStarted(1, total)).
+    /// Если перед волной 1 есть выбор способности, вместо волны открывает перерыв перед ней: State == Intermission,
+    /// CurrentWave == 0, сигналы IntermissionStarted(1, total) и AbilityChoiceRequested.
     /// </summary>
     public void StartRun()
     {
@@ -177,17 +242,61 @@ public partial class RunController : Node
             return;
 
         _spawner.Setup(_hero, _enemiesRoot, _spawnPoints);
+        // Способности до первого сигнала: перерыв перед волной 1 уже строит предложение.
+        _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random());
+
+        if (QueueChoices(1))
+        {
+            State = RunState.Intermission;
+            CurrentWave = 0;
+            EmitSignalIntermissionStarted(1, TotalWaves);
+            RequestChoiceIfStill(0);
+            return;
+        }
+
         BeginWave(1);
+    }
+
+    /// <summary>
+    /// Ответ на выбор способности: берёт вариант id текущего выбора (эффект применяется сразу) и переходит
+    /// к следующему выбору очереди (AbilityChoiceRequested) или заканчивает очередь (AbilityChoicesFinished).
+    /// Возвращает false и ничего не меняет вне перерыва, без выбора или если id нет среди вариантов.
+    /// Вызывает презентер экрана выбора.
+    /// </summary>
+    public bool ChooseAbility(string id)
+    {
+        if (State != RunState.Intermission || !IsChoosingAbility || _abilities == null)
+        {
+            GD.PushWarning($"{Name}: ChooseAbility({id}) вне выбора способности, пропущено.");
+            return false;
+        }
+
+        bool offered = false;
+        foreach (AbilityDef def in _currentChoice)
+            offered |= def.Id == id;
+        if (!offered || !_abilities.Take(id))
+        {
+            GD.PushWarning($"{Name}: способности {id} нет среди вариантов текущего выбора, пропущено.");
+            return false;
+        }
+
+        int wave = CurrentWave;
+        if (AdvanceChoice())
+            RequestChoiceIfStill(wave);
+        else if (State == RunState.Intermission && CurrentWave == wave)
+            EmitSignalAbilityChoicesFinished();
+        return true;
     }
 
     /// <summary>
     /// Начинает следующую волну: из Intermission волна CurrentWave + 1. В любом другом состоянии
     /// ничего не делает, поэтому двойное нажатие «дальше» безопасно. Вызывает презентер интерфейса
-    /// по кнопке «дальше» (на шаге 8 — после выбора способности).
+    /// по кнопке «дальше». Пока идёт выбор способности (IsChoosingAbility), тоже ничего не делает.
     /// </summary>
     public void StartNextWave()
     {
-        if (State != RunState.Intermission)
+        // Пока идёт выбор способности, волну не начинаем: «дальше» только после выбора.
+        if (State != RunState.Intermission || IsChoosingAbility)
             return;
 
         BeginWave(CurrentWave + 1);
@@ -235,13 +344,86 @@ public partial class RunController : Node
         if (last)
         {
             if (State == RunState.Won)
+            {
+                // Заход окончен: способности по Q/E больше не применяются.
+                if (_abilities != null)
+                    _abilities.Enabled = false;
                 EmitSignalRunWon();
+            }
             return;
         }
 
         // Если обработчик WaveCleared уже начал следующую волну, перерыв устарел.
         if (State == RunState.Intermission && CurrentWave == wave)
+        {
+            // Очередь выборов строится до сигнала: обработчик IntermissionStarted уже видит IsChoosingAbility.
+            QueueChoices(wave + 1);
             EmitSignalIntermissionStarted(wave + 1, TotalWaves);
+            RequestChoiceIfStill(wave);
+        }
+    }
+
+    // ---------- Выбор способностей в перерыве ----------
+
+    // Строит очередь выборов перерыва перед волной nextWave и открывает первый непустой.
+    // Возвращает, идёт ли выбор. Без способностей очередь пуста.
+    private bool QueueChoices(int nextWave)
+    {
+        ClearChoices();
+        if (_abilities == null || !_abilities.IsSetUp)
+            return false;
+
+        // Применяемая раньше обычного выбора: усиления новой применяемой могут выпасть в этом же перерыве.
+        if (_level.ActiveChoiceBeforeWaves.Contains(nextWave))
+            _pendingChoices.Enqueue(AbilityChoiceKind.Active);
+        // Обычный выбор — после пройденной волны, перед волной 1 его нет.
+        if (nextWave > 1)
+            _pendingChoices.Enqueue(AbilityChoiceKind.Regular);
+
+        return AdvanceChoice();
+    }
+
+    // Снимает выборы из очереди, пока не найдётся непустое предложение. Предложение строится только сейчас,
+    // а не при постройке очереди: после взятия применяемой обычный выбор уже видит её усиления.
+    private bool AdvanceChoice()
+    {
+        while (_pendingChoices.Count > 0)
+        {
+            AbilityChoiceKind kind = _pendingChoices.Dequeue();
+            IReadOnlyList<AbilityDef> offer = kind == AbilityChoiceKind.Active
+                ? _abilities!.RollActiveOffer()
+                : _abilities!.RollRegularOffer();
+            if (offer.Count > 0)
+            {
+                _currentChoice = offer;
+                ChoiceKind = kind;
+                return true;
+            }
+        }
+
+        _currentChoice = System.Array.Empty<AbilityDef>();
+        ChoiceKind = AbilityChoiceKind.None;
+        return false;
+    }
+
+    private void ClearChoices()
+    {
+        _pendingChoices.Clear();
+        _currentChoice = System.Array.Empty<AbilityDef>();
+        ChoiceKind = AbilityChoiceKind.None;
+    }
+
+    // Сигнал выбора, если перерыв всё ещё тот же: обработчик предыдущего сигнала мог изменить заход.
+    private void RequestChoiceIfStill(int wave)
+    {
+        if (State == RunState.Intermission && CurrentWave == wave && IsChoosingAbility)
+            EmitSignalAbilityChoiceRequested((int)ChoiceKind);
+    }
+
+    // Выстрел героя — в события боя захода, оттуда его слушают способности («при выстреле»).
+    private void OnHeroShotFired(Weapon weapon, Projectile projectile)
+    {
+        _combatEvents.RaiseShotFired(weapon, projectile);
     }
 
     private void OnEnemySpawned(Enemy enemy)
@@ -286,6 +468,10 @@ public partial class RunController : Node
         // До сигнала: обработчик RunLost уже видит арену без маркеров, и новые враги больше не появятся.
         // Живые остаются, EnemiesRemaining не меняется.
         _spawner.Stop();
+        // Незаконченный выбор способности больше не нужен, способности по Q/E не применяются.
+        ClearChoices();
+        if (_abilities != null)
+            _abilities.Enabled = false;
         EmitSignalRunLost();
     }
 
