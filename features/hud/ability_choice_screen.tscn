@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/AbilityChoiceScreen.cs" id="1_screen"]
+[ext_resource type="PackedScene" path="res://features/hud/ability_card.tscn" id="2_card"]
+
+[node name="AbilityChoiceScreen" type="Control" node_paths=PackedStringArray("_titleLabel", "_cards")]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_screen")
+_titleLabel = NodePath("Center/Content/TitleLabel")
+_cards = [NodePath("Center/Content/Cards/Card1"), NodePath("Center/Content/Cards/Card2"), NodePath("Center/Content/Cards/Card3")]
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="TitleLabel" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 34
+text = "Выберите способность"
+horizontal_alignment = 1
+
+[node name="Cards" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="Card1" parent="Center/Content/Cards" instance=ExtResource("2_card")]
+layout_mode = 2
+
+[node name="Card2" parent="Center/Content/Cards" instance=ExtResource("2_card")]
+layout_mode = 2
+
+[node name="Card3" parent="Center/Content/Cards" instance=ExtResource("2_card")]
+layout_mode = 2
+
+[node name="HintLabel" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+text = "Стрелки или Tab — выбрать карточку, Enter — взять, или щелчок мышью"
+horizontal_alignment = 1

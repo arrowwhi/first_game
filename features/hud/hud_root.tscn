@@ -4,6 +4,9 @@
 [ext_resource type="Script" path="res://features/hud/OffscreenArrows.cs" id="2_arrows"]
 [ext_resource type="PackedScene" path="res://features/hud/shield_bar.tscn" id="3_shield_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/weapon_slots_bar.tscn" id="4_weapon_slots"]
+[ext_resource type="PackedScene" path="res://features/hud/mana_bar.tscn" id="5_mana_bar"]
+[ext_resource type="PackedScene" path="res://features/hud/ability_slots_bar.tscn" id="6_ability_slots"]
+[ext_resource type="PackedScene" path="res://features/hud/ability_choice_screen.tscn" id="7_ability_choice"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -90,6 +93,27 @@ offset_right = 320.0
 offset_bottom = -20.0
 grow_vertical = 0
 
+[node name="ManaBar" parent="." instance=ExtResource("5_mana_bar")]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 86.0
+offset_right = 320.0
+offset_bottom = 108.0
+
+[node name="AbilitySlotsBar" parent="." instance=ExtResource("6_ability_slots")]
+unique_name_in_owner = true
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -336.0
+offset_top = -84.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+
 [node name="WaveCounter" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
 visible = false
@@ -171,6 +195,9 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
 text = "Дальше (Enter)"
+
+[node name="AbilityChoiceScreen" parent="." instance=ExtResource("7_ability_choice")]
+unique_name_in_owner = true
 
 [node name="OutcomePanel" type="Control" parent="."]
 unique_name_in_owner = true
