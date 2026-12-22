@@ -4,9 +4,10 @@ using Godot;
 namespace Game.Hud;
 
 /// <summary>
-/// Значки действующих усилений: название вида и сколько секунд осталось. Виджет только показывает: о начале
-/// (с длительностью) и о конце усиления ему сообщает презентер <see cref="HudRoot"/>, а секунды он отсчитывает сам,
-/// чтобы не опрашивать модель каждый кадр. Конец всегда приходит отдельным вызовом <see cref="HideBuff"/>.
+/// Значки действующих усилений: название вида и сколько секунд осталось. Виджет только показывает и своего отсчёта
+/// времени не ведёт: время считает модель (LootController), а презентер <see cref="HudRoot"/> каждый кадр передаёт
+/// виджету оставшиеся секунды через <see cref="SetTimeLeft"/>. Так на паузе дерева (HUD работает и на паузе)
+/// значок стоит вместе с таймером модели. О начале и конце усиления сообщают <see cref="ShowBuff"/> и <see cref="HideBuff"/>.
 /// </summary>
 public partial class BuffIcons : HBoxContainer
 {
@@ -21,33 +22,24 @@ public partial class BuffIcons : HBoxContainer
 
     [Export] private int _fontSize = 18;
 
-    // Значок и оставшееся время по числу вида. SortedDictionary — как std::map: значки по порядку видов.
-    private readonly SortedDictionary<int, (Label Label, float TimeLeft)> _icons = new();
+    // Значок по числу вида. SortedDictionary — как std::map: значки по порядку видов.
+    private readonly SortedDictionary<int, Label> _icons = new();
 
     /// <summary>Сколько значков видно. Для проверок скриптом.</summary>
     public int ShownCount => _icons.Count;
 
     /// <summary>Текст значка вида <paramref name="kind"/>; пусто — значка нет. Для проверок скриптом.</summary>
-    public string GetIconText(int kind) => _icons.TryGetValue(kind, out var icon) ? icon.Label.Text : "";
+    public string GetIconText(int kind) => _icons.TryGetValue(kind, out Label? label) ? label.Text : "";
 
-    public override void _Process(double delta)
-    {
-        // Копия ключей: значения меняются во время обхода.
-        foreach (int kind in new List<int>(_icons.Keys))
-        {
-            (Label label, float timeLeft) = _icons[kind];
-            timeLeft = Mathf.Max(timeLeft - (float)delta, 0f);
-            _icons[kind] = (label, timeLeft);
-            label.Text = Format(kind, timeLeft);
-        }
-    }
+    /// <summary>Виды, у которых сейчас есть значок, по возрастанию числа: их время презентер берёт у модели.</summary>
+    public IReadOnlyCollection<int> ShownKinds => _icons.Keys;
 
-    /// <summary>Показывает значок вида <paramref name="kind"/> с отсчётом от <paramref name="duration"/> секунд; есть — заводит отсчёт заново.</summary>
-    public void ShowBuff(int kind, float duration)
+    /// <summary>Показывает значок вида <paramref name="kind"/> с <paramref name="timeLeft"/> секундами; значок уже есть — обновляет число.</summary>
+    public void ShowBuff(int kind, float timeLeft)
     {
-        if (!_icons.TryGetValue(kind, out var icon))
+        if (!_icons.TryGetValue(kind, out Label? label))
         {
-            var label = new Label { Name = $"Buff{kind}" };
+            label = new Label { Name = $"Buff{kind}" };
             label.AddThemeFontSizeOverride("font_size", _fontSize);
             label.AddThemeConstantOverride("outline_size", 5);
             label.AddThemeColorOverride("font_outline_color", Colors.Black);
@@ -55,11 +47,10 @@ public partial class BuffIcons : HBoxContainer
             if (index >= 0 && index < _kindColors.Length)
                 label.AddThemeColorOverride("font_color", _kindColors[index]);
             AddChild(label);
-            icon = (label, duration);
+            _icons[kind] = label;
         }
 
-        _icons[kind] = (icon.Label, duration);
-        icon.Label.Text = Format(kind, duration);
+        label.Text = Format(kind, timeLeft);
         // Значки по порядку видов: перемещаем узел на место по номеру в отсортированном словаре.
         int position = 0;
         foreach (int key in _icons.Keys)
@@ -68,15 +59,22 @@ public partial class BuffIcons : HBoxContainer
                 break;
             position++;
         }
-        MoveChild(icon.Label, position);
+        MoveChild(label, position);
+    }
+
+    /// <summary>Пишет в значок вида <paramref name="kind"/> оставшиеся секунды; значка нет — ничего не делает.</summary>
+    public void SetTimeLeft(int kind, float timeLeft)
+    {
+        if (_icons.TryGetValue(kind, out Label? label))
+            label.Text = Format(kind, timeLeft);
     }
 
     /// <summary>Убирает значок вида <paramref name="kind"/>, если он есть.</summary>
     public void HideBuff(int kind)
     {
-        if (!_icons.Remove(kind, out var icon))
+        if (!_icons.Remove(kind, out Label? label))
             return;
-        icon.Label.QueueFree();
+        label.QueueFree();
     }
 
     private string Format(int kind, float timeLeft)
@@ -84,6 +82,6 @@ public partial class BuffIcons : HBoxContainer
         int index = kind - 1;
         string name = index >= 0 && index < _kindNames.Length ? _kindNames[index] : kind.ToString();
         // Секунды вверх: «1 с», пока не кончилось, а не «0 с».
-        return string.Format(_format, name, Mathf.Ceil(timeLeft));
+        return string.Format(_format, name, Mathf.Ceil(Mathf.Max(timeLeft, 0f)));
     }
 }

@@ -195,6 +195,14 @@ public partial class HudRoot : CanvasLayer
             _arrows.ShowTargets(_boundRun.AliveEnemies, GetViewport().GetCamera3D());
         else
             _arrows.Clear();
+
+        // Секунды усилений — из модели: виджет своего отсчёта не ведёт, поэтому на паузе дерева число стоит
+        // вместе с таймером LootController (HUD работает и на паузе, а таймер идёт в кадрах физики).
+        if (_boundLoot != null && IsInstanceValid(_boundLoot))
+        {
+            foreach (int kind in _buffIcons.ShownKinds)
+                _buffIcons.SetTimeLeft(kind, _boundLoot.BuffTimeLeft(kind));
+        }
     }
 
     // Заход раньше здоровья: если заход подключён и идёт, смерть героя панель «Вы погибли» уже не откроет.

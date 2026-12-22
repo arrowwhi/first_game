@@ -5,6 +5,7 @@ using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Save;
 using Game.Core.Stats;
+using Game.Enemies;
 using Game.Shared;
 using Godot;
 
@@ -32,6 +33,18 @@ public partial class ItemDataCheck : Node
     [Export] private LootTableMapDef _lootMap = null!;
 
     [Export] private PickupRulesDef _pickupRules = null!;
+
+    /// <summary>
+    /// Папка с ресурсами врагов. Проверка обходит её целиком: это проверка полноты карты добычи, а не набор данных
+    /// (наборы задаются явными списками, CLAUDE.md, «Данные», правило 5).
+    /// </summary>
+    [Export(PropertyHint.Dir)] private string _enemiesDir = "res://data/enemies";
+
+    /// <summary>
+    /// Id врагов, которые сознательно получают таблицу по умолчанию и поэтому в карте не записаны.
+    /// Враг, которого нет ни в карте, ни здесь, — провал проверки: новый враг не должен молча получить чужую таблицу.
+    /// </summary>
+    [Export] private string[] _enemiesOnDefaultTable = [];
 
     /// <summary>Сцена добычи: из неё берётся список усилений, тот же, что в игре.</summary>
     [Export] private PackedScene _lootControllerScene = null!;
@@ -317,6 +330,7 @@ public partial class ItemDataCheck : Node
         foreach (LootTableEntryDef entry in _lootMap.Entries)
             GD.Print($"враг {entry.EnemyId} → {entry.Table?.Id}");
         GD.Print($"по умолчанию → {_lootMap.DefaultTable?.Id}");
+        CheckLootMapCoversEnemies();
         // Одна запись на один ресурс таблицы: elite_warrior ведёт к той же записи, что и в кеше карты.
         Expect(ReferenceEquals(_lootMap.TableFor("no_such_enemy"), _lootMap.TableFor("")),
             "карта добычи: неизвестный и пустой Id ведут к разным таблицам.");
@@ -345,6 +359,47 @@ public partial class ItemDataCheck : Node
             GD.Print($"усиление {buff.Id}: {spec.Kind}, {spec.Duration} с, " +
                      string.Join(", ", spec.Effects.Select(e => $"{e.Stat} {e.Kind} {e.Value:+0.##;-0.##}")));
         }
+    }
+
+    // Каждый враг из папки врагов либо записан в карте добычи, либо явно перечислен в _enemiesOnDefaultTable.
+    // Записи карты и списка по умолчанию ведут к существующим врагам: опечатка в Id тоже провал.
+    private void CheckLootMapCoversEnemies()
+    {
+        var enemyIds = new HashSet<string>();
+        foreach (string file in DirAccess.GetFilesAt(_enemiesDir))
+        {
+            // В экспортированной игре рядом лежат .remap; здесь важно только имя ресурса.
+            string name = file.TrimSuffix(".remap");
+            if (name.GetExtension() != "tres")
+                continue;
+
+            string path = _enemiesDir.PathJoin(name);
+            if (ResourceLoader.Load(path) is not EnemyDef enemy)
+            {
+                Fail($"враги: {path} не EnemyDef.");
+                continue;
+            }
+
+            enemyIds.Add(enemy.Id);
+        }
+
+        Expect(enemyIds.Count > 0, $"враги: в {_enemiesDir} нет ни одного EnemyDef.");
+
+        var mapped = new HashSet<string>(_lootMap.Entries.Where(e => e != null).Select(e => e.EnemyId));
+        var onDefault = new HashSet<string>(_enemiesOnDefaultTable);
+        foreach (string id in enemyIds.Order())
+        {
+            Expect(mapped.Contains(id) || onDefault.Contains(id),
+                $"карта добычи: враг {id} не записан в карте и не перечислен в «по умолчанию сознательно».");
+            Expect(!(mapped.Contains(id) && onDefault.Contains(id)),
+                $"карта добычи: враг {id} и записан в карте, и перечислен в «по умолчанию сознательно».");
+        }
+
+        foreach (string id in mapped.Concat(onDefault).Where(id => !enemyIds.Contains(id)).Distinct())
+            Fail($"карта добычи: враг {id} есть в карте или в списке по умолчанию, но его нет в {_enemiesDir}.");
+
+        GD.Print($"враги в {_enemiesDir}: {enemyIds.Count}, в карте {enemyIds.Count(mapped.Contains)}, " +
+                 $"по умолчанию сознательно {enemyIds.Count(onDefault.Contains)}");
     }
 
     private static string Percent(int part, int total) => total == 0 ? "—" : $"{100.0 * part / total:0.#}%";
