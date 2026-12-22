@@ -9,6 +9,8 @@ extends SceneTree
 # по его характеристикам; ушло в ноль — +1 «смерть», запас снова полный (как воскрешение). Лечение способностями
 # (Healed во время волны) прибавляется, между волнами +30% максимума (IntermissionHealFraction уровня), как в игре.
 # Подбор на арене выключен (узел Pickups не обрабатывается): зелья и усиления не подбираются, их число пишется.
+# Второй счёт (deaths_potions) — то же виртуальное здоровье, но каждое выпавшее зелье здоровья засчитано сразу при
+# выпадении (+HealthPotionFraction максимума): верхняя оценка пользы зелий, первый счёт — нижняя.
 #
 # Стили: stand — идёт к ближайшему врагу и бьёт (лук и посох — ближайшего видимого: колонны перекрывают снаряды);
 # с мечом поднимает щит, когда враг ближнего боя рядом в замахе
@@ -55,6 +57,10 @@ var v_hp := 0.0
 var v_max := 0.0
 var deaths := 0
 var first_death_wave := 0
+var v_hp2 := 0.0
+var deaths2 := 0
+var first_death_wave2 := 0
+var potion_fraction := 0.25
 var heal_total := 0.0
 
 # Счётчики текущей волны.
@@ -165,6 +171,9 @@ func run() -> void:
 
 	v_max = real_max()
 	v_hp = v_max
+	v_hp2 = v_max
+	potion_fraction = load("res://data/loot/pickup_rules.tres").HealthPotionFraction
+	pickups_root.child_entered_tree.connect(_on_pickup)
 	print("ступень ", rc.Tier, ", здоровье ", v_max, ", броня ", hero.Stats.GetStat(14), ", урон оружия ", hero.Weapon.Damage)
 
 	await choose_all()
@@ -234,6 +243,17 @@ func _on_hit(dealt: float, absorbed: float, _crit: bool, _src: Vector3) -> void:
 		if first_death_wave == 0:
 			first_death_wave = wave_no
 		v_hp = v_max
+	v_hp2 -= dealt
+	if v_hp2 <= 0.0:
+		deaths2 += 1
+		if first_death_wave2 == 0:
+			first_death_wave2 = wave_no
+		v_hp2 = v_max
+
+func _on_pickup(node: Node) -> void:
+	if node.get("Kind") == 2 and rc != null and rc.State == 1:
+		sync_max()
+		v_hp2 = minf(v_max, v_hp2 + potion_fraction * v_max)
 
 func _on_healed(amount: float) -> void:
 	if rc == null or rc.State != 1:
@@ -241,6 +261,7 @@ func _on_healed(amount: float) -> void:
 	sync_max()
 	var before := v_hp
 	v_hp = minf(v_max, v_hp + amount)
+	v_hp2 = minf(v_max, v_hp2 + amount)
 	w_heal += v_hp - before
 	heal_total += v_hp - before
 
@@ -261,8 +282,10 @@ func sync_max() -> void:
 	var m := real_max()
 	if m > v_max:
 		v_hp += m - v_max
+		v_hp2 += m - v_max
 	v_max = m
 	v_hp = minf(v_hp, v_max)
+	v_hp2 = minf(v_hp2, v_max)
 
 func _on_wave_cleared(wave: int, total: int) -> void:
 	sync_max()
@@ -281,6 +304,7 @@ func _on_wave_cleared(wave: int, total: int) -> void:
 	})
 	if wave < total:
 		v_hp = minf(v_max, v_hp + rc.Level.IntermissionHealFraction * v_max)
+		v_hp2 = minf(v_max, v_hp2 + rc.Level.IntermissionHealFraction * v_max)
 	wave_frames = 0
 	w_pre = 0.0
 	w_post = 0.0
@@ -297,6 +321,7 @@ func finish() -> void:
 	var res := {
 		"kit": kit, "style": style, "tier": tier, "seed": seed_value, "weapon": weapon_kind,
 		"deaths": deaths, "first_death_wave": first_death_wave, "timeouts": timeouts,
+		"deaths_potions": deaths2, "first_death_wave_potions": first_death_wave2,
 		"extra_lives": int(hero.Stats.GetStat(22)), "heal_total": snappedf(heal_total, 0.1),
 		"potions_dropped": potions_total, "abilities": taken, "waves": waves,
 		"unstuck": unstuck_count, "timeout_left": timeout_left,

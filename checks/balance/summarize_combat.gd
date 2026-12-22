@@ -7,6 +7,7 @@ extends SceneTree
 #   HOME=/tmp/balance_home godot-mono --headless --path . -s res://checks/balance/summarize_combat.gd -- \
 #     --in=/путь/grid --out=/путь/combat.md
 #
+# «С зельями» — второй счёт бота: выпавшие зелья здоровья засчитаны сразу (верхняя оценка их пользы).
 # «Первая смерть» — волна первой «смерти» виртуального здоровья (11 — смертей не было), «смертей» — за заход,
 # «время» — сумма времени волн, «здоровья врагов/с» — убитое здоровье врагов (с множителем ступени) за секунду волны,
 # «запас на боссе» — доля здоровья в конце волны 10 и смертей на ней.
@@ -82,13 +83,15 @@ func summarize(runs: Array) -> String:
 		return kit_order[pa[2]] < kit_order[pb[2]])
 
 	var s := "# Замеры боя ботом\n\nПрогонов: %d.\n\n" % runs.size()
-	s += "| Ступень | Оружие | Стиль | Набор | Прогонов | Первая смерть (волна) | Смертей за заход | Доп. жизней | Время захода, с | Здоровья врагов/с | Урон героя/с (оружие) | Получено до щита / после | Запас на боссе | Тайм-ауты |\n"
-	s += "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+	s += "| Ступень | Оружие | Стиль | Набор | Прогонов | Первая смерть (волна) | Смертей за заход | То же с зельями: первая / смертей | Доп. жизней | Время захода, с | Здоровья врагов/с | Урон героя/с (оружие) | Получено до щита / после | Запас на боссе | Тайм-ауты |\n"
+	s += "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
 	for k in keys:
 		var g: Array = groups[k]
 		var p: PackedStringArray = k.split("|")
 		var first := []
 		var deaths := []
+		var first2 := []
+		var deaths2 := []
 		var lives := []
 		var time := []
 		var hps := []
@@ -101,6 +104,8 @@ func summarize(runs: Array) -> String:
 		for r in g:
 			first.append(float(r["first_death_wave"]) if r["first_death_wave"] > 0 else 11.0)
 			deaths.append(float(r["deaths"]))
+			first2.append(float(r["first_death_wave_potions"]) if r["first_death_wave_potions"] > 0 else 11.0)
+			deaths2.append(float(r["deaths_potions"]))
 			lives.append(float(r["extra_lives"]))
 			to += int(r["timeouts"])
 			var t := 0.0
@@ -122,8 +127,8 @@ func summarize(runs: Array) -> String:
 			dps.append(hd / maxf(t, 0.01))
 			pre.append(a)
 			post.append(b)
-		s += "| %s | %s | %s | %s | %d | %s | %s | %.1f | %s | %s | %s | %.0f / %.0f | %.2f, смертей %.1f | %d |\n" % [
-			p[3], p[0], p[1], p[2], g.size(), stat(first), stat(deaths), mean(lives), stat(time), stat(hps), stat(dps),
+		s += "| %s | %s | %s | %s | %d | %s | %s | %.1f / %.1f | %.1f | %s | %s | %s | %.0f / %.0f | %.2f, смертей %.1f | %d |\n" % [
+			p[3], p[0], p[1], p[2], g.size(), stat(first), stat(deaths), mean(first2), mean(deaths2), mean(lives), stat(time), stat(hps), stat(dps),
 			mean(pre), mean(post), mean(boss_hp), mean(boss_d), to]
 
 	s += "\n## По волнам: смертей, получено после щита, время (среднее по прогонам точки)\n\n"
