@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/stats/PrimaryStatRow.cs" id="1_row"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="3_stat_row"]
+
+[node name="PrimaryStatRow" type="HBoxContainer" node_paths=PackedStringArray("_row", "_minus", "_plus")]
+theme = ExtResource("2_theme")
+theme_override_constants/separation = 6
+script = ExtResource("1_row")
+_row = NodePath("StatRow")
+_minus = NodePath("Minus")
+_plus = NodePath("Plus")
+
+[node name="StatRow" parent="." instance=ExtResource("3_stat_row")]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Minus" type="Button" parent="."]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+focus_mode = 0
+text = "−"
+
+[node name="Plus" type="Button" parent="."]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+focus_mode = 0
+text = "+"

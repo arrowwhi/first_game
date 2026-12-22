@@ -20,7 +20,7 @@ public sealed class HeroLevel
     public int UnspentPoints { get; }
     public IReadOnlyDictionary<StatId, int> Allocated { get; }
 
-    public void AddExperience(int amount);
+    public int AddExperience(int amount);
     public int AllocatedTo(StatId primary);
     public bool TryAllocate(StatId primary, int points);
     public int ResetAllocation();
@@ -39,10 +39,12 @@ public sealed class HeroLevel
 | `ExperienceToNext` | `Rules.CostToNext(Level)` |
 | `UnspentPoints` | свободные очки |
 | `Allocated` | разложенные очки по четырём основным; обёртка только для чтения |
-| `AddExperience(n)` | начислить опыт, см. [[Уровень героя и очки характеристик]] |
+| `AddExperience(n)` | начислить опыт; возвращает, сколько уровней получено (0 — уровень не изменился), см. [[Уровень героя и очки характеристик]] |
 | `TryAllocate(p, n)` | разложить `n` очков в основную `p`; `false`, если свободных меньше |
 | `ResetAllocation()` | вернуть все разложенные очки в свободные; возвращает их число |
 | `ApplyTo(stats)` | записать базы основных в [[StatBlock]] |
+
+`AddExperience` возвращала `void` до экрана характеристик; замена на `int` совместима по исходникам: вызов, который результат не читает, компилируется как прежде. Сколько очков пришло, вызывающий получает как `уровни × Rules.PointsPerLevel`.
 
 ## Ошибки и отказы
 
@@ -61,7 +63,7 @@ public sealed class HeroLevel
 
 ## Связь с характеристиками
 
-`ApplyTo(stats)` одной пакетной правкой (`StatBlock.Batch`) вызывает `SetBase` для четырёх основных: `база = LevelRules.StartingPrimary(p) + разложенные очки`. Повторный вызов ничего не меняет: `SetBase` перезаписывает базу. Модификаторы предметов и способностей висят отдельно и не трогаются. Подписки на события сам `HeroLevel` не делает: её держит [[HeroProfile]], он вызывает `ApplyTo` при создании и после каждого `PointsChanged`.
+`ApplyTo(stats)` одной пакетной правкой (`StatBlock.Batch`) вызывает `SetBase` для четырёх основных: `база = LevelRules.StartingPrimary(p) + разложенные очки`. Повторный вызов ничего не меняет: `SetBase` перезаписывает базу. Модификаторы предметов и способностей висят отдельно и не трогаются. Подписки на события сам `HeroLevel` не делает: её держит [[HeroProfile]], он вызывает `ApplyTo` при создании и после каждого `PointsChanged`. Тот же `ApplyTo` строит базы предпросмотра раскладки в [[AllocationDraft]].
 
 ## Восстановление
 
@@ -75,4 +77,4 @@ public sealed class HeroLevel
 
 ## Тесты
 
-`tests/Progression/HeroLevelTests.cs`: многоуровневое начисление, отказ в раскладке сверх очков и в производную, идемпотентное `ApplyTo`, пересчёт здоровья от Выносливости, восстановление, в том числе с опытом больше стоимости уровня.
+`tests/Progression/HeroLevelTests.cs`: многоуровневое начисление и число полученных уровней, отказ в раскладке сверх очков и в производную, идемпотентное `ApplyTo`, пересчёт здоровья от Выносливости, восстановление, в том числе с опытом больше стоимости уровня.

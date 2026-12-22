@@ -129,12 +129,18 @@ public sealed class HeroLevel
     /// а за каждый уровень прибавляется <see cref="LevelRules.PointsPerLevel"/> свободных очков.
     /// Одно большое начисление может дать несколько уровней. 0 ничего не меняет.
     /// </summary>
+    /// <returns>
+    /// Сколько уровней получено этим начислением: 0 — уровень не изменился. Заходу и лагерю это нужно,
+    /// чтобы сказать игроку «новый уровень» и сколько очков пришло (<c>уровни × PointsPerLevel</c>).
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">Опыт отрицательный.</exception>
-    public void AddExperience(int amount)
+    // Раньше метод возвращал void. Замена на int совместима по исходникам: вызов без использования
+    // результата (hero.AddExperience(100);) компилируется как прежде, в C# результат можно молча отбросить.
+    public int AddExperience(int amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         if (amount == 0)
-            return;
+            return 0;
 
         // long, чтобы сумма опыта не переполнилась до вычитания стоимостей.
         (int level, int experience, int points) = LevelUp(Rules, Level, (long)Experience + amount, UnspentPoints);
@@ -152,6 +158,8 @@ public sealed class HeroLevel
             if (Rules.PointsPerLevel > 0)
                 PointsChanged?.Invoke();
         }
+
+        return gained;
     }
 
     /// <summary>Сколько очков разложено в основную характеристику.</summary>

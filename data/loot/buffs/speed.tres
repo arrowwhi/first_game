@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuffDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/BuffDef.cs" id="1_buff"]
+[ext_resource type="Script" path="res://features/items/BuffEffectDef.cs" id="2_effect"]
+
+[sub_resource type="Resource" id="Resource_move_speed"]
+script = ExtResource("2_effect")
+Stat = 15
+Kind = 2
+Value = 0.5
+
+[resource]
+script = ExtResource("1_buff")
+Id = "speed"
+Kind = 2
+Duration = 10.0
+Effects = Array[ExtResource("2_effect")]([SubResource("Resource_move_speed")])

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PickupRulesDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/PickupRulesDef.cs" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+Id = "pickup_rules"
+CoinAttractRadius = 4.0
+CoinAttractSpeed = 10.0
+MaxCoinsPerDrop = 5
+HealthPotionFraction = 0.25
+ManaPotionFraction = 0.25
+ScatterRadius = 0.9
+Lifetime = 0.0

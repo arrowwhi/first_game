@@ -1,0 +1,180 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/inventory/InventoryScreen.cs" id="1_screen"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_cell.tscn" id="3_cell"]
+[ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="4_row"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="5_panel"]
+[ext_resource type="PackedScene" path="res://shared/ui/gold_label.tscn" id="6_gold"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_tooltip.tscn" id="7_tooltip"]
+
+[node name="InventoryScreen" type="Control" node_paths=PackedStringArray("_weapon1Cell", "_weapon2Cell", "_shieldCell", "_helmetCell", "_chestCell", "_bootsCell", "_amuletCell", "_weapon1Mark", "_weapon2Mark", "_backpackGrid", "_backpackCount", "_statsBox", "_gold", "_status", "_tooltip")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_screen")
+_cellScene = ExtResource("3_cell")
+_statRowScene = ExtResource("4_row")
+_weapon1Cell = NodePath("Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon1/Cell")
+_weapon2Cell = NodePath("Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon2/Cell")
+_shieldCell = NodePath("Margin/Columns/EquipmentPanel/Slots/Weapons/ShieldCell")
+_helmetCell = NodePath("Margin/Columns/EquipmentPanel/Slots/Armor/HelmetCell")
+_chestCell = NodePath("Margin/Columns/EquipmentPanel/Slots/Armor/ChestCell")
+_bootsCell = NodePath("Margin/Columns/EquipmentPanel/Slots/Armor/BootsCell")
+_amuletCell = NodePath("Margin/Columns/EquipmentPanel/Slots/Armor/AmuletCell")
+_weapon1Mark = NodePath("Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon1/Mark")
+_weapon2Mark = NodePath("Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon2/Mark")
+_backpackGrid = NodePath("Margin/Columns/BackpackPanel/Box/BackpackGrid")
+_backpackCount = NodePath("Margin/Columns/BackpackPanel/Box/InfoRow/Count")
+_statsBox = NodePath("Margin/Columns/StatsPanel/Stats")
+_gold = NodePath("Margin/Columns/BackpackPanel/Box/InfoRow/Gold")
+_status = NodePath("Margin/Columns/BackpackPanel/Box/Status")
+_tooltip = NodePath("Tooltip")
+_itemFormat = "{0} ({1}, ур. {2})"
+_equippedFormat = "Надет {0} в место «{1}»."
+_replacedFormat = "Обмен: надет {0}, в рюкзак {1}."
+_unequippedFormat = "Снят в рюкзак {0}."
+_weaponMovedFormat = "{0} переложен в место «{1}»."
+_weaponsSwappedText = "Оружие поменялось местами."
+_backpackSwappedText = "Предметы в рюкзаке поменялись местами."
+_backpackMovedFormat = "{0} перенесён в конец рюкзака."
+_alreadyLastFormat = "{0} и так последний в рюкзаке."
+_wrongSlotFormat = "Отказ: {0} не подходит к месту «{1}»."
+_backpackFullText = "Отказ: рюкзак полон, снять предмет некуда."
+_refusedText = "Отказ: перенос не удался."
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Columns" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="EquipmentPanel" parent="Margin/Columns" instance=ExtResource("5_panel")]
+layout_mode = 2
+size_flags_vertical = 0
+Title = "Снаряжение"
+
+[node name="Slots" type="HBoxContainer" parent="Margin/Columns/EquipmentPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Weapons" type="VBoxContainer" parent="Margin/Columns/EquipmentPanel/Slots"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Weapon1" type="VBoxContainer" parent="Margin/Columns/EquipmentPanel/Slots/Weapons"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Cell" parent="Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon1" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="Mark" type="Label" parent="Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon1"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
+text = "в руках"
+horizontal_alignment = 1
+
+[node name="Weapon2" type="VBoxContainer" parent="Margin/Columns/EquipmentPanel/Slots/Weapons"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Cell" parent="Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon2" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="Mark" type="Label" parent="Margin/Columns/EquipmentPanel/Slots/Weapons/Weapon2"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
+text = "в руках"
+horizontal_alignment = 1
+
+[node name="ShieldCell" parent="Margin/Columns/EquipmentPanel/Slots/Weapons" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="Armor" type="VBoxContainer" parent="Margin/Columns/EquipmentPanel/Slots"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="HelmetCell" parent="Margin/Columns/EquipmentPanel/Slots/Armor" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="ChestCell" parent="Margin/Columns/EquipmentPanel/Slots/Armor" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="BootsCell" parent="Margin/Columns/EquipmentPanel/Slots/Armor" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="AmuletCell" parent="Margin/Columns/EquipmentPanel/Slots/Armor" instance=ExtResource("3_cell")]
+layout_mode = 2
+
+[node name="StatsPanel" parent="Margin/Columns" instance=ExtResource("5_panel")]
+layout_mode = 2
+size_flags_vertical = 0
+Title = "Характеристики"
+
+[node name="Stats" type="VBoxContainer" parent="Margin/Columns/StatsPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="BackpackPanel" parent="Margin/Columns" instance=ExtResource("5_panel")]
+layout_mode = 2
+size_flags_vertical = 0
+Title = "Рюкзак"
+
+[node name="Box" type="VBoxContainer" parent="Margin/Columns/BackpackPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="BackpackGrid" type="GridContainer" parent="Margin/Columns/BackpackPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+columns = 5
+
+[node name="InfoRow" type="HBoxContainer" parent="Margin/Columns/BackpackPanel/Box"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Count" type="Label" parent="Margin/Columns/BackpackPanel/Box/InfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+text = "Занято: {0} из {1}"
+
+[node name="Gold" parent="Margin/Columns/BackpackPanel/Box/InfoRow" instance=ExtResource("6_gold")]
+layout_mode = 2
+
+[node name="Status" type="Label" parent="Margin/Columns/BackpackPanel/Box"]
+custom_minimum_size = Vector2(336, 0)
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Перетащите предмет мышью или дважды щёлкните по нему."
+autowrap_mode = 3
+
+[node name="Tooltip" parent="." instance=ExtResource("7_tooltip")]
+layout_mode = 0

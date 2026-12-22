@@ -44,6 +44,7 @@ public static class ItemTextFormat
         StatId.MagicPower => "Урон магии",
         StatId.ShieldDurability => "Прочность щита",
         StatId.ExtraLives => "Доп. жизни",
+        StatId.DamageBonus => "Бонус к урону",
         _ => stat.ToString(),
     };
 
@@ -167,7 +168,8 @@ public static class ItemTextFormat
 
     /// <summary>Характеристика — доля (1 = 100 %): её прибавки показываются процентами.</summary>
     public static bool IsFractionStat(StatId stat) =>
-        stat is StatId.AttackSpeed or StatId.CritChance or StatId.MeleePower or StatId.RangedPower or StatId.MagicPower;
+        stat is StatId.AttackSpeed or StatId.CritChance or StatId.MeleePower or StatId.RangedPower or StatId.MagicPower
+            or StatId.DamageBonus;
 
     private static string PropertyUnit(ItemProperty property) => property switch
     {
