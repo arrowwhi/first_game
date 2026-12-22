@@ -39,21 +39,28 @@ func _initialize() -> void:
 # с верными средними (первая смерть, смертей, время). Так сводка не ломается молча при правке формата бота.
 func self_test() -> void:
 	var runs := []
-	for i in 2:
+	# Набор start — два захода (среднее и разброс), наборы n8, n5, n3 — по одному, нарочно не по порядку.
+	for kit_seed in [["bow_start", 1], ["bow_start", 2], ["bow_n8", 1], ["bow_n5", 1], ["bow_n3", 1]]:
+		var i: int = kit_seed[1] - 1
 		var ws := []
 		for w in range(1, 11):
 			ws.append({"wave": w, "time": 10.0, "hero_dps": 20.0, "dmg_pre": 50.0, "dmg_post": 40.0, "hp_end": 0.5,
 				"deaths": (1 if w == 5 + i else 0), "killed_hp": 100.0})
-		runs.append({"kit": "bow_start", "style": "kite", "tier": 1, "seed": i + 1, "first_death_wave": 5 + i,
+		runs.append({"kit": kit_seed[0], "style": "kite", "tier": 1, "seed": kit_seed[1], "first_death_wave": 5 + i,
 			"deaths": 1, "first_death_wave_potions": 0, "deaths_potions": 0, "extra_lives": 0, "timeouts": 0,
 			"abilities": ["fireball"], "waves": ws})
 	var text := summarize(runs)
 	var row := "| 1 | bow | kite | start | 2 | 5.5 ± 0.7 | 1.0 ± 0.0 | 11.0 / 0.0 | 0.0 | 100.0 ± 0.0 |"
-	var ok := text.contains(row)
-	print(("PASS " if ok else "FAIL ") + "сводка двух заходов: строка «%s»" % row)
-	if not ok:
+	var ok_row := text.contains(row)
+	print(("PASS " if ok_row else "FAIL ") + "сводка двух заходов: строка «%s»" % row)
+	var at := []
+	for kit in ["start", "n3", "n5", "n8"]:
+		at.append(text.find("| 1 | bow | kite | %s |" % kit))
+	var ok_order: bool = at[0] >= 0 and at[0] < at[1] and at[1] < at[2] and at[2] < at[3]
+	print(("PASS " if ok_order else "FAIL ") + "наборы в таблице по порядку start, n3, n5, n8: позиции %s" % str(at))
+	if not (ok_row and ok_order):
 		print(text)
-	print("ИТОГ: проверок 1, провалов %d" % (0 if ok else 1))
+	print("ИТОГ: проверок 2, провалов %d" % ((0 if ok_row else 1) + (0 if ok_order else 1)))
 
 func load_runs() -> Array:
 	var runs := []
@@ -98,14 +105,15 @@ func summarize(runs: Array) -> String:
 			groups[k] = []
 		groups[k].append(r)
 	var keys := groups.keys()
-	var kit_order := {"start": 0, "n3": 1, "n8": 2}
+	# Неизвестный набор (новое N в kits.json) встаёт в конец, а не роняет сортировку.
+	var kit_order := {"start": 0, "n3": 1, "n5": 2, "n8": 3}
 	keys.sort_custom(func(a, b):
 		var pa: PackedStringArray = a.split("|")
 		var pb: PackedStringArray = b.split("|")
 		if pa[3] != pb[3]: return int(pa[3]) < int(pb[3])
 		if pa[0] != pb[0]: return pa[0] > pb[0]
 		if pa[1] != pb[1]: return pa[1] > pb[1]
-		return kit_order[pa[2]] < kit_order[pb[2]])
+		return kit_order.get(pa[2], 99) < kit_order.get(pb[2], 99))
 
 	var s := "# Замеры боя ботом\n\nПрогонов: %d.\n\n" % runs.size()
 	s += "| Ступень | Оружие | Стиль | Набор | Прогонов | Первая смерть (волна) | Смертей за заход | То же с зельями: первая / смертей | Доп. жизней | Время захода, с | Здоровья врагов/с | Урон героя/с (оружие) | Получено до щита / после | Запас на боссе | Тайм-ауты |\n"
