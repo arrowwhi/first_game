@@ -63,6 +63,12 @@ public partial class LootController : Node
     /// </summary>
     [Signal] public delegate void ManaPotionPickedEventHandler(float fraction);
 
+    /// <summary>
+    /// Шаг 12: подобрано зелье здоровья, герой уже вылечен на <paramref name="fraction"/> максимума здоровья.
+    /// Для звука подбора: само лечение видно по сигналам здоровья героя.
+    /// </summary>
+    [Signal] public delegate void HealthPotionPickedEventHandler(float fraction);
+
     [Export] private PickupRulesDef _rules = null!;
 
     /// <summary>Все усиления, по одному на вид <see cref="BuffKind"/> (явный список, CLAUDE.md, «Данные», правило 5).</summary>
@@ -522,6 +528,7 @@ public partial class LootController : Node
                     return;
                 Take(pickup);
                 _heroHealth.Heal(_rules.HealthPotionFraction * _heroHealth.MaxHealth);
+                EmitSignalHealthPotionPicked(_rules.HealthPotionFraction);
                 break;
 
             case PickupKind.ManaPotion:

@@ -267,6 +267,7 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
 text = "Дальше (Enter)"
+metadata/no_ui_sound = true
 
 [node name="AbilityChoiceScreen" parent="." instance=ExtResource("7_ability_choice")]
 unique_name_in_owner = true
