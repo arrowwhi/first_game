@@ -32,10 +32,11 @@ public partial class LootController : Node
     [Signal] public delegate void GoldChangedEventHandler(int total);
 
     /// <summary>
-    /// Подобран предмет. <paramref name="name"/> — название базы для интерфейса (<see cref="ItemBaseDef.DisplayName"/>),
-    /// без названия — Id базы; <paramref name="rarity"/> — число <see cref="Rarity"/>.
+    /// Подобран предмет. <paramref name="name"/> — название для интерфейса: у обычного — базы
+    /// (<see cref="ItemBaseDef.DisplayName"/>), у именного — его (<see cref="NamedItemDef.DisplayName"/>), без названия — Id;
+    /// <paramref name="rarity"/> — число <see cref="Rarity"/>; <paramref name="named"/> — предмет именной.
     /// </summary>
-    [Signal] public delegate void ItemPickedEventHandler(string name, int rarity);
+    [Signal] public delegate void ItemPickedEventHandler(string name, int rarity, bool named);
 
     /// <summary>Герой коснулся предмета, а места в рюкзаке захода нет: предмет остался лежать.</summary>
     [Signal] public delegate void BackpackFullEventHandler();
@@ -68,6 +69,12 @@ public partial class LootController : Node
     [Export] private PackedScene _buffScene = null!;
     [Export] private PackedScene _itemScene = null!;
 
+    /// <summary>
+    /// Вариант оформления именного предмета на арене: номер материала в <c>_variantMaterials</c> сцены предмета
+    /// (у обычных — номер редкости 0–3, у именного — следующий).
+    /// </summary>
+    [Export] private int _namedItemVariant = 4;
+
     // Зависимости захода из Setup.
     private Node3D? _target;
     private HealthComponent? _heroHealth;
@@ -89,6 +96,8 @@ public partial class LootController : Node
     private int _generation;
     // Враги без строки в карте добычи, о которых уже предупредили: одно предупреждение на Id, а не на каждую смерть.
     private readonly HashSet<string> _warnedUnmappedEnemies = new();
+    // Выпал именной, а список именных пуст: предупреждаем один раз за заход.
+    private bool _warnedNoNamed;
     private bool _buffsBuilt;
 
     /// <summary>Вызван ли <see cref="Setup"/>.</summary>
@@ -126,6 +135,9 @@ public partial class LootController : Node
 
     /// <summary>Id баз предметов рюкзака захода по порядку подбора. Для проверок скриптом.</summary>
     public string[] GetRunItemIds() => _runLoot.Items.Select(i => i.Base.Id).ToArray();
+
+    /// <summary>Id именных предметов рюкзака захода по порядку подбора, у обычных пустая строка. Для проверок скриптом.</summary>
+    public string[] GetRunItemNamedIds() => _runLoot.Items.Select(i => i.NamedId ?? "").ToArray();
 
     /// <summary>Сколько секунд осталось усилению вида <paramref name="kind"/> (число <see cref="BuffKind"/>); 0 — не действует.</summary>
     public float BuffTimeLeft(int kind) => _buffTimers.Remaining((BuffKind)kind);
@@ -177,6 +189,7 @@ public partial class LootController : Node
         _rng = new Random(unchecked((int)(seed ^ (seed >> 32))));
         _runLoot = new RunLoot(Math.Max(0, freeBackpackSlots));
         GoldCollected = 0;
+        _warnedNoNamed = false;
 
         BuildBuffs();
         IsSetUp = ValidateSetup();
@@ -186,7 +199,9 @@ public partial class LootController : Node
 
     /// <summary>
     /// Враг <paramref name="enemyId"/> умер в точке <paramref name="position"/>: бросок по его таблице и раскладка
-    /// выпавшего вокруг этой точки. Бросок делается сразу (порядок бросков — порядок смертей), а объекты появляются
+    /// выпавшего вокруг этой точки. Именной предмет (<see cref="LootDrop.Named"/>) выбирается равновероятно из
+    /// <see cref="ItemDatabaseDef.NamedSpecs"/>, его уровень — ступень, как у обычного предмета; на арене он лежит
+    /// рядом с обычным, как ещё один предмет. Бросок делается сразу (порядок бросков — порядок смертей), а объекты появляются
     /// в конце кадра: смерть обычно приходит из сигнала зоны, пока движок рассылает события физики, а добавлять
     /// в это время новые зоны в дерево нельзя.
     /// </summary>
@@ -212,13 +227,29 @@ public partial class LootController : Node
             item = ItemGenerator.Generate(itemBase, Tier, rarity, _database.AffixesFor(itemBase), _rng);
         }
 
+        // Именной выбирается после обычного предмета этой смерти. Генератор один на заход, поэтому бросок шанса
+        // именного (у таблицы с NamedChance > 0, сейчас у босса) и выбор именного сдвигают все следующие броски захода
+        // относительно кода без именных: та же добыча при том же зерне — только до первой такой смерти.
+        ItemInstance? named = null;
+        if (drop.Named)
+        {
+            IReadOnlyList<NamedItemSpec> pool = _database!.NamedSpecs();
+            if (pool.Count > 0)
+                named = LootRoller.PickNamed(pool, _rng).Create(Tier);
+            else if (!_warnedNoNamed)
+            {
+                _warnedNoNamed = true;
+                GD.PushWarning($"{Name}: выпал именной предмет, а список именных в {_database.ResourcePath} пуст.");
+            }
+        }
+
         int generation = _generation;
         // Callable.From оборачивает лямбду в вызываемый объект Godot; CallDeferred ставит его в очередь конца кадра
         // (в C++ — лямбда с захватом [=] в очереди главного цикла).
         Callable.From(() =>
         {
             if (generation == _generation && IsInstanceValid(this))
-                SpawnDrop(drop, item, position);
+                SpawnDrop(drop, item, named, position);
         }).CallDeferred();
     }
 
@@ -315,7 +346,7 @@ public partial class LootController : Node
 
     // ---------- Раскладка ----------
 
-    private void SpawnDrop(LootDrop drop, ItemInstance? item, Vector3 center)
+    private void SpawnDrop(LootDrop drop, ItemInstance? item, ItemInstance? named, Vector3 center)
     {
         if (_pickupsRoot == null || !IsInstanceValid(_pickupsRoot) || !_pickupsRoot.IsInsideTree())
             return;
@@ -338,6 +369,8 @@ public partial class LootController : Node
             spawns.Add((_buffScene, p => p.SetBuff(buff, (int)buff - 1)));
         if (item != null)
             spawns.Add((_itemScene, p => p.SetItem(item, (int)item.Rarity - 1)));
+        if (named != null)
+            spawns.Add((_itemScene, p => p.SetItem(named, _namedItemVariant)));
 
         for (int i = 0; i < spawns.Count; i++)
         {
@@ -425,7 +458,7 @@ public partial class LootController : Node
                 }
 
                 Take(pickup);
-                EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity);
+                EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity, pickup.Item.IsNamed);
                 break;
         }
     }
@@ -474,12 +507,21 @@ public partial class LootController : Node
 
     // ---------- Здоровье героя ----------
 
-    // Название предмета для интерфейса: DisplayName базы, а если его нет — Id (сохранение ссылается на Id, название
-    // можно менять когда угодно).
-    private string ItemName(ItemInstance item) =>
-        _database != null && _database.TryGetBaseDef(item.Base.Id, out ItemBaseDef? def) && def.DisplayName.Length > 0
+    // Название предмета для интерфейса: у именного DisplayName именного, у обычного DisplayName базы, а если названия
+    // нет — Id (сохранение ссылается на Id, название можно менять когда угодно).
+    private string ItemName(ItemInstance item)
+    {
+        if (item.NamedId is { } namedId)
+        {
+            return _database != null && _database.TryGetNamedDef(namedId, out NamedItemDef? namedDef) && namedDef.DisplayName.Length > 0
+                ? namedDef.DisplayName
+                : namedId;
+        }
+
+        return _database != null && _database.TryGetBaseDef(item.Base.Id, out ItemBaseDef? def) && def.DisplayName.Length > 0
             ? def.DisplayName
             : item.Base.Id;
+    }
 
     // Подписка на здоровье героя. Герой живёт рядом с контроллером, но не дочерний узел: отписка в UnbindHealth
     // (_ExitTree и новый Setup). Повторный вызов с тем же компонентом ничего не делает: второй Connect того же

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Game.Core.Save;
 
 /// <summary>
@@ -109,7 +111,7 @@ public sealed class EquippedSave
 
 /// <summary>
 /// Предмет: Id базы, уровень, редкость и выпавшие бонусы. Числа базы (урон, броня) не хранятся:
-/// они берутся из базы по Id и уровню, как при генерации.
+/// они берутся из базы по Id и уровню, как при генерации. У именного предмета ещё <see cref="NamedId"/>.
 /// </summary>
 public sealed class ItemSave
 {
@@ -123,6 +125,15 @@ public sealed class ItemSave
 
     /// <summary>Бонусы в порядке выпадения.</summary>
     public List<AffixSave>? Affixes { get; set; }
+
+    /// <summary>
+    /// Id именного предмета (<c>NamedItemSpec.Id</c>); нет поля — обычный предмет. Поле добавочное, версию формата
+    /// не меняет, как <see cref="SaveData.ShopStock"/>: старый файл читается как раньше, старая сборка поле пропускает.
+    /// Бонусы именного хранятся в <see cref="Affixes"/>, как у обычного: сохранение хранит то, что выпало.
+    /// </summary>
+    // Атрибут — подсказка генератору JSON: null не пишется, и у обычного предмета поля в файле нет вовсе.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NamedId { get; set; }
 }
 
 /// <summary>

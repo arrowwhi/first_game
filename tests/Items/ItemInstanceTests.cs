@@ -131,4 +131,25 @@ public class ItemInstanceTests
         Assert.Throws<ArgumentNullException>(() => new ItemInstance(null!, 1, Rarity.Common, []));
         Assert.Throws<ArgumentNullException>(() => new ItemInstance(TestItems.Amulet, 1, Rarity.Common, [null!]));
     }
+
+    [Fact]
+    public void NamedId_NullByDefault_SetByOverload()
+    {
+        var plain = new ItemInstance(TestItems.Sword, 1, Rarity.Rare, []);
+        var named = new ItemInstance(TestItems.Sword, 1, Rarity.Rare, [], "dawn_blade");
+        var explicitNull = new ItemInstance(TestItems.Sword, 1, Rarity.Rare, [], null);
+
+        Assert.Null(plain.NamedId);
+        Assert.False(plain.IsNamed);
+        Assert.Equal("dawn_blade", named.NamedId);
+        Assert.True(named.IsNamed);
+        Assert.Null(explicitNull.NamedId);
+    }
+
+    [Fact]
+    public void NamedId_Empty_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => new ItemInstance(TestItems.Sword, 1, Rarity.Rare, [], ""));
+        Assert.Throws<ArgumentException>(() => new ItemInstance(TestItems.Sword, 1, Rarity.Rare, [], " "));
+    }
 }

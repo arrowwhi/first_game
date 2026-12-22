@@ -10,9 +10,17 @@ public static class LootRoller
 {
     /// <summary>
     /// Бросает добычу. Порядок бросков фиксирован: золото, зелье здоровья, зелье маны, шанс усиления
-    /// (и, если выпало, какое), шанс предмета (и, если выпал, редкость через <see cref="ItemGenerator.RollRarity"/>).
+    /// (и, если выпало, какое), шанс предмета (и, если выпал, редкость через <see cref="ItemGenerator.RollRarity"/>),
+    /// последним — шанс именного предмета.
     /// Шанс проверяется как <c>NextDouble() &lt; шанс</c>: 0 не выпадает никогда, 1 — всегда. Бросок шанса делается
     /// и при 0, и при 1, поэтому число вызовов генератора зависит только от того, что выпало.
+    /// <para>
+    /// Исключение — шанс именного: при <see cref="LootTableSpec.NamedChance"/> 0 он не бросается вовсе. Так один вызов
+    /// по таблице без именных тратит генератор ровно как до появления именных и при том же состоянии генератора даёт
+    /// прежний результат. Бросок стоит последним, поэтому и у таблицы с именными всё, что выпало в этом вызове до него,
+    /// прежнее. Но генератор с шансом больше нуля тратит на одно число больше: если он общий на много бросков
+    /// (как у LootController — один на заход), все следующие броски после такой таблицы сдвигаются.
+    /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException">Таблица или <paramref name="rng"/> равны <c>null</c>.</exception>
     public static LootDrop Roll(LootTableSpec table, Random rng)
@@ -33,7 +41,25 @@ public static class LootRoller
         if (Chance(table.ItemChance, rng))
             rarity = ItemGenerator.RollRarity(table.ItemRarityWeights, rng);
 
-        return new LootDrop(gold, healthPotion, manaPotion, buff, rarity);
+        bool named = table.NamedChance > 0f && Chance(table.NamedChance, rng);
+
+        return new LootDrop(gold, healthPotion, manaPotion, buff, rarity, named);
+    }
+
+    /// <summary>Равновероятный выбор именного предмета, когда <see cref="LootDrop.Named"/> выпал.</summary>
+    /// <param name="named">Из чего выбирать. Не пустой, без <c>null</c>.</param>
+    /// <exception cref="ArgumentNullException">Список, его элемент или <paramref name="rng"/> равны <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Список пуст.</exception>
+    public static NamedItemSpec PickNamed(IReadOnlyList<NamedItemSpec> named, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(named);
+        ArgumentNullException.ThrowIfNull(rng);
+        if (named.Count == 0)
+            throw new ArgumentException("Не из чего выбирать: список именных предметов пуст.", nameof(named));
+        if (named.Any(n => n is null))
+            throw new ArgumentNullException(nameof(named), "В списке именных предметов есть пустой элемент.");
+
+        return named[rng.Next(named.Count)];
     }
 
     /// <summary>Равновероятный выбор базы для выпавшего предмета.</summary>

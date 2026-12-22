@@ -15,6 +15,10 @@ namespace Game.Items;
 /// У оружия свой набор на каждый тип: бонус «урон» — это усиление своего типа (MeleePower, RangedPower, MagicPower).
 /// Один <see cref="AffixDef"/> может стоять в нескольких наборах.
 /// </para>
+/// <para>
+/// Шаг 11: явный список именных предметов <see cref="NamedItems"/>. Их бонусы могут быть вне наборов слотов:
+/// справочник сохранений (<see cref="BuildCatalog"/>) и названия для интерфейса включают и их.
+/// </para>
 /// Записи Core строятся при первом обращении и дальше берутся из кеша: во время игры ресурс только читается.
 /// </summary>
 [GlobalClass]
@@ -24,6 +28,10 @@ public partial class ItemDatabaseDef : Resource
     private ItemBaseSpec[]? _baseSpecs;
     private Dictionary<string, ItemBaseDef>? _baseDefsById;
     private Dictionary<(ItemSlot, WeaponType?), AffixSpec[]>? _pools;
+    private NamedItemSpec[]? _namedSpecs;
+    private Dictionary<string, NamedItemDef>? _namedDefsById;
+    // Одна запись AffixSpec на один ресурс AffixDef: и в наборах, и у именных. Ключ сравнивается по ссылке.
+    private readonly Dictionary<AffixDef, AffixSpec> _affixSpecs = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Имя файла .tres без расширения.</summary>
     [Export] public string Id { get; set; } = "";
@@ -42,6 +50,10 @@ public partial class ItemDatabaseDef : Resource
     [Export] public Godot.Collections.Array<AffixDef> ChestAffixes { get; set; } = new();
     [Export] public Godot.Collections.Array<AffixDef> BootsAffixes { get; set; } = new();
     [Export] public Godot.Collections.Array<AffixDef> AmuletAffixes { get; set; } = new();
+
+    /// <summary>Именные предметы (DESIGN.md, 6.3), явным списком. Id не повторяются.</summary>
+    [ExportGroup("Именные предметы")]
+    [Export] public Godot.Collections.Array<NamedItemDef> NamedItems { get; set; } = new();
 
     /// <summary>Записи всех баз в порядке <see cref="Bases"/>.</summary>
     /// <exception cref="InvalidOperationException">В <see cref="Bases"/> пустой элемент.</exception>
@@ -69,9 +81,10 @@ public partial class ItemDatabaseDef : Resource
     }
 
     /// <summary>
-    /// Справочник для загрузки сохранения: все базы и все бонусы из всех наборов, каждый один раз.
-    /// Один и тот же ресурс бонуса в нескольких наборах попадает в справочник один раз; два разных ресурса
-    /// с одним Id — ошибка (<see cref="ArgumentException"/> из <see cref="ItemCatalog"/>).
+    /// Справочник для загрузки сохранения: все базы, все бонусы из всех наборов и бонусы именных предметов, каждый
+    /// один раз, и все именные предметы. Один и тот же ресурс бонуса в нескольких наборах (или в наборе и у именного)
+    /// попадает в справочник один раз; два разных ресурса с одним Id — ошибка (<see cref="ArgumentException"/>
+    /// из <see cref="ItemCatalog"/>).
     /// </summary>
     public ItemCatalog BuildCatalog()
     {
@@ -88,7 +101,60 @@ public partial class ItemDatabaseDef : Resource
             }
         }
 
-        return new ItemCatalog(BaseSpecs(), affixes);
+        foreach (AffixDef def in NamedAffixDefs())
+        {
+            AffixSpec affix = AffixSpecOf(def);
+            if (seen.Add(affix))
+                affixes.Add(affix);
+        }
+
+        return new ItemCatalog(BaseSpecs(), affixes, NamedSpecs());
+    }
+
+    /// <summary>
+    /// Записи всех именных предметов в порядке <see cref="NamedItems"/>. База каждого — тот же объект
+    /// <see cref="ItemBaseSpec"/>, что в <see cref="BaseSpecs"/>. Возвращается тот же список при каждом вызове.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// Пустой элемент, именной без базы, база не из <see cref="Bases"/> или пустой бонус.
+    /// </exception>
+    /// <exception cref="ArgumentException">Неверные поля (из конструкторов Core).</exception>
+    public IReadOnlyList<NamedItemSpec> NamedSpecs()
+    {
+        _namedSpecs ??= BuildNamedSpecs();
+        return _namedSpecs;
+    }
+
+    /// <summary>Ресурс именного предмета по Id (обычно <c>item.NamedId</c>): отсюда его название.</summary>
+    /// <returns><c>false</c>, если именного с таким Id в <see cref="NamedItems"/> нет.</returns>
+    /// <exception cref="InvalidOperationException">В <see cref="NamedItems"/> пустой элемент или Id повторяется.</exception>
+    public bool TryGetNamedDef(string id, [MaybeNullWhen(false)] out NamedItemDef def)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        _namedDefsById ??= BuildNamedDefsById();
+        return _namedDefsById.TryGetValue(id, out def);
+    }
+
+    /// <summary>
+    /// Ресурсы бонусов всех именных предметов, каждый один раз (сравнение по ссылке). Пустые элементы пропускаются:
+    /// о них сообщают <see cref="NamedSpecs"/> и проверочная сцена.
+    /// </summary>
+    public IReadOnlyList<AffixDef> NamedAffixDefs()
+    {
+        var seen = new HashSet<AffixDef>(ReferenceEqualityComparer.Instance);
+        var result = new List<AffixDef>();
+        foreach (NamedItemDef? named in NamedItems)
+        {
+            if (named == null)
+                continue;
+            foreach (NamedAffixDef? entry in named.Affixes)
+            {
+                if (entry?.Affix is { } affix && seen.Add(affix))
+                    result.Add(affix);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -142,11 +208,57 @@ public partial class ItemDatabaseDef : Resource
         return byId;
     }
 
+    private NamedItemSpec[] BuildNamedSpecs()
+    {
+        IReadOnlyList<ItemBaseSpec> bases = BaseSpecs();
+        var specs = new NamedItemSpec[NamedItems.Count];
+        for (int i = 0; i < NamedItems.Count; i++)
+        {
+            NamedItemDef? def = NamedItems[i];
+            if (def == null)
+                throw new InvalidOperationException($"{ResourcePath}: пустой элемент {i} в NamedItems.");
+            if (def.Base == null)
+                throw new InvalidOperationException($"{ResourcePath}: у именного {def.Id} не задана база.");
+
+            // База ищется по ссылке на ресурс: именной ссылается на тот же .tres, что стоит в Bases.
+            int baseIndex = Bases.IndexOf(def.Base);
+            if (baseIndex < 0)
+                throw new InvalidOperationException($"{ResourcePath}: база {def.Base.Id} именного {def.Id} не стоит в Bases.");
+            specs[i] = def.ToSpec(bases[baseIndex]);
+        }
+
+        return specs;
+    }
+
+    private Dictionary<string, NamedItemDef> BuildNamedDefsById()
+    {
+        var byId = new Dictionary<string, NamedItemDef>();
+        for (int i = 0; i < NamedItems.Count; i++)
+        {
+            NamedItemDef? def = NamedItems[i];
+            if (def == null)
+                throw new InvalidOperationException($"{ResourcePath}: пустой элемент {i} в NamedItems.");
+            if (!byId.TryAdd(def.Id, def))
+                throw new InvalidOperationException($"{ResourcePath}: Id именного «{def.Id}» повторяется в NamedItems.");
+        }
+
+        return byId;
+    }
+
+    // Одна запись на один ресурс AffixDef, где бы он ни стоял: в наборе или у именного.
+    private AffixSpec AffixSpecOf(AffixDef def)
+    {
+        if (!_affixSpecs.TryGetValue(def, out AffixSpec? spec))
+        {
+            spec = def.ToSpec();
+            _affixSpecs[def] = spec;
+        }
+
+        return spec;
+    }
+
     private Dictionary<(ItemSlot, WeaponType?), AffixSpec[]> BuildPools()
     {
-        // Одна запись на один ресурс AffixDef, даже если он стоит в нескольких наборах.
-        var specs = new Dictionary<AffixDef, AffixSpec>(ReferenceEqualityComparer.Instance);
-
         AffixSpec[] Pool(Godot.Collections.Array<AffixDef> defs, string name)
         {
             var pool = new AffixSpec[defs.Count];
@@ -155,18 +267,13 @@ public partial class ItemDatabaseDef : Resource
                 AffixDef? def = defs[i];
                 if (def == null)
                     throw new InvalidOperationException($"{ResourcePath}: пустой элемент {i} в {name}.");
-                if (!specs.TryGetValue(def, out AffixSpec? spec))
-                {
-                    spec = def.ToSpec();
-                    specs[def] = spec;
-                }
-                pool[i] = spec;
+                pool[i] = AffixSpecOf(def);
             }
 
             return pool;
         }
 
-        // Локальная функция Pool выше видит specs и this, как лямбда C++ с захватом [&].
+        // Локальная функция Pool выше видит this, как лямбда C++ с захватом [&].
         return new Dictionary<(ItemSlot, WeaponType?), AffixSpec[]>
         {
             [(ItemSlot.Weapon, WeaponType.Melee)] = Pool(MeleeWeaponAffixes, nameof(MeleeWeaponAffixes)),

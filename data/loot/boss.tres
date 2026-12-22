@@ -18,3 +18,4 @@ CommonWeight = 0.0
 UncommonWeight = 30.0
 RareWeight = 50.0
 EpicWeight = 20.0
+NamedChance = 0.1

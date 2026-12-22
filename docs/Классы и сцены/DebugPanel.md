@@ -58,6 +58,7 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 |---|---|
 | `CreateRow` | `Base` (база из [[ItemDatabaseDef]], по `DisplayName`), `Rarity` (редкость), подпись «ур.» и `Level` (`SpinBox`, 1…`_maxItemLevel`) |
 | `TargetRow` | `Target` («надеть: оружие 1», «надеть: оружие 2», «в рюкзак»; место не оружия берётся по типу базы) и кнопка `Create` «Создать» |
+| `NamedRow` | `Named` (именной из `ItemDatabaseDef.NamedItems`, по `DisplayName`) и кнопка `CreateNamed` «Создать именной»; уровень и цель — из строк выше. Шаг 11, [[Именные предметы]] |
 | `SlotRow` | `Slot` (место экипировки) и кнопки `Unequip` «Снять», `EquipFirst` «Надеть из рюкзака» |
 | `Status` (`Label`) | итог последней команды |
 
@@ -81,6 +82,7 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 | `void Setup(StatsComponent stats, Hero? hero)` | Подключает модели из кода. Можно до добавления в дерево (тогда привяжет `_Ready`) и после; повторный вызов отписывает от прежних моделей; строку удара сбрасывает в «—» только при смене героя. |
 | `void SetupProfile(HeroProfile profile, ItemDatabaseDef database)` | Подключает профиль ([[HeroProfile]]) и базу предметов для окна «Предметы профиля». Без вызова окна нет. Зовёт [[Main]]. |
 | `string CreateItemCommand(int baseIndex, int rarity, int level, int target)` | Создать предмет генератором Core ([[ItemGenerator]], бонусы из `AffixesFor` базы) и надеть (`target` 0 или 1 — место оружия, для не оружия место по типу базы; прежний предмет места — в рюкзак) или положить в рюкзак (`target` 2). Возвращает строку итога: «надет: …», «в рюкзаке: …» или причину отказа (рюкзак полон, не подходит к месту). |
+| `string CreateNamedCommand(string namedId, int level, int target)` | Создать именной предмет по Id (`NamedItemSpec.Create(level)`, [[NamedItemSpec]]) и надеть или положить в рюкзак, как `CreateItemCommand`. Нет такого Id — «нет именного …». В строке итога у именного «Именной, » перед редкостью. |
 | `string UnequipCommand(int slot)` | Снять предмет из места [[EquipSlot]] в рюкзак ([[ItemTransfer]]). |
 | `string EquipFirstCommand(int slot)` | Надеть из рюкзака первый предмет, подходящий к месту; прежний — в рюкзак. |
 | `bool IsOpen` | Открыта ли панель. Для проверок. |

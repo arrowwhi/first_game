@@ -14,4 +14,11 @@ public interface IItemTextSource
 
     /// <summary>Название бонуса; <c>null</c> или пустая строка — названия нет, виджет покажет Id.</summary>
     string? AffixName(string affixId);
+
+    /// <summary>
+    /// Название именного предмета по его Id (<c>ItemInstance.NamedId</c>); <c>null</c> или пустая строка — названия
+    /// нет, виджет покажет Id именного. Метод с телом по умолчанию: поставщик, написанный до именных предметов,
+    /// компилируется без правок (в C++ — виртуальная функция с реализацией в базовом классе).
+    /// </summary>
+    string? NamedName(string namedId) => null;
 }

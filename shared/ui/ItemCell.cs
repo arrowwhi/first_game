@@ -9,7 +9,7 @@ namespace Game.Shared;
 /// и сообщает о действиях игрока сигналами, модель не меняет и предметы у себя не переставляет.
 /// <para>
 /// Показывает: значок (пока у баз значков нет — букву по типу, <see cref="ItemTextFormat.SlotLetter"/>), рамку цвета
-/// редкости (<see cref="UiColors"/>), уровень. Пустая ячейка — серая рамка и подпись <see cref="EmptyHint"/>
+/// редкости (<see cref="UiColors"/>; у именного предмета — цвет «именной»), уровень. Пустая ячейка — серая рамка и подпись <see cref="EmptyHint"/>
 /// («Шлем» у места снаряжения). Ещё два состояния задаёт экран: выделение (<see cref="Selected"/>) и недоступность
 /// (<see cref="Disabled"/>: затемнена, не нажимается, не отдаёт и не принимает перетаскивание; наведение работает).
 /// </para>
@@ -70,7 +70,7 @@ public partial class ItemCell : PanelContainer
     /// <summary>Есть ли предмет. Для проверок скриптом: <see cref="Item"/> из GDScript не виден.</summary>
     public bool HasItem => _item != null;
 
-    /// <summary>Текущий цвет рамки: цвет редкости или цвет пустой ячейки. Для проверок скриптом.</summary>
+    /// <summary>Текущий цвет рамки: цвет редкости (у именного — цвет «именной») или цвет пустой ячейки. Для проверок скриптом.</summary>
     public Color BorderColor => _frame?.BorderColor ?? Colors.Transparent;
 
     /// <summary>Подпись пустой ячейки («Шлем»). Пустая строка — без подписи.</summary>
@@ -222,7 +222,7 @@ public partial class ItemCell : PanelContainer
         MouseDefaultCursorShape = _disabled ? CursorShape.Forbidden : CursorShape.Arrow;
 
         if (_frame != null)
-            _frame.BorderColor = hasItem ? UiColors.OfRarity(this, _item!.Rarity) : UiColors.EmptyBorder(this);
+            _frame.BorderColor = hasItem ? UiColors.OfItem(this, _item!) : UiColors.EmptyBorder(this);
     }
 
     // Превью под курсором — такая же ячейка с тем же предметом, полупрозрачная. Godot ставит превью левым верхним

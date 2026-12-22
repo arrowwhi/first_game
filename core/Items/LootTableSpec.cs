@@ -2,7 +2,7 @@ namespace Game.Core.Items;
 
 /// <summary>
 /// Таблица добычи одного вида монстра (DESIGN.md, 8): сколько золота, с каким шансом зелья, усиление и предмет,
-/// и какой редкости предмет. Бросает её <see cref="LootRoller.Roll"/>.
+/// какой редкости предмет и с каким шансом именной предмет (DESIGN.md, 9). Бросает её <see cref="LootRoller.Roll"/>.
 /// Уровня предмета и длительности усиления здесь нет: уровень равен ступени сложности, длительность задаёт тот,
 /// кто применяет усиление. Ресурс <c>LootTableDef</c> в слое Godot отдаёт эту запись через <c>ToSpec()</c>.
 /// </summary>
@@ -35,6 +35,28 @@ public sealed class LootTableSpec
         IReadOnlyDictionary<BuffKind, float> buffWeights,
         float itemChance,
         IReadOnlyDictionary<Rarity, float> itemRarityWeights)
+        // Таблица без именных: шанс 0. Делегирующий конструктор, как в C++11.
+        : this(goldMin, goldMax, healthPotionChance, manaPotionChance, buffChance, buffWeights, itemChance, itemRarityWeights, namedChance: 0f)
+    {
+    }
+
+    /// <summary>Таблица с шансом именного предмета. Остальные параметры — как у конструктора без него.</summary>
+    /// <param name="namedChance">
+    /// Шанс именного предмета, в [0, 1]. Бросается отдельно от обычного предмета: именной падает в дополнение к нему.
+    /// </param>
+    /// <exception cref="ArgumentNullException">Словарь весов равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Число вне допустимого диапазона или ключ вне перечисления.</exception>
+    /// <exception cref="ArgumentException">Золото: нижняя граница больше верхней; все веса нулевые при шансе больше нуля.</exception>
+    public LootTableSpec(
+        int goldMin,
+        int goldMax,
+        float healthPotionChance,
+        float manaPotionChance,
+        float buffChance,
+        IReadOnlyDictionary<BuffKind, float> buffWeights,
+        float itemChance,
+        IReadOnlyDictionary<Rarity, float> itemRarityWeights,
+        float namedChance)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(goldMin);
         if (goldMin > goldMax)
@@ -43,6 +65,7 @@ public sealed class LootTableSpec
         RequireChance(manaPotionChance, nameof(manaPotionChance));
         RequireChance(buffChance, nameof(buffChance));
         RequireChance(itemChance, nameof(itemChance));
+        RequireChance(namedChance, nameof(namedChance));
 
         GoldMin = goldMin;
         GoldMax = goldMax;
@@ -50,6 +73,7 @@ public sealed class LootTableSpec
         ManaPotionChance = manaPotionChance;
         BuffChance = buffChance;
         ItemChance = itemChance;
+        NamedChance = namedChance;
         // AsReadOnly — обёртка над своей копией: привести её обратно к Dictionary и поменять нельзя.
         BuffWeights = CopyWeights(buffWeights, buffChance > 0f, nameof(buffWeights)).AsReadOnly();
         ItemRarityWeights = CopyWeights(itemRarityWeights, itemChance > 0f, nameof(itemRarityWeights)).AsReadOnly();
@@ -73,6 +97,9 @@ public sealed class LootTableSpec
 
     /// <summary>Веса редкостей предмета. Только для чтения.</summary>
     public IReadOnlyDictionary<Rarity, float> ItemRarityWeights { get; }
+
+    /// <summary>Шанс именного предмета, в [0, 1]. 0 — именной не выпадает и генератор на него не тратится.</summary>
+    public float NamedChance { get; }
 
     // NaN не попадает ни в одно сравнение, поэтому условие записано через отрицание «внутри [0, 1]».
     private static void RequireChance(float chance, string paramName)

@@ -8,7 +8,7 @@ tags: [класс, сцена, интерфейс]
 
 Виджет только показывает; что и когда — решает презентер [[HudRoot]] по сигналам [[LootController]]:
 
-- `ShowItem(string name, int rarity)` — по `ItemPicked`: текст по шаблону `Подобран: {0} ({1})`, цвет по редкости. Названия редкостей — строки интерфейса: Обычный, Необычный, Редкий, Эпический (по числу [[Rarity]] − 1).
+- `ShowItem(string name, int rarity, bool named = false)` — по `ItemPicked`: текст по шаблону `Подобран: {0} ({1})`, цвет по редкости. Названия редкостей — строки интерфейса: Обычный, Необычный, Редкий, Эпический (по числу [[Rarity]] − 1). У именного вместо редкости «Именной» (`_namedName`), цвет `_namedColor` (оранжевый, как `named` в теме): «Подобран: Посох пепла (Именной)» ([[Именные предметы]]). Третий параметр необязательный, поэтому подписка [[HudRoot]] `ItemPicked += _lootToast.ShowItem` не менялась.
 - `ShowBackpackFull()` — по `BackpackFull`: «Рюкзак полон» оранжевым.
 - `ShowLevelUp(int level, int points)` — по `HeroLevel.LeveledUp` профиля: текст по шаблону `Новый уровень {0}: +{1} очков`, цвет `_levelUpColor` (золотой). Шаг 9 ([[Герой на профиле]]).
 
@@ -16,7 +16,7 @@ tags: [класс, сцена, интерфейс]
 
 ## Настройки (`[Export]`)
 
-`_label`, `_itemFormat`, `_backpackFullText`, `_levelUpFormat`, `_rarityNames`, `_rarityColors`, `_warningColor`, `_levelUpColor`, `_showTime` — тексты и оформление, не игровые числа.
+`_label`, `_itemFormat`, `_backpackFullText`, `_levelUpFormat`, `_rarityNames`, `_rarityColors`, `_namedName`, `_namedColor`, `_warningColor`, `_levelUpColor`, `_showTime` — тексты и оформление, не игровые числа.
 
 ## Связи
 

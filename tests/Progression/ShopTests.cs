@@ -487,4 +487,26 @@ public class ShopTests
     {
         Assert.False(Stocked().Stock is List<ItemInstance>);
     }
+
+    [Fact]
+    public void Restock_NeverNamed()
+    {
+        // Магазин собирает ассортимент из баз генератором: именных предметов в нём не бывает.
+        for (int seed = 0; seed < 50; seed++)
+            Assert.All(Stocked(seed).Stock, item => Assert.Null(item.NamedId));
+    }
+
+    [Fact]
+    public void SellPrice_Named_SameFormulaAsOrdinary()
+    {
+        var shop = new Shop(Rules, Prices);
+        ItemInstance named = new NamedItemSpec("dawn_blade", Sword, Rarity.Epic,
+            [new AffixRoll("strength", StatId.Strength, ModifierKind.Flat, 5f)]).Create(3);
+        var ordinary = new ItemInstance(Sword, 3, Rarity.Epic, []);
+
+        Assert.Equal(shop.SellPrice(ordinary), shop.SellPrice(named));
+        Assert.Equal(shop.BuyPrice(ordinary), shop.BuyPrice(named));
+        // 100 × 4 × (1 + 0,5 × 2) = 800, продажа — четверть.
+        Assert.Equal(200, shop.SellPrice(named));
+    }
 }

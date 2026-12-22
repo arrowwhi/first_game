@@ -13,6 +13,7 @@ public sealed class LootTableSpec
         float healthPotionChance, float manaPotionChance,
         float buffChance, IReadOnlyDictionary<BuffKind, float> buffWeights,
         float itemChance, IReadOnlyDictionary<Rarity, float> itemRarityWeights);
+    public LootTableSpec(/* те же восемь */, float namedChance);   // шаг 11
 
     public int GoldMin { get; }
     public int GoldMax { get; }            // включительно
@@ -22,6 +23,7 @@ public sealed class LootTableSpec
     public IReadOnlyDictionary<BuffKind, float> BuffWeights { get; }
     public float ItemChance { get; }
     public IReadOnlyDictionary<Rarity, float> ItemRarityWeights { get; }
+    public float NamedChance { get; }      // шанс именного предмета, по умолчанию 0
 }
 ```
 
@@ -43,8 +45,11 @@ public sealed class LootTableSpec
 
 - **Уровня предмета.** Он равен ступени сложности и приходит от вызывающего ([[Ступени сложности]]).
 - **Длительности усиления.** Её задаёт тот, кто применяет усиление.
-- **Шанса именного предмета.** Именные предметы появятся на шаге 11 (план).
+
+## Шанс именного
+
+`NamedChance` в `[0, 1]`, проверяется как остальные шансы. Конструктор с восемью параметрами делегирует новому с `namedChance = 0`, поэтому старые вызовы не изменились. Именной не зависит от шанса обычного предмета: при `NamedChance = 1` он выпадает даже при `ItemChance = 0`. Как работает: [[Именные предметы]].
 
 ## Тесты
 
-`tests/Items/LootTableSpecTests.cs`: значения и копии словарей, все отказы конструктора.
+`tests/Items/LootTableSpecTests.cs`: значения и копии словарей, все отказы конструктора, `NamedChance` по умолчанию и вне диапазона.

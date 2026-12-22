@@ -132,4 +132,25 @@ public class LootTableSpecTests
         Assert.Throws<ArgumentNullException>(() => new LootTableSpec(0, 1, 0f, 0f, 0f, null!, 0f, Rarities));
         Assert.Throws<ArgumentNullException>(() => new LootTableSpec(0, 1, 0f, 0f, 0f, Buffs, 0f, null!));
     }
+
+    [Fact]
+    public void NamedChance_ZeroByDefault_KeptByOverload()
+    {
+        Assert.Equal(0f, Make().NamedChance);
+
+        var spec = new LootTableSpec(1, 5, 0.1f, 0.1f, 0.1f, Buffs, 0.1f, Rarities, namedChance: 0.25f);
+        Assert.Equal(0.25f, spec.NamedChance);
+        Assert.Equal(0.1f, spec.ItemChance);
+    }
+
+    [Theory]
+    [InlineData(-0.01f)]
+    [InlineData(1.01f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void NamedChance_OutOfRange_Throws(float bad)
+    {
+        Assert.Equal("namedChance", Assert.Throws<ArgumentOutOfRangeException>(
+            () => new LootTableSpec(1, 5, 0.1f, 0.1f, 0.1f, Buffs, 0.1f, Rarities, bad)).ParamName);
+    }
 }
