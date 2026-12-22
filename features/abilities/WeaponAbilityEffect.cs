@@ -64,7 +64,7 @@ public abstract class WeaponAbilityEffect : AbilityEffect
 
     /// <summary>
     /// Зона получения урона врага (первый дочерний HurtboxComponent): через неё урон способности проходит, как удар —
-    /// с сигналами HitTaken и HitResolved (реакция врага, цифры урона). null — зоны нет.
+    /// с сигналом HitResolved (цифры урона) и, если не «без реакции», HitTaken (реакция врага). null — зоны нет.
     /// </summary>
     protected static HurtboxComponent? HurtboxOf(Node owner)
     {
