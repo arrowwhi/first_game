@@ -8,7 +8,8 @@ namespace Game.Abilities;
 /// <summary>
 /// Эффект шипов на щите (<see cref="ShieldThornsDef"/>): на каждый удар, принятый щитом героя
 /// (<see cref="RunCombatEvents.Blocked"/>), снимает с атакующего долю поглощённого: ReturnPercentPerTake × взятия.
-/// Урон идёт прямо в здоровье атакующего (HealthComponent.TakeDamage), без брони, крита и оглушения (черновик).
+/// Урон идёт в зону получения урона атакующего неблокируемым ударом от щита: без брони и крита, но как обычный удар —
+/// враг вспыхивает и реагирует (оглушение, если оно у вида есть), отклик показывает цифру над ним (черновик).
 /// Атакующий — враг, чьи характеристики пришли с ударом: ближний удар врага, рывок, стрела лучника (лучник получает
 /// урон, где бы он ни стоял). Атакующий неизвестен, мёртв или удалён — ничего. Удар по площади щит не блокирует,
 /// поэтому шипов от него нет.
@@ -44,7 +45,11 @@ public sealed class ShieldThornsEffect : WeaponAbilityEffect
         float amount = absorbed * ReturnFraction;
         if (amount <= 0f)
             return;
-        enemy.Health.TakeDamage(amount);
-        TotalReturned += amount;
+        // Через зону получения урона, неблокируемо: броня не учитывается (урон уже готовый), враг реагирует на удар,
+        // а отклик показывает цифру над ним. Источник — щит героя.
+        if (HurtboxOf(enemy) is not HurtboxComponent hurtbox)
+            return;
+        HitResult result = hurtbox.TakeHitDetailed(amount, Context.Hero.Shield.GlobalPosition, unblockable: true);
+        TotalReturned += result.Dealt;
     }
 }
