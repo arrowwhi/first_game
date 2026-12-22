@@ -154,7 +154,7 @@ func run() -> void:
 	root.add_child(settings_probe)
 	settings_probe.SetPath(dir + "/settings.cfg")
 	session.SavePath = dir + "/save.json"
-	session.NewGame()
+	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
 
 	print("== Автозагрузка")
 	ok(root.get_child(0).name == "Session" and root.get_child(1).name == "SceneRouter" and root.get_child(2).name == "Sound",
@@ -333,6 +333,10 @@ func run() -> void:
 	await frames(2)
 	print("== Бой: события героя и оружия (в перерыве перед волной 1, врагов нет)")
 	var sword = hero.GetWeapon(0)
+	# Шаг 13: у воина второе место пусто, лук для проверки звуков ставится прямо в слот героя.
+	if hero.GetWeapon(1) == null:
+		hero.SetWeaponInSlot(1, load("res://data/weapons/bow.tres"))
+		await pframes(2)
 	var bow = hero.GetWeapon(1)
 	ok(sword != null and bow != null and sword.Def.Type == 1 and bow.Def.Type == 2, "в слотах меч и лук")
 	var hb = hurtbox_of(hero)
