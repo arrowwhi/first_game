@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "sword"
+DisplayName = "Меч"
 Slot = 1
 LevelGrowth = 0.15
 Weapon = ExtResource("2_weapon")

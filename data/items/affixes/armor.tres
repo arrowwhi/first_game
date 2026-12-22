@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "armor"
+DisplayName = "Броня"
 Stat = 14
 Kind = 1
 Min = 2.0

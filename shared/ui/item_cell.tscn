@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://shared/ui/ItemCell.cs" id="1_cell"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+
+[node name="ItemCell" type="PanelContainer" node_paths=PackedStringArray("_icon", "_letter", "_level", "_emptyHint", "_selection", "_shade")]
+custom_minimum_size = Vector2(64, 64)
+theme = ExtResource("2_theme")
+theme_type_variation = &"ItemCell"
+script = ExtResource("1_cell")
+_icon = NodePath("Icon")
+_letter = NodePath("Letter")
+_level = NodePath("Level")
+_emptyHint = NodePath("EmptyHint")
+_selection = NodePath("Selection")
+_shade = NodePath("Shade")
+
+[node name="Icon" type="TextureRect" parent="."]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Letter" type="Label" parent="."]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"CellLetter"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Level" type="Label" parent="."]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"CellLevel"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="EmptyHint" type="Label" parent="."]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"CellHint"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Selection" type="ReferenceRect" parent="."]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+border_color = Color(1, 0.92, 0.55, 1)
+border_width = 2.0
+editor_only = false
+
+[node name="Shade" type="ColorRect" parent="."]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0, 0, 0, 0.6)
