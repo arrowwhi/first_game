@@ -6,11 +6,7 @@
 [ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_uncommon.tres" id="4_uncommon"]
 [ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_rare.tres" id="5_rare"]
 [ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_epic.tres" id="6_epic"]
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_named"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(1, 0.55, 0.15, 0.75)
+[ext_resource type="Material" path="res://assets/own/materials/pickup_rarity_named.tres" id="7_named"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_beam"]
 top_radius = 0.06
@@ -30,7 +26,7 @@ ring_segments = 8
 [node name="ItemPickup" node_paths=PackedStringArray("_tinted") instance=ExtResource("1_base")]
 Kind = 5
 _tinted = [NodePath("Beam"), NodePath("Ring")]
-_variantMaterials = [ExtResource("3_common"), ExtResource("4_uncommon"), ExtResource("5_rare"), ExtResource("6_epic"), SubResource("StandardMaterial3D_named")]
+_variantMaterials = [ExtResource("3_common"), ExtResource("4_uncommon"), ExtResource("5_rare"), ExtResource("6_epic"), ExtResource("7_named")]
 _spinDegreesPerSecond = 30.0
 _bobHeight = 0.0
 
