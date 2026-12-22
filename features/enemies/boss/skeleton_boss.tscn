@@ -1,0 +1,154 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/enemies/enemy.tscn" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/skeleton_boss.tres" id="2_def"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/characters/Skeleton_Mage.glb" id="3_model"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/props/Skeleton_Blade.gltf" id="4_blade"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/props/Skeleton_Shield_Large_A.gltf" id="5_shield"]
+[ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="6_hitbox"]
+[ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="7_rules"]
+[ext_resource type="Script" path="res://features/enemies/elite/DashState.cs" id="8_dash"]
+[ext_resource type="Script" path="res://features/enemies/boss/BossAreaAttackState.cs" id="9_area"]
+[ext_resource type="Script" path="res://features/enemies/boss/BossSummonState.cs" id="10_summon"]
+[ext_resource type="Script" path="res://features/enemies/boss/BossChaseState.cs" id="11_chase"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.75
+height = 3.7
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.8
+height = 3.7
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
+size = Vector3(2.6, 2.2, 2.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dash"]
+size = Vector3(2.2, 2.2, 1.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dash_telegraph"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.25, 0.1, 0.55)
+disable_receive_shadows = true
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_dash_telegraph"]
+material = SubResource("StandardMaterial3D_dash_telegraph")
+size = Vector2(2.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_summon_telegraph"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.45, 0.85, 1, 0.45)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_summon_telegraph"]
+material = SubResource("StandardMaterial3D_summon_telegraph")
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.02
+radial_segments = 48
+rings = 1
+
+[node name="SkeletonBoss" node_paths=PackedStringArray("_model", "_animationPlayer") instance=ExtResource("1_enemy")]
+_def = ExtResource("2_def")
+_model = NodePath("Model")
+_animationPlayer = NodePath("Model/AnimationPlayer")
+_attackAnimation = &"1H_Melee_Attack_Chop"
+
+[node name="CollisionShape3D" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="CollisionShape3D" parent="HurtboxComponent" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="HitboxComponent" parent="." index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -1.7)
+
+[node name="CollisionShape3D" parent="HitboxComponent" index="0"]
+shape = SubResource("BoxShape3D_hitbox")
+
+[node name="NavigationAgent3D" parent="." index="4"]
+height = 3.7
+radius = 0.75
+
+[node name="StateMachine" parent="." index="6" node_paths=PackedStringArray("_hitStunState")]
+_hitStunState = NodePath("")
+
+[node name="Idle" parent="StateMachine" index="0" node_paths=PackedStringArray("_next")]
+_next = NodePath("../BossChase")
+
+[node name="MeleeAttack" parent="StateMachine" index="2" node_paths=PackedStringArray("_next")]
+_next = NodePath("../BossChase")
+
+[node name="HitStun" parent="StateMachine" index="4" node_paths=PackedStringArray("_next")]
+_next = NodePath("../BossChase")
+
+[node name="BossChase" type="Node" parent="StateMachine" node_paths=PackedStringArray("_attack", "_summon", "_dash", "_areaAttack")]
+script = ExtResource("11_chase")
+_attack = NodePath("../MeleeAttack")
+_summon = NodePath("../Summon")
+_dash = NodePath("../Dash")
+_areaAttack = NodePath("../AreaAttack")
+
+[node name="Dash" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next", "_hitbox", "_telegraph")]
+script = ExtResource("8_dash")
+_next = NodePath("../BossChase")
+_hitbox = NodePath("../../DashHitbox")
+_telegraph = NodePath("../../DashTelegraph")
+
+[node name="AreaAttack" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next")]
+script = ExtResource("9_area")
+_next = NodePath("../BossChase")
+_animation = &"Spellcast_Raise"
+
+[node name="Summon" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next", "_telegraph")]
+script = ExtResource("10_summon")
+_next = NodePath("../BossChase")
+_telegraph = NodePath("../../SummonTelegraph")
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(-1.7, 0, 0, 0, 1.7, 0, 0, 0, -1.7, 0, 0, 0)
+
+[node name="BladeSlot" type="BoneAttachment3D" parent="Model/Rig/Skeleton3D"]
+bone_name = "handslot.r"
+bone_idx = 13
+
+[node name="Skeleton_Blade" parent="Model/Rig/Skeleton3D/BladeSlot" instance=ExtResource("4_blade")]
+
+[node name="ShieldSlot" type="BoneAttachment3D" parent="Model/Rig/Skeleton3D"]
+bone_name = "handslot.l"
+bone_idx = 8
+
+[node name="Skeleton_Shield_Large_A" parent="Model/Rig/Skeleton3D/ShieldSlot" instance=ExtResource("5_shield")]
+
+[node name="DashHitbox" type="Area3D" parent="." node_paths=PackedStringArray("AttackerStats", "_origin")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -1.2)
+collision_layer = 0
+collision_mask = 8
+monitoring = false
+monitorable = false
+script = ExtResource("6_hitbox")
+WeaponType = 1
+CombatRules = ExtResource("7_rules")
+AttackerStats = NodePath("../StatsComponent")
+_origin = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DashHitbox"]
+shape = SubResource("BoxShape3D_dash")
+
+[node name="DashTelegraph" type="MeshInstance3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_dash_telegraph")
+
+[node name="SummonTelegraph" type="MeshInstance3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_summon_telegraph")
+
+[editable path="Model"]
