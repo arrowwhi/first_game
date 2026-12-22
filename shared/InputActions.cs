@@ -13,6 +13,9 @@ public static class InputActions
     public static readonly StringName MoveDown = "move_down";
     public static readonly StringName Attack = "attack";
 
+    /// <summary>Поднять щит, пока зажато (ПКМ). Работает только с оружием ближнего боя.</summary>
+    public static readonly StringName Block = "block";
+
     /// <summary>Показать или скрыть отладочную панель (F3).</summary>
     public static readonly StringName ToggleDebugPanel = "toggle_debug_panel";
 }

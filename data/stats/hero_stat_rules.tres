@@ -48,7 +48,7 @@ PerPoint = 0.02
 [sub_resource type="Resource" id="Resource_shield_durability"]
 script = ExtResource("2_rule")
 Stat = 21
-Base = 0.0
+Base = 30.0
 Primary = 1
 PerPoint = 2.0
 

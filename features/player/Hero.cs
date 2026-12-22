@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Core.Combat;
 using Game.Core.Stats;
 using Game.Shared;
 using Game.Weapons;
@@ -11,6 +12,8 @@ namespace Game.Player;
 /// Здоровье в дочернем HealthComponent; на нуле герой умирает и шлёт Died.
 /// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон оружия.
 /// Оружие — любой наследник Weapon: герой зовёт TryAttack с точкой прицела и слушает AttackStarted, не зная типа.
+/// Щит (дочерний Shield) поднимается, пока зажата ПКМ, и только с оружием ближнего боя: с ним герой идёт медленнее
+/// и не атакует, а удары спереди перехватывает щит через HurtboxComponent.Guard.
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
@@ -49,11 +52,15 @@ public partial class Hero : CharacterBody3D
     [Export] private Weapon _weapon = null!;
     [Export] private HealthComponent _health = null!;
     [Export] private StatsComponent _stats = null!;
+    [Export] private HurtboxComponent _hurtbox = null!;
+    [Export] private Shield _shield = null!;
 
     private static readonly StringName BlendPositionParam = "parameters/Move/blend_position";
     private static readonly StringName AttackRequestParam = "parameters/Attack/request";
     private static readonly StringName AttackSpeedParam = "parameters/AttackSpeed/scale";
     private static readonly StringName LifeRequestParam = "parameters/Life/transition_request";
+    private static readonly StringName BlockAmountParam = "parameters/Block/blend_amount";
+    private static readonly StringName BlockHitRequestParam = "parameters/BlockHit/request";
     private const string LifeAliveState = "alive";
     private const string LifeDeadState = "dead";
 
@@ -65,6 +72,7 @@ public partial class Hero : CharacterBody3D
     private readonly HashSet<Weapon> _hitSubscribed = new();
 
     private Vector2 _blendPosition;
+    private float _blockBlend;
     private bool _isDead;
 
     // Последняя точка прицела в мире (на плоскости прицела) и есть ли она вообще: её получает оружие при атаке.
@@ -73,6 +81,9 @@ public partial class Hero : CharacterBody3D
 
     // Нажатие attack дошло до _UnhandledInput (его не забрал интерфейс), и кнопка ещё держится.
     private bool _attackHeld;
+
+    // То же для block: щелчок ПКМ, забранный интерфейсом, щит не поднимает.
+    private bool _blockHeld;
 
     /// <summary>Здоровье героя: для полоски HP и всего, что слушает HealthChanged и Died.</summary>
     // Свойство только для чтения через =>: снаружи можно взять компонент, но не подменить ссылку.
@@ -87,6 +98,9 @@ public partial class Hero : CharacterBody3D
     // Свойство называется так же, как его тип: в C# это допустимо (в C++ пришлось бы писать class Weapon).
     public Weapon Weapon => _weapon;
 
+    /// <summary>Щит героя: прочность и пробитие для HUD, только для чтения ссылки.</summary>
+    public Shield Shield => _shield;
+
     public override void _Ready()
     {
         AddToGroup(Groups.Hero);
@@ -95,6 +109,9 @@ public partial class Hero : CharacterBody3D
             GD.PushError($"{Name}: не задан HeroDef (_def) или его StatRules. Характеристики героя нулевые.");
         else
             _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
+        // Щит читает максимум прочности из характеристик, поэтому после их Setup; доступность выставит BindWeapon.
+        _shield.Setup(_stats);
+        _hurtbox.Guard = _shield;
         BindWeapon(_weapon);
 
         // Узел перехода стартует без выбранного состояния и тогда ничего не выводит: выбираем «жив» явно.
@@ -106,6 +123,8 @@ public partial class Hero : CharacterBody3D
         _health.HealthChanged += OnHealthChanged;
         // Блок характеристик — объект компонента-ребёнка и живёт столько же: отписка не нужна.
         _stats.Block.Changed += OnStatChanged;
+        // Зона получения урона — дочерний узел, отписка не нужна.
+        _hurtbox.HitBlocked += OnHitBlocked;
     }
 
     // Нажатие ловится здесь, а не опросом Input: щелчок, который забрала кнопка интерфейса, сюда не доходит
@@ -114,6 +133,8 @@ public partial class Hero : CharacterBody3D
     {
         if (@event.IsActionPressed(InputActions.Attack))
             _attackHeld = true;
+        if (@event.IsActionPressed(InputActions.Block))
+            _blockHeld = true;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -122,6 +143,8 @@ public partial class Hero : CharacterBody3D
 
         // Сначала прицел, потом удар: замах уходит туда, куда указывал курсор в кадре нажатия.
         AimAtScreenPoint(GetViewport().GetMousePosition());
+        // Щит до удара: поднятый в этом кадре щит уже не даёт ударить.
+        UpdateShield();
         // Удержание ЛКМ бьёт повторно: оружие само откажет, пока идёт замах или задержка.
         // Флаг снимается после попытки удара: короткий щелчок, отпущенный до этого кадра, всё равно бьёт.
         if (_attackHeld)
@@ -135,12 +158,14 @@ public partial class Hero : CharacterBody3D
     }
 
     /// <summary>
-    /// Начинает атаку оружием в последнюю точку прицела. Тот же путь, что и ЛКМ. Возвращает false, если атака не начата.
+    /// Начинает атаку оружием в последнюю точку прицела. Тот же путь, что и ЛКМ. Возвращает false, если атака не начата
+    /// (герой мёртв, поднят щит, оружие отказало).
     /// Без прицела (курсор ещё ни разу не попал на плоскость) точка — впереди героя на дальности оружия.
     /// </summary>
     public bool TryAttack()
     {
-        if (_isDead)
+        // С поднятым щитом атаковать нельзя (DESIGN.md, 5).
+        if (_isDead || _shield.IsRaised)
             return false;
 
         Vector3 aimPoint = _hasAimPoint
@@ -187,6 +212,30 @@ public partial class Hero : CharacterBody3D
         Rotation = new Vector3(0f, Mathf.Atan2(-toPoint.X, -toPoint.Z), 0f);
     }
 
+    // Поднимает щит, пока держится ПКМ, и опускает, когда её отпустили. Щит сам откажет, пока пробит:
+    // если ПКМ всё ещё зажата, он поднимется сам, как только пробитие кончится.
+    private void UpdateShield()
+    {
+        bool wantRaised = _blockHeld && !_isDead && _shield.Available;
+        if (wantRaised && !_shield.IsRaised)
+        {
+            // Поднятие щита прерывает замах: удар и блок одновременно не бывают.
+            if (_shield.Raise())
+            {
+                _weapon.Cancel();
+                _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
+            }
+        }
+        else if (!wantRaised && _shield.IsRaised)
+        {
+            _shield.Lower();
+        }
+
+        // Флаг снимается после попытки, как у атаки: короткий щелчок всё равно поднимет щит на кадр.
+        if (_blockHeld && !Input.IsActionPressed(InputActions.Block))
+            _blockHeld = false;
+    }
+
     private void Move(float dt)
     {
         // GetVector нормирует длину до 1, поэтому по диагонали герой не быстрее.
@@ -197,7 +246,11 @@ public partial class Hero : CharacterBody3D
             : Input.GetVector(InputActions.MoveLeft, InputActions.MoveRight, InputActions.MoveUp, InputActions.MoveDown);
 
         float moveSpeed = MoveSpeed;
-        float speed = _weapon.IsBusy ? moveSpeed * _attackMoveFactor : moveSpeed;
+        float speed = moveSpeed;
+        if (_shield.IsRaised)
+            speed *= _shield.MoveSpeedFactor;
+        else if (_weapon.IsBusy)
+            speed *= _attackMoveFactor;
 
         Vector3 velocity = Velocity;
         velocity.X = input.X * speed;
@@ -222,6 +275,11 @@ public partial class Hero : CharacterBody3D
         // Экспоненциальное сглаживание: доля пути за кадр не зависит от частоты кадров.
         _blendPosition = _blendPosition.Lerp(target, 1f - Mathf.Exp(-_blendSmoothing * dt));
         _animationTree.Set(BlendPositionParam, _blendPosition);
+
+        // Стойка со щитом смешивается поверх бега только для верхней части тела (фильтр узла Block в hero.tscn).
+        float blockTarget = _shield.IsRaised ? 1f : 0f;
+        _blockBlend = Mathf.Lerp(_blockBlend, blockTarget, 1f - Mathf.Exp(-_blendSmoothing * dt));
+        _animationTree.Set(BlockAmountParam, _blockBlend);
     }
 
     // Скорость бега из характеристик, м/с. Читается каждый кадр: модификатор действует сразу. Отрицательная — ноль.
@@ -236,6 +294,7 @@ public partial class Hero : CharacterBody3D
     // Делает оружие текущим. Прежнее останавливается (Cancel, Enabled = false) и теряет подписку на AttackStarted,
     // но подписка на HitLanded остаётся у каждого оружия героя: стрела, выпущенная до смены, всё равно даст DamageDealt.
     // Сейчас зовётся один раз из _Ready; смена оружия (слоты) пойдёт через него же.
+    // Щит доступен только с оружием ближнего боя: при смене на лук или посох он опускается и прячется.
     private void BindWeapon(Weapon weapon)
     {
         if (weapon == _boundWeapon)
@@ -253,6 +312,8 @@ public partial class Hero : CharacterBody3D
         _boundWeapon = weapon;
         weapon.SetWielder(_stats);
         weapon.Enabled = !_isDead;
+        // ?. — обращение, только если слева не null: оружие без описания щит не открывает.
+        _shield.Available = weapon.Def?.Type == WeaponType.Melee;
         ApplyAttackSpeed();
         weapon.AttackStarted += OnAttackStarted;
 
@@ -276,6 +337,12 @@ public partial class Hero : CharacterBody3D
         _animationTree.Set(AttackSpeedParam, _attackAnimSpeed * _weapon.AttackSpeed);
     }
 
+    // Щит принял удар: короткий клип отдачи поверх стойки.
+    private void OnHitBlocked(float absorbed, Vector3 sourcePosition)
+    {
+        _animationTree.Set(BlockHitRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+    }
+
     private void OnAttackStarted()
     {
         // Перечисление пишется в параметр дерева числом: Variant хранит его как int.
@@ -290,6 +357,8 @@ public partial class Hero : CharacterBody3D
 
         _isDead = false;
         _weapon.Enabled = true;
+        // Черновик: оживший герой получает полный, не пробитый щит.
+        _shield.Reset();
         _animationTree.Set(LifeRequestParam, LifeAliveState);
     }
 
@@ -298,6 +367,7 @@ public partial class Hero : CharacterBody3D
         _isDead = true;
         // Выключение оружия прерывает текущую атаку (у меча гаснет зона атаки, приходит AttackEnded) и не даёт начать новую.
         _weapon.Enabled = false;
+        _shield.Lower();
 
         Vector3 velocity = Velocity;
         velocity.X = 0f;
@@ -305,6 +375,7 @@ public partial class Hero : CharacterBody3D
         Velocity = velocity;
 
         _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
+        _animationTree.Set(BlockHitRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
         _animationTree.Set(LifeRequestParam, LifeDeadState);
 
         EmitSignalDied();

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ShieldDef" format=3]
+
+[ext_resource type="Script" path="res://features/player/shield/ShieldDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "hero_shield"
+BlockAngle = 120.0
+RegenDelay = 2.0
+RegenPerSecond = 10.0
+BreakDuration = 3.0
+MoveSpeedFactor = 0.5
