@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс, отладка]
 
 # DebugPanel
 
-Отладочная панель характеристик: итоги всех характеристик существа, кнопки «−»/«+» у основных и урон последнего удара. Класс `Game.DevTools.DebugPanel` наследует `CanvasLayer`, файлы `features/dev_tools/DebugPanel.cs` и `features/dev_tools/debug_panel.tscn`. Пространство имён `Game.DevTools`, класса `DevTools` нет (иначе ошибка CS0118).
+Отладочная панель характеристик: базы основных с кнопками «−»/«+», итоги всех характеристик и урон последнего удара. Класс `Game.DevTools.DebugPanel` наследует `CanvasLayer`, файлы `features/dev_tools/DebugPanel.cs` и `features/dev_tools/debug_panel.tscn`. Пространство имён `Game.DevTools`, класса `DevTools` нет (иначе ошибка CS0118).
 
 По MVP скрипт — презентер, узлы `Control` — вид, модели — [[StatsComponent]] и [[HitboxComponent]]. Класса [[Hero]] панель не знает: ей нужны только компоненты из `shared/`, поэтому её можно подключить к любому существу, у которого есть `StatsComponent`. Игра о панели не знает. Как всё работает: [[Отладочная панель]].
 
@@ -19,8 +19,8 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
       ├─ %PrimaryRows (VBoxContainer)   строки основных, создаются кодом
       ├─ DerivedHeader (Label)    «Производные»
       ├─ %DerivedRows (VBoxContainer)   строки производных, создаются кодом
-      ├─ Separator (HSeparator)
-      └─ %LastHitLabel (Label)    «Последний удар: —»
+      ├─ %LastHitSeparator (HSeparator)   скрыт без источника ударов
+      └─ %LastHitLabel (Label)    «Последний удар: —», скрыта без источника ударов
 ```
 
 Слой 10 — выше HUD ([[HudRoot]] на слое 1 по умолчанию). Слева сверху стоит полоска HP, поэтому панель справа. Шрифт 15 задан темой у `%Panel`, строки из кода берут его сами.
@@ -31,7 +31,9 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 |---|---|
 | `<имя StatId>` (`HBoxContainer`) | строка, например `Strength`, `MeleePower` |
 | `Name` (`Label`) | подпись по-русски из словаря в скрипте; нет подписи — имя перечисления |
-| `Value` (`Label`) | итог характеристики |
+| `Value` (`Label`) | итог производной |
+| `Base` (`Label`) | только у основных: база без модификаторов |
+| `Total` (`Label`) | только у основных: «итог 16», видна, если итог отличается от базы |
 | `Minus`, `Plus` (`Button`) | только у основных; `focus_mode = None` |
 
 Формат: доли (`CritChance`, `MeleePower`, `RangedPower`, `MagicPower`) — проценты («20%»), остальное — число не больше чем с двумя знаками после запятой («1,01», «0,4»). Запятая десятичная независимо от языка системы.
@@ -41,7 +43,7 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 | Поле | По умолчанию | Смысл |
 |---|---|---|
 | `_stats` | пусто | [[StatsComponent]], чьи характеристики показывать. Можно не задавать и вызвать `Setup` |
-| `_hitbox` | пусто | [[HitboxComponent]], чей урон показывать в строке «Последний удар». Можно не задавать |
+| `_hitbox` | пусто | [[HitboxComponent]], чей урон показывать в строке «Последний удар». Можно не задавать: тогда строки нет |
 | `_primaryStep` | 1 | на сколько «−»/«+» меняют базу основной |
 
 ## Открытые члены
@@ -66,4 +68,4 @@ DebugPanel (CanvasLayer, layer = 10, process_mode = Always)
 - Модели: [[StatsComponent]], [[HitboxComponent]].
 - Действие ввода: [[InputActions]] (`ToggleDebugPanel`), [[Ввод]].
 - Тестовая сцена: [[DebugPanelTest]].
-- В главную сцену [[Main]] пока не подключена (план, см. [[Отладочная панель]]).
+- Стоит в главной сцене [[Main]]: `Setup(hero.Stats, null)`, без строки удара. План на шаг 5: общий источник ударов героя вместо одной зоны атаки, подписка в `BindHitbox` (см. [[Отладочная панель]]).
