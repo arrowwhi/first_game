@@ -10,7 +10,8 @@ namespace Game.Abilities;
 /// <summary>
 /// Пересылка сигналов оружия и щита героя в события боя захода (<see cref="RunCombatEvents"/>):
 /// Weapon.HitLanded → «при попадании оружием», Weapon.ProjectileSpawned → «снаряд выпущен»,
-/// MagicWeapon.StrikePlaced → «удар по площади поставлен», Shield.Blocked → «при блоке».
+/// MagicWeapon.StrikePlaced → «удар по площади поставлен», Shield.Blocked → «при блоке»; шаг 13: DodgeRoll.Started →
+/// «перекат начался», Barrier.Raised / Absorbed / Ended(разбит) → «барьер поднят / поглотил / разбит».
 /// Обычный объект C#, не узел. Владеет им заход (RunController): подключает в _EnterTree рядом с подпиской
 /// на Hero.ShotFired и отключает в _ExitTree. Тестовые сцены без захода делают то же сами.
 /// </summary>
@@ -48,6 +49,11 @@ public sealed class HeroCombatRelay
         // сигнал Ready (после _Ready) догоняет его. Щит — [Export] героя, он задан уже при создании сцены.
         hero.Ready += HookWeapons;
         hero.Shield.Blocked += OnShieldBlocked;
+        // Перекат и барьер — [Export] героя, как щит: есть всегда, работает тот, что задан приёмом класса.
+        hero.DodgeRoll.Started += OnDodgeStarted;
+        hero.Barrier.Raised += OnBarrierRaised;
+        hero.Barrier.Absorbed += OnBarrierAbsorbed;
+        hero.Barrier.Ended += OnBarrierEnded;
         HookWeapons();
     }
 
@@ -61,6 +67,14 @@ public sealed class HeroCombatRelay
             _hero.Ready -= HookWeapons;
             if (GodotObject.IsInstanceValid(_hero.Shield))
                 _hero.Shield.Blocked -= OnShieldBlocked;
+            if (GodotObject.IsInstanceValid(_hero.DodgeRoll))
+                _hero.DodgeRoll.Started -= OnDodgeStarted;
+            if (GodotObject.IsInstanceValid(_hero.Barrier))
+            {
+                _hero.Barrier.Raised -= OnBarrierRaised;
+                _hero.Barrier.Absorbed -= OnBarrierAbsorbed;
+                _hero.Barrier.Ended -= OnBarrierEnded;
+            }
         }
         foreach ((Weapon weapon, WeaponHooks hooks) in _weaponHooks)
         {
@@ -117,6 +131,24 @@ public sealed class HeroCombatRelay
         weapon.ProjectileSpawned -= hooks.Spawned;
         if (hooks.Strike != null && weapon is MagicWeapon magic)
             magic.StrikePlaced -= hooks.Strike;
+    }
+
+    private void OnDodgeStarted(Vector3 direction)
+    {
+        if (_hero != null && GodotObject.IsInstanceValid(_hero))
+            _events?.RaiseDodgeStarted(_hero.GlobalPosition, direction);
+    }
+
+    private void OnBarrierRaised(float capacity) => _events?.RaiseBarrierRaised(capacity);
+
+    private void OnBarrierAbsorbed(float absorbed, float left, Vector3 sourcePosition) =>
+        _events?.RaiseBarrierAbsorbed(absorbed, left, sourcePosition);
+
+    // Истечение времени — не событие боя: разослать только «разбит».
+    private void OnBarrierEnded(bool broken)
+    {
+        if (broken)
+            _events?.RaiseBarrierBroken();
     }
 
     // Тип оружия в сигнале щита — число, 0 — неизвестен.

@@ -13,6 +13,8 @@
 [ext_resource type="PackedScene" path="res://features/hud/boss_health_bar.tscn" id="8_boss_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/extra_lives_counter.tscn" id="8_extra_lives"]
 [ext_resource type="PackedScene" path="res://features/hud/hit_feedback/hit_feedback.tscn" id="9_hit_feedback"]
+[ext_resource type="PackedScene" path="res://features/hud/dodge_roll_bar.tscn" id="10_dodge_bar"]
+[ext_resource type="PackedScene" path="res://features/hud/barrier_bar.tscn" id="11_barrier_bar"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -89,6 +91,20 @@ offset_right = 408.0
 offset_bottom = 52.0
 
 [node name="ShieldBar" parent="." instance=ExtResource("3_shield_bar")]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 58.0
+offset_right = 320.0
+offset_bottom = 80.0
+
+[node name="DodgeRollBar" parent="." instance=ExtResource("10_dodge_bar")]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 58.0
+offset_right = 320.0
+offset_bottom = 80.0
+
+[node name="BarrierBar" parent="." instance=ExtResource("11_barrier_bar")]
 unique_name_in_owner = true
 offset_left = 20.0
 offset_top = 58.0

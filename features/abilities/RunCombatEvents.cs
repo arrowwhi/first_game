@@ -8,7 +8,8 @@ namespace Game.Abilities;
 
 /// <summary>
 /// События боя одного захода — точки расширения для способностей («при выстреле», «при убийстве», «при блоке»,
-/// «при попадании оружием», «снаряд выпущен», «удар по площади поставлен»). Обычный объект C#, не узел.
+/// «при попадании оружием», «снаряд выпущен», «удар по площади поставлен») и звука (шаг 13: перекат начался,
+/// барьер поднят, поглотил, разбит). Обычный объект C#, не узел.
 /// Создаёт его RunController на старте захода и раздаёт через Setup (CLAUDE.md, «Автозагрузки», п. 4): глобальной
 /// шины нет, события живут и умирают вместе с заходом. Тип лежит в abilities/, потому что abilities левее run:
 /// способности подписываются, а Raise* зовёт заход.
@@ -16,8 +17,9 @@ namespace Game.Abilities;
 /// <remarks>
 /// Кто поднимает: все события — RunController, один источник (тестовые сцены без захода — сами). «При выстреле»
 /// и «при убийстве» он пересылает своими обработчиками, события оружия и щита (<see cref="WeaponHit"/>,
-/// <see cref="ProjectileLaunched"/>, <see cref="StrikePlaced"/>, <see cref="Blocked"/>) — через
-/// <see cref="HeroCombatRelay"/>, подписанный на сигналы оружия и щита героя. Событие добавляется, когда у него
+/// <see cref="ProjectileLaunched"/>, <see cref="StrikePlaced"/>, <see cref="Blocked"/>) и приёмов на ПКМ
+/// (<see cref="DodgeStarted"/>, <see cref="BarrierRaised"/>, <see cref="BarrierAbsorbed"/>, <see cref="BarrierBroken"/>) —
+/// через <see cref="HeroCombatRelay"/>, подписанный на сигналы оружия, щита, переката и барьера героя. Событие добавляется, когда у него
 /// появляется слушатель.
 /// </remarks>
 public sealed class RunCombatEvents
@@ -62,6 +64,24 @@ public sealed class RunCombatEvents
     /// </summary>
     public event Action<float, Vector3, StatsComponent?, WeaponType?>? Blocked;
 
+    // ---------- Приёмы на ПКМ (шаг 13) ----------
+
+    /// <summary>Герой начал перекат (DodgeRoll.Started): откуда и куда (направление длины 1). Слушатель — звук.</summary>
+    public event Action<Vector3, Vector3>? DodgeStarted;
+
+    /// <summary>Герой поднял барьер (Barrier.Raised): предел поглощения. Слушатель — звук.</summary>
+    public event Action<float>? BarrierRaised;
+
+    /// <summary>
+    /// Барьер принял удар (Barrier.Absorbed): сколько поглощено, сколько предела осталось (0 — этот удар его разбил,
+    /// следом придёт <see cref="BarrierBroken"/>) и откуда удар. Не путать с <see cref="Blocked"/>: шипы на щите
+    /// барьер не слушают. Слушатель — звук.
+    /// </summary>
+    public event Action<float, float, Vector3>? BarrierAbsorbed;
+
+    /// <summary>Барьер разбит: удар исчерпал предел (Barrier.Ended с true). Истечение времени сюда не приходит.</summary>
+    public event Action? BarrierBroken;
+
     /// <summary>Разослать «при выстреле». Зовёт RunController по сигналу Hero.ShotFired.</summary>
     public void RaiseShotFired(Weapon weapon, Projectile projectile) => ShotFired?.Invoke(weapon, projectile);
 
@@ -81,4 +101,17 @@ public sealed class RunCombatEvents
     /// <summary>Разослать «при блоке». Зовёт HeroCombatRelay по Shield.Blocked.</summary>
     public void RaiseBlocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, WeaponType? weaponType) =>
         Blocked?.Invoke(absorbed, sourcePosition, attacker, weaponType);
+
+    /// <summary>Разослать «перекат начался». Зовёт HeroCombatRelay по DodgeRoll.Started.</summary>
+    public void RaiseDodgeStarted(Vector3 position, Vector3 direction) => DodgeStarted?.Invoke(position, direction);
+
+    /// <summary>Разослать «барьер поднят». Зовёт HeroCombatRelay по Barrier.Raised.</summary>
+    public void RaiseBarrierRaised(float capacity) => BarrierRaised?.Invoke(capacity);
+
+    /// <summary>Разослать «барьер поглотил». Зовёт HeroCombatRelay по Barrier.Absorbed.</summary>
+    public void RaiseBarrierAbsorbed(float absorbed, float left, Vector3 sourcePosition) =>
+        BarrierAbsorbed?.Invoke(absorbed, left, sourcePosition);
+
+    /// <summary>Разослать «барьер разбит». Зовёт HeroCombatRelay по Barrier.Ended с true.</summary>
+    public void RaiseBarrierBroken() => BarrierBroken?.Invoke();
 }

@@ -242,12 +242,12 @@ func run() -> void:
 	ok(not settings.IsWaiting and phys("move_up") == KEY_I and row.KeyText == "I", "вверх → I: «%s»" % row.KeyText)
 	ok(first_event("move_up").device == -1 and InputMap.action_get_events("move_up").size() == 1, "новая привязка для всех устройств, одна")
 	ok(root.gui_get_focus_owner() == row.KeyButton, "фокус на кнопке строки")
-	# Атака на среднюю кнопку мыши: ПКМ занята блоком.
+	# Атака на среднюю кнопку мыши: ПКМ занята приёмом класса.
 	var arow = settings.GetRow("attack")
 	arow.KeyButton.pressed.emit()
 	await frames(1)
 	await tap_mouse(MOUSE_BUTTON_RIGHT)
-	ok(settings.IsWaiting and settings.MessageText.contains("Блок щитом") and settings.MessageText.contains("ПКМ"), "ПКМ занята: %s" % settings.MessageText)
+	ok(settings.IsWaiting and settings.MessageText.contains("Приём класса") and settings.MessageText.contains("ПКМ"), "ПКМ занята: %s" % settings.MessageText)
 	await tap_mouse(MOUSE_BUTTON_MIDDLE)
 	var ae = first_event("attack")
 	ok(not settings.IsWaiting and ae is InputEventMouseButton and ae.button_index == MOUSE_BUTTON_MIDDLE and arow.KeyText == "Колёсико",

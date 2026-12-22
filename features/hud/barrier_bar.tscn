@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/BarrierBar.cs" id="1_bar"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
+bg_color = Color(0.08, 0.08, 0.1, 0.8)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fill_active"]
+bg_color = Color(0.45, 0.75, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fill_cooldown"]
+bg_color = Color(0.55, 0.45, 0.85, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="BarrierBar" type="ProgressBar" node_paths=PackedStringArray("_valueLabel")]
+visible = false
+offset_right = 300.0
+offset_bottom = 22.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_fill_cooldown")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+script = ExtResource("1_bar")
+_valueLabel = NodePath("ValueLabel")
+_fillActive = SubResource("StyleBoxFlat_fill_active")
+_fillCooldown = SubResource("StyleBoxFlat_fill_cooldown")
+
+[node name="ValueLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 14
+text = "Барьер {0} / {1}: {2:0.0} с"
+horizontal_alignment = 1
+vertical_alignment = 1

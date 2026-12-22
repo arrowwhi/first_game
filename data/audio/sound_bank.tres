@@ -10,6 +10,10 @@
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/magic_cast.wav" id="sfx_magic_cast"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/shield_block.wav" id="sfx_shield_block"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/shield_break.wav" id="sfx_shield_break"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/dodge_roll.wav" id="sfx_dodge_roll"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/barrier_raise.wav" id="sfx_barrier_raise"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/barrier_hit.wav" id="sfx_barrier_hit"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/barrier_break.wav" id="sfx_barrier_break"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hero_hurt.wav" id="sfx_hero_hurt"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hero_death.wav" id="sfx_hero_death"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/hero_revive.wav" id="sfx_hero_revive"]
@@ -100,6 +104,40 @@ script = ExtResource("2_sound")
 Id = &"shield_break"
 Streams = Array[AudioStream]([ExtResource("sfx_shield_break")])
 VolumeDb = -1.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_dodge_roll"]
+script = ExtResource("2_sound")
+Id = &"dodge_roll"
+Streams = Array[AudioStream]([ExtResource("sfx_dodge_roll")])
+VolumeDb = -6.0
+PitchJitter = 0.06
+MaxPolyphony = 2
+MinInterval = 0.1
+
+[sub_resource type="Resource" id="s_barrier_raise"]
+script = ExtResource("2_sound")
+Id = &"barrier_raise"
+Streams = Array[AudioStream]([ExtResource("sfx_barrier_raise")])
+VolumeDb = -4.0
+MaxPolyphony = 1
+MinInterval = 0.2
+
+[sub_resource type="Resource" id="s_barrier_hit"]
+script = ExtResource("2_sound")
+Id = &"barrier_hit"
+Streams = Array[AudioStream]([ExtResource("sfx_barrier_hit")])
+VolumeDb = -6.0
+PitchJitter = 0.06
+MaxPolyphony = 3
+MinInterval = 0.05
+
+[sub_resource type="Resource" id="s_barrier_break"]
+script = ExtResource("2_sound")
+Id = &"barrier_break"
+Streams = Array[AudioStream]([ExtResource("sfx_barrier_break")])
+VolumeDb = -2.0
 MaxPolyphony = 1
 MinInterval = 0.3
 
@@ -296,5 +334,5 @@ VolumeDb = -9.0
 [resource]
 script = ExtResource("1_bank")
 Id = "sound_bank"
-Sounds = Array[ExtResource("2_sound")]([SubResource("s_hit"), SubResource("s_hit_critical"), SubResource("s_arrow_hit"), SubResource("s_magic_hit"), SubResource("s_bow_shot"), SubResource("s_magic_cast"), SubResource("s_shield_block"), SubResource("s_shield_break"), SubResource("s_hero_hurt"), SubResource("s_hero_death"), SubResource("s_hero_revive"), SubResource("s_enemy_death"), SubResource("s_enemy_dash"), SubResource("s_ability_cast"), SubResource("s_coin"), SubResource("s_potion"), SubResource("s_buff"), SubResource("s_item_pickup"), SubResource("s_level_up"), SubResource("s_ability_chosen"), SubResource("s_wave_start"), SubResource("s_wave_cleared"), SubResource("s_victory"), SubResource("s_defeat"), SubResource("s_ui_click"), SubResource("s_ui_hover"), SubResource("s_shop_buy"), SubResource("s_shop_sell"), SubResource("s_item_move")])
+Sounds = Array[ExtResource("2_sound")]([SubResource("s_hit"), SubResource("s_hit_critical"), SubResource("s_arrow_hit"), SubResource("s_magic_hit"), SubResource("s_bow_shot"), SubResource("s_magic_cast"), SubResource("s_shield_block"), SubResource("s_shield_break"), SubResource("s_dodge_roll"), SubResource("s_barrier_raise"), SubResource("s_barrier_hit"), SubResource("s_barrier_break"), SubResource("s_hero_hurt"), SubResource("s_hero_death"), SubResource("s_hero_revive"), SubResource("s_enemy_death"), SubResource("s_enemy_dash"), SubResource("s_ability_cast"), SubResource("s_coin"), SubResource("s_potion"), SubResource("s_buff"), SubResource("s_item_pickup"), SubResource("s_level_up"), SubResource("s_ability_chosen"), SubResource("s_wave_start"), SubResource("s_wave_cleared"), SubResource("s_victory"), SubResource("s_defeat"), SubResource("s_ui_click"), SubResource("s_ui_hover"), SubResource("s_shop_buy"), SubResource("s_shop_sell"), SubResource("s_item_move")])
 Music = Array[ExtResource("2_sound")]([SubResource("m_music_menu"), SubResource("m_music_battle"), SubResource("m_music_boss")])

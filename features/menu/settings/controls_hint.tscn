@@ -81,7 +81,7 @@ Editable = false
 [node name="Block" parent="Center/Panel/Box/Rows" instance=ExtResource("3_row")]
 layout_mode = 2
 Action = &"block"
-Title = "Блок щитом"
+Title = "Приём класса"
 Editable = false
 
 [node name="SwapWeapon" parent="Center/Panel/Box/Rows" instance=ExtResource("3_row")]
@@ -112,7 +112,7 @@ Editable = false
 custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.73, 0.7, 1)
-text = "Герой смотрит на курсор мыши, туда же летят стрелы и заклинания. Щит держится, пока зажат блок, и только с мечом. Кнопки меню нажимаются мышью или Enter. Клавиши меняются в настройках."
+text = "Герой смотрит на курсор мыши, туда же летят стрелы и заклинания. Приём класса на ПКМ: воин держит щит, пока кнопка зажата (только с мечом), лучник делает перекат в сторону движения или от курсора, маг поднимает барьер за ману. Кнопки меню нажимаются мышью или Enter. Клавиши меняются в настройках."
 autowrap_mode = 3
 
 [node name="Close" type="Button" parent="Center/Panel/Box"]

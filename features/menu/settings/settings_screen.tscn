@@ -241,7 +241,7 @@ Title = "Атака"
 [node name="Block" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
 layout_mode = 2
 Action = &"block"
-Title = "Блок щитом"
+Title = "Приём класса"
 
 [node name="SwapWeapon" parent="Center/Panel/Box/Columns/Right/Rows" instance=ExtResource("3_row")]
 layout_mode = 2
