@@ -1,0 +1,3 @@
+# Сценарий портит Param числового усиления вихря: набор и эффект сообщают об ошибке данных и не применяют его.
+^ERROR: Abilities: в наборе ability_pool способность whirlwind_(area|cooldown|damage) с ошибкой данных: Param = 6,
+^ERROR: ActiveUpgradeEffect: whirlwind_area не действует: Param = 6,

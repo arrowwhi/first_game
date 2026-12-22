@@ -1,0 +1,88 @@
+# Список проверочных сценариев для checks/run.sh. Одна строка — один запуск godot-mono -s.
+# Колонки через пробелы:
+#   имя      — <папка>/<сценарий>[:<режим>]; папка — группа для --group;
+#   файл     — путь к .gd от checks/;
+#   секунд   — примерное время одного прогона: раннер запускает долгие первыми;
+#   метки    — long (дольше ~100 с, пропускается с --quick), window (настоящее окно, только с --window) или «-»;
+#   аргументы — всё, что идёт после «--» в командной строке Godot (необязательно).
+# Каждый .gd в checks/ должен встречаться здесь хотя бы раз, иначе раннер сочтёт прогон проваленным.
+
+# имя                                 файл                                       секунд  метки  аргументы
+enemies/enemy_stats                   enemies/enemy_stats.gd                     15      -
+enemies/large_enemy_navigation        enemies/large_enemy_navigation.gd          145     long   --enemy=minion --enemy=warrior --enemy=elite --enemy=boss
+enemies/idle_after_hero_death         enemies/idle_after_hero_death.gd           113     long
+enemies/enemy_sandbox                 enemies/enemy_sandbox.gd                   54      -
+enemies/warrior_and_elite             enemies/warrior_and_elite.gd               71      -
+enemies/mage                          enemies/mage.gd                            46      -
+enemies/archer                        enemies/archer.gd                          54      -
+enemies/boss                          enemies/boss.gd                            148     long
+
+run/full_run                          run/full_run.gd                            169     long
+run/defeat_in_main                    run/defeat_in_main.gd                      301     long
+run/run_and_restart                   run/run_and_restart.gd                     111     long
+run/summon_victory                    run/summon_victory.gd                      83      -
+run/combat_events_relay               run/combat_events_relay.gd                 20      -
+
+abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
+abilities/ability_choice              abilities/ability_choice.gd                95      long
+abilities/passives_and_extra_life     abilities/passives_and_extra_life.gd       19      -
+abilities/passives_in_run             abilities/passives_in_run.gd               109     long
+abilities/modifiers_survive_mirror    abilities/modifiers_survive_mirror.gd      16      -
+abilities/active_abilities            abilities/active_abilities.gd              49      -
+abilities/active_abilities_in_run     abilities/active_abilities_in_run.gd       64      -
+abilities/actives_with_all_enemies    abilities/actives_with_all_enemies.gd      100     long
+abilities/weapon_abilities             abilities/weapon_abilities.gd              60      -
+abilities/weapon_abilities_in_run      abilities/weapon_abilities_in_run.gd       90      -
+
+items/loot_and_pickup                 items/loot_and_pickup.gd                   126     long
+items/loot_with_abilities             items/loot_with_abilities.gd               32      -
+items/boss_loot                       items/boss_loot.gd                         32      -
+items/named_items:one                 items/named_items.gd                       31      -      --mode=one
+items/named_items:zero                items/named_items.gd                       23      -      --mode=zero
+items/named_items:data                items/named_items.gd                       58      -      --mode=data
+items/tier_loot                       items/tier_loot.gd                         122     long
+
+tiers/tier_multipliers:1              tiers/tier_multipliers.gd                  93      long   --tier=1
+tiers/tier_multipliers:2              tiers/tier_multipliers.gd                  85      long   --tier=2
+tiers/tier_multipliers:5              tiers/tier_multipliers.gd                  75      long   --tier=5
+tiers/tier_cycle                      tiers/tier_cycle.gd                        300     long
+tiers/tier_damage_numbers             tiers/tier_damage_numbers.gd               26      -      --tier=3
+
+camp/camp_cycle                       camp/camp_cycle.gd                         117     long
+camp/inventory_screen                 camp/inventory_screen.gd                   17      -
+camp/ui_gallery                       camp/ui_gallery.gd                         16      -
+camp/shop_screen                      camp/shop_screen.gd                        16      -
+camp/stats_screen                     camp/stats_screen.gd                       16      -
+camp/router_cycle:camp                camp/router_cycle.gd                       17      -      camp
+camp/router_cycle:cycle               camp/router_cycle.gd                       20      -      cycle
+camp/router_cycle:cycle2              camp/router_cycle.gd                       19      -      cycle2
+camp/router_cycle:pause               camp/router_cycle.gd                       25      -      pause
+
+session/session_save_load             session/session_save_load.gd               15      -
+session/profile_in_run                session/profile_in_run.gd                  24      -
+
+weapons/bow:1280x720                  weapons/bow.gd                             64      -      --size=1280x720
+weapons/bow:1920x1080                 weapons/bow.gd                             64      -      --size=1920x1080
+weapons/bow:1280x960                  weapons/bow.gd                             64      -      --size=1280x960
+weapons/magic_weapon                  weapons/magic_weapon.gd                    37      -
+weapons/weapon_slots                  weapons/weapon_slots.gd                    32      -
+weapons/shield                        weapons/shield.gd                          32      -
+
+hud/hit_feedback                      hud/hit_feedback.gd                        20      -
+hud/run_hit_feedback                  hud/run_hit_feedback.gd                    152     long
+hud/ability_hit_feedback              hud/ability_hit_feedback.gd                74      -
+hud/run_hud_spawner                   hud/run_hud_spawner.gd                     52      -
+
+menu/pause:camp                       menu/pause.gd                              90      -      camp
+menu/pause:direct                     menu/pause.gd                              30      -      direct
+menu/settings                         menu/settings.gd                           40      -      headless
+menu/gameplay_settings                menu/gameplay_settings.gd                  40      -
+
+# Только с --window: настоящее окно поверх работы пользователя.
+menu/pause:window                     menu/pause.gd                              90      window camp window
+menu/settings:window                  menu/settings.gd                           40      window window
+menu/gameplay_settings:window         menu/gameplay_settings.gd                  40      window window
+menu/stretch:1152x648                 menu/stretch.gd                            60      window 1152 648
+menu/stretch:1280x960                 menu/stretch.gd                            60      window 1280 960
+menu/stretch:1920x1080                menu/stretch.gd                            60      window 1920 1080
+menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440

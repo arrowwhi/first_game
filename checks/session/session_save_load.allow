@@ -1,0 +1,7 @@
+# Сценарий подкладывает повреждённые, неполные и «будущие» файлы сохранения, запрещает запись и пишет в каталог:
+# Session сообщает об этом ошибкой и продолжает с новым профилем.
+^ERROR: Session: сохранение .* не загрузилось \((Corrupted|MissingField|UnsupportedVersion)\):
+^ERROR: Session: Сохранение .* сделано более новой версией игры, запись запрещена
+^ERROR: Session: не удалось отложить .*: Access to the path .* is denied\.$
+^ERROR: Session: Не удалось сохранить .*: (Access to the path .* is denied\.|Could not find a part of the path|Is a directory|The value cannot be an empty string)
+^WARNING: Session: .*: ItemBaseMissing: Предмет ghost_blade \(рюкзак, ячейка 0\): такой базы нет в данных, пропущен\.$
