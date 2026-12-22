@@ -10,6 +10,7 @@ namespace Game.Player;
 /// Щит героя: держит состояние Core (<see cref="ShieldState"/>), гонит его время и перехватывает удары по зоне
 /// получения урона героя (<see cref="IHitGuard"/>). Удар идёт в щит, если щит поднят, не пробит, доступен
 /// и источник в секторе перед героем. Максимальная прочность — характеристика ShieldDurability владельца.
+/// Надет ли щит, задаёт <see cref="ShieldDef"/>: без него (<see cref="SetDef"/> с null) щита нет — ПКМ ничего не делает.
 /// Узел стоит дочерним у героя в его начале координат: «вперёд» щита — локальная −Z, как у героя.
 /// Когда поднимать и опускать, решает герой; щит только отказывает, если поднять нельзя.
 /// </summary>
@@ -26,10 +27,13 @@ public partial class Shield : Node3D, IHitGuard
     /// <summary>Щит поднят (true) или опущен (false).</summary>
     [Signal] public delegate void RaisedChangedEventHandler(bool raised);
 
-    /// <summary>Щит стал доступен (оружие ближнего боя в руках) или недоступен.</summary>
+    /// <summary>Щит стал доступен (надет и оружие ближнего боя в руках) или недоступен.</summary>
     [Signal] public delegate void AvailableChangedEventHandler(bool available);
 
-    /// <summary>Числа щита. Без них щит не работает и не перехватывает удары.</summary>
+    /// <summary>
+    /// Числа щита. Пусто — щит не надет: не поднимается и не перехватывает удары. В заходе его задаёт
+    /// связка с профилем через <see cref="SetDef"/> (ShieldDef надетого щита-предмета).
+    /// </summary>
     [Export] private ShieldDef? _def;
 
     /// <summary>Модель щита в руке героя. Видна, пока щит доступен. Можно не задавать.</summary>
@@ -37,7 +41,8 @@ public partial class Shield : Node3D, IHitGuard
 
     private ShieldState? _state;
     private StatsComponent? _stats;
-    private bool _available = true;
+    // Разрешает ли щит оружие в руках (ближнего боя). Вместе с надетым щитом даёт Available.
+    private bool _weaponAllows = true;
 
     /// <summary>Текущая прочность. До Setup — 0.</summary>
     public float Durability => _state?.Durability ?? 0f;
@@ -55,25 +60,29 @@ public partial class Shield : Node3D, IHitGuard
     /// <summary>Во сколько раз меняется скорость бега владельца с поднятым щитом. Без ShieldDef — 1.</summary>
     public float MoveSpeedFactor => _def?.MoveSpeedFactor ?? 1f;
 
+    /// <summary>Надет ли щит: задан <see cref="ShieldDef"/>.</summary>
+    public bool IsEquipped => _def != null;
+
     /// <summary>
-    /// Доступен ли щит: у героя — только с оружием ближнего боя в руках. Недоступный щит опускается,
-    /// не поднимается, ударов не перехватывает и не виден в руке. Прочность и пробитие при этом идут как обычно.
+    /// Разрешает ли щит оружие в руках: у героя — только оружие ближнего боя. Задаёт герой при смене оружия.
     /// </summary>
-    public bool Available
+    public bool WeaponAllows
     {
-        get => _available;
+        get => _weaponAllows;
         set
         {
-            if (value == _available)
-                return;
-
-            _available = value;
-            if (!value)
-                Lower();
-            UpdateModel();
-            EmitSignalAvailableChanged(value);
+            bool was = Available;
+            _weaponAllows = value;
+            OnAvailabilityChanged(was);
         }
     }
+
+    /// <summary>
+    /// Доступен ли щит: надет (<see cref="IsEquipped"/>) и оружие в руках его разрешает (<see cref="WeaponAllows"/>).
+    /// Недоступный щит опускается, не поднимается, ударов не перехватывает и не виден в руке.
+    /// Прочность и пробитие при этом идут как обычно.
+    /// </summary>
+    public bool Available => _weaponAllows && IsEquipped;
 
     public override void _Ready()
     {
@@ -83,48 +92,43 @@ public partial class Shield : Node3D, IHitGuard
     }
 
     /// <summary>
-    /// Подключает характеристики владельца и создаёт полный щит с максимумом ShieldDurability.
+    /// Подключает характеристики владельца и, если щит надет, создаёт полный щит с максимумом ShieldDurability.
     /// Звать после StatsComponent.Setup: до него блок характеристик нейтральный. Повторный вызов — ошибка в журнале.
     /// </summary>
     public void Setup(StatsComponent stats)
     {
-        if (_state != null)
+        if (_stats != null)
         {
             GD.PushError($"{Name}: Setup уже вызван, повторный вызов пропущен.");
             return;
         }
-        if (_def == null)
-        {
-            GD.PushError($"{Name}: не задан ShieldDef (_def). Щит не работает.");
-            return;
-        }
-
-        ShieldRules rules;
-        try
-        {
-            rules = _def.ToSpec();
-        }
-        // catch по типу исключения — как catch (const std::out_of_range&) в C++.
-        catch (ArgumentOutOfRangeException e)
-        {
-            GD.PushError($"{Name}: неверные числа в {_def.Id}: {e.Message}. Щит не работает.");
-            return;
-        }
 
         _stats = stats;
-        _state = new ShieldState(rules, ReadMaxDurability());
-
-        // Состояние принадлежит щиту, блок характеристик — компоненту-соседу; все трое живут столько же, сколько герой.
-        // Отписка не нужна. Лямбда () => ... — как [this]{ ... } в C++.
-        _state.DurabilityChanged += (current, max) => EmitSignalDurabilityChanged(current, max);
-        _state.RaisedChanged += raised => EmitSignalRaisedChanged(raised);
-        _state.Broken += () => EmitSignalBrokenChanged(true);
-        _state.Recovered += () => EmitSignalBrokenChanged(false);
+        // Блок характеристик — компонент-сосед, живёт столько же, сколько герой: отписка не нужна.
         stats.Block.Changed += OnStatChanged;
+        if (_def != null)
+            CreateState(_def);
+    }
 
-        if (IsNodeReady())
-            SetPhysicsProcess(true);
-        EmitSignalDurabilityChanged(Durability, MaxDurability);
+    /// <summary>
+    /// Надевает щит с этими числами или снимает его (null): без щита блока нет. Тот же ShieldDef — ничего не делает.
+    /// Другой ShieldDef — новое состояние: щит полный, опущен, не пробит. Можно звать и до <see cref="Setup"/>.
+    /// </summary>
+    public void SetDef(ShieldDef? def)
+    {
+        if (def == _def)
+            return;
+
+        bool was = Available;
+        _def = def;
+        if (_stats != null)
+        {
+            if (def != null)
+                CreateState(def);
+            else
+                DropState();
+        }
+        OnAvailabilityChanged(was);
     }
 
     /// <summary>
@@ -133,7 +137,7 @@ public partial class Shield : Node3D, IHitGuard
     /// </summary>
     public bool Raise()
     {
-        if (_state == null || !_available)
+        if (_state == null || !Available)
             return false;
         return _state.Raise();
     }
@@ -156,7 +160,7 @@ public partial class Shield : Node3D, IHitGuard
     /// </summary>
     public float Filter(float damage, Vector3 sourcePosition)
     {
-        if (_state == null || !_available || !_state.IsRaised || _state.IsBroken)
+        if (_state == null || !Available || !_state.IsRaised || _state.IsBroken)
             return damage;
 
         Vector3 facing = -GlobalBasis.Z;
@@ -170,6 +174,75 @@ public partial class Shield : Node3D, IHitGuard
     public override void _PhysicsProcess(double delta)
     {
         _state?.Tick((float)delta);
+    }
+
+    // Новое состояние из чисел ShieldDef вместо прежнего. Прежнее опускается и отписывается.
+    private void CreateState(ShieldDef def)
+    {
+        ShieldRules rules;
+        try
+        {
+            rules = def.ToSpec();
+        }
+        // catch по типу исключения — как catch (const std::out_of_range&) в C++.
+        catch (ArgumentOutOfRangeException e)
+        {
+            GD.PushError($"{Name}: неверные числа в {def.Id}: {e.Message}. Щит не работает.");
+            DropState();
+            return;
+        }
+
+        DropState();
+        _state = new ShieldState(rules, ReadMaxDurability());
+        // Группы методов, а не лямбды: от них можно отписаться (-=), когда состояние заменят.
+        _state.DurabilityChanged += OnStateDurabilityChanged;
+        _state.RaisedChanged += OnStateRaisedChanged;
+        _state.Broken += OnStateBroken;
+        _state.Recovered += OnStateRecovered;
+
+        if (IsNodeReady())
+            SetPhysicsProcess(true);
+        EmitSignalDurabilityChanged(Durability, MaxDurability);
+    }
+
+    // Убирает состояние: опущенный, не пробитый щит без прочности.
+    private void DropState()
+    {
+        if (_state == null)
+            return;
+
+        bool wasBroken = _state.IsBroken;
+        _state.Lower();
+        _state.DurabilityChanged -= OnStateDurabilityChanged;
+        _state.RaisedChanged -= OnStateRaisedChanged;
+        _state.Broken -= OnStateBroken;
+        _state.Recovered -= OnStateRecovered;
+        _state = null;
+
+        if (IsNodeReady())
+            SetPhysicsProcess(false);
+        if (wasBroken)
+            EmitSignalBrokenChanged(false);
+        EmitSignalDurabilityChanged(0f, 0f);
+    }
+
+    private void OnStateDurabilityChanged(float current, float max) => EmitSignalDurabilityChanged(current, max);
+
+    private void OnStateRaisedChanged(bool raised) => EmitSignalRaisedChanged(raised);
+
+    private void OnStateBroken() => EmitSignalBrokenChanged(true);
+
+    private void OnStateRecovered() => EmitSignalBrokenChanged(false);
+
+    // Общий хвост WeaponAllows и SetDef: недоступный щит опускается, модель и сигнал — по итогу.
+    private void OnAvailabilityChanged(bool was)
+    {
+        bool now = Available;
+        if (!now)
+            Lower();
+        UpdateModel();
+        if (now != was)
+            EmitSignalAvailableChanged(now);
     }
 
     private void OnStatChanged(StatId id)
@@ -188,6 +261,6 @@ public partial class Shield : Node3D, IHitGuard
     private void UpdateModel()
     {
         if (_model != null)
-            _model.Visible = _available;
+            _model.Visible = Available;
     }
 }

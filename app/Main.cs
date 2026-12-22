@@ -1,10 +1,12 @@
 using System;
 using Game.Core.Items;
+using Game.Core.Progression;
 using Game.DevTools;
 using Game.Hud;
 using Game.Items;
 using Game.Player;
 using Game.Run;
+using Game.Shared;
 using Godot;
 
 namespace Game.App;
@@ -18,6 +20,8 @@ namespace Game.App;
 /// Шаг 8: подключает к HUD ману героя и способности захода (значки Q/E, выбор способности в перерыве), зелье маны из добычи — к мане героя.
 /// Шаг 9: подключает добычу захода (LootController) к смертям врагов и к HUD, а накопленное за заход переносит
 /// в профиль автозагрузки Session.
+/// Шаг 9: герой живёт на профиле — связка HeroProfileBinder берёт из него характеристики, оружие и щит; опыт за
+/// убийства сразу начисляется в профиль (DESIGN.md, 6.2: при поражении опыт остаётся), HUD сообщает о новом уровне.
 /// Шаг 10: по кнопке HUD «В лагерь» уходит в лагерь (SceneRouter), по победе отмечает в профиле Session
 /// пройденную ступень выбранного уровня.
 /// </summary>
@@ -50,6 +54,19 @@ public partial class Main : Node3D
     /// <summary>Зерно добычи захода. 0 — случайное при каждом запуске сцены; не 0 — одинаковая добыча для проверок.</summary>
     [Export] private ulong _lootSeed;
 
+    // ---------- Профиль в заходе (шаг 9) ----------
+
+    [Export] private HeroProfileBinder _profileBinder = null!;
+
+    /// <summary>
+    /// Правила профиля по умолчанию: только когда автозагрузки Session нет (прямой запуск сцены вне проекта).
+    /// Тогда профиль создаётся тем же путём, что новая игра (HeroProfile.CreateNew), со стартовыми мечом, луком и щитом.
+    /// </summary>
+    [Export] private ProfileRulesDef _defaultProfileRules = null!;
+
+    // Профиль, на котором живёт герой этого захода: Session.Profile или профиль по умолчанию.
+    private HeroProfile _profile = null!;
+
     // Перезагрузка уже стоит в очереди: второе нажатие в том же кадре не ставит вторую.
     private bool _restartQueued;
 
@@ -59,6 +76,10 @@ public partial class Main : Node3D
         // Заход к этому моменту и в дереве: StartRun проверяет это.
         _hero.GlobalPosition = _heroStart.GlobalPosition;
         _hero.ProjectileParent = _projectilesRoot;
+
+        // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
+        _profile = ResolveProfile();
+        _profileBinder.Setup(_hero, _profile, _itemDatabase);
 
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.
         _hud.Setup(_hero.Health);
@@ -74,6 +95,8 @@ public partial class Main : Node3D
         // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
         // Панель не зависит ни от паузы, ни от выключения Enemies после поражения: у неё process_mode = Always.
         _debugPanel.Setup(_hero.Stats, _hero);
+        _debugPanel.SetupProfile(_profile, _itemDatabase);
+        _hud.SetupProgress(_profile.HeroLevel);
         // HUD и заход — дочерние узлы и живут столько же, сколько Main. Отписка в _ExitTree — для симметрии
         // с подпиской: если Main когда-нибудь вынут из дерева, они не позовут его зря.
         _hud.RestartRequested += OnRestartRequested;
@@ -103,6 +126,7 @@ public partial class Main : Node3D
         if (session != null)
             session.ShopRestockDue = true;
         _run.EnemyDied -= _loot.DropFor;
+        _run.EnemyDied -= AddExperience;
         _run.RunWon -= TransferLoot;
         _run.RunLost -= TransferLoot;
         _loot.ManaPotionPicked -= _hero.Mana.RestoreFraction;
@@ -143,17 +167,19 @@ public partial class Main : Node3D
     // Смерть врага (сигнал захода) → бросок и раскладка добычи; итог захода → перенос накопленного в профиль.
     private void SetupLoot()
     {
-        Session session = GetNode<Session>("/root/Session");
-        Backpack backpack = session.Profile.Backpack;
+        Session? session = GetNodeOrNull<Session>("/root/Session");
+        Backpack backpack = _profile.Backpack;
         // 0 — случайное зерно: Random.Shared — общий генератор .NET с зерном от времени, как std::random_device.
         ulong seed = _lootSeed != 0 ? _lootSeed : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
 
         _loot.Setup(_hero, _hero.Health, _hero.Stats, _pickupsRoot, _itemDatabase, _lootMap,
-            session.SelectedTier, seed, backpack.Capacity - backpack.Count);
+            session?.SelectedTier ?? 1, seed, backpack.Capacity - backpack.Count);
         _hud.SetupLoot(_loot);
 
         // Группа метода (_loot.DropFor) подписывается на сигнал напрямую: сигнатура совпадает (string, Vector3).
         _run.EnemyDied += _loot.DropFor;
+        // Опыт по той же карте таблиц, что и добыча; после добычи, чтобы порядок бросков не зависел от опыта.
+        _run.EnemyDied += AddExperience;
         _run.RunWon += TransferLoot;
         _run.RunLost += TransferLoot;
     }
@@ -173,19 +199,12 @@ public partial class Main : Node3D
         if (taken.IsEmpty)
             return;
 
-        // GetNodeOrNull: при закрытии игры автозагрузка может уйти из дерева раньше главной сцены.
-        Session? session = GetNodeOrNull<Session>("/root/Session");
-        if (session == null)
-        {
-            GD.PushError($"{Name}: нет автозагрузки Session, добыча захода ({taken.Gold} золота, предметов {taken.Items.Count}) не перенесена.");
-            return;
-        }
-
-        session.Profile.Wallet.Add(taken.Gold);
+        // Профиль — объект C#, а не узел: он жив, даже если при закрытии игры автозагрузка ушла из дерева раньше сцены.
+        _profile.Wallet.Add(taken.Gold);
         foreach (ItemInstance item in taken.Items)
         {
             // Места хватает: вместимость рюкзака захода — свободные ячейки профиля на старте. Отказ — ошибка сборки.
-            if (!session.Profile.Backpack.TryAdd(item))
+            if (!_profile.Backpack.TryAdd(item))
                 GD.PushError($"{Name}: предмет {item.Base.Id} не поместился в рюкзак профиля и потерян.");
         }
     }
@@ -195,8 +214,7 @@ public partial class Main : Node3D
     private void OnRunWon()
     {
         // Прямой запуск сцены (без меню и лагеря): уровень не выбран, отмечать нечего.
-        Session session = GetNode<Session>(Session.AutoloadPath);
-        if (session.SelectedLevelId.Length == 0)
+        if (GetNodeOrNull<Session>(Session.AutoloadPath) is not { } session || session.SelectedLevelId.Length == 0)
             return;
 
         // Лагерь выбрал один уровень, а заход прошёл другой: такую ступень отмечать нельзя.
@@ -224,5 +242,24 @@ public partial class Main : Node3D
         // SceneRouter сам откладывает смену сцены до конца кадра и не даёт поставить вторую. Добыча захода
         // переносится в профиль в _ExitTree, когда сцену вынут из дерева, — раньше, чем лагерь сохранит игру при входе.
         GetNode<SceneRouter>(SceneRouter.AutoloadPath).GoToCamp();
+    }
+
+    // ---------- Профиль в заходе (шаг 9) ----------
+
+    // Профиль автозагрузки; без неё (прямой запуск сцены) — новый профиль по правилам по умолчанию.
+    private HeroProfile ResolveProfile()
+    {
+        if (GetNodeOrNull<Session>("/root/Session") is { } session)
+            return session.Profile;
+        return HeroProfile.CreateNew(_defaultProfileRules.ToSpec(), _itemDatabase.BuildCatalog());
+    }
+
+    // Опыт за убийство — сразу в профиль, без накопления за заход: при поражении он не теряется (DESIGN.md, 6.2).
+    // Новый уровень покажет HUD по событию HeroLevel.LeveledUp; очки раскладываются в лагере.
+    private void AddExperience(string enemyId, Vector3 position)
+    {
+        int experience = _loot.ExperienceFor(enemyId);
+        if (experience > 0)
+            _profile.HeroLevel.AddExperience(experience);
     }
 }
