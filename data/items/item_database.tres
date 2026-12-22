@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://data/items/bases/chainmail.tres" id="9_base_chainmail"]
 [ext_resource type="Resource" path="res://data/items/bases/leather_boots.tres" id="10_base_leather_boots"]
 [ext_resource type="Resource" path="res://data/items/bases/amulet.tres" id="11_base_amulet"]
+[ext_resource type="Resource" path="res://data/items/bases/wooden_shield.tres" id="25_base_wooden_shield"]
 [ext_resource type="Resource" path="res://data/items/affixes/strength.tres" id="12_affix_strength"]
 [ext_resource type="Resource" path="res://data/items/affixes/agility.tres" id="13_affix_agility"]
 [ext_resource type="Resource" path="res://data/items/affixes/intelligence.tres" id="14_affix_intelligence"]
@@ -28,7 +29,7 @@
 [resource]
 script = ExtResource("1_db")
 Id = "item_database"
-Bases = Array[ExtResource("2_base")]([ExtResource("4_base_sword"), ExtResource("5_base_bow"), ExtResource("6_base_staff"), ExtResource("7_base_meteor_staff"), ExtResource("8_base_iron_helmet"), ExtResource("9_base_chainmail"), ExtResource("10_base_leather_boots"), ExtResource("11_base_amulet")])
+Bases = Array[ExtResource("2_base")]([ExtResource("4_base_sword"), ExtResource("5_base_bow"), ExtResource("6_base_staff"), ExtResource("7_base_meteor_staff"), ExtResource("25_base_wooden_shield"), ExtResource("8_base_iron_helmet"), ExtResource("9_base_chainmail"), ExtResource("10_base_leather_boots"), ExtResource("11_base_amulet")])
 MeleeWeaponAffixes = Array[ExtResource("3_affix")]([ExtResource("22_affix_melee_power"), ExtResource("21_affix_crit_chance"), ExtResource("20_affix_attack_speed"), ExtResource("12_affix_strength")])
 RangedWeaponAffixes = Array[ExtResource("3_affix")]([ExtResource("23_affix_ranged_power"), ExtResource("21_affix_crit_chance"), ExtResource("20_affix_attack_speed"), ExtResource("13_affix_agility")])
 MagicWeaponAffixes = Array[ExtResource("3_affix")]([ExtResource("24_affix_magic_power"), ExtResource("21_affix_crit_chance"), ExtResource("20_affix_attack_speed"), ExtResource("14_affix_intelligence")])

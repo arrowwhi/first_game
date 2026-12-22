@@ -26,6 +26,7 @@ tags: [модель, ресурс]
 | `BaseSpecs()` | записи [[ItemBaseSpec]] всех баз в порядке `Bases` |
 | `AffixesFor(ItemBaseSpec)` | набор [[AffixSpec]] для слота базы, у оружия — для её типа; для генератора ([[ItemGenerator]]) |
 | `BuildCatalog()` | [[IItemCatalog]] (`ItemCatalog`) для загрузки сохранения: все базы и все бонусы из всех наборов, каждый ресурс один раз |
+| `TryGetBaseDef(string id, out ItemBaseDef def)` | ресурс базы по Id (`item.Base.Id`): путь от предмета к его [[WeaponDef]] или [[ShieldDef]]. Нужен, потому что по записи [[ItemBaseSpec]] `staff` и `meteor_staff` не различить: у обоих тип `Magic` |
 | `AllPools()` | все восемь наборов с подписью (`Weapon/Melee`, `Boots`…), даже те, у которых пока нет базы; для проверочной сцены |
 
 Записи строятся при первом обращении и дальше берутся из кеша (обычные поля C# без `[Export]`): во время игры ресурс только читается. Одна запись на один ресурс бонуса, даже если он стоит в нескольких наборах. Ошибки данных — исключения: пустой элемент массива — `InvalidOperationException` с путём ресурса, неверные поля — исключение конструктора записи, два разных ресурса с одним Id — `ArgumentException` из `ItemCatalog`.
@@ -45,7 +46,7 @@ tags: [модель, ресурс]
 | сапоги | `move_speed`, `agility`, `max_health` |
 | амулет | `max_mana`, `intelligence`, `strength`, `agility`, `endurance` |
 
-Сверх черновика `DESIGN.md`: у оружия четвёртый бонус — основная своего типа; у сапог третий — `max_health`; у амулета все четыре основные. Базы: `sword`, `bow`, `staff`, `meteor_staff`, `iron_helmet`, `chainmail`, `leather_boots`, `amulet` ([[ItemBaseDef]]). Базы щита пока нет.
+Сверх черновика `DESIGN.md`: у оружия четвёртый бонус — основная своего типа; у сапог третий — `max_health`; у амулета все четыре основные. Базы: `sword`, `bow`, `staff`, `meteor_staff`, `wooden_shield`, `iron_helmet`, `chainmail`, `leather_boots`, `amulet` ([[ItemBaseDef]]).
 
 Проверяется сценой [[ItemDataCheck]].
 

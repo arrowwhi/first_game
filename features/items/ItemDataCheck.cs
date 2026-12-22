@@ -80,6 +80,30 @@ public partial class ItemDataCheck : Node
         CheckIdsOf("базы", _database.Bases, d => d.Id);
         CheckIdsOf("бонусы", AllAffixDefs(), d => d.Id);
         CheckIdsOf("таблицы добычи", [_commonTable, _eliteTable, _bossTable], d => d.Id);
+        CheckBaseDefLookup();
+    }
+
+    // Ветка экипировки найдёт по item.Base.Id оружие и щит предмета: каждая база должна находиться
+    // и вести к своему ресурсу поведения.
+    private void CheckBaseDefLookup()
+    {
+        foreach (ItemBaseSpec spec in _database.BaseSpecs())
+        {
+            if (!_database.TryGetBaseDef(spec.Id, out ItemBaseDef? def))
+            {
+                Fail($"база {spec.Id}: TryGetBaseDef её не нашёл.");
+                continue;
+            }
+
+            Expect(def.Id == spec.Id, $"база {spec.Id}: TryGetBaseDef вернул {def.Id}.");
+            if (spec.Slot == ItemSlot.Weapon)
+                Expect(def.Weapon?.Type == spec.WeaponType, $"база {spec.Id}: у оружия нет WeaponDef нужного типа.");
+            if (spec.Slot == ItemSlot.Shield)
+                Expect(def.Shield != null, $"база {spec.Id}: у щита нет ShieldDef.");
+        }
+
+        Expect(!_database.TryGetBaseDef("no_such_base", out _), "TryGetBaseDef нашёл несуществующую базу.");
+        GD.Print($"TryGetBaseDef: найдены все {_database.BaseSpecs().Count} баз");
     }
 
     // Id уникален внутри своего вида и равен имени файла без расширения.
@@ -281,7 +305,7 @@ public partial class ItemDataCheck : Node
         string main = item.Slot switch
         {
             ItemSlot.Weapon => $"урон {item.Damage:0.##}",
-            ItemSlot.Shield => $"прочность {item.ShieldDurability:0.##}",
+            ItemSlot.Shield => $"прочность {item.ShieldDurability:0.##}, угол блока {item.BlockAngle:0}°",
             _ when item.Slot.IsArmor() => $"броня {item.Armor:0.##}",
             _ => "без главного свойства",
         };

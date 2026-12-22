@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Game.Core.Combat;
 using Game.Core.Items;
 using Game.Core.Save;
@@ -21,6 +22,7 @@ public partial class ItemDatabaseDef : Resource
 {
     // Кеш записей. Поля без [Export] в .tres не попадают: это обычное состояние объекта C#.
     private ItemBaseSpec[]? _baseSpecs;
+    private Dictionary<string, ItemBaseDef>? _baseDefsById;
     private Dictionary<(ItemSlot, WeaponType?), AffixSpec[]>? _pools;
 
     /// <summary>Имя файла .tres без расширения.</summary>
@@ -89,6 +91,20 @@ public partial class ItemDatabaseDef : Resource
         return new ItemCatalog(BaseSpecs(), affixes);
     }
 
+    /// <summary>
+    /// Ресурс базы по Id (обычно <c>item.Base.Id</c>): путь от предмета Core к его WeaponDef или ShieldDef.
+    /// По одной записи <see cref="ItemBaseSpec"/> базы с одинаковым типом оружия (staff и meteor_staff) не различить.
+    /// </summary>
+    /// <returns><c>false</c>, если базы с таким Id в <see cref="Bases"/> нет.</returns>
+    /// <exception cref="InvalidOperationException">В <see cref="Bases"/> пустой элемент или Id повторяется.</exception>
+    // [MaybeNullWhen(false)] — подсказка компилятору: при false def может быть null, как у Dictionary.TryGetValue.
+    public bool TryGetBaseDef(string id, [MaybeNullWhen(false)] out ItemBaseDef def)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        _baseDefsById ??= BuildBaseDefsById();
+        return _baseDefsById.TryGetValue(id, out def);
+    }
+
     /// <summary>Наборы по слотам с подписью для журнала: так проверочная сцена обходит все наборы, даже без баз.</summary>
     public IEnumerable<(string Name, IReadOnlyList<AffixSpec> Pool)> AllPools()
     {
@@ -109,6 +125,21 @@ public partial class ItemDatabaseDef : Resource
         }
 
         return specs;
+    }
+
+    private Dictionary<string, ItemBaseDef> BuildBaseDefsById()
+    {
+        var byId = new Dictionary<string, ItemBaseDef>();
+        for (int i = 0; i < Bases.Count; i++)
+        {
+            ItemBaseDef? def = Bases[i];
+            if (def == null)
+                throw new InvalidOperationException($"{ResourcePath}: пустой элемент {i} в Bases.");
+            if (!byId.TryAdd(def.Id, def))
+                throw new InvalidOperationException($"{ResourcePath}: Id базы «{def.Id}» повторяется в Bases.");
+        }
+
+        return byId;
     }
 
     private Dictionary<(ItemSlot, WeaponType?), AffixSpec[]> BuildPools()
