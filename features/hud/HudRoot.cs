@@ -7,14 +7,17 @@ namespace Game.Hud;
 
 /// <summary>
 /// Корень HUD и его презентер: здоровье героя, прочность щита, слоты оружия, счётчик волны и врагов, стрелки на врагов за кадром,
-/// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопкой перезапуска.
+/// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопками перезапуска и «В лагерь».
 /// Модели (HealthComponent и RunController) только читает; заход меняет единственным вызовом StartNextWave()
-/// по кнопке, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
+/// по кнопке, сцену сам не перезагружает и не меняет: просит об этом сигналами RestartRequested и CampRequested.
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
     // Слушает корень игровой сцены и перезапускает игру.
     [Signal] public delegate void RestartRequestedEventHandler();
+
+    // Игрок нажал «В лагерь» на панели исхода. Слушает корень игровой сцены и переходит в лагерь.
+    [Signal] public delegate void CampRequestedEventHandler();
 
     // Какой исход сейчас на панели. None — панель скрыта.
     private enum Outcome { None, Death, Defeat, Victory }
@@ -51,6 +54,7 @@ public partial class HudRoot : CanvasLayer
     private Label _victoryTitle = null!;
     private Label _outcomeWaveLabel = null!;
     private Button _restartButton = null!;
+    private Button _campButton = null!;
 
     // Шаблоны надписей с числами. Сами тексты лежат в .tscn (например «Волна {0} / {1}»),
     // код только подставляет числа: string.Format здесь — как snprintf по строке формата из ресурса.
@@ -141,6 +145,7 @@ public partial class HudRoot : CanvasLayer
         _victoryTitle = GetNode<Label>("%VictoryTitle");
         _outcomeWaveLabel = GetNode<Label>("%OutcomeWaveLabel");
         _restartButton = GetNode<Button>("%RestartButton");
+        _campButton = GetNode<Button>("%CampButton");
 
         _waveFormat = _waveLabel.Text;
         _enemiesFormat = _enemiesLabel.Text;
@@ -155,6 +160,7 @@ public partial class HudRoot : CanvasLayer
         // += на сигнале — подписка, -= — отписка: как добавить/убрать функцию в списке std::function.
         // Кнопки — дочерние узлы HUD и живут столько же, поэтому от них не отписываемся.
         _restartButton.Pressed += OnRestartPressed;
+        _campButton.Pressed += EmitSignalCampRequested;
         _nextWaveButton.Pressed += OnNextWavePressed;
 
         BindModels();

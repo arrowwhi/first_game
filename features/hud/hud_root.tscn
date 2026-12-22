@@ -252,3 +252,11 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 22
 text = "Начать заново (Enter)"
+
+[node name="CampButton" type="Button" parent="OutcomePanel/Center/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 22
+text = "В лагерь"

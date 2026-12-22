@@ -12,6 +12,8 @@ namespace Game.App;
 /// Снаряды и удары по площади оружия героя кладутся в узел Projectiles.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
 /// Подключает к характеристикам героя отладочную панель (F3 или `).
+/// Шаг 10: по кнопке HUD «В лагерь» уходит в лагерь (SceneRouter), по победе отмечает в профиле Session
+/// пройденную ступень выбранного уровня.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -50,6 +52,8 @@ public partial class Main : Node3D
         // HUD и заход — дочерние узлы и живут столько же, сколько Main. Отписка в _ExitTree — для симметрии
         // с подпиской: если Main когда-нибудь вынут из дерева, они не позовут его зря.
         _hud.RestartRequested += OnRestartRequested;
+        _hud.CampRequested += OnCampRequested;
+        _run.RunWon += OnRunWon;
         _run.RunLost += OnRunLost;
 
         _run.StartRun();
@@ -58,6 +62,8 @@ public partial class Main : Node3D
     public override void _ExitTree()
     {
         _hud.RestartRequested -= OnRestartRequested;
+        _hud.CampRequested -= OnCampRequested;
+        _run.RunWon -= OnRunWon;
         _run.RunLost -= OnRunLost;
     }
 
@@ -85,5 +91,31 @@ public partial class Main : Node3D
         // ReloadCurrentScene сразу вынимает текущую сцену из дерева, а сигнал пришёл посреди обработки
         // нажатия кнопки HUD. CallDeferred откладывает вызов до конца кадра (в C++ — лямбда в очереди главного цикла).
         GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
+    }
+
+    // ---------- Лагерь (шаг 10) ----------
+
+    private void OnRunWon()
+    {
+        // Прямой запуск сцены (без меню и лагеря): уровень не выбран, отмечать нечего.
+        Session session = GetNode<Session>(Session.AutoloadPath);
+        if (session.SelectedLevelId.Length == 0)
+            return;
+
+        // Пройденная ступень открывает следующую (DESIGN.md, 9). На диск не пишет: сохранит лагерь при возврате.
+        // Ступень выбрана через TrySelectRun и потому открыта: исключения MarkCleared здесь не ожидаются.
+        if (session.Profile.Tiers.MarkCleared(session.SelectedLevelId, session.SelectedTier))
+            GD.Print($"{Name}: пройдена ступень {session.SelectedTier} уровня {session.SelectedLevelId}, открыта следующая.");
+    }
+
+    private void OnCampRequested()
+    {
+        // Тот же флаг, что у перезапуска: перезапуск и лагерь в одном кадре дали бы две смены сцены.
+        if (_restartQueued)
+            return;
+        _restartQueued = true;
+
+        // SceneRouter сам откладывает смену сцены до конца кадра и не даёт поставить вторую.
+        GetNode<SceneRouter>(SceneRouter.AutoloadPath).GoToCamp();
     }
 }
