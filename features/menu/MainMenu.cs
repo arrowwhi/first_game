@@ -69,7 +69,8 @@ public partial class MainMenu : Control
     [Export] private string _newerVersionText = "";
     /// <summary>Загружено, часть данных отброшена или поправлена: {0} — сколько таких предупреждений.</summary>
     [Export] private string _warningsFormat = "";
-    /// <summary>Сохранение до классов героя переведено на классы (шаг 13): класс по умолчанию, ничего не потеряно.</summary>
+    /// <summary>Сохранение до классов героя переведено на классы (шаг 13), ничего не потеряно: {0} — название класса,
+    /// который получил герой (класс по умолчанию из данных, <c>ProfileRulesDef.DefaultClass</c>).</summary>
     [Export] private string _classConvertedText = "";
     /// <summary>Чужое для класса оружие или щит при загрузке сняты в рюкзак.</summary>
     [Export] private string _foreignMovedText = "";
@@ -201,7 +202,11 @@ public partial class MainMenu : Control
 
         var parts = new List<string>();
         if (classConverted)
-            parts.Add(_classConvertedText);
+        {
+            // Класс профиля после загрузки и есть класс по умолчанию, который дала загрузка: название — из данных.
+            HeroClass heroClass = _session.Profile.Class;
+            parts.Add(string.Format(_classConvertedText, _session.FindClass(heroClass)?.Title ?? heroClass.ToString()));
+        }
         if (foreignMoved)
             parts.Add(_foreignMovedText);
         if (overflow)

@@ -292,7 +292,7 @@ func old_save_version1(full: bool) -> void:
 
 	# Меню говорит о переводе своими словами: ничего не пропало, рюкзак переполнен — только при полном.
 	var menu: Node = await go(router.GoToMainMenu)
-	var expected_message := "Сохранение переведено на классы героя: герой продолжает воином. Оружие и щит, которые классу не подходят, перенесены в рюкзак."
+	var expected_message := "Сохранение переведено на классы героя: герой продолжает с классом «%s». Оружие и щит, которые классу не подходят, перенесены в рюкзак." % class_title(rules.DefaultClass)
 	if full:
 		expected_message += " Рюкзак переполнен: освободите место в лагере."
 	ok(menu.MessageText == expected_message, "%s: сообщение меню: %s" % [tag, menu.MessageText])
