@@ -214,7 +214,7 @@ func run() -> void:
 	ok(is_equal_approx(hero.GetWeapon(0).Damage, dmg_start),
 		"урон оружия = урон предмета: меч %s" % hero.GetWeapon(0).Damage)
 	ok(probe.StatsDiff(hero, root) == "", "характеристики героя = профиля (экран лагеря): %s" % probe.StatsDiff(hero, root))
-	ok(is_equal_approx(hero.Stats.GetStat(STRENGTH), 10.0), "Сила 10 из level_rules.tres")
+	ok(is_equal_approx(hero.Stats.GetStat(STRENGTH), 10.0), "Сила 10 — база воина (warrior.tres)")
 
 	print("== Стартовый щит: блок с мечом в главной сцене")
 	ok(shield.IsEquipped and shield.Available, "щит надет и доступен с мечом в руках")

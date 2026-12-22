@@ -11,3 +11,7 @@ HasShieldSlot = false
 StartingWeapon1 = "bow"
 StartingWeapon2 = ""
 StartingShield = ""
+BaseStrength = 0.0
+BaseAgility = 10.0
+BaseIntelligence = 0.0
+BaseEndurance = 0.0
