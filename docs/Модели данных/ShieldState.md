@@ -4,7 +4,7 @@ tags: [модель]
 
 # ShieldState
 
-Изменяемое состояние щита: прочность, поднят ли он, пробит ли и сколько ещё ждать. Класс `Game.Core.Combat.ShieldState`, файл `core/Combat/ShieldState.cs`, чистый C# без Godot. Время идёт только через `Tick(dt)`; сектор блока проверяет вызывающий ([[ShieldRules]].`IsInFront`). В игре его держит узел [[Shield]].
+Изменяемое состояние щита: прочность, поднят ли он, пробит ли и сколько ещё ждать. Класс `Game.Core.Combat.ShieldState`, файл `core/Combat/ShieldState.cs`, чистый C# без Godot. Время идёт только через `Tick(dt)`; сектор блока проверяет вызывающий ([[ShieldRules]].`CanBlockFrom`). В игре его держит узел [[Shield]].
 
 ## Свойства
 
