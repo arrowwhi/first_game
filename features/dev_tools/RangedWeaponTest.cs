@@ -1,12 +1,14 @@
 using Game.Enemies;
 using Game.Player;
+using Game.Weapons;
 using Godot;
 
 namespace Game.DevTools;
 
 /// <summary>
-/// Тестовая сцена лука: герой с RangedWeapon (bow.tres) вместо меча, мишени, стена, скелеты, отладочная панель.
-/// ЛКМ — выстрел (удержание — серия), WASD — бег, R — новые скелеты в точках появления, F3 — панель характеристик.
+/// Тестовая сцена лука: герой с луком (bow.tres) в слоте 1 и мечом в слоте 2, мишени, стена, скелеты, отладочная панель.
+/// ЛКМ — выстрел (удержание — серия), WASD — бег, X — сменить оружие, R — новые скелеты в точках появления,
+/// F3 — панель характеристик. Модель в руке и клип атаки по оружию ставит сам герой.
 /// Лежит в dev_tools/, потому что собирает героя и врагов вместе: weapons/ о них знать не может.
 /// Открытые методы — для проверки без окна. В игру не входит.
 /// </summary>
@@ -14,8 +16,9 @@ public partial class RangedWeaponTest : Node3D
 {
     [Export] private Hero _hero = null!;
 
-    /// <summary>Дерево анимаций героя: в нём клип атаки меняется на клип оружия (до слотов это делает сцена).</summary>
-    [Export] private AnimationTree? _heroAnimationTree;
+    /// <summary>Оружие в слотах героя в этой сцене: лук в руках, второй слот — запасной.</summary>
+    [Export] private WeaponDef? _weapon1;
+    [Export] private WeaponDef? _weapon2;
 
     /// <summary>Куда лук кладёт стрелы.</summary>
     [Export] private Node3D _projectiles = null!;
@@ -29,16 +32,17 @@ public partial class RangedWeaponTest : Node3D
     /// <summary>Ставить скелетов в точки появления при запуске. Проверки без окна выключают и ставят сами.</summary>
     [Export] private bool _spawnOnReady = true;
 
-    // Имя узла клипа атаки в дереве анимаций hero.tscn.
-    private static readonly StringName AttackClipNode = "AttackClip";
-
     public override void _Ready()
     {
         // Запекание в главном потоке, как в EnemySandbox: сетка готова сразу, в том числе без окна.
         _navigationRegion.BakeNavigationMesh(onThread: false);
 
-        _hero.Weapon.ProjectileParent = _projectiles;
-        ApplyAttackClip();
+        // Дети готовы раньше родителя: герой уже создал стартовую пару из hero.tres, здесь она заменяется.
+        _hero.ProjectileParent = _projectiles;
+        _hero.SetWeaponInSlot(0, _weapon1);
+        _hero.SetWeaponInSlot(1, _weapon2);
+        if (_hero.ActiveSlot != 0)
+            _hero.SwapWeapon();
 
         if (_spawnOnReady)
             SpawnAtPoints();
@@ -70,22 +74,5 @@ public partial class RangedWeaponTest : Node3D
             if (child is Node3D point)
                 SpawnSkeleton(point.GlobalPosition);
         }
-    }
-
-    // Клип атаки героя — общий для всех экземпляров hero.tscn ресурс AnimationNodeAnimation. Правка меняет его
-    // для всей запущенной игры, а не только для этой сцены; тестовой сцене, где герой один, это не мешает.
-    // В игре клип по WeaponDef.AttackAnimation будет менять сам герой при смене оружия (слоты, шаг 5).
-    private void ApplyAttackClip()
-    {
-        StringName? clipName = _hero.Weapon.Def?.AttackAnimation;
-        if (clipName == null || clipName.IsEmpty)
-            return;
-
-        // is с объявлением переменной — как dynamic_cast с проверкой на nullptr в C++.
-        if (_heroAnimationTree?.TreeRoot is AnimationNodeBlendTree tree
-            && tree.GetNode(AttackClipNode) is AnimationNodeAnimation clip)
-            clip.Animation = clipName;
-        else
-            GD.PushWarning($"{Name}: не найден узел {AttackClipNode} в дереве анимаций героя, клип атаки прежний.");
     }
 }
