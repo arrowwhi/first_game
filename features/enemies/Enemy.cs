@@ -72,6 +72,9 @@ public partial class Enemy : CharacterBody3D
     private HealthComponent? _subscribedHealth;
 
     private bool _isDead;
+
+    // Автомат настроен (Setup вернул true). Без него враг стоит, а смерть и удары обходятся без состояний.
+    private bool _machineReady;
     private float _flashLeft;
     private Vector3 _safeVelocity;
     // Точка, на которую последний раз запрошен путь. Пусто, пока путь не запрашивался (как std::optional в C++).
@@ -223,7 +226,8 @@ public partial class Enemy : CharacterBody3D
                 _meshes[i] = (MeshInstance3D)found[i];
         }
 
-        if (_stateMachine == null || !_stateMachine.Setup(this))
+        _machineReady = _stateMachine != null && _stateMachine.Setup(this);
+        if (!_machineReady)
         {
             GD.PushError($"{Name}: конечный автомат (_stateMachine) не задан или не настроен. Враг стоит на месте.");
             SetPhysicsProcess(false);
@@ -383,11 +387,13 @@ public partial class Enemy : CharacterBody3D
 
     private void Die()
     {
+        if (_isDead)
+            return;
         _isDead = true;
         Velocity = Vector3.Zero;
 
-        // Выход из текущего состояния выключает его зоны (прерванный удар), вход в смерть ставит клип.
-        _stateMachine.HandleDeath();
+        // Сначала то, что должно случиться при любой смерти, и только потом код состояний: исключение в Exit
+        // состояния ветки не должно оставить живое тело и волну, ждущую Died.
 
         // Мёртвый больше не бьёт, не получает ударов и не толкается. Флаги физики — через SetDeferred:
         // смерть обычно приходит из обработчика сигнала зоны, где прямая запись запрещена.
@@ -400,11 +406,29 @@ public partial class Enemy : CharacterBody3D
         // В группе enemies только живые: по ней пока никто не ищет. Счётчик волны идёт не по группе, а по Died.
         RemoveFromGroup(Groups.Enemies);
 
-        // Без клипа смерти ждать нечего: узел удаляется сразу (в конце кадра).
-        if (_animationPlayer == null || !_animationPlayer.HasAnimation(_deathAnimation))
+        // Без клипа смерти (или без автомата, который его ставит) ждать нечего: узел удаляется в конце кадра.
+        bool waitsForDeathClip = _machineReady
+            && _animationPlayer != null && _animationPlayer.HasAnimation(_deathAnimation);
+        if (!waitsForDeathClip)
             QueueFree();
 
         EmitSignalDied();
+
+        if (!waitsForDeathClip)
+            return;
+
+        // Выход из текущего состояния выключает его зоны (прерванный удар), вход в смерть ставит клип.
+        // try/catch — как catch (const std::exception&) в C++: ошибка в коде состояния пишется в журнал,
+        // а враг всё равно удаляется, раз клип смерти, по концу которого он удалился бы, мог не начаться.
+        try
+        {
+            _stateMachine.HandleDeath();
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"{Name}: исключение при переходе в смерть, враг удалён без клипа: {e}");
+            QueueFree();
+        }
     }
 
     // ---------- Цель ----------
@@ -444,7 +468,7 @@ public partial class Enemy : CharacterBody3D
     private void OnTargetDied()
     {
         // Цель умерла посреди замаха или удара: атака обрывается, зона выключается, урона по телу нет.
-        if (!_isDead)
+        if (!_isDead && _machineReady)
             _stateMachine.HandleTargetLost();
     }
 
@@ -459,7 +483,7 @@ public partial class Enemy : CharacterBody3D
         StartFlash();
 
         // HitTaken приходит после Died: смертельный удар отброса не даёт, враг уже мёртв.
-        if (_isDead)
+        if (_isDead || !_machineReady)
             return;
 
         LastHitSource = sourcePosition;

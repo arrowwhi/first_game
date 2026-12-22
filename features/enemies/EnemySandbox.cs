@@ -108,27 +108,40 @@ public partial class EnemySandbox : Node3D
     }
 
     // Тот же контракт, что должен исполнять заход: count врагов из scene по кругу радиуса radius вокруг center,
-    // с той же целью. Отложенно: просьба может прийти из обработчика сигнала физики.
+    // с той же целью, точки приведены к сетке. Отложенно: просьба может прийти из обработчика сигнала физики.
     private void OnSummonRequested(PackedScene scene, int count, Vector3 center, float radius)
     {
+        if (scene == null)
+        {
+            GD.PushWarning($"{Name}: просьба о призыве без сцены, пропущена.");
+            return;
+        }
+
         for (int i = 0; i < count; i++)
         {
             float angle = Mathf.Tau * i / count;
             Vector3 position = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
-            Callable.From(() => SpawnFrom(scene, position)).CallDeferred();
+            Callable.From(() => SpawnSummoned(scene, position)).CallDeferred();
         }
     }
 
-    private void SpawnFrom(PackedScene scene, Vector3 position)
+    private void SpawnSummoned(PackedScene scene, Vector3 position)
     {
-        if (scene.Instantiate() is not Enemy enemy)
+        Node node = scene.Instantiate();
+        if (node is not Enemy enemy)
         {
             GD.PushError($"{Name}: корень сцены призыва {scene.ResourcePath} не Enemy.");
+            // Узел не попал в дерево, его никто не удалит: освобождаем сразу, как delete в C++.
+            node.Free();
             return;
         }
-        enemy.Position = ToLocal(position);
+
+        // Точка на кольце может оказаться в стене или за краем: ставим в ближайшую точку сетки.
+        Vector3 onMesh = NavigationServer3D.MapGetClosestPoint(GetWorld3D().NavigationMap, position);
+        enemy.Position = ToLocal(onMesh);
         enemy.Setup(_target);
-        enemy.Died += OnEnemyDied;
+        // На Died призванного не подписываемся: при _respawnOnDeath его смерть не должна порождать нового врага,
+        // иначе каждый призыв навсегда увеличивал бы толпу.
         enemy.SummonRequested += OnSummonRequested;
         AddChild(enemy, forceReadableName: true);
     }
