@@ -40,4 +40,52 @@ public class ItemCatalogTests
         Assert.Throws<ArgumentNullException>(() => catalog.TryGetBase(null!, out _));
         Assert.Throws<ArgumentNullException>(() => catalog.TryGetAffix(null!, out _));
     }
+
+    private static readonly NamedItemSpec Blade = new("dawn_blade", TestItems.Sword, Rarity.Epic, []);
+
+    [Fact]
+    public void TryGetNamed_FindsById_OldConstructorHasNone()
+    {
+        var catalog = new ItemCatalog([TestItems.Sword], [Strength], [Blade]);
+
+        Assert.True(catalog.TryGetNamed("dawn_blade", out NamedItemSpec? named));
+        Assert.Same(Blade, named);
+        Assert.False(catalog.TryGetNamed("sword", out _));
+        Assert.False(new ItemCatalog([TestItems.Sword], [Strength]).TryGetNamed("dawn_blade", out _));
+    }
+
+    [Fact]
+    public void Named_DuplicatesAndNulls_Throw()
+    {
+        Assert.Throws<ArgumentException>(() => new ItemCatalog([], [], [Blade, Blade]));
+        Assert.Throws<ArgumentNullException>(() => new ItemCatalog([], [], null!));
+        Assert.Throws<ArgumentNullException>(() => new ItemCatalog([], [], [null!]));
+        Assert.Throws<ArgumentNullException>(() => new ItemCatalog([], [], []).TryGetNamed(null!, out _));
+    }
+
+    [Fact]
+    public void InterfaceDefault_TryGetNamed_False()
+    {
+        // Справочник, написанный до именных, метод не переопределяет: через интерфейс он отвечает «нет такого».
+        IItemCatalog catalog = new OldCatalog();
+
+        Assert.False(catalog.TryGetNamed("dawn_blade", out NamedItemSpec? named));
+        Assert.Null(named);
+    }
+
+    // Реализация только двух старых методов, как до шага 11.
+    private sealed class OldCatalog : IItemCatalog
+    {
+        public bool TryGetBase(string id, out ItemBaseSpec itemBase)
+        {
+            itemBase = TestItems.Sword;
+            return id == "sword";
+        }
+
+        public bool TryGetAffix(string id, out AffixSpec affix)
+        {
+            affix = Strength;
+            return id == "strength";
+        }
+    }
 }

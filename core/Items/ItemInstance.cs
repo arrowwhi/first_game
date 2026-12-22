@@ -5,8 +5,8 @@ namespace Game.Core.Items;
 
 /// <summary>
 /// Конкретный предмет: база, уровень, редкость и выпавшие бонусы. Неизменяемый.
-/// Случайные предметы собирает <see cref="ItemGenerator"/>; именной предмет собирается этим же
-/// конструктором с бонусами, заданными вручную.
+/// Случайные предметы собирает <see cref="ItemGenerator"/>; именной предмет — <see cref="NamedItemSpec.Create"/>
+/// конструктором с Id именного (<see cref="NamedId"/>) и бонусами, заданными вручную.
 /// <para>
 /// Это класс, а не record, намеренно: экземпляр служит источником (<see cref="Modifier.Source"/>)
 /// своих модификаторов, а они снимаются по ссылке на источник. Два предмета с одинаковыми полями —
@@ -29,6 +29,23 @@ public sealed class ItemInstance
     /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1 или редкость вне перечисления.</exception>
     /// <exception cref="ArgumentException">Бонус с одним Id встречается дважды.</exception>
     public ItemInstance(ItemBaseSpec itemBase, int level, Rarity rarity, IEnumerable<AffixRoll> affixes)
+        // : this(...) — вызов другого конструктора этого же класса, как делегирующий конструктор C++11.
+        : this(itemBase, level, rarity, affixes, namedId: null)
+    {
+    }
+
+    /// <summary>Предмет с признаком именного. Остальные параметры — как у конструктора без <paramref name="namedId"/>.</summary>
+    /// <param name="itemBase">База предмета.</param>
+    /// <param name="level">Уровень предмета, не меньше 1.</param>
+    /// <param name="rarity">Редкость.</param>
+    /// <param name="affixes">Бонусы с учётом уровня. Id не повторяются, число редкости не проверяется.</param>
+    /// <param name="namedId">
+    /// Id именного предмета (<see cref="NamedItemSpec.Id"/>); <c>null</c> — обычный предмет. Если задан, не пустой.
+    /// </param>
+    /// <exception cref="ArgumentNullException">База, список бонусов или один из бонусов равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1 или редкость вне перечисления.</exception>
+    /// <exception cref="ArgumentException">Бонус с одним Id встречается дважды или Id именного пустой.</exception>
+    public ItemInstance(ItemBaseSpec itemBase, int level, Rarity rarity, IEnumerable<AffixRoll> affixes, string? namedId)
     {
         ArgumentNullException.ThrowIfNull(itemBase);
         ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
@@ -37,6 +54,9 @@ public sealed class ItemInstance
         ArgumentNullException.ThrowIfNull(affixes);
 
         // Своя копия: предмет не меняется, даже если вызывающий потом поправит свой список.
+        if (namedId is not null && string.IsNullOrWhiteSpace(namedId))
+            throw new ArgumentException("Id именного предмета пустой: у обычного предмета должен быть null.", nameof(namedId));
+
         _affixes = affixes.ToArray();
         var ids = new HashSet<string>();
         foreach (AffixRoll affix in _affixes)
@@ -51,6 +71,7 @@ public sealed class ItemInstance
         Base = itemBase;
         Level = level;
         Rarity = rarity;
+        NamedId = namedId;
         Damage = itemBase.AtLevel(itemBase.Damage, level);
         Armor = itemBase.AtLevel(itemBase.Armor, level);
         ShieldDurability = itemBase.AtLevel(itemBase.ShieldDurability, level);
@@ -62,6 +83,16 @@ public sealed class ItemInstance
     public int Level { get; }
 
     public Rarity Rarity { get; }
+
+    /// <summary>
+    /// Id именного предмета (<see cref="NamedItemSpec.Id"/>); <c>null</c> у обычного. Именной — это обычная
+    /// <see cref="Rarity"/> плюс этот признак: отдельной редкости у него нет.
+    /// </summary>
+    // string? — ссылка, которая может быть null, как const char* без гарантии; компилятор следит за проверками.
+    public string? NamedId { get; }
+
+    /// <summary>Именной ли предмет: <see cref="NamedId"/> задан.</summary>
+    public bool IsNamed => NamedId is not null;
 
     // IReadOnlyList — вид «только чтение» на массив, как const std::vector& наружу.
     public IReadOnlyList<AffixRoll> Affixes => _affixes;

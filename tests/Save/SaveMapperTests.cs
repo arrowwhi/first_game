@@ -572,4 +572,120 @@ public class SaveMapperTests
         Assert.Throws<ArgumentNullException>(() => SaveMapper.Restore(Minimal(), null!, Catalog));
         Assert.Throws<ArgumentNullException>(() => SaveMapper.Restore(Minimal(), Rules, null!));
     }
+
+    // ---------- Именные предметы ----------
+
+    [Fact]
+    public void RoundTrip_NamedItems_BackpackEquipmentShop_SameNamedIdAndAffixes()
+    {
+        var profile = new HeroProfile(Rules);
+        ItemInstance blade = NamedBlade.Create(3);
+        ItemInstance amulet = NamedAmulet.Create(2);
+        ItemInstance ordinary = Generate(TestItems.Bow, 2, Rarity.Rare, new Random(5));
+        Equip(profile, blade, EquipSlot.Weapon1);
+        Assert.True(profile.Backpack.TryAdd(amulet));
+        Assert.True(profile.Backpack.TryAdd(ordinary));
+
+        SaveResult<HeroProfile> result = RoundTripWithNamed(profile, out string json);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Empty(result.Warnings);
+        HeroProfile back = result.Value;
+        AssertSameNamedItem(blade, back.Equipment.Get(EquipSlot.Weapon1));
+        AssertSameNamedItem(amulet, back.Backpack.Items[0]);
+        AssertSameNamedItem(ordinary, back.Backpack.Items[1]);
+        Assert.Equal(4, back.Backpack.Items[0].Affixes.Count);
+        Assert.Contains("\"namedId\": \"dawn_blade\"", json);
+        // У обычного предмета поля нет вовсе: null не пишется.
+        Assert.Equal(2, json.Split("namedId").Length - 1);
+    }
+
+    [Fact]
+    public void Restore_NamedInShopStock_KeptWithNamedId()
+    {
+        // Сам магазин именных не продаёт (Restock собирает из баз), но запись в файле читается тем же путём.
+        SaveData data = Minimal();
+        ItemSave stock = ItemSave("sword", (int)Rarity.Epic, 2, ("crit", 0.044f), ("strength", 4.4f));
+        stock.NamedId = "dawn_blade";
+        data.ShopStock = [stock];
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, Rules, CatalogWithNamed);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Empty(result.Warnings);
+        ItemInstance item = Assert.Single(result.Value.Shop!.Stock);
+        Assert.Equal("dawn_blade", item.NamedId);
+        Assert.Equal([0.044f, 4.4f], item.Affixes.Select(a => a.Value));
+        Assert.Equal("dawn_blade", Assert.Single(SaveMapper.Capture(result.Value).ShopStock!).NamedId);
+    }
+
+    [Fact]
+    public void Restore_NamedValuesFromFile_NotRecomputedFromSpec()
+    {
+        // Сохранение хранит то, что выпало: значения бонусов не пересчитываются по текущей записи именного.
+        SaveData data = Minimal();
+        ItemSave saved = ItemSave("sword", (int)Rarity.Epic, 1, ("crit", 0.01f));
+        saved.NamedId = "dawn_blade";
+        data.Backpack = [saved];
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, Rules, CatalogWithNamed);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        ItemInstance item = Assert.Single(result.Value.Backpack.Items);
+        Assert.Equal("dawn_blade", item.NamedId);
+        AffixRoll affix = Assert.Single(item.Affixes);
+        Assert.Equal(0.01f, affix.Value);
+    }
+
+    [Fact]
+    public void Restore_NamedMissing_ItemSkipped_Warning()
+    {
+        SaveData data = Minimal();
+        ItemSave gone = ItemSave("sword", (int)Rarity.Epic, 1, ("strength", 2f));
+        gone.NamedId = "old_named";
+        ItemSave empty = ItemSave("amulet", (int)Rarity.Epic);
+        empty.NamedId = " ";
+        ItemSave equipped = ItemSave("bow", (int)Rarity.Epic);
+        equipped.NamedId = "old_bow";
+        data.Backpack = [ItemSave("helmet"), gone, empty];
+        data.Equipment = new EquipmentSave { Slots = [new EquippedSave { Slot = (int)EquipSlot.Weapon2, Item = equipped }] };
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, Rules, CatalogWithNamed);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Equal(["helmet"], result.Value.Backpack.Items.Select(i => i.Base.Id));
+        Assert.Null(result.Value.Equipment.Get(EquipSlot.Weapon2));
+        Assert.Equal([SaveWarningKind.NamedItemMissing, SaveWarningKind.NamedItemMissing, SaveWarningKind.NamedItemMissing], Kinds(result.Warnings));
+        Assert.Contains("old_named", result.Warnings[0].Message);
+        Assert.Contains("ячейка 1", result.Warnings[0].Message);
+        Assert.Contains("old_bow", result.Warnings[2].Message);
+    }
+
+    [Fact]
+    public void Restore_Named_CatalogWithoutNamed_Skipped()
+    {
+        // Справочник без именных (старый конструктор, метод интерфейса по умолчанию) не знает ни одного именного.
+        SaveData data = Minimal();
+        ItemSave saved = ItemSave("sword", (int)Rarity.Epic);
+        saved.NamedId = "dawn_blade";
+        data.Backpack = [saved, ItemSave("boots")];
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data);
+
+        Assert.Equal(["boots"], profile.Backpack.Items.Select(i => i.Base.Id));
+        Assert.Equal([SaveWarningKind.NamedItemMissing], Kinds(warnings));
+    }
+
+    [Fact]
+    public void Restore_OldFileWithoutNamedId_OrdinaryItems()
+    {
+        SaveData data = Minimal();
+        data.Backpack = [ItemSave("sword", (int)Rarity.Epic, 1, ("strength", 2f))];
+
+        SaveResult<HeroProfile> result = SaveMapper.Restore(data, Rules, CatalogWithNamed);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Empty(result.Warnings);
+        Assert.Null(Assert.Single(result.Value.Backpack.Items).NamedId);
+    }
 }
