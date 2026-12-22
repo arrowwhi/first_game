@@ -12,10 +12,10 @@ tags: [класс, сцена, интерфейс, виджет]
 | `Title` | название для игрока, задаётся у экземпляра в сцене экрана («Движение вверх», «Способность 1») |
 | `Editable` | кнопка или надпись |
 
-Привязку строке передаёт экран: `ShowBinding(InputEvent?)`; сама строка `InputMap` не читает и не меняет. `ShowWaiting()` — надпись «Нажмите…». `Describe(event)` даёт имя клавиши: для клавиши — `OS.GetKeycodeString` по физическому коду (латинская раскладка: «W», «Escape»), для мыши — «ЛКМ», «ПКМ», «Колёсико», «Кнопка мыши N», без привязки — «—». Тексты — `[Export]`-поля группы «Тексты», значения в `binding_row.tscn`.
+Привязку строке передаёт экран: `ShowBinding(InputEvent?)`; сама строка `InputMap` не читает и не меняет. `ShowWaiting()` — надпись «Нажмите…» (`[Export]`-поле `_waitingText`, значение в `binding_row.tscn`). Имя клавиши строка берёт у общего помощника [[InputHints]] (`InputHints.Describe`): «W», «Escape», «ЛКМ», «ПКМ», «—» — по тем же правилам, что у подсказки управления в бою [[ControlsTip]].
 
 Для проверок: `KeyText`, `KeyButton`.
 
 ## Связи
 
-- [[SettingsScreen]], [[ControlsHint]], [[GameSettings]].
+- [[SettingsScreen]], [[ControlsHint]], [[GameSettings]], [[InputHints]].

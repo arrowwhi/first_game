@@ -24,6 +24,7 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 |---|---|
 | `StatRules(IReadOnlyDictionary<StatId, DerivedStatRule>)` | правила по производным; словарь копируется |
 | `For(derived)` | правило производной; для не указанной — база 0 без связи |
+| `DerivedFrom(primary)` | производные, которые растут от этой основной (`Primary` — она, `PerPoint > 0`), в порядке [[StatId]]. Для основной без связей и для производной — пустой список. Читает подсказка вкладки «Характеристики» в лагере ([[CampScreen]], [[Подсказки новичку]]) |
 | `Default` | черновые правила, см. ниже; игра их не читает |
 
 Конструктор бросает `ArgumentException`, если ключ — основная характеристика или `Primary` указывает не на основную.
@@ -72,4 +73,4 @@ public sealed record DerivedStatRule(float Base, StatId? Primary = null, float P
 
 ## Тесты
 
-`tests/Stats/StatRulesTests.cs`: связи `Default` совпадают с таблицей, конструктор отвергает неверные правила.
+`tests/Stats/StatRulesTests.cs`: связи `Default` совпадают с таблицей, конструктор отвергает неверные правила, `DerivedFrom` перечисляет связанные производные в порядке `StatId` и пропускает связь с нулевым `PerPoint`, `StatBlock.Rules` отдаёт правила блока.
