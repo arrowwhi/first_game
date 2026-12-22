@@ -4,14 +4,17 @@ using System.Globalization;
 using Game.Core.Stats;
 using Game.Player;
 using Game.Shared;
+using Game.Weapons;
 using Godot;
 
 namespace Game.DevTools;
 
 /// <summary>
-/// Отладочная панель характеристик: базы основных с кнопками «−»/«+», итоги всех характеристик
-/// и урон последнего удара. Показывается и прячется действием toggle_debug_panel (F3 или `), игру на паузу не ставит.
-/// По MVP панель — вид и презентер, модель — StatsComponent и сигнал Hero.DamageDealt. Игра о панели не знает.
+/// Отладочная панель характеристик: базы основных с кнопками «−»/«+», итоги всех характеристик,
+/// урон последнего удара и выбор оружия в двух слотах героя. Показывается и прячется действием toggle_debug_panel
+/// (F3 или `), игру на паузу не ставит.
+/// По MVP панель — вид и презентер, модель — StatsComponent и герой (сигналы DamageDealt и WeaponsChanged,
+/// метод SetWeaponInSlot). Игра о панели не знает.
 /// Характеристики — компонент из shared/, поэтому подключаются к любому существу; удары — только героя.
 /// </summary>
 public partial class DebugPanel : CanvasLayer
@@ -27,6 +30,12 @@ public partial class DebugPanel : CanvasLayer
 
     /// <summary>На сколько кнопки «−»/«+» меняют базу основной характеристики.</summary>
     [Export] private float _primaryStep = 1f;
+
+    /// <summary>
+    /// Из чего выбирать оружие в слотах героя: явный список ресурсов (CLAUDE.md, «Данные», п. 5), а не папка.
+    /// Первый пункт списка выбора всегда «пусто».
+    /// </summary>
+    [Export] private Godot.Collections.Array<WeaponDef> _weaponChoices = new();
 
     // Подписи строк. Характеристика без подписи показывается именем перечисления.
     // Инициализатор словаря { [ключ] = значение } — как список инициализации std::map в C++.
@@ -67,6 +76,9 @@ public partial class DebugPanel : CanvasLayer
     private const string LastHitPrefix = "Последний удар: ";
     private const string CriticalSuffix = " (крит)";
     private const string TotalPrefix = "итог ";
+    private const string SlotPrefix = "Слот ";
+    private const string EmptyChoice = "пусто";
+    private const string ActiveMark = "в руках";
 
     // Ширина кнопок «−»/«+»: узкие и одинаковые, чтобы столбец чисел не прыгал.
     private const float StepButtonWidth = 28f;
@@ -76,6 +88,13 @@ public partial class DebugPanel : CanvasLayer
     private VBoxContainer _derivedRows = null!;
     private Label _lastHitLabel = null!;
     private Control _lastHitSeparator = null!;
+    private Control _weaponsSeparator = null!;
+    private Control _weaponsHeader = null!;
+    private VBoxContainer _weaponRows = null!;
+
+    // Список выбора оружия и метка «в руках» для каждого слота героя.
+    private OptionButton[] _weaponChoiceButtons = System.Array.Empty<OptionButton>();
+    private Label[] _activeMarks = System.Array.Empty<Label>();
 
     // Метка с числом для каждой характеристики (у основных — база): по сигналу обновляется только её строка.
     private readonly Dictionary<StatId, Label> _valueLabels = new();
@@ -117,9 +136,13 @@ public partial class DebugPanel : CanvasLayer
         _derivedRows = GetNode<VBoxContainer>("%DerivedRows");
         _lastHitLabel = GetNode<Label>("%LastHitLabel");
         _lastHitSeparator = GetNode<Control>("%LastHitSeparator");
+        _weaponsSeparator = GetNode<Control>("%WeaponsSeparator");
+        _weaponsHeader = GetNode<Control>("%WeaponsHeader");
+        _weaponRows = GetNode<VBoxContainer>("%WeaponRows");
 
         _panel.Visible = false;
         BuildRows();
+        BuildWeaponRows();
         BindModels();
     }
 
@@ -277,6 +300,73 @@ public partial class DebugPanel : CanvasLayer
     // Не больше двух знаков после запятой, без хвостовых нулей: 10, 1,1, 23,24.
     private static string FormatNumber(float value) => value.ToString("0.##", Numbers);
 
+    // ---------- Оружие ----------
+
+    // Строка слота: подпись «Слот N», список выбора (узел Choice), метка «в руках» (узел Active).
+    // Имена узлов (Slot1/Choice/Active) — для проверок из GDScript.
+    private void BuildWeaponRows()
+    {
+        _weaponChoiceButtons = new OptionButton[Hero.SlotCount];
+        _activeMarks = new Label[Hero.SlotCount];
+        for (int slot = 0; slot < Hero.SlotCount; slot++)
+        {
+            var row = new HBoxContainer { Name = $"Slot{slot + 1}" };
+            row.AddChild(new Label { Name = "Name", Text = SlotPrefix + (slot + 1) });
+
+            var choice = new OptionButton
+            {
+                Name = "Choice",
+                FocusMode = Control.FocusModeEnum.None,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            };
+            choice.AddItem(EmptyChoice);
+            foreach (WeaponDef def in _weaponChoices)
+                choice.AddItem(string.IsNullOrEmpty(def.DisplayName) ? def.Id : def.DisplayName);
+            // Лямбда захватывает переменную, а не значение (как [&] в C++), а переменная цикла for одна на все проходы:
+            // без копии slotIndex обе лямбды увидели бы последнее значение slot.
+            int slotIndex = slot;
+            // Список — дочерний узел панели и живёт столько же: отписка не нужна.
+            choice.ItemSelected += index => OnWeaponChosen(slotIndex, (int)index);
+            row.AddChild(choice);
+
+            var active = new Label { Name = "Active", Text = ActiveMark, Visible = false };
+            row.AddChild(active);
+
+            _weaponRows.AddChild(row);
+            _weaponChoiceButtons[slot] = choice;
+            _activeMarks[slot] = active;
+        }
+    }
+
+    private void OnWeaponChosen(int slot, int index)
+    {
+        if (_boundHero == null || !IsInstanceValid(_boundHero))
+            return;
+
+        // Пункт 0 — «пусто», дальше по порядку _weaponChoices. Список обновит сигнал WeaponsChanged героя.
+        WeaponDef? def = index >= 1 && index <= _weaponChoices.Count ? _weaponChoices[index - 1] : null;
+        _boundHero.SetWeaponInSlot(slot, def);
+    }
+
+    // Выбор в списках и метка «в руках» — по герою. Select не шлёт ItemSelected, поэтому цикла нет.
+    private void RefreshWeapons()
+    {
+        bool hasHero = _boundHero != null && IsInstanceValid(_boundHero);
+        for (int slot = 0; slot < _weaponChoiceButtons.Length; slot++)
+        {
+            WeaponDef? def = hasHero ? _boundHero!.GetWeapon(slot)?.Def : null;
+            // Пункт 0 — пустой слот. Оружие не из списка (например, тестовое) — без выбранного пункта (−1).
+            int index = 0;
+            if (def != null)
+            {
+                int found = _weaponChoices.IndexOf(def);
+                index = found >= 0 ? found + 1 : -1;
+            }
+            _weaponChoiceButtons[slot].Select(index);
+            _activeMarks[slot].Visible = hasHero && _boundHero!.Weapon != null && _boundHero.ActiveSlot == slot;
+        }
+    }
+
     // ---------- Основные ----------
 
     private void ChangePrimary(StatId id, float delta)
@@ -335,12 +425,20 @@ public partial class DebugPanel : CanvasLayer
         UnbindHero();
 
         // Без источника ударов строки «Последний удар» нет вовсе: прочерк выглядел бы как «ещё не бил».
+        // Без героя нет и выбора оружия.
         _lastHitLabel.Visible = hero != null;
         _lastHitSeparator.Visible = hero != null;
+        _weaponsSeparator.Visible = hero != null;
+        _weaponsHeader.Visible = hero != null;
+        _weaponRows.Visible = hero != null;
 
         _boundHero = hero;
         if (_boundHero != null)
+        {
             _boundHero.DamageDealt += OnDamageDealt;
+            _boundHero.WeaponsChanged += RefreshWeapons;
+        }
+        RefreshWeapons();
 
         // Прежний удар к новому герою не относится; тот же герой (возврат в дерево, повторный Setup) строку сохраняет.
         if (hero != _lastHitSource)
@@ -353,7 +451,10 @@ public partial class DebugPanel : CanvasLayer
     private void UnbindHero()
     {
         if (_boundHero != null && IsInstanceValid(_boundHero))
+        {
             _boundHero.DamageDealt -= OnDamageDealt;
+            _boundHero.WeaponsChanged -= RefreshWeapons;
+        }
 
         _boundHero = null;
     }
