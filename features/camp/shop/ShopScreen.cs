@@ -266,7 +266,7 @@ public partial class ShopScreen : Control
             // Пустой товар бывает только после покупки: обновление заполняет все места.
             cell.EmptyHint = "Продано";
             // Правило экрана, а не ячейки: на магазин бросают только предметы рюкзака — это продажа.
-            cell.DropFilter = drag => drag.From.AsVector2I().X == BackpackContainer;
+            cell.DropFilter = drag => IsOwnDrag(drag, BackpackContainer);
             _stockCells.Add(cell);
         }
 
@@ -274,7 +274,7 @@ public partial class ShopScreen : Control
         {
             ItemCell cell = AddCell(_backpackGrid, new Vector2I(BackpackContainer, i));
             // В рюкзак — только товары магазина: это покупка. Порядок внутри рюкзака здесь не меняется.
-            cell.DropFilter = drag => drag.From.AsVector2I().X == StockContainer;
+            cell.DropFilter = drag => IsOwnDrag(drag, StockContainer);
             _backpackCells.Add(cell);
         }
     }
@@ -419,6 +419,22 @@ public partial class ShopScreen : Control
     };
 
     // Предмет по адресу — из модели, а не из ячейки: ячейка только показывает.
+    /// <summary>
+    /// Перетаскивание начато в ячейке этого экрана из панели <paramref name="container"/>, и предмет по адресу
+    /// источника в модели — тот же объект, что тащат. Адреса у разных экранов пересекаются (у экрана экипировки
+    /// контейнер 0 — места экипировки), поэтому одного адреса мало: чужая ячейка с адресом (0, 4) иначе купила бы
+    /// пятый товар. Сверка предмета по ссылке ловит и модель, изменившуюся во время перетаскивания.
+    /// </summary>
+    private bool IsOwnDrag(ItemDragData drag, int container)
+    {
+        List<ItemCell> cells = container == StockContainer ? _stockCells : _backpackCells;
+        if (drag.Source is not { } source || !cells.Contains(source))
+            return false;
+
+        Vector2I from = drag.From.AsVector2I();
+        return from.X == container && ReferenceEquals(ModelItem(from), drag.Item);
+    }
+
     private ItemInstance? ModelItem(Vector2I address)
     {
         if (_shop is null || _profile is null || address.Y < 0)

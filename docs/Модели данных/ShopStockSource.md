@@ -33,4 +33,4 @@ var source = new ShopStockSource(itemDatabase.BaseSpecs(), itemDatabase.AffixesF
 
 ## Тесты
 
-`tests/Progression/ShopTests.cs`: наборы по базам, равенство с перегрузкой по слотам при том же зерне, проверки аргументов и копия наборов.
+`tests/Progression/ShopTests.cs`: наборы по базам, записанный заранее ассортимент при фиксированном зерне для источника и для перегрузки по слотам, проверки аргументов и копия наборов.

@@ -25,6 +25,9 @@ public partial class ShopScreenTest : Control
     [Export] private ProfileRulesDef _profileRules = null!;
     [Export] private ItemDatabaseDef _database = null!;
 
+    /// <summary>Сцена ячейки предмета: из неё собирается «чужая» ячейка для проверки перетаскивания.</summary>
+    [Export] private PackedScene _cellScene = null!;
+
     [ExportGroup("Узлы")]
     [Export] private ShopScreen _screen = null!;
     [Export] private Button _restockButton = null!;
@@ -144,6 +147,26 @@ public partial class ShopScreenTest : Control
         while (!_profile.Backpack.IsFull)
             _profile.Backpack.TryAdd(Generate(_backpackBases[0], Rarity.Common));
     }
+
+    /// <summary>
+    /// Ставит рядом с экраном «чужую» ячейку, как у экрана экипировки: в ней надетый предмет места
+    /// <paramref name="slot"/>, адрес (0, номер места) — контейнер 0 там значит экипировку, а у магазина — товары.
+    /// Для проверок скриптом (кнопки нет): перетаскивание из неё экран магазина должен отклонять.
+    /// </summary>
+    public ItemCell AddForeignEquipmentCell(int slot)
+    {
+        var cell = _cellScene.Instantiate<ItemCell>();
+        cell.Name = "ForeignCell";
+        cell.Address = new Vector2I(0, slot);
+        AddChild(cell);
+        cell.Position = new Vector2(GetViewportRect().Size.X - 140, 60);
+        cell.ShowItem(_profile.Equipment.Get((EquipSlot)slot));
+        return cell;
+    }
+
+    /// <summary>Отпечаток надетого предмета места <paramref name="slot"/> или пустая строка. Для проверок скриптом.</summary>
+    public string EquippedPrint(int slot) =>
+        _profile.Equipment.Get((EquipSlot)slot) is { } item ? Print(item) : "";
 
     private ItemInstance Generate(string baseId, Rarity rarity)
     {

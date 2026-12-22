@@ -24,6 +24,6 @@ godot-mono --path . res://features/dev_tools/shop_screen_test.tscn
 
 ## Для проверок скриптом
 
-`Screen`, `GoldAmount`, `BackpackCount`, `BackpackCapacity`, `StockCount`, `StockPrint` и `BackpackPrint` (отпечатки «база/уровень/редкость[бонусы]» через «;»), `StockItemPrint(i)`, `BoughtCount`, `SoldCount`, `LastBoughtPrice`, `LastSoldPrice`, `Restock()`, `GiveGold()`. Без кнопок, только для проверок: `SpendGoldDownTo(amount)` (оставить не больше `amount` золота) и `FillBackpack()` (заполнить рюкзак). Свойство `Profile` (объект Core) из GDScript не видно.
+`Screen`, `GoldAmount`, `BackpackCount`, `BackpackCapacity`, `StockCount`, `StockPrint` и `BackpackPrint` (отпечатки «база/уровень/редкость[бонусы]» через «;»), `StockItemPrint(i)`, `BoughtCount`, `SoldCount`, `LastBoughtPrice`, `LastSoldPrice`, `Restock()`, `GiveGold()`. Без кнопок, только для проверок: `SpendGoldDownTo(amount)` (оставить не больше `amount` золота) и `FillBackpack()` (заполнить рюкзак), `AddForeignEquipmentCell(slot)` (ставит рядом с экраном «чужую» ячейку с надетым предметом и адресом экрана экипировки `(0, slot)` — для проверки, что экран отклоняет чужое перетаскивание), `EquippedPrint(slot)` (отпечаток надетого). Свойство `Profile` (объект Core) из GDScript не видно.
 
 Лежит в `dev_tools/`: ей нужны ресурсы предметов (`features/items/`) и экран лагеря (`features/camp/`), как [[StatsScreenTest]].

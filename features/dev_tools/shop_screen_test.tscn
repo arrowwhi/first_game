@@ -5,6 +5,7 @@
 [ext_resource type="Resource" path="res://data/progression/profile_rules.tres" id="3_rules"]
 [ext_resource type="Resource" path="res://data/items/item_database.tres" id="4_database"]
 [ext_resource type="PackedScene" path="res://features/camp/shop/shop_screen.tscn" id="5_screen"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_cell.tscn" id="6_cell"]
 
 [node name="ShopScreenTest" type="Control" node_paths=PackedStringArray("_screen", "_restockButton", "_giveGoldButton", "_status")]
 layout_mode = 3
@@ -17,6 +18,7 @@ theme = ExtResource("2_theme")
 script = ExtResource("1_test")
 _profileRules = ExtResource("3_rules")
 _database = ExtResource("4_database")
+_cellScene = ExtResource("6_cell")
 _screen = NodePath("ShopScreen")
 _restockButton = NodePath("DevBar/Restock")
 _giveGoldButton = NodePath("DevBar/GiveGold")
