@@ -44,7 +44,7 @@ public partial class BalanceDataProbe : RefCounted
     public const string SnapshotPath = "res://tests/Balance/balance_data.json";
 
     /// <summary>Версия формата снимка: меняется вместе с полями, расчёт сверяет её при чтении.</summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     /// <summary>
     /// Пишет снимок (<paramref name="check"/> = false) или сравнивает его с данными (true).
@@ -133,13 +133,15 @@ public partial class BalanceDataProbe : RefCounted
             },
             ["prices"] = PricesJson(profile.Prices!),
             ["backpackCapacity"] = profile.BackpackCapacity,
-            // Классы героя (шаг 13): стартовый набор у каждого класса свой; версия 2 снимка.
+            // Классы героя (шаг 13): стартовый набор у каждого класса свой (версия 2 снимка)
+            // и своя стартовая база основных basePrimaries (версия 3; null — база из levels.startingPrimaries).
             ["defaultClass"] = profile.DefaultClass.ToString(),
             ["ownClassItemChance"] = profile.OwnClassItemChance,
             ["classes"] = new JsonArray(profile.Classes.Select(c => (JsonNode)new JsonObject
             {
                 ["class"] = c.Class.ToString(),
                 ["hasShieldSlot"] = c.HasShieldSlot,
+                ["basePrimaries"] = c.BasePrimaries is null ? null : PrimariesJson(c.BasePrimaries),
                 ["startingItems"] = new JsonArray(c.StartingItems.Select(s => (JsonNode)new JsonObject
                 {
                     ["slot"] = s.Slot.ToString(),
@@ -202,6 +204,15 @@ public partial class BalanceDataProbe : RefCounted
         }
 
         return a;
+    }
+
+    // Все четыре основные по порядку перечисления: не указанная — 0, как у HeroClassSpec.StartingPrimary.
+    private static JsonObject PrimariesJson(IReadOnlyDictionary<StatId, float> primaries)
+    {
+        var o = new JsonObject();
+        foreach (StatId id in Enum.GetValues<StatId>().Where(s => s.IsPrimary()))
+            o[id.ToString()] = primaries.GetValueOrDefault(id);
+        return o;
     }
 
     private static JsonObject LevelsJson(LevelRules levels)
