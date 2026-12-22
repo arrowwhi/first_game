@@ -10,9 +10,9 @@ namespace Game.Player;
 /// Узел-компонент рядом со StatsComponent в hero.tscn. Владелец зовёт Setup после Setup характеристик.
 /// </summary>
 /// <remarks>
-/// Запас стартует полным. При смене максимума текущий запас только зажимается в [0, максимум]: рост максимума
-/// маны не добавляет (черновое решение), падение срезает лишнее. Мёртвый владелец (HealthComponent.IsDead) ману
-/// не восстанавливает.
+/// Запас стартует полным. Рост максимума добавляет к текущему запасу ту же разницу: бонус, повешенный после Setup
+/// (профиль, экипировка), не оставляет заход с неполной маной. Падение максимума только срезает лишнее (зажим в
+/// [0, максимум]). Мёртвый владелец (HealthComponent.IsDead) ману не восстанавливает.
 /// </remarks>
 public partial class ManaComponent : Node
 {
@@ -113,7 +113,11 @@ public partial class ManaComponent : Node
         if (id != StatId.MaxMana || _stats == null)
             return;
 
+        float oldMax = _max;
         _max = Mathf.Max(_stats.Block.Get(StatId.MaxMana), 0f);
+        // Рост максимума: текущий запас растёт на ту же разницу. Падение: только зажим.
+        if (_max > oldMax)
+            _current += _max - oldMax;
         _current = Mathf.Clamp(_current, 0f, _max);
         EmitSignalManaChanged(_current, _max);
     }
