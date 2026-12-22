@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # HudRoot
 
-Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, полоска маны, строка слотов оружия, значки способностей Q/E, экран выбора способности, золото захода, значки усилений, сообщение о подборе, счётчик волны и врагов со ступенью сложности, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше» и панель исхода («Вы погибли», «Поражение», «Победа») с кнопками перезапуска и «В лагерь». Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
+Интерфейс поверх игры: полоска здоровья героя, полоска прочности щита, полоска маны, строка слотов оружия, значки способностей Q/E, экран выбора способности, золото захода, значки усилений, сообщение о подборе, счётчик волны и врагов со ступенью сложности, стрелки на врагов за кадром, панель перерыва с кнопкой «дальше», подсказка управления в начале захода и панель исхода («Вы погибли», «Поражение», «Победа») с кнопками перезапуска и «В лагерь». Класс `Game.Hud.HudRoot` наследует `CanvasLayer`, файлы `features/hud/HudRoot.cs` и `features/hud/hud_root.tscn`.
 
 По правилам интерфейса из `CLAUDE.md` (MVP) скрипт — это презентер, узлы `Control` — вид, а модели — [[HealthComponent]] и [[RunController]]. HUD модели только читает. Заход он меняет единственным вызовом `StartNextWave()` по кнопке «дальше»; сцену сам не перезагружает и не меняет, а просит об этом сигналами `RestartRequested` и `CampRequested`. Автозагрузки [[Session]] и [[SceneRouter]] HUD не читает: это делает корень сцены. Сам презентер класса героя не использует, кроме передачи героя строке слотов оружия ([[WeaponSlotsBar]]): ей нужен `Hero` (слоты и `WeaponsChanged`). Порядок фич это разрешает: `hud` правее `player`.
 
@@ -36,6 +36,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 │     └─ %NextWaveButton (Button)      «Дальше (Enter)»
 ├─ %AbilitySlotsBar (AbilitySlotsBar)  правый нижний угол, отступ 20 px, 316 × 64 px, скрыта без способностей
 ├─ %AbilityChoiceScreen (AbilityChoiceScreen)  весь экран, скрыт
+├─ %ControlsTip (ControlsTip)          внизу слева над слотами оружия (левый край 72, низ 72 px от края холста),
+│                                      ~291 × 80 px, скрыта; над затемнением выбора способности
 ├─ %OutcomePanel (Control)             весь экран, скрыта
 │  ├─ Dim (ColorRect)                  затемнение, чёрный с прозрачностью 0,6
 │  └─ Center (CenterContainer)
@@ -75,6 +77,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
 | уровень героя | — | `SetupProgress(HeroLevel heroLevel)` (так [[Main]]; объект Core из профиля) |
 | отклик на попадание | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя в `HitFeedback.SetupHero`; враги — по `EnemySpawned` захода |
+| приём героя для подсказки управления | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя в `ControlsTip.Setup` — строка ПКМ по `Hero.SecondaryMove` |
 
 `Setup`, `SetupRun`, `SetupShield` и `SetupWeapons` можно вызывать до добавления HUD в дерево и после.
 
@@ -98,6 +101,10 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 Цифры урона, вспышки частиц и тряску камеры ведёт свой презентер [[HitFeedback]] (ребёнок `%HitFeedback`). HUD только передаёт ему героя (`SetupWeapons`) и каждого врага (`EnemySpawned`); подписки он держит и снимает сам. Свойство `HudRoot.HitFeedback` отдаёт его наружу — для переключателей `DamageNumbersEnabled` и `HitEffectsEnabled` (будущий экран настроек) и тестовой сцены [[HitFeedbackTest]]. Подробно — [[Отклик на попадание]].
 
+## Подсказка управления
+
+Виджет [[ControlsTip]] (`%ControlsTip`) сам считает свои секунды и сам читает клавиши; HUD по сигналам захода говорит ему, когда показаться: `IntermissionStarted(1, …)` (выбор первой способности и перерыв перед волной 1) — `ShowBeforeFirstWave()`; `WaveStarted(1, …)` — `StartCountdown()`; перерыв перед волной 2 и дальше, `WaveStarted` волны 2 и дальше, `NotStarted` и панель исхода — `HideTip()`. Отсчёт волны 1 виджет запускает один раз за заход, поэтому повторное подключение того же захода (`ShowRunState` в волне 1) подсказку не возвращает; `BindRun` с другим заходом зовёт `ControlsTip.ResetForNewRun()`. Свойство `HudRoot.ControlsTip` отдаёт виджет наружу: галочку «Подсказки управления» (`Enabled`) и перечитывание клавиш (`RefreshKeys()`) после настроек из паузы ставит [[Main]]. Подробно — [[Подсказки новичку]].
+
 ## Что показывает
 
 Как HUD реагирует на сигналы захода и в каком порядке — [[Интерфейс захода]]. Коротко:
@@ -106,9 +113,9 @@ HudRoot (CanvasLayer, process_mode = Always)
 |---|---|
 | `HealthChanged(current, max)` | полоска и текст; при `current > 0` закрывает панель «Вы погибли» (на случай `Restore`). Поражение и победу не закрывает |
 | `HealthComponent.Died()` | **заход идёт** (привязан, жив и не в `NotStarted`) — ничего, исход решает заход; **иначе** — панель исхода с «Вы погибли» |
-| `WaveStarted(wave, total)` | прячет перерыв, показывает счётчик «Волна N / M» и строку врагов |
+| `WaveStarted(wave, total)` | прячет перерыв, показывает счётчик «Волна N / M» и строку врагов; подсказке управления — отсчёт на волне 1, скрыть с волны 2 |
 | `EnemiesRemainingChanged(remaining, total)` | «Осталось: R / T» |
-| `IntermissionStarted(nextWave, total)` | прячет строку врагов, показывает перерыв «Следующая волна: N из M», фокус на «Дальше»; если идёт выбор способности, перерыв скрыт |
+| `IntermissionStarted(nextWave, total)` | прячет строку врагов, показывает перерыв «Следующая волна: N из M», фокус на «Дальше»; если идёт выбор способности, перерыв скрыт. Подсказка управления видна перед волной 1, перед остальными скрыта |
 | `AbilityChoicesFinished()` | то же, что `IntermissionStarted`: показывает перерыв с «Дальше» |
 | `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели) |
 | `RunWon()` | панель исхода с «Победа» и «Волна M из M» |
@@ -148,5 +155,6 @@ HudRoot (CanvasLayer, process_mode = Always)
 - Модели — [[HealthComponent]], [[RunController]] (и босс через [[BossHealthBar]]), [[Shield]] (через [[ShieldBar]]), [[DodgeRoll]] и [[Barrier]] (через [[DodgeRollBar]] и [[BarrierBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
 - Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]].
+- Подсказка управления — [[ControlsTip]], [[Подсказки новичку]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).
 - [[Интерфейс захода]], [[Стрелки на врагов за кадром]], [[Смерть и перезапуск]], [[Цикл игры]].

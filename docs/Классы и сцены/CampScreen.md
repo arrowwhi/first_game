@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # CampScreen
 
-Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Магазин», смена класса героя (шаг 13), выбор ступени сложности, переходы в заход и в главное меню, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp_screen.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
+Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Магазин», смена класса героя (шаг 13), выбор ступени сложности, переходы в заход и в главное меню, настройки поверх лагеря, подсказки вкладок, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp_screen.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
 
 Корневой скрипт экрана и его презентер (MVP, `CLAUDE.md`, «Интерфейс»). Модель — профиль героя ([[HeroProfile]]) из автозагрузки [[Session]]. Экраны вкладок получают его через `Setup` и сообщают об изменениях сигналами, а лагерь по каждому такому сигналу сохраняет игру. Сами экраны вкладок `Session` не читают (правило 6 зависимостей).
 
@@ -15,17 +15,24 @@ CampScreen (Control, тема ui_theme.tres)
 ├─ Background (ColorRect)
 └─ Layout (VBoxContainer)
    ├─ TopBar (MarginContainer) → Row (HBoxContainer)
-   │  ├─ Title (Label)              «Лагерь»
+   │  ├─ Title (Label)              «Лагерь», не растягивается
    │  ├─ ClassLabel (Label)         «Класс:» (шаг 13)
    │  ├─ ClassSelect (OptionButton) классы из данных: «Воин», «Лучник», «Маг»
    │  ├─ TierLabel (Label)          «Сложность:»
-   │  ├─ TierSelect (OptionButton)  «Ступень 2: враги ×1,4 здоровья, ×1,5 урона, опыт ×1,5, золото ×1,4»…
+   │  ├─ TierSelect (OptionButton)  «Ступень 2: враги ×1,4 здоровья, ×1,5 урона, опыт ×1,5, золото ×1,4»…;
+   │  │                             забирает остаток строки (не меньше 200 px), длинный пункт обрезается «…»
    │  ├─ Run (Button)               «В заход»
+   │  ├─ Settings (Button)          «Настройки»
    │  └─ Menu (Button)              «В меню»
    ├─ Tabs (TabContainer)
    │  ├─ InventoryScreen            вкладка «Снаряжение», features/camp/inventory/inventory_screen.tscn
    │  ├─ StatsScreen                вкладка «Характеристики», features/camp/stats/stats_screen.tscn
    │  └─ ShopScreen                 вкладка «Магазин», features/camp/shop/shop_screen.tscn
+   ├─ Hints (MarginContainer) → Box (VBoxContainer)   подсказки новичку, приглушённый текст с переносом
+   │  ├─ InventoryHint               «Оружие и щит другого класса не надеваются. Наведите мышь на предмет: …»
+   │  ├─ StatsHint                   «Разложенные очки вступают в силу только после «Применить», …»
+   │  ├─ ShopHint                    шаблон «Проданный предмет приносит {0} % цены покупки. Товары … меняются после каждого захода.»
+   │  └─ CampHint                    «Класс меняется бесплатно, очки … возвращаются. Следующая ступень … открывается победой на предыдущей.»
    └─ StatusBar (MarginContainer) → Status (Label)   ошибка сохранения или отказ смены класса, скрыта, если сообщать нечего
 ClassConfirm (Control)             вопрос перед сменой класса, скрыт (шаг 13)
 ├─ Dim (ColorRect)                 затемнение, ловит щелчки
@@ -33,7 +40,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
    └─ Box: Question (Label), Buttons: Confirm «Сменить», Cancel «Отмена»
 ```
 
-`ClassConfirm` — второй ребёнок корня `CampScreen`, рядом с `Layout`.
+`ClassConfirm` — второй ребёнок корня `CampScreen`, рядом с `Layout`. Последний ребёнок — `SettingsScreen` (экземпляр `features/menu/settings/settings_screen.tscn`, скрыт): экран настроек [[SettingsScreen]].
 
 Названия вкладок заданы метаданными детей `TabContainer` (`metadata/_tab_name` в `camp_screen.tscn`), имена узлов остаются в PascalCase.
 
@@ -44,6 +51,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 | `_level` | `data/levels/level_01/level_01.tres` | уровень захода; уровень пока один ([[LevelDef]]) |
 | `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
 | узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_shop`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
+| узлы настроек и подсказок | `Layout/TopBar/Row/Settings`, `SettingsScreen`, `Layout`, `Layout/Hints/…` | `_settingsButton`, `_settings`, `_layout` (весь лагерь, прячется под настройками), `_hints`, `_inventoryHint`, `_statsHint`, `_shopHint`, `_campHint` |
 | `_tierFormat` | «Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}» | пункт списка ступеней: номер и множители из правил ступеней ([[TierSpec]]; золото — шаг 11, [[Ступень в добыче]]), числа до двух знаков после запятой без лишних нулей (`Multiplier`: 1,4; 1,25; 2). `ItemTextFormat.Number` не подходит: он округляет до одного знака |
 | `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
 | узлы смены класса | `Layout/TopBar/Row/ClassSelect`, `ClassConfirm/…` | `_classSelect`, `_classConfirmPanel`, `_classConfirmQuestion`, `_classConfirmButton`, `_classCancelButton` |
@@ -61,8 +69,9 @@ ClassConfirm (Control)             вопрос перед сменой клас
 4. Заполняет список классов по `Session.Classes` (id пункта — число [[HeroClass]]) и выбирает текущий класс профиля.
 5. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
 6. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`; подпись пункта — номер и множители ступени из `profile.Tiers.Rules.Tier(t)` (шаг 11, [[Ступени в заходе]]). Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
-7. Включает трек меню у автозагрузки [[Sound]] (`PlayMusic(MusicMenu)`; из меню он уже играет и не перезапускается) и подписывается на звуки экранов (см. «Звук» ниже).
-8. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода и новый ассортимент магазина попадают на диск здесь (`DESIGN.md`, раздел 10).
+7. Читает настройки (`GameSettings.EnsureLoaded()`, первым делом: лагерь могут открыть в обход меню), заполняет подсказки по данным и показывает их по галочке (см. «Подсказки и настройки» ниже).
+8. Включает трек меню у автозагрузки [[Sound]] (`PlayMusic(MusicMenu)`; из меню он уже играет и не перезапускается) и подписывается на звуки экранов (см. «Звук» ниже).
+9. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода и новый ассортимент магазина попадают на диск здесь (`DESIGN.md`, раздел 10).
 
 | Событие | Что делает лагерь |
 |---|---|
@@ -73,13 +82,24 @@ ClassConfirm (Control)             вопрос перед сменой клас
 | выбор другого класса в `ClassSelect` | показывает `ClassConfirm` с вопросом `_classConfirmFormat` |
 | «Сменить» | `StatsScreen.DiscardDraft()`, `profile.TryChangeClass(класс)` ([[ClassChangeResult]]). `Changed` — сразу `Session.Save()`; экраны вкладок перерисовываются сами по событию Core `HeroProfile.ClassChanged`. Удачная смена звучит `item_move` (оружие и щит переложены, а экран экипировки при смене класса сигналов не шлёт). `BackpackFull` — строка состояния `_classBackpackFullFormat`, `SameClass` — `_classSameText`, `UnknownClass` — `_classUnknownFormat`; отказ без звука, как отказ покупки. В любом случае вопрос закрывается, а список показывает класс профиля |
 | «Отмена» | закрывает вопрос, список возвращается к классу профиля |
-| смена вкладки | ушли с «Характеристик» — `StatsScreen.DiscardDraft()` |
+| смена вкладки | ушли с «Характеристик» — `StatsScreen.DiscardDraft()`; подсказка новой вкладки |
+| «Настройки» | `Layout` скрыт, `SettingsScreen.Open()` |
+| `SettingsScreen.GameplaySettingsChanged` | подсказки видны или скрыты по галочке сразу |
+| `SettingsScreen.Closed` | `Layout` снова виден, подсказки по галочке, фокус на «Настройки» |
 | «В заход» | `StatsScreen.DiscardDraft()`, `SceneRouter.GoToRun()` |
 | «В меню» | `StatsScreen.DiscardDraft()`, `SceneRouter.GoToMainMenu()` |
 
 Сохранение по сигналам откладывается до конца кадра (`CallDeferred`) и выполняется один раз: надеть предмет из рюкзака — это два сигнала (`EquipmentChanged` и `BackpackChanged`), а файл пишется один раз. Отложенный вызов стоит в очереди раньше смены сцены, которую попросят позже в том же кадре, поэтому уход из лагеря его не теряет.
 
 Если `Save()` вернул `false` (ошибка записи или запрет записи из-за файла новой версии), строка состояния показывает `_saveFailedFormat` с текстом ошибки из `Session.LastSaveError`. Игра продолжается. Удачное сохранение строку прячет.
+
+## Подсказки и настройки
+
+Подсказки новичку — строка о текущей вкладке и общая строка о классе и ступени под вкладками ([[Подсказки новичку]]). Тексты — в `.tscn`; доля продажи берётся из данных при входе: `profile.Shop.Prices.SellFraction` в процентах ([[PriceRules]], 25 % в `price_rules.tres`). Без магазина в профиле строка магазина не заполняется (вкладка и так скрыта). Видна строка текущей вкладки и общая, всего две строки на любой вкладке. Что даёт каждая основная характеристика, пишет сам [[StatsScreen]] в свободном столбце справа: под вкладками третья строка оставляла вкладке «Характеристики» на 1152 × 648 запас в 1,5 px. Всё вместе скрывает галочка «Подсказки управления» ([[GameSettings]] `ControlHints`): лагерь прячет блок `Hints` и зовёт `StatsScreen.SetEffectsHintVisible`; читает галочку сам при входе и по сигналам своего экрана настроек.
+
+Запас высоты при 1152 × 648 (область вкладки 505 px): «Снаряжение» — содержимому нужно 442, «Характеристики» — 489 (задаёт панель «Производные»), «Магазин» — 501. Сценарий `checks/camp/camp_hints.gd` сверяет на каждой вкладке минимальный размер её содержимого (`Margin` экрана: у корня экрана, простого `Control`, минимум 0) с отведённой областью при 1152 × 648 и 1152 × 864.
+
+Настройки — тот же [[SettingsScreen]], что в меню и на паузе, ребёнок лагеря (фича `camp` правее `menu` и подключает `Game.Menu`). Пока он открыт, `Layout` скрыт целиком: скрытые узлы фокус не получают, поэтому Tab и стрелки не уводят его за затемнение на кнопки лагеря (как в [[MainMenu]]). Esc и запись файла — по правилам экрана настроек; пока настройки закрыты, Esc в лагере ничего не делает, как раньше. После закрытия фокус возвращается на «Настройки». Черновик раскладки очков при открытии настроек не сбрасывается: вкладка остаётся той же.
 
 ## Звук (шаг 12)
 
@@ -94,7 +114,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 
 ## Для проверок скриптом
 
-`StatusText` (текст строки состояния, пусто — всё сохранено), `TierCount` (сколько ступеней в списке), `ClassSelect`, `IsClassConfirmVisible`, `ClassConfirmText`, `ClassConfirmButton`, `ClassCancelButton` (смена класса, сценарий `checks/camp/hero_classes.gd`). `OptionButton.Select` сигнала `item_selected` не шлёт: проверка шлёт его сама, как это сделал бы щелчок игрока. Экран магазина — узел `Layout/Tabs/ShopScreen` со своими членами для проверок ([[ShopScreen]]).
+`StatusText` (текст строки состояния, пусто — всё сохранено), `SettingsButton`, `Settings`, `AreHintsVisible`, `HintsText` (видимые строки подсказок через перевод строки; сценарий `checks/camp/camp_hints.gd`), `TierCount` (сколько ступеней в списке), `ClassSelect`, `IsClassConfirmVisible`, `ClassConfirmText`, `ClassConfirmButton`, `ClassCancelButton` (смена класса, сценарий `checks/camp/hero_classes.gd`). `OptionButton.Select` сигнала `item_selected` не шлёт: проверка шлёт его сама, как это сделал бы щелчок игрока. Экран магазина — узел `Layout/Tabs/ShopScreen` со своими членами для проверок ([[ShopScreen]]).
 
 ## Ассортимент магазина
 
@@ -126,5 +146,6 @@ ClassConfirm (Control)             вопрос перед сменой клас
 - Экраны вкладок: [[InventoryScreen]], [[StatsScreen]], [[ShopScreen]].
 - Магазин: [[Магазин и цены]], [[Shop]], [[ShopStockSource]].
 - Переходы: [[SceneRouter]], [[MainMenu]], [[Main]].
+- Настройки и подсказки: [[SettingsScreen]], [[GameSettings]], [[Подсказки новичку]], [[StatRules]], [[PriceRules]].
 - [[Цикл игры]], [[Общие виджеты интерфейса]].
 - Звук: [[Sound]], [[Звук]].

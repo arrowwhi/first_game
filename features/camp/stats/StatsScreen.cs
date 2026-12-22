@@ -11,7 +11,8 @@ namespace Game.Camp;
 
 /// <summary>
 /// Экран характеристик и уровня героя для лагеря (DESIGN.md, 6.1–6.2): уровень, полоска опыта, свободные очки,
-/// раскладка очков по четырём основным и итоги производных с предпросмотром.
+/// раскладка очков по четырём основным и итоги производных с предпросмотром. Справа — подсказка новичку, что даёт
+/// каждая основная (DESIGN.md, 11); прячет её лагерь по галочке «Подсказки управления» (<see cref="SetEffectsHintVisible"/>).
 /// <para>
 /// Это презентер (CLAUDE.md, «Интерфейс»). Модель — объекты Core: <see cref="HeroProfile"/> и черновик раскладки
 /// <see cref="AllocationDraft"/>, который экран создаёт сам. Вид — сцена экрана: строки <see cref="PrimaryStatRow"/>
@@ -66,11 +67,29 @@ public partial class StatsScreen : Control
     [Export] private Button _resetButton = null!;
     [Export] private Container _derivedBox = null!;
 
+    /// <summary>
+    /// Подсказка новичку «что дают основные характеристики» в свободном столбце справа. Текст в .tscn — шаблон,
+    /// {0} — строки по основным, собранные из правил характеристик профиля (<see cref="StatRules.DerivedFrom"/>).
+    /// </summary>
+    [Export] private Label _effectsHint = null!;
+
+    [ExportGroup("Тексты")]
+    /// <summary>Строка одной основной: {0} — её название, {1} — производные через запятую.</summary>
+    [Export] private string _primaryEffectFormat = "";
+
+    /// <summary>Между строками основных.</summary>
+    [Export] private string _primaryEffectSeparator = "";
+
     private readonly Dictionary<StatId, PrimaryStatRow> _primaryRows = new();
     private readonly Dictionary<StatId, StatRow> _derivedRows = new();
 
     private HeroProfile? _profile;
     private AllocationDraft? _draft;
+
+    // Шаблон подсказки из .tscn; есть ли ей что сказать; разрешил ли её лагерь (галочка «Подсказки управления»).
+    private string _effectsFormat = "";
+    private bool _hasEffects;
+    private bool _effectsHintEnabled = true;
 
     // Подписан ли экран на события модели: подписка живёт, пока экран в дереве (CLAUDE.md, «Имена», правило 7).
     private bool _subscribed;
@@ -104,7 +123,23 @@ public partial class StatsScreen : Control
             Subscribe();
             Refresh();
         }
+        if (IsNodeReady())
+            FillEffectsHint();
     }
+
+    /// <summary>
+    /// Показывать ли подсказку «что дают основные характеристики». Решает лагерь по галочке «Подсказки управления»;
+    /// сам экран настроек не читает. По умолчанию показывается.
+    /// </summary>
+    public void SetEffectsHintVisible(bool visible)
+    {
+        _effectsHintEnabled = visible;
+        if (IsNodeReady())
+            _effectsHint.Visible = _effectsHintEnabled && _hasEffects;
+    }
+
+    /// <summary>Текст подсказки «что дают основные характеристики»; пусто — она скрыта. Для проверок скриптом.</summary>
+    public string EffectsHintText => _effectsHint.Visible ? _effectsHint.Text : "";
 
     /// <summary>
     /// Отменяет незавершённую раскладку, как кнопка «Сбросить». Лагерь может звать его при уходе с вкладки:
@@ -126,6 +161,8 @@ public partial class StatsScreen : Control
 
     public override void _Ready()
     {
+        _effectsFormat = _effectsHint.Text;
+        FillEffectsHint();
         BuildRows();
         // Кнопки — дети экрана и живут столько же: отписка не нужна.
         _applyButton.Pressed += OnApplyPressed;
@@ -145,6 +182,33 @@ public partial class StatsScreen : Control
     }
 
     public override void _ExitTree() => Unsubscribe();
+
+    // «Сила — урон ближнего боя, прочность щита» и так по каждой основной, у которой есть связи. Правила
+    // характеристик за жизнь профиля не меняются (смена класса их не трогает), поэтому строится при Setup.
+    private void FillEffectsHint()
+    {
+        var parts = new List<string>();
+        if (_profile is not null)
+        {
+            StatRules rules = _profile.Stats.Rules;
+            foreach (StatId primary in Primaries)
+            {
+                IReadOnlyList<StatId> derived = rules.DerivedFrom(primary);
+                if (derived.Count == 0)
+                    continue;
+                string names = string.Join(", ", derived.Select(id => LowerFirst(ItemTextFormat.StatName(id))));
+                parts.Add(string.Format(_primaryEffectFormat, ItemTextFormat.StatName(primary), names));
+            }
+        }
+        _effectsHint.Text = string.Format(_effectsFormat, string.Join(_primaryEffectSeparator, parts));
+        // Без профиля или без связей (правила без основных) подсказке нечего сказать.
+        _hasEffects = parts.Count > 0;
+        _effectsHint.Visible = _effectsHintEnabled && _hasEffects;
+    }
+
+    // «Урон ближнего боя» → «урон ближнего боя»: название внутри фразы. ToLowerInvariant знает и кириллицу.
+    private static string LowerFirst(string text) =>
+        text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     private void BuildRows()
     {

@@ -6,8 +6,9 @@ namespace Game.Menu;
 
 /// <summary>
 /// Экран настроек (PLAN.md, шаг 12) и его презентер (CLAUDE.md, «Интерфейс»). Модель — <see cref="GameSettings"/>,
-/// вид — ползунки громкости, режим и размер окна, вертикальная синхронизация, строки клавиш (<see cref="BindingRow"/>).
-/// Открывается поверх главного меню и меню паузы.
+/// вид — ползунки громкости, режим и размер окна, вертикальная синхронизация, галочки раздела «Игра» (отклик на
+/// попадание, подсказки управления), строки клавиш (<see cref="BindingRow"/>).
+/// Открывается поверх главного меню, меню паузы и лагеря.
 /// <para>
 /// Изменение применяется сразу (громкость слышна, окно меняется, клавиша действует), а в файл всё пишется одним
 /// разом при закрытии экрана («Назад» или Esc), если игрок что-то менял. Отмены изменений нет.
@@ -25,8 +26,10 @@ public partial class SettingsScreen : Control
     [Signal] public delegate void ClosedEventHandler();
 
     /// <summary>
-    /// Игрок переключил галочку отклика на попадание (цифры урона, вспышки, тряска). Значения уже в
-    /// <see cref="GameSettings"/>; применить их к HUD и камере может только корень захода, поэтому экран о них сообщает.
+    /// Игрок изменил то, что экран сам применить не может: галочку раздела «Игра» (цифры урона, вспышки, тряска,
+    /// подсказки управления) или клавишу действия (её показывают подсказки управления). Значения уже в
+    /// <see cref="GameSettings"/> и <see cref="InputMap"/>; применить их к HUD, камере и лагерю могут только корни
+    /// захода и лагеря, поэтому экран о них сообщает.
     /// </summary>
     [Signal] public delegate void GameplaySettingsChangedEventHandler();
 
@@ -43,6 +46,7 @@ public partial class SettingsScreen : Control
     [Export] private CheckBox _damageNumbers = null!;
     [Export] private CheckBox _hitEffects = null!;
     [Export] private CheckBox _cameraShake = null!;
+    [Export] private CheckBox _controlHints = null!;
     [Export] private Godot.Collections.Array<BindingRow> _rows = new();
     [Export] private Button _resetBindingsButton = null!;
     [Export] private Button _backButton = null!;
@@ -109,6 +113,7 @@ public partial class SettingsScreen : Control
         _damageNumbers.Toggled += on => OnGameplayToggled(GameSettings.SetDamageNumbers, on);
         _hitEffects.Toggled += on => OnGameplayToggled(GameSettings.SetHitEffects, on);
         _cameraShake.Toggled += on => OnGameplayToggled(GameSettings.SetCameraShake, on);
+        _controlHints.Toggled += on => OnGameplayToggled(GameSettings.SetControlHints, on);
         foreach (BindingRow row in _rows)
             row.ChangeClicked += OnChangeClicked;
         _resetBindingsButton.Pressed += OnResetBindingsPressed;
@@ -166,7 +171,7 @@ public partial class SettingsScreen : Control
         if (GameSettings.FindConflict(action, binding) is { } other)
         {
             string owner = OwnerTitle(other);
-            ShowMessage(string.Format(_conflictFormat, FindRow(action)?.Describe(binding), owner));
+            ShowMessage(string.Format(_conflictFormat, InputHints.Describe(binding), owner));
             return;
         }
 
@@ -174,6 +179,7 @@ public partial class SettingsScreen : Control
         {
             GameSettings.SetBinding(action, binding);
             IsDirty = true;
+            EmitSignal(SignalName.GameplaySettingsChanged);
         }
         _waitingAction = null;
         ShowMessage("");
@@ -214,6 +220,7 @@ public partial class SettingsScreen : Control
         _damageNumbers.SetPressedNoSignal(GameSettings.DamageNumbers);
         _hitEffects.SetPressedNoSignal(GameSettings.HitEffects);
         _cameraShake.SetPressedNoSignal(GameSettings.CameraShake);
+        _controlHints.SetPressedNoSignal(GameSettings.ControlHints);
 
         RefreshRows();
     }
@@ -258,7 +265,7 @@ public partial class SettingsScreen : Control
         IsDirty = true;
     }
 
-    // Action<bool> — ссылка на метод, как std::function<void(bool)> в C++: один обработчик на три галочки.
+    // Action<bool> — ссылка на метод, как std::function<void(bool)> в C++: один обработчик на четыре галочки.
     private void OnGameplayToggled(Action<bool> set, bool enabled)
     {
         set(enabled);
@@ -281,6 +288,7 @@ public partial class SettingsScreen : Control
         GameSettings.ResetBindings();
         IsDirty = true;
         RefreshRows();
+        EmitSignal(SignalName.GameplaySettingsChanged);
         ShowMessage(_resetDoneText);
     }
 

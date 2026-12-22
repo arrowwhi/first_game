@@ -7,7 +7,7 @@ namespace Game.Menu;
 
 /// <summary>
 /// Настройки игры (PLAN.md, шаг 12): громкость шин звука, режим окна и его размер, вертикальная синхронизация,
-/// клавиши действий, галочки отклика на попадание (цифры урона, вспышки, тряска камеры). Хранит значения, применяет их к серверам движка (<see cref="AudioServer"/>,
+/// клавиши действий, галочки отклика на попадание (цифры урона, вспышки, тряска камеры) и подсказок управления (в бою и в лагере). Хранит значения, применяет их к серверам движка (<see cref="AudioServer"/>,
 /// <see cref="DisplayServer"/>, <see cref="InputMap"/>) и читает и пишет файл <c>user://settings.cfg</c>.
 /// <para>
 /// Статический класс без узла: всё, к чему применяются настройки, и так глобальные серверы движка, а жизненный
@@ -115,6 +115,12 @@ public static class GameSettings
     /// <summary>Трясти камеру при сильных ударах.</summary>
     public static bool CameraShake { get; private set; } = true;
 
+    /// <summary>
+    /// Показывать подсказки управления: в бою (клавиши в начале захода) и в лагере (строки вкладок). Класс только
+    /// хранит значение: подсказку в бою включает корень захода Main, лагерные — сам лагерь.
+    /// </summary>
+    public static bool ControlHints { get; private set; } = true;
+
     /// <summary>Читает файл, если в этом запуске он ещё не читался. Повторные вызовы ничего не делают.</summary>
     public static void EnsureLoaded()
     {
@@ -177,6 +183,7 @@ public static class GameSettings
         config.SetValue("game", "damage_numbers", DamageNumbers);
         config.SetValue("game", "hit_effects", HitEffects);
         config.SetValue("game", "camera_shake", CameraShake);
+        config.SetValue("game", "control_hints", ControlHints);
         foreach (StringName action in RebindableActions)
         {
             InputEvent? current = GetBinding(action);
@@ -264,16 +271,12 @@ public static class GameSettings
 
     public static void SetCameraShake(bool enabled) => CameraShake = enabled;
 
+    public static void SetControlHints(bool enabled) => ControlHints = enabled;
+
     // ---------- Клавиши ----------
 
     /// <summary>Первая привязка действия в <see cref="InputMap"/>; <c>null</c> — действия нет или оно без клавиши.</summary>
-    public static InputEvent? GetBinding(StringName action)
-    {
-        if (!InputMap.HasAction(action))
-            return null;
-        var events = InputMap.ActionGetEvents(action);
-        return events.Count > 0 ? events[0] : null;
-    }
+    public static InputEvent? GetBinding(StringName action) => InputHints.BindingOf(action);
 
     /// <summary>
     /// Переводит нажатие игрока в привязку: клавиша — по физическому положению (как в project.godot), кнопка мыши —
@@ -370,6 +373,7 @@ public static class GameSettings
         DamageNumbers = true;
         HitEffects = true;
         CameraShake = true;
+        ControlHints = true;
     }
 
     // Привязки из project.godot: InputMap заполняется ими при запуске, но после переназначения их там уже нет.
@@ -422,6 +426,7 @@ public static class GameSettings
         DamageNumbers = ReadBool(config, "game", "damage_numbers", true);
         HitEffects = ReadBool(config, "game", "hit_effects", true);
         CameraShake = ReadBool(config, "game", "camera_shake", true);
+        ControlHints = ReadBool(config, "game", "control_hints", true);
 
         if (config.HasSectionKey("display", "width") || config.HasSectionKey("display", "height"))
         {

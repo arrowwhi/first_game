@@ -1,3 +1,4 @@
+using Game.Shared;
 using Godot;
 
 namespace Game.Menu;
@@ -7,6 +8,7 @@ namespace Game.Menu;
 /// сообщает сигналом <see cref="ChangeClickedEventHandler">ChangeClicked</see>, что игрок хочет её сменить.
 /// В подсказке управления (<see cref="Editable"/> = false) клавиша — просто надпись.
 /// Привязку строке передаёт экран (<see cref="ShowBinding"/>); сама строка InputMap не читает и не меняет.
+/// Подпись клавиши — по общим правилам <see cref="InputHints.Describe"/> (те же, что у подсказки в бою).
 /// </summary>
 public partial class BindingRow : HBoxContainer
 {
@@ -30,12 +32,6 @@ public partial class BindingRow : HBoxContainer
     // Тексты записаны в binding_row.tscn.
     [ExportGroup("Тексты")]
     [Export] private string _waitingText = "";
-    [Export] private string _unboundText = "";
-    [Export] private string _mouseLeftText = "";
-    [Export] private string _mouseRightText = "";
-    [Export] private string _mouseMiddleText = "";
-    /// <summary>Другая кнопка мыши: {0} — номер.</summary>
-    [Export] private string _mouseOtherFormat = "";
 
     /// <summary>Текст клавиши сейчас. Для проверок скриптом.</summary>
     public string KeyText => Editable ? _keyButton.Text : _keyLabel.Text;
@@ -55,36 +51,13 @@ public partial class BindingRow : HBoxContainer
     /// <summary>Показывает привязку; <c>null</c> — действию ничего не назначено.</summary>
     public void ShowBinding(InputEvent? binding)
     {
-        string text = Describe(binding);
+        string text = InputHints.Describe(binding);
         _keyButton.Text = text;
         _keyLabel.Text = text;
     }
 
     /// <summary>Показывает, что строка ждёт новую клавишу.</summary>
     public void ShowWaiting() => _keyButton.Text = _waitingText;
-
-    /// <summary>Название клавиши или кнопки мыши для игрока.</summary>
-    public string Describe(InputEvent? binding)
-    {
-        switch (binding)
-        {
-            case InputEventKey key:
-                // Клавиша по физическому положению называется по латинской раскладке (W, A, S, D), как на
-                // большинстве клавиатур; OS.GetKeycodeString даёт имя движка: «Escape», «Space», «Shift».
-                Key code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
-                return OS.GetKeycodeString(code);
-            case InputEventMouseButton mouse:
-                return mouse.ButtonIndex switch
-                {
-                    MouseButton.Left => _mouseLeftText,
-                    MouseButton.Right => _mouseRightText,
-                    MouseButton.Middle => _mouseMiddleText,
-                    _ => string.Format(_mouseOtherFormat, (int)mouse.ButtonIndex),
-                };
-            default:
-                return _unboundText;
-        }
-    }
 
     private void OnKeyPressed() => EmitSignal(SignalName.ChangeClicked, Action);
 }

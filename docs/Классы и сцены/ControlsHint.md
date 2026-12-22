@@ -17,11 +17,12 @@ ControlsHint (Control, тема ui_theme.tres, скрыт)
    └─ Close «Закрыть»
 ```
 
-`Open()` перечитывает клавиши из [[GameSettings]] (то есть из `InputMap`), поэтому после переназначения в настройках подсказка показывает новые. Закрывается кнопкой, Esc или действием `pause` (`_UnhandledInput`) и шлёт `Closed`. Ничего не меняет.
+`Open()` перечитывает клавиши из [[GameSettings]] (то есть из `InputMap`; подписи — по правилам [[InputHints]] через [[BindingRow]]), поэтому после переназначения в настройках подсказка показывает новые. Закрывается кнопкой, Esc или действием `pause` (`_UnhandledInput`) и шлёт `Closed`. Ничего не меняет.
 
 Для проверок: `KeyTextOf(action)`.
 
 ## Связи
 
-- [[BindingRow]], [[GameSettings]], [[SettingsScreen]].
+- [[BindingRow]], [[GameSettings]], [[SettingsScreen]], [[InputHints]].
+- Короткая подсказка в самом бою — [[ControlsTip]].
 - Где стоит: [[MainMenu]], [[PauseMenu]].

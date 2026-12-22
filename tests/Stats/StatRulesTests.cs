@@ -56,4 +56,28 @@ public class StatRulesTests
 
         Assert.Equal(new DerivedStatRule(0f), rules.For(StatId.Armor));
     }
+
+    [Fact]
+    public void DerivedFrom_ListsLinkedDerivedInIdOrder_SkipsZeroPerPoint()
+    {
+        var rules = new StatRules(new Dictionary<StatId, DerivedStatRule>
+        {
+            [StatId.ShieldDurability] = new(0f, StatId.Strength, 2f),
+            [StatId.MeleePower] = new(0f, StatId.Strength, 0.02f),
+            [StatId.Armor] = new(5f, StatId.Strength, 0f),
+            [StatId.MaxHealth] = new(100f, StatId.Endurance, 10f),
+        });
+
+        Assert.Equal(new[] { StatId.MeleePower, StatId.ShieldDurability }, rules.DerivedFrom(StatId.Strength));
+        Assert.Equal(new[] { StatId.MaxHealth }, rules.DerivedFrom(StatId.Endurance));
+        Assert.Empty(rules.DerivedFrom(StatId.Agility));
+    }
+
+    [Fact]
+    public void StatBlock_ExposesItsRules()
+    {
+        var rules = new StatRules(new Dictionary<StatId, DerivedStatRule>());
+
+        Assert.Same(rules, new StatBlock(rules).Rules);
+    }
 }
