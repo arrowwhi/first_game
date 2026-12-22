@@ -123,7 +123,8 @@ public partial class RunAbilitiesController : Node
 
         _hero = hero;
         _rng = rng;
-        _context = new AbilityContext(hero, events, rng, this);
+        // Поиск эффекта по Id — тот же GetEffect: усиление находит эффект своей применяемой, не зная контроллера.
+        _context = new AbilityContext(hero, events, rng, this, GetEffect);
     }
 
     public override void _EnterTree()

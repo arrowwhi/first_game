@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FreezeDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/upgrades/FreezeDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+FreezeTime = 0.6
+Id = "ice_wave_freeze"
+DisplayName = "Заморозка"
+Description = "Первые 0,6 с после волны враги стоят на месте, затем замедлены как обычно."
+Kind = 3
+Weapon = 0
+MaxTakes = 1
+Weight = 1.0
+Upgrades = "ice_wave"
