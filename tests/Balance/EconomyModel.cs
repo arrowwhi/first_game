@@ -113,6 +113,9 @@ internal sealed class HeroModel
     private readonly BalanceData _data;
     private readonly Dictionary<EquipSlot, ItemInstance?> _equipped = new();
 
+    // Класс сборки: его стартовая база основных (шаг 13) и стартовый набор.
+    private readonly HeroClassSpec _heroClass;
+
     public HeroModel(BalanceData data, Build build)
     {
         _data = data;
@@ -128,6 +131,7 @@ internal sealed class HeroModel
         // в набор не попадают ни в какое место.
         HeroClassSpec heroClass = data.Profile.FindClass((HeroClass)(int)Build)
             ?? throw new InvalidDataException($"В снимке нет класса для сборки {Build}.");
+        _heroClass = heroClass;
         foreach (StartingItem start in heroClass.StartingItems)
         {
             data.Catalog.TryGetBase(start.BaseId, out ItemBaseSpec? b);
@@ -249,7 +253,8 @@ internal sealed class HeroModel
     public StatBlock Stats(IReadOnlyDictionary<EquipSlot, ItemInstance?> equipped)
     {
         var block = new StatBlock(_data.Profile.Stats);
-        Level.ApplyTo(block);
+        // База основных — класса сборки, как у профиля игры (HeroProfile.StartingPrimary), а не общая из правил уровней.
+        Level.ApplyTo(block, primary => _heroClass.StartingPrimary(primary, _data.Profile.Levels));
         block.Batch(() =>
         {
             foreach ((EquipSlot slot, ItemInstance? item) in equipped)

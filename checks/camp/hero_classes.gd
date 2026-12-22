@@ -323,7 +323,7 @@ func old_save_version1_mage() -> void:
 	session.NewGame(WARRIOR)
 	probe.LevelUpAndAllocate(session)
 	var unspent: int = probe.Unspent(session)
-	var strength: float = probe.Strength(session)
+	var allocated_str: int = probe.Allocated(session, 1)
 	var json: String = probe.WriteVersion1(session, path, "staff", "bow", W1)
 	var parsed = JSON.parse_string(json)
 	ok(parsed != null and parsed["version"] == 1 and parsed["equipment"]["activeWeapon"] == W1, "файл версии 1: посох в первом месте (в руках), лук во втором, щит")
@@ -335,7 +335,9 @@ func old_save_version1_mage() -> void:
 		"маг, в руках посох: %s" % probe.Kit(session))
 	var bag: Array = Array(probe.Bag(session).split(","))
 	ok(bag.has("bow") and bag.has("wooden_shield") and not bag.has("staff"), "лук и щит в рюкзаке: %s" % probe.Bag(session))
-	ok(probe.Unspent(session) == unspent and is_equal_approx(probe.Strength(session), strength), "очки при переводе не сброшены")
+	# Очки остаются; база Силы — мага (0, mage.tres), поэтому Сила равна разложенным в неё очкам.
+	ok(probe.Unspent(session) == unspent and probe.Allocated(session, 1) == allocated_str and is_equal_approx(probe.Strength(session), allocated_str),
+		"очки при переводе не сброшены, Сила = база мага 0 + %d очков: %s" % [allocated_str, probe.Strength(session)])
 	var menu: Node = await go(router.GoToMainMenu)
 	ok(menu.MessageText.begins_with("Сохранение переведено на классы героя: герой продолжает с классом «%s»." % class_title(MAGE)),
 		"сообщение меню называет мага: " + menu.MessageText)

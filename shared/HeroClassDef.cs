@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using Game.Core.Items;
 using Game.Core.Progression;
+using Game.Core.Stats;
 using Godot;
 
 namespace Game.Shared;
 
 /// <summary>
-/// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита, стартовое оружие и приём на ПКМ. Экземпляры лежат
+/// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита, стартовое оружие, стартовая база основных
+/// характеристик и приём на ПКМ. Экземпляры лежат
 /// в data/classes/, список классов — в <see cref="ProfileRulesDef.Classes"/>. В Core уходит через <see cref="ToSpec"/>
 /// как <see cref="HeroClassSpec"/>. Во время игры только читается.
 /// <para>
@@ -50,10 +52,29 @@ public partial class HeroClassDef : Resource
     [ExportGroup("Приём на ПКМ")]
     [Export] public HeroMoveDef? SecondaryMove { get; set; }
 
+    // Стартовая база основных характеристик класса до раскладки очков (шаг 13): у каждого класса 10 в главной.
+    // Общая база из level_rules.tres остаётся только профилю без классов и герою без профиля.
+    /// <summary>Стартовая Сила класса (у воина 10).</summary>
+    [ExportGroup("Стартовые характеристики")]
+    [Export] public float BaseStrength { get; set; }
+
+    /// <summary>Стартовая Ловкость класса (у лучника 10).</summary>
+    [Export] public float BaseAgility { get; set; }
+
+    /// <summary>Стартовый Интеллект класса (у мага 10).</summary>
+    [Export] public float BaseIntelligence { get; set; }
+
+    /// <summary>Стартовая Выносливость класса.</summary>
+    [Export] public float BaseEndurance { get; set; }
+
     /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
 
-    /// <summary>Запись для Core. Неверные данные дают исключение конструкторов <see cref="StartingItem"/> и <see cref="HeroClassSpec"/>.</summary>
+    /// <summary>
+    /// Запись для Core. Неверные данные (в том числе отрицательная база) дают исключение конструкторов
+    /// <see cref="StartingItem"/> и <see cref="HeroClassSpec"/>. База основных передаётся всегда: у класса из данных
+    /// она своя, общая база из <see cref="LevelRulesDef"/> ему не нужна.
+    /// </summary>
     /// <param name="rarity">Редкость стартовых предметов (<see cref="ProfileRulesDef.StartingRarity"/>).</param>
     /// <param name="level">Уровень стартовых предметов (<see cref="ProfileRulesDef.StartingItemLevel"/>).</param>
     public HeroClassSpec ToSpec(Rarity rarity, int level)
@@ -65,6 +86,13 @@ public partial class HeroClassDef : Resource
             items.Add(new StartingItem(EquipSlot.Weapon2, StartingWeapon2, rarity, level));
         if (!string.IsNullOrWhiteSpace(StartingShield))
             items.Add(new StartingItem(EquipSlot.Shield, StartingShield, rarity, level));
-        return new HeroClassSpec(Class, HasShieldSlot, items);
+        var basePrimaries = new Dictionary<StatId, float>
+        {
+            [StatId.Strength] = BaseStrength,
+            [StatId.Agility] = BaseAgility,
+            [StatId.Intelligence] = BaseIntelligence,
+            [StatId.Endurance] = BaseEndurance,
+        };
+        return new HeroClassSpec(Class, HasShieldSlot, items, basePrimaries);
     }
 }

@@ -6,6 +6,8 @@
 [ext_resource type="Resource" path="res://data/weapons/bow.tres" id="4_bow"]
 [ext_resource type="Resource" path="res://data/weapons/staff.tres" id="5_staff"]
 [ext_resource type="Resource" path="res://data/weapons/meteor_staff.tres" id="6_meteor"]
+[ext_resource type="Resource" path="res://data/weapons/axe.tres" id="7_axe"]
+[ext_resource type="Resource" path="res://data/weapons/crossbow.tres" id="8_crossbow"]
 
 [sub_resource type="Theme" id="Theme_panel"]
 default_font_size = 15
@@ -30,7 +32,7 @@ corner_radius_bottom_left = 6
 process_mode = 3
 layer = 10
 script = ExtResource("1_panel")
-_weaponChoices = Array[ExtResource("2_weapon_def")]([ExtResource("3_sword"), ExtResource("4_bow"), ExtResource("5_staff"), ExtResource("6_meteor")])
+_weaponChoices = Array[ExtResource("2_weapon_def")]([ExtResource("3_sword"), ExtResource("4_bow"), ExtResource("5_staff"), ExtResource("6_meteor"), ExtResource("7_axe"), ExtResource("8_crossbow")])
 
 [node name="Panel" type="PanelContainer" parent="."]
 unique_name_in_owner = true

@@ -68,6 +68,7 @@ weapons/bow:1280x960                  weapons/bow.gd                            
 weapons/magic_weapon                  weapons/magic_weapon.gd                    37      -
 weapons/weapon_slots                  weapons/weapon_slots.gd                    32      -
 weapons/shield                        weapons/shield.gd                          32      -
+weapons/axe_crossbow                  weapons/axe_crossbow.gd                    10      -
 
 player/dodge_roll                     player/dodge_roll.gd                       20      -
 player/barrier                        player/barrier.gd                          20      -

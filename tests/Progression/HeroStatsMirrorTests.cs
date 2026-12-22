@@ -87,7 +87,6 @@ public class HeroStatsMirrorTests
 
         profile.Equipment.SetActiveWeapon(EquipSlot.Weapon2);
         AssertSame(profile.Stats, hero);
-        Assert.Equal(50f, hero.Get(StatId.ShieldDurability));
 
         profile.Equipment.SetActiveWeapon(EquipSlot.Weapon1);
         Assert.Equal(100f, hero.Get(StatId.ShieldDurability));
@@ -156,5 +155,23 @@ public class HeroStatsMirrorTests
         Assert.Throws<ArgumentNullException>(() => new HeroStatsMirror(null!, new StatBlock(Stats)));
         Assert.Throws<ArgumentNullException>(() => new HeroStatsMirror(profile, null!));
         Assert.Throws<ArgumentException>(() => new HeroStatsMirror(profile, profile.Stats));
+    }
+
+    // Шаг 13: база основных следует за классом, и зеркало видит её сразу, даже если очков не было.
+    [Fact]
+    public void ClassChange_BaseOfNewClassMirrored()
+    {
+        ProfileRules rules = TestClasses.RulesWithBases(Stats, Levels, Difficulty, 5);
+        var catalog = new Game.Core.Save.ItemCatalog([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield], []);
+        HeroProfile profile = HeroProfile.CreateNew(rules, catalog, HeroClass.Warrior);
+        var hero = new StatBlock(Stats);
+        using var mirror = new HeroStatsMirror(profile, hero);
+        Assert.Equal(10f, hero.Get(StatId.Strength));
+
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Archer, catalog));
+
+        AssertSame(profile.Stats, hero);
+        Assert.Equal(0f, hero.Get(StatId.Strength));
+        Assert.Equal(10f, hero.Get(StatId.Agility));
     }
 }

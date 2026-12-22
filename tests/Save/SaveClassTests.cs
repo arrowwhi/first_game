@@ -1,6 +1,7 @@
 using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Save;
+using Game.Core.Stats;
 using Game.Core.Tests.Items;
 using static Game.Core.Tests.Save.SaveTestData;
 
@@ -278,5 +279,56 @@ public class SaveClassTests
         Assert.Empty(profile.StartingKitsGiven);
         Assert.Empty(warnings);
         Assert.Null(SaveMapper.Capture(profile).Hero!.Class);
+    }
+
+    // ---------- Стартовая база класса (шаг 13) ----------
+    // Формат файла не меняется: база не пишется, она следует за восстановленным классом.
+
+    [Fact]
+    public void Version1_MageByStaff_GetsMageBase()
+    {
+        (HeroProfile profile, _) = RestoreOk(Version1(1, (EquipSlot.Weapon1, "staff")), ClassBaseRules);
+
+        Assert.Equal(HeroClass.Mage, profile.Class);
+        // Сила — только 2 разложенных очка (база мага её не даёт, общая Сила 1 из правил уровней не берётся).
+        Assert.Equal(2f, profile.Stats.GetBase(StatId.Strength));
+        Assert.Equal(10f, profile.Stats.GetBase(StatId.Intelligence));
+        Assert.Equal(0f, profile.Stats.GetBase(StatId.Agility));
+        Assert.Equal(0f, profile.Stats.GetBase(StatId.Endurance));
+    }
+
+    [Fact]
+    public void Version1_WarriorBySword_GetsWarriorBase()
+    {
+        (HeroProfile profile, _) = RestoreOk(Version1(1, (EquipSlot.Weapon1, "sword")), ClassBaseRules);
+
+        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal(12f, profile.Stats.GetBase(StatId.Strength));
+        Assert.Equal(0f, profile.Stats.GetBase(StatId.Intelligence));
+    }
+
+    [Theory]
+    [InlineData(HeroClass.Warrior, StatId.Strength)]
+    [InlineData(HeroClass.Archer, StatId.Agility)]
+    [InlineData(HeroClass.Mage, StatId.Intelligence)]
+    public void Version2_RoundTrip_BaseOfClassPlusPoints(HeroClass heroClass, StatId main)
+    {
+        HeroProfile original = HeroProfile.CreateNew(ClassBaseRules, Catalog, heroClass);
+        original.HeroLevel.AddExperience(100);
+        Assert.True(original.HeroLevel.TryAllocate(StatId.Endurance, 1));
+        Assert.True(original.HeroLevel.TryAllocate(main, 2));
+
+        string json = SaveSerializer.ToJson(SaveMapper.Capture(original));
+        Assert.DoesNotContain("base", json.Replace("baseId", ""), StringComparison.OrdinalIgnoreCase);
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(json);
+        Assert.True(read.IsSuccess, read.ErrorMessage);
+        (HeroProfile loaded, IReadOnlyList<SaveWarning> warnings) = RestoreOk(read.Value, ClassBaseRules);
+
+        Assert.Empty(warnings);
+        Assert.Equal(heroClass, loaded.Class);
+        foreach (StatId primary in new[] { StatId.Strength, StatId.Agility, StatId.Intelligence, StatId.Endurance })
+            Assert.Equal(original.Stats.GetBase(primary), loaded.Stats.GetBase(primary));
+        Assert.Equal(12f, loaded.Stats.GetBase(main));
+        Assert.Equal(1f, loaded.Stats.GetBase(StatId.Endurance));
     }
 }

@@ -54,6 +54,9 @@ public partial class HitFeedback : Node3D
     /// <summary>Надпись удара, целиком или частично принятого щитом.</summary>
     [Export] private string _blockText = "Блок";
 
+    /// <summary>Надпись удара, целиком или частично поглощённого барьером мага (шаг 13).</summary>
+    [Export] private string _barrierText = "Барьер";
+
     /// <summary>Хвост критической надписи: «25!».</summary>
     [Export] private string _critSuffix = "!";
 
@@ -172,7 +175,7 @@ public partial class HitFeedback : Node3D
     public int TrackedCount => _targets.Count;
 
     /// <summary>
-    /// Подключает героя: красные цифры урона по нему, «Блок» щита, зелёные цифры лечения, тряска при уроне
+    /// Подключает героя: красные цифры урона по нему, «Блок» щита и «Барьер» барьера, зелёные цифры лечения, тряска при уроне
     /// и при пробитии щита. Повторный вызов с другим героем отключает прежнего.
     /// </summary>
     public void SetupHero(Hero hero)
@@ -336,8 +339,10 @@ public partial class HitFeedback : Node3D
         Vector3 feet = target.Owner.GlobalPosition;
         if (absorbed > 0f)
         {
-            // Блок чуть выше цифры урона: при частичном блоке обе надписи видны.
-            ShowNumber(_blockText, _blockColor, _fontSize, feet + Vector3.Up * 0.35f);
+            // Блок чуть выше цифры урона: при частичном блоке обе надписи видны. Кто принял удар, говорит перехватчик
+            // зоны цели: барьер мага или щит (у героя он один, его ставит приём класса — Hero.SetupMove).
+            string absorbedText = target.Hurtbox?.Guard is Barrier ? _barrierText : _blockText;
+            ShowNumber(absorbedText, _blockColor, _fontSize, feet + Vector3.Up * 0.35f);
             SpawnEffect(_blockEffect, EffectPoint(feet, source));
         }
 

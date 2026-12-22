@@ -224,7 +224,9 @@ public partial class Hero : CharacterBody3D
     {
         AddToGroup(Groups.Hero);
 
-        // Основные по умолчанию — стартовые из правил уровней, как у нового профиля. В заходе их заменит связка с профилем.
+        // Основные по умолчанию — общая база из правил уровней (level_rules.tres): так стоит герой без профиля
+        // (тестовые сцены). В заходе их заменит связка с профилем, а там стартовая база — из данных класса героя
+        // (HeroClassDef.BaseStrength…BaseEndurance, docs/Механизмы/Классы героя.md).
         if (_def?.StatRules == null || _def.Levels == null)
         {
             GD.PushError($"{Name}: не задан HeroDef (_def), его StatRules или Levels. Характеристики героя нулевые.");

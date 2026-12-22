@@ -21,7 +21,7 @@ internal sealed record BalanceLootTable(string Id, int Experience, LootTableSpec
 /// </summary>
 internal sealed class BalanceData
 {
-    public const int SupportedVersion = 2;
+    public const int SupportedVersion = 3;
 
     private BalanceData()
     {
@@ -94,12 +94,16 @@ internal sealed class BalanceData
         JsonElement pr = root.GetProperty("prices");
         var prices = new PriceRules(I(pr, "basePrice"), F(pr, "levelGrowth"), Rarities(pr.GetProperty("rarityMultipliers")), F(pr, "sellFraction"));
 
-        // Классы героя (шаг 13, версия 2 снимка): у каждого класса свой стартовый набор.
+        // Классы героя (шаг 13): у каждого класса свой стартовый набор (версия 2 снимка) и своя стартовая база
+        // основных (версия 3; null — база из levels.startingPrimaries).
         var classes = root.GetProperty("classes").EnumerateArray()
             .Select(c => new HeroClassSpec(E<HeroClass>(c, "class"), c.GetProperty("hasShieldSlot").GetBoolean(),
                 c.GetProperty("startingItems").EnumerateArray()
                     .Select(s => new StartingItem(E<EquipSlot>(s, "slot"), S(s, "baseId"), E<Rarity>(s, "rarity"), I(s, "level")))
-                    .ToList()))
+                    .ToList(),
+                c.GetProperty("basePrimaries") is { ValueKind: JsonValueKind.Object } bases
+                    ? bases.EnumerateObject().ToDictionary(p => Enum.Parse<StatId>(p.Name), p => p.Value.GetSingle())
+                    : null))
             .ToList();
 
         var profile = new ProfileRules(new StatRules(derived), levels, new DifficultyRules(tiers), I(root, "backpackCapacity"),

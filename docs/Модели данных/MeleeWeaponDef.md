@@ -16,9 +16,11 @@ tags: [модель, ресурс]
 
 Все времена — при скорости атаки владельца 1. Задержка между началами ударов отдельно не задаётся: это `1 / AttackSpeed` из [[WeaponDef]]. Допустимо `WindupTime + ActiveTime ≤ SwingDuration`; нарушение `MeleeWeapon.Setup` сообщает предупреждением.
 
-## Экземпляр
+## Экземпляры
 
 `data/weapons/sword.tres` (`Id` `sword`): `WindupTime` 0,1, `ActiveTime` 0,15, `SwingDuration` 0,5, общие поля — в [[WeaponDef]]. Как эти времена ложатся на клип удара: [[Удар мечом]].
+
+`data/weapons/axe.tres` (`Id` `axe`, шаг 13, класс воин): `WindupTime` 0,2, `ActiveTime` 0,15, `SwingDuration` 0,7 при цикле 0,833 с (`AttackSpeed` 1,2). Клип `1H_Melee_Attack_Chop` (1,067 с) растягивается на замах. Почему такие числа: [[Оружие героя]], [[Баланс]].
 
 ## Связи
 

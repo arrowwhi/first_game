@@ -169,18 +169,41 @@ func check_cells():
 	ok(cell(DEMO, 2).Disabled and cell(DEMO, 2).get_node("Shade").visible, "недоступная ячейка затемнена")
 	ok(not cell(DEMO, 0).HasItem and cell(DEMO, 0).get_node("EmptyHint").text == "Пусто", "пустая показательная ячейка")
 
+# Есть ли в сравнении и прибавка, и убыль (с тем же округлением до 0,1 и процентами, что у строк подсказки).
+func compare_has_both(cmp) -> bool:
+	var values := []
+	for p in cmp["props"]:
+		values.append(p[1])
+	for s in cmp["stats"]:
+		values.append(s[2] * 100.0 if (s[1] == 2 or s[0] in [16, 17, 18, 19, 20]) else s[2])
+	var better := false
+	var worse := false
+	for v in values:
+		var r = snappedf(v, 0.1)
+		better = better or r > 0
+		worse = worse or r < 0
+	return better and worse
+
 func check_tooltip():
 	var tip = g.get_node("Tooltip")
-	# предмет с бонусами и надетым того же типа: шлем (надет редкий шлем)
+	# предмет с бонусами и надетым того же типа: шлем (надет редкий шлем) или щит (надет необычный щит).
+	# Берётся первый, у которого в сравнении есть и «лучше», и «хуже»; нет такого — первый шлем с бонусами.
+	# Что лежит в рюкзаке, зависит от числа баз в справочнике (база по кругу), поэтому шлем не единственный кандидат.
 	var idx := -1
+	var eq_of := {3: 4, 2: 3}
+	var eq_cell = cell(EQ, 4)
 	for i in g.BackpackCount:
 		var d = probe.Describe(cell(BP, i))
-		if d["slot"] == 3 and d["affixes"].size() > 0:
-			idx = i
-			break
+		if eq_of.has(d.get("slot", 0)) and d["affixes"].size() > 0:
+			if idx < 0 and d["slot"] == 3:
+				idx = i
+			if compare_has_both(probe.Compare(cell(BP, i), cell(EQ, eq_of[d["slot"]]))):
+				idx = i
+				break
 	if idx < 0:
 		idx = find_bp(3)
-	ok(idx >= 0, "в рюкзаке есть шлем")
+	ok(idx >= 0, "в рюкзаке есть шлем или щит")
+	eq_cell = cell(EQ, eq_of[probe.Describe(cell(BP, idx))["slot"]])
 	var c = cell(BP, idx)
 	var d = probe.Describe(c)
 	g.ShowTooltipFor(Vector2i(BP, idx))
@@ -204,9 +227,9 @@ func check_tooltip():
 		ok(near(num(affs[k].Value), shown), "бонус %s: %s против %f" % [a[0], affs[k].Value, shown])
 	var price_row = tip.get_node("Box/Price")
 	ok(price_row.visible and int(num(price_row.Value)) == prices(c), "цена %s против PriceRules %d" % [price_row.Value, prices(c)])
-	# сравнение с надетым шлемом
-	var cmp = probe.Compare(c, cell(EQ, 4))
-	ok(cmp["has_equipped"], "шлем надет")
+	# сравнение с надетым того же типа
+	var cmp = probe.Compare(c, eq_cell)
+	ok(cmp["has_equipped"], "надет предмет того же типа")
 	var rows = tip.get_node("Box/Compare/CompareRows").get_children() + tip.get_node("Box/Compare/CompareStats").get_children()
 	ok(tip.get_node("Box/AffixesTitle").visible == (d["affixes"].size() > 0) and tip.get_node("Box/AffixesTitle").text == "Бонусы", "подзаголовок «Бонусы» у бонусов")
 	ok(tip.get_node("Box/Compare/CompareStatsTitle").visible, "подзаголовок «Бонусы» в сравнении")

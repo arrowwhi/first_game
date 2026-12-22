@@ -313,4 +313,23 @@ public class AllocationDraftTests
         foreach (StatId id in Enum.GetValues<StatId>())
             Assert.Equal(expected.Get(id), actual.Get(id), 0.0001f);
     }
+
+    // Шаг 13: предпросмотр берёт базу класса героя, а не общую из правил уровней.
+    [Fact]
+    public void Preview_UsesClassBase()
+    {
+        ProfileRules rules = TestClasses.RulesWithBases(Stats, Levels, Difficulty, 5);
+        var catalog = new Game.Core.Save.ItemCatalog([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield], []);
+        HeroProfile profile = HeroProfile.CreateNew(rules, catalog, HeroClass.Archer);
+        profile.HeroLevel.AddExperience(100);
+        var draft = new AllocationDraft(profile);
+
+        StatBlock preview = draft.Preview();
+
+        Assert.Equal(0f, preview.GetBase(StatId.Strength));
+        Assert.Equal(10f, preview.GetBase(StatId.Agility));
+        Assert.Equal(0f, preview.GetBase(StatId.Endurance));
+        foreach (StatId id in Enum.GetValues<StatId>())
+            Assert.Equal(profile.Stats.Get(id), preview.Get(id));
+    }
 }

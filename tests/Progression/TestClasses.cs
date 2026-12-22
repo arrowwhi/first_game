@@ -25,6 +25,17 @@ internal static class TestClasses
 
     public static readonly HeroClassSpec[] All = [Warrior, Archer, Mage];
 
+    /// <summary>
+    /// Те же три класса со своей стартовой базой, как в данных игры (шаг 13): 10 в главной характеристике класса —
+    /// воин Сила, лучник Ловкость, маг Интеллект; остальные основные 0.
+    /// </summary>
+    public static readonly HeroClassSpec[] WithBases =
+    [
+        new(HeroClass.Warrior, true, Warrior.StartingItems, new Dictionary<StatId, float> { [StatId.Strength] = 10f }),
+        new(HeroClass.Archer, false, Archer.StartingItems, new Dictionary<StatId, float> { [StatId.Agility] = 10f }),
+        new(HeroClass.Mage, false, Mage.StartingItems, new Dictionary<StatId, float> { [StatId.Intelligence] = 10f }),
+    ];
+
     /// <summary>Доля своего класса, как в данных игры.</summary>
     public const float OwnChance = 0.7f;
 
@@ -37,4 +48,14 @@ internal static class TestClasses
         ShopRules? shop = null,
         PriceRules? prices = null) =>
         new(stats, levels, difficulty, backpackCapacity, All, HeroClass.Warrior, OwnChance, shop, prices);
+
+    /// <summary>Правила с тремя классами со своей стартовой базой (<see cref="WithBases"/>), воин по умолчанию.</summary>
+    public static ProfileRules RulesWithBases(
+        StatRules stats,
+        LevelRules levels,
+        DifficultyRules difficulty,
+        int backpackCapacity,
+        ShopRules? shop = null,
+        PriceRules? prices = null) =>
+        new(stats, levels, difficulty, backpackCapacity, WithBases, HeroClass.Warrior, OwnChance, shop, prices);
 }

@@ -3,6 +3,8 @@ extends SceneTree
 #   Воин — блок щитом, лучник — перекат, маг — барьер: приём из HeroClassDef.SecondaryMove, видна своя полоска HUD.
 #   События боя захода (RunCombatEvents) и звуки (Sound.Played + Sound.Dropped) — ровно по одному на действие:
 #   поднятый щит принял удар, начат перекат, поднят барьер, барьер принял удар, барьер разбит.
+#   Отклик на попадание: удар в щит воина подписан «Блок», в барьер мага — «Барьер». Предел барьера мага — из его
+#   характеристик (BarrierCapacity = 30 + 2 × Интеллект, у мага 1-го уровня Интеллект из данных класса).
 #   Способности на блок щитом (shield_thorns) лучнику и магу не предлагаются ни в одном из 60 выборов.
 # Пробы: features/dev_tools/probes/MoveProbe.cs, AbilityProbe.cs. Настоящий user://save.json не трогается.
 # Запуск: HOME="$(mktemp -d)" godot-mono --headless --path . --fixed-fps 60 -s "$PWD/checks/player/moves_in_run.gd"
@@ -38,6 +40,14 @@ func on_sound(id: StringName) -> void:
 
 func req(id: String) -> int:
 	return int(requests.get(id, 0))
+
+# Тексты живых надписей отклика на попадание (Label3D под HitFeedback).
+func feedback_texts(hud: Node) -> Array:
+	var r := []
+	for c in hud.HitFeedback.get_children():
+		if c is Label3D and not c.is_queued_for_deletion():
+			r.append(c.text)
+	return r
 
 func action(name: String, pressed: bool) -> void:
 	var e := InputEventAction.new()
@@ -117,6 +127,8 @@ func run_as_class(cls: int) -> void:
 			await pframes(10)
 			action("block", false)
 			await pframes(2)
+			var texts: Array = feedback_texts(hud)
+			ok(texts.has("Блок") and not texts.has("Барьер"), "воин: над героем «Блок» (%s)" % [texts])
 			ok(hero.Shield.Durability < hero.Shield.MaxDurability and probe.Blocks - blocks0 == 1 and req("shield_block") == 1,
 				"воин: удар в поднятый щит — одно «при блоке», один звук shield_block (%s)" % [requests])
 			ok(probe.DodgeStarts == 0 and probe.BarrierRaises == 0 and req("dodge_roll") == 0 and req("barrier_raise") == 0,
@@ -135,8 +147,14 @@ func run_as_class(cls: int) -> void:
 			action("block", false)
 			await pframes(3)
 			ok(hero.Barrier.IsActive and probe.BarrierRaises == 1 and req("barrier_raise") == 1, "маг: ПКМ — барьер поднят, одно событие, один звук (%s)" % [requests])
+			var intel: float = hero.Stats.GetStat(3)
+			var cap: float = hero.Stats.GetStat(24)
+			ok(intel > 0.0 and is_equal_approx(cap, 30.0 + 2.0 * intel) and is_equal_approx(hero.Barrier.Capacity, cap),
+				"маг: предел барьера %s = BarrierCapacity %s = 30 + 2 × Интеллект %s" % [hero.Barrier.Capacity, cap, intel])
 			hurtbox.TakeHit(10.0, hero.global_position + Vector3(0, 1, 3))
 			await pframes(3)
+			var texts: Array = feedback_texts(hud)
+			ok(texts.has("Барьер") and not texts.has("Блок"), "маг: над героем «Барьер», а не «Блок» (%s)" % [texts])
 			ok(probe.BarrierAbsorbs == 1 and req("barrier_hit") == 1 and probe.BarrierBreaks == 0, "маг: удар в барьер — одно событие, один звук barrier_hit (%s)" % [requests])
 			hurtbox.TakeHit(hero.Barrier.Left + 5.0, hero.global_position + Vector3(0, 1, -3))
 			await pframes(3)

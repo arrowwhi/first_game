@@ -19,7 +19,7 @@ public sealed class HeroStatsMirror : IDisposable
 
 | Член | Смысл |
 |---|---|
-| конструктор | подписывается на `Equipment.SlotChanged`, `Equipment.ShieldActiveChanged`, `HeroLevel.PointsChanged` профиля и сразу вызывает `Sync`. `target` — сам `profile.Stats` → `ArgumentException` |
+| конструктор | подписывается на `Equipment.SlotChanged`, `Equipment.ShieldActiveChanged`, `HeroLevel.PointsChanged` и `HeroProfile.ClassChanged` (шаг 13: база класса меняется и без очков) профиля и сразу вызывает `Sync`. `target` — сам `profile.Stats` → `ArgumentException` |
 | `Sync()` | одной пакетной правкой (`StatBlock.Batch`): базы основных = `profile.Stats.GetBase`, модификаторы предметов `Equipment.ActiveItems()` повешены, модификаторы снятых и выключенных (щит без ближнего боя) сняты через `RemoveBySource(item)`. Модификаторы других источников не трогает. Повторный вызов без изменений событий не даёт |
 | `Dispose()` | отписка и снятие модификаторов предметов с блока героя одной пакетной правкой; базы остаются. Повторный вызов ничего не делает |
 
@@ -30,4 +30,4 @@ public sealed class HeroStatsMirror : IDisposable
 
 ## Тесты
 
-`tests/Progression/HeroStatsMirrorTests.cs`: копия баз и предметов при создании, слежение за надеванием, снятием, раскладкой и сбросом очков, правило щита, модификаторы захода остаются только у героя, одна пакетная правка на событие, `Dispose`, ошибки аргументов.
+`tests/Progression/HeroStatsMirrorTests.cs`: копия баз и предметов при создании, слежение за надеванием, снятием, раскладкой и сбросом очков, правило щита, модификаторы захода остаются только у героя, одна пакетная правка на событие, `Dispose`, ошибки аргументов; смена класса — базы нового класса на блоке героя (шаг 13).

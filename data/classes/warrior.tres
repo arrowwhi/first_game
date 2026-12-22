@@ -13,3 +13,7 @@ StartingWeapon1 = "sword"
 StartingWeapon2 = ""
 StartingShield = "wooden_shield"
 SecondaryMove = ExtResource("2_move")
+BaseStrength = 10.0
+BaseAgility = 0.0
+BaseIntelligence = 0.0
+BaseEndurance = 0.0

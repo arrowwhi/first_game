@@ -13,3 +13,7 @@ StartingWeapon1 = "staff"
 StartingWeapon2 = ""
 StartingShield = ""
 SecondaryMove = ExtResource("2_move")
+BaseStrength = 0.0
+BaseAgility = 0.0
+BaseIntelligence = 10.0
+BaseEndurance = 0.0

@@ -10,8 +10,9 @@ namespace Game.Core.Progression;
 /// его же сохраняет и восстанавливает <c>Game.Core.Save.SaveMapper</c>.
 /// <para>
 /// Связь уровня с характеристиками профиль держит сам: при создании и после каждого
-/// <see cref="Progression.HeroLevel.PointsChanged"/> он вызывает <see cref="Progression.HeroLevel.ApplyTo"/>,
-/// поэтому базы основных в <see cref="Stats"/> всегда равны стартовой базе плюс разложенные очки.
+/// <see cref="Progression.HeroLevel.PointsChanged"/> он вызывает <see cref="Progression.HeroLevel.ApplyTo(StatBlock, Func{StatId, float})"/>,
+/// поэтому базы основных в <see cref="Stats"/> всегда равны стартовой базе плюс разложенные очки. Стартовая база —
+/// класса героя (<see cref="StartingPrimary"/>): она следует за классом при создании, смене и загрузке.
 /// Модификаторы надетых предметов вешает <see cref="Items.Equipment"/> на тот же <see cref="Stats"/>.
 /// </para>
 /// <para>
@@ -111,9 +112,10 @@ public sealed class HeroProfile
         Wallet = wallet;
         Tiers = tiers;
 
-        HeroLevel.ApplyTo(Stats);
+        // Класс уже в экипировке: база основных — его (из сохранения тоже, класс восстановлен до этой строки).
+        ApplyLevel();
         // Подписка без отписки: уровень принадлежит профилю и живёт ровно столько же.
-        HeroLevel.PointsChanged += () => HeroLevel.ApplyTo(Stats);
+        HeroLevel.PointsChanged += ApplyLevel;
     }
 
     /// <summary>
@@ -158,8 +160,17 @@ public sealed class HeroProfile
     /// <summary>Классы, которым стартовый набор уже выдан: второй раз он не выдаётся. Только для чтения.</summary>
     public IReadOnlyCollection<HeroClass> StartingKitsGiven => _startingKitsGiven;
 
-    /// <summary>Характеристики героя: базы основных от уровня, модификаторы от экипировки.</summary>
+    /// <summary>Характеристики героя: базы основных от класса и уровня, модификаторы от экипировки.</summary>
     public StatBlock Stats { get; }
+
+    /// <summary>
+    /// Стартовая база основной характеристики героя до раскладки очков (DESIGN.md, 6.6): база текущего класса
+    /// (<see cref="HeroClassSpec.BasePrimaries"/>), а если своей базы у класса нет или классов нет вовсе —
+    /// общая из <see cref="LevelRules.StartingPrimary"/>. База в <see cref="Stats"/> = это значение + разложенные очки.
+    /// </summary>
+    /// <exception cref="ArgumentException">Характеристика не основная.</exception>
+    public float StartingPrimary(StatId primary) =>
+        Rules.FindClass(Class) is { } spec ? spec.StartingPrimary(primary, Rules.Levels) : Rules.Levels.StartingPrimary(primary);
 
     /// <summary>Уровень, опыт и очки.</summary>
     // Свойство названо как его тип. C# это разрешает («Color Color»): по контексту видно, где тип, а где свойство.
@@ -232,7 +243,8 @@ public sealed class HeroProfile
     /// <item>оружие и щит, которые новый класс не принимает (<see cref="Equipment.ClassRefusal"/>), уходят в конец рюкзака
     /// по порядку мест; броня и амулет остаются;</item>
     /// <item>экипировка получает новый класс, активным становится <see cref="EquipSlot.Weapon1"/>;</item>
-    /// <item>разложенные очки возвращаются (<see cref="Progression.HeroLevel.ResetAllocation"/>);</item>
+    /// <item>разложенные очки возвращаются (<see cref="Progression.HeroLevel.ResetAllocation"/>), базы основных
+    /// становятся базой нового класса (<see cref="StartingPrimary"/>);</item>
     /// <item>если классу ещё не выдан стартовый набор, он надевается в освободившиеся места
     /// (место занято — предмет в рюкзак), а класс записывается в <see cref="StartingKitsGiven"/>.</item>
     /// </list>
@@ -274,6 +286,8 @@ public sealed class HeroProfile
             Equipment.SetClass(spec.Class, spec.HasShieldSlot);
             Equipment.SetActiveWeapon(EquipSlot.Weapon1);
             HeroLevel.ResetAllocation();
+            // Если очков не было, ResetAllocation события не шлёт: базу нового класса ставим явно.
+            ApplyLevel();
 
             foreach ((EquipSlot slot, ItemInstance item) in kit)
             {
@@ -289,6 +303,9 @@ public sealed class HeroProfile
         ClassChanged?.Invoke(target);
         return ClassChangeResult.Changed;
     }
+
+    // Базы основных = стартовая база класса + разложенные очки. Повторный вызов ничего не меняет.
+    private void ApplyLevel() => HeroLevel.ApplyTo(Stats, StartingPrimary);
 
     // Места, которые придётся освободить при смене на класс spec: там лежит то, что новый класс не принимает.
     private List<EquipSlot> SlotsToClear(HeroClassSpec spec) =>

@@ -9,8 +9,9 @@ namespace Game.Core.Progression;
 /// при переходе на следующий уровень стоимость вычитается. Так в сохранении хватает трёх чисел, а полоска опыта
 /// показывает <c>Experience / ExperienceToNext</c> без пересчёта прошлых уровней.
 /// </para>
-/// Связь с характеристиками — <see cref="ApplyTo"/>: он записывает в <see cref="StatBlock"/> базы основных
-/// (стартовая база из <see cref="LevelRules"/> плюс разложенные очки). Предметы и способности идут модификаторами
+/// Связь с характеристиками — <see cref="ApplyTo(StatBlock)"/>: он записывает в <see cref="StatBlock"/> базы основных
+/// (стартовая база из <see cref="LevelRules"/> плюс разложенные очки). Профиль героя ставит базу своего класса
+/// перегрузкой <see cref="ApplyTo(StatBlock, Func{StatId, float})"/>. Предметы и способности идут модификаторами
 /// и этим не затрагиваются.
 /// <para>
 /// Отказ (не хватает очков) возвращается как <c>false</c> и ничего не меняет. Исключения — только на ошибки вызова.
@@ -213,13 +214,23 @@ public sealed class HeroLevel
     /// Повторный вызов ничего не меняет: <see cref="StatBlock.SetBase"/> перезаписывает базу, а не прибавляет.
     /// Модификаторы предметов и способностей остаются на месте.
     /// </summary>
-    public void ApplyTo(StatBlock stats)
+    public void ApplyTo(StatBlock stats) => ApplyTo(stats, Rules.StartingPrimary);
+
+    /// <summary>
+    /// То же, что <see cref="ApplyTo(StatBlock)"/>, но стартовую базу основной даёт <paramref name="startingPrimary"/>,
+    /// а не <see cref="LevelRules.StartingPrimary"/>. Так профиль ставит базу своего класса
+    /// (<see cref="HeroProfile.StartingPrimary"/>, DESIGN.md, 6.6).
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Блок или функция равны <c>null</c>.</exception>
+    // Func<StatId, float> — как std::function<float(StatId)> в C++; сюда можно передать и метод (Rules.StartingPrimary).
+    public void ApplyTo(StatBlock stats, Func<StatId, float> startingPrimary)
     {
         ArgumentNullException.ThrowIfNull(stats);
+        ArgumentNullException.ThrowIfNull(startingPrimary);
         stats.Batch(() =>
         {
             foreach (StatId primary in Primaries)
-                stats.SetBase(primary, Rules.StartingPrimary(primary) + _allocated[primary]);
+                stats.SetBase(primary, startingPrimary(primary) + _allocated[primary]);
         });
     }
 
