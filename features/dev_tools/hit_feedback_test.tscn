@@ -1,0 +1,171 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/HitFeedbackTest.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="4_hud"]
+[ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="5_health"]
+[ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="6_hurtbox"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/area_strike.tscn" id="7_area"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.42, 0.45, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+material = SubResource("StandardMaterial3D_floor")
+size = Vector2(30, 30)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(30, 1, 30)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_target"]
+albedo_color = Color(0.6, 0.45, 0.3, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_target"]
+material = SubResource("StandardMaterial3D_target")
+radius = 0.45
+height = 2.0
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_target"]
+radius = 0.5
+height = 2.0
+
+[node name="HitFeedbackTest" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_camera", "_target", "_targetHurtbox", "_heroHurtbox", "_hitButton", "_critButton", "_blockButton", "_heroHitButton", "_healButton", "_areaButton", "_shakeButton", "_numbersToggle", "_effectsToggle", "_shakeToggle")]
+script = ExtResource("1_test")
+_hero = NodePath("Hero")
+_hud = NodePath("HudRoot")
+_camera = NodePath("FollowCamera")
+_target = NodePath("Target")
+_targetHurtbox = NodePath("Target/HurtboxComponent")
+_heroHurtbox = NodePath("Hero/HurtboxComponent")
+_areaStrikeScene = ExtResource("7_area")
+_hitButton = NodePath("Controls/List/HitButton")
+_critButton = NodePath("Controls/List/CritButton")
+_blockButton = NodePath("Controls/List/BlockButton")
+_heroHitButton = NodePath("Controls/List/HeroHitButton")
+_healButton = NodePath("Controls/List/HealButton")
+_areaButton = NodePath("Controls/List/AreaButton")
+_shakeButton = NodePath("Controls/List/ShakeButton")
+_numbersToggle = NodePath("Controls/List/NumbersToggle")
+_effectsToggle = NodePath("Controls/List/EffectsToggle")
+_shakeToggle = NodePath("Controls/List/ShakeToggle")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Hero" parent="." instance=ExtResource("2_hero")]
+
+[node name="Target" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
+
+[node name="Mesh" type="MeshInstance3D" parent="Target"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CapsuleMesh_target")
+
+[node name="HealthComponent" type="Node" parent="Target"]
+script = ExtResource("5_health")
+MaxHealth = 100000.0
+
+[node name="HurtboxComponent" type="Area3D" parent="Target" node_paths=PackedStringArray("_health")]
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("6_hurtbox")
+_health = NodePath("../HealthComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Target/HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("CapsuleShape3D_target")
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("3_camera")]
+_target = NodePath("../Hero")
+
+[node name="HudRoot" parent="." instance=ExtResource("4_hud")]
+
+[node name="Controls" type="PanelContainer" parent="."]
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -200.0
+offset_right = -20.0
+offset_bottom = 200.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="List" type="VBoxContainer" parent="Controls"]
+layout_mode = 2
+
+[node name="HitButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Удар"
+
+[node name="CritButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Крит"
+
+[node name="BlockButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Блок (щит героя)"
+
+[node name="HeroHitButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Урон по герою"
+
+[node name="HealButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Лечение героя"
+
+[node name="AreaButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Удар по площади"
+
+[node name="ShakeButton" type="Button" parent="Controls/List"]
+layout_mode = 2
+text = "Тряска (сильная)"
+
+[node name="Separator" type="HSeparator" parent="Controls/List"]
+layout_mode = 2
+
+[node name="NumbersToggle" type="CheckButton" parent="Controls/List"]
+layout_mode = 2
+button_pressed = true
+text = "Цифры урона"
+
+[node name="EffectsToggle" type="CheckButton" parent="Controls/List"]
+layout_mode = 2
+button_pressed = true
+text = "Вспышки"
+
+[node name="ShakeToggle" type="CheckButton" parent="Controls/List"]
+layout_mode = 2
+button_pressed = true
+text = "Тряска камеры"

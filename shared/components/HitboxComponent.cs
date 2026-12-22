@@ -157,7 +157,7 @@ public partial class HitboxComponent : Area3D
         Vector3 source = _origin?.GlobalPosition ?? GlobalPosition;
         (float damage, bool isCritical) = ComputeDamage(hurtbox);
         // Источник с атакующим и типом оружия: перехватчик цели (щит героя) узнаёт, чей удар принял.
-        HitResult result = hurtbox.TakeHitFrom(damage, new HitSource(source, AttackerStats, WeaponType), Unblockable);
+        HitResult result = hurtbox.TakeHitFrom(damage, new HitSource(source, AttackerStats, WeaponType), Unblockable, isCritical);
         if (!result.IsDealt && !result.IsFullyAbsorbed)
             return;
 

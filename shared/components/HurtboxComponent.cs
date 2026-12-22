@@ -18,6 +18,14 @@ public partial class HurtboxComponent : Area3D
     /// </summary>
     [Signal] public delegate void HitBlockedEventHandler(float absorbed, Vector3 sourcePosition);
 
+    /// <summary>
+    /// Шаг 12: итог удара для отклика (цифры урона, вспышки частиц): сколько дошло до здоровья, сколько поглотил
+    /// перехватчик, был ли удар критическим и откуда он пришёл. Приходит один раз на удар и последним: после HitBlocked,
+    /// сигналов здоровья и HitTaken. Не приходит, если не случилось ничего (оба числа 0). dealt — 0, если здоровье
+    /// удар не приняло: неуязвимость или перехват смертельного удара (дополнительная жизнь), хотя HitTaken при этом пришёл.
+    /// </summary>
+    [Signal] public delegate void HitResolvedEventHandler(float dealt, float absorbed, bool isCritical, Vector3 sourcePosition);
+
     [Export] private HealthComponent _health = null!;
 
     /// <summary>
@@ -58,10 +66,13 @@ public partial class HurtboxComponent : Area3D
     /// <param name="unblockable">
     /// Неблокируемый удар (<see cref="HitboxComponent.Unblockable"/>): перехватчик не зовётся, урон идёт как без него.
     /// </param>
-    // Параметр со значением по умолчанию — как в C++: старые вызовы с двумя аргументами не меняются.
-    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false)
+    /// <param name="isCritical">
+    /// Удар критический (его посчитала зона атаки): только передаётся в HitResolved, на урон не влияет.
+    /// </param>
+    // Параметры со значением по умолчанию — как в C++: старые вызовы с двумя и тремя аргументами не меняются.
+    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false, bool isCritical = false)
     {
-        return TakeHitFrom(damage, new HitSource(sourcePosition), unblockable);
+        return TakeHitFrom(damage, new HitSource(sourcePosition), unblockable, isCritical);
     }
 
     /// <summary>
@@ -70,7 +81,7 @@ public partial class HurtboxComponent : Area3D
     /// (<see cref="HitboxComponent"/>); сигналы и итог те же.
     /// </summary>
     // in — передача по ссылке только для чтения, как const HitSource& в C++.
-    public HitResult TakeHitFrom(float damage, in HitSource source, bool unblockable = false)
+    public HitResult TakeHitFrom(float damage, in HitSource source, bool unblockable = false, bool isCritical = false)
     {
         Vector3 sourcePosition = source.Position;
         if (damage <= 0f || _health.IsDead)
@@ -92,13 +103,22 @@ public partial class HurtboxComponent : Area3D
                 if (absorbed > 0f)
                     EmitSignalHitBlocked(absorbed, sourcePosition);
                 if (passed <= 0f)
+                {
+                    EmitSignalHitResolved(0f, absorbed, isCritical, sourcePosition);
                     return new HitResult(0f, absorbed);
+                }
                 damage = passed;
             }
         }
 
+        float healthBefore = _health.Current;
         _health.TakeDamage(damage);
         EmitSignalHitTaken(damage, sourcePosition);
+
+        // Здоровье могло удар не принять (неуязвимость, перехват смерти): отклику тогда показывать нечего.
+        float applied = _health.Current < healthBefore ? damage : 0f;
+        if (applied > 0f || absorbed > 0f)
+            EmitSignalHitResolved(applied, absorbed, isCritical, sourcePosition);
         return new HitResult(damage, absorbed);
     }
 }

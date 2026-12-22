@@ -34,16 +34,17 @@ HudRoot (CanvasLayer, process_mode = Always)
 │     └─ %NextWaveButton (Button)      «Дальше (Enter)»
 ├─ %AbilitySlotsBar (AbilitySlotsBar)  правый нижний угол, отступ 20 px, 316 × 64 px, скрыта без способностей
 ├─ %AbilityChoiceScreen (AbilityChoiceScreen)  весь экран, скрыт
-└─ %OutcomePanel (Control)             весь экран, скрыта
-   ├─ Dim (ColorRect)                  затемнение, чёрный с прозрачностью 0,6
-   └─ Center (CenterContainer)
-      └─ Content (VBoxContainer)
-         ├─ %DeathTitle (Label)        «Вы погибли»
-         ├─ %DefeatTitle (Label)       «Поражение»
-         ├─ %VictoryTitle (Label)      «Победа»
-         ├─ %OutcomeWaveLabel (Label)  шаблон «Волна {0} из {1}»
-         ├─ %RestartButton (Button)    «Начать заново (Enter)»
-         └─ %CampButton (Button)       «В лагерь», скрыта, пока не включена SetCampAvailable
+├─ %OutcomePanel (Control)             весь экран, скрыта
+│  ├─ Dim (ColorRect)                  затемнение, чёрный с прозрачностью 0,6
+│  └─ Center (CenterContainer)
+│     └─ Content (VBoxContainer)
+│        ├─ %DeathTitle (Label)        «Вы погибли»
+│        ├─ %DefeatTitle (Label)       «Поражение»
+│        ├─ %VictoryTitle (Label)      «Победа»
+│        ├─ %OutcomeWaveLabel (Label)  шаблон «Волна {0} из {1}»
+│        ├─ %RestartButton (Button)    «Начать заново (Enter)»
+│        └─ %CampButton (Button)       «В лагерь», скрыта, пока не включена SetCampAvailable
+└─ %HitFeedback (HitFeedback, Node3D) шаг 12: цифры урона и вспышки в мире, process_mode = Pausable
 ```
 
 Знак `%` — уникальное имя внутри сцены: скрипт находит узлы через `GetNode("%HealthBar")`, и узлы можно переставлять, не трогая код. Порядок детей — порядок рисования: стрелки лежат над полоской и счётчиком, но под панелями.
@@ -69,6 +70,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | кнопка «В лагерь» | `[Export] _campAvailable` (по умолчанию `false`) | `SetCampAvailable(bool)` (так [[Main]]) |
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
 | уровень героя | — | `SetupProgress(HeroLevel heroLevel)` (так [[Main]]; объект Core из профиля) |
+| отклик на попадание | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя в `HitFeedback.SetupHero`; враги — по `EnemySpawned` захода |
 
 `Setup`, `SetupRun`, `SetupShield` и `SetupWeapons` можно вызывать до добавления HUD в дерево и после.
 
@@ -88,6 +90,10 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 В `_ExitTree` HUD отписывается от всех моделей (здоровье, заход, добыча; они могут быть уже удалены: перед отпиской проверяется `IsInstanceValid`); если узел вернут в дерево, `_EnterTree` подпишет его снова и перерисует состояние. Фокус кнопке в этот момент дать нельзя (`_EnterTree` корня вызывается раньше, чем дети входят в дерево), поэтому `GrabFocus` тогда откладывается до конца кадра.
 
+## Отклик на попадание (шаг 12)
+
+Цифры урона, вспышки частиц и тряску камеры ведёт свой презентер [[HitFeedback]] (ребёнок `%HitFeedback`). HUD только передаёт ему героя (`SetupWeapons`) и каждого врага (`EnemySpawned`); подписки он держит и снимает сам. Свойство `HudRoot.HitFeedback` отдаёт его наружу — для переключателей `DamageNumbersEnabled` и `HitEffectsEnabled` (будущий экран настроек) и тестовой сцены [[HitFeedbackTest]]. Подробно — [[Отклик на попадание]].
+
 ## Что показывает
 
 Как HUD реагирует на сигналы захода и в каком порядке — [[Интерфейс захода]]. Коротко:
@@ -102,7 +108,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | `AbilityChoicesFinished()` | то же, что `IntermissionStarted`: показывает перерыв с «Дальше» |
 | `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели) |
 | `RunWon()` | панель исхода с «Победа» и «Волна M из M» |
-| `EnemySpawned(enemy)` захода | если `enemy.Def.IsBoss` — `BossHealthBar.Setup(enemy.Health, def.DisplayName)`: полоска босса появляется (шаг 7). При `SetupRun` посреди волны то же делается для уже живых `AliveEnemies` |
+| `EnemySpawned(enemy)` захода | шаг 12: `HitFeedback.TrackEnemy(enemy)` — цифры и вспышки на этом враге ([[Отклик на попадание]]); если `enemy.Def.IsBoss` — `BossHealthBar.Setup(enemy.Health, def.DisplayName)`: полоска босса появляется (шаг 7). При `SetupRun` посреди волны то же делается для уже живых `AliveEnemies` |
 
 Стрелки: в `_Process`, пока `State == WaveInProgress`, HUD отдаёт виджету [[OffscreenArrows]] список `AliveEnemies` и текущую камеру (`GetViewport().GetCamera3D()`); в остальных состояниях и без захода стрелки убираются. Подробно — [[Стрелки на врагов за кадром]].
 
