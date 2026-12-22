@@ -13,7 +13,7 @@ namespace Game.Items;
 /// <summary>
 /// Проверочная сцена данных предметов: грузит базу предметов и таблицы добычи, проверяет, что из них строятся
 /// записи Core, генератор проходит по всем базам, редкостям и уровням, предметы переживают круг сохранения,
-/// а Id совпадают с именами файлов. Пишет сводку в журнал и выходит: 0 — всё прошло, 1 — есть провалы.
+/// а Id совпадают с именами файлов. Шаг 9: карта добычи по врагам, правила подбора и усиления из сцены добычи. Пишет сводку в журнал и выходит: 0 — всё прошло, 1 — есть провалы.
 /// В игру не входит. Запуск: godot-mono --headless --path . res://features/items/item_data_check.tscn
 /// </summary>
 public partial class ItemDataCheck : Node
@@ -27,6 +27,14 @@ public partial class ItemDataCheck : Node
     [Export] private StatRulesDef _heroStatRules = null!;
 
     [Export] private int _seed = 12345;
+
+    /// <summary>Карта «враг → таблица добычи».</summary>
+    [Export] private LootTableMapDef _lootMap = null!;
+
+    [Export] private PickupRulesDef _pickupRules = null!;
+
+    /// <summary>Сцена добычи: из неё берётся список усилений, тот же, что в игре.</summary>
+    [Export] private PackedScene _lootControllerScene = null!;
 
     /// <summary>Уровни предметов 1.._maxLevel: столько ступеней сложности ожидается в игре.</summary>
     [Export] private int _maxLevel = 10;
@@ -43,6 +51,7 @@ public partial class ItemDataCheck : Node
         Step("Записи и генератор", CheckGenerator);
         Step("Круг сохранения", CheckSaveRoundTrip);
         Step("Таблицы добычи", CheckLoot);
+        Step("Карта добычи, подбор и усиления", CheckLootMapAndBuffs);
 
         GD.Print(_failures == 0 ? "ItemDataCheck: OK" : $"ItemDataCheck: провалов {_failures}");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -296,6 +305,46 @@ public partial class ItemDataCheck : Node
             "редкость предметов должна расти: обычный монстр < усиленный < босс.");
         Expect(averageGold[_commonTable] < averageGold[_eliteTable] && averageGold[_eliteTable] < averageGold[_bossTable],
             "золото должно расти: обычный монстр < усиленный < босс.");
+    }
+
+    private void CheckLootMapAndBuffs()
+    {
+        CheckIdsOf("карта добычи", [_lootMap], d => d.Id);
+        CheckIdsOf("правила подбора", [_pickupRules], d => d.Id);
+
+        foreach (string error in _lootMap.Validate())
+            Fail($"карта добычи: {error}");
+        foreach (LootTableEntryDef entry in _lootMap.Entries)
+            GD.Print($"враг {entry.EnemyId} → {entry.Table?.Id}");
+        GD.Print($"по умолчанию → {_lootMap.DefaultTable?.Id}");
+        // Одна запись на один ресурс таблицы: elite_warrior ведёт к той же записи, что и в кеше карты.
+        Expect(ReferenceEquals(_lootMap.TableFor("no_such_enemy"), _lootMap.TableFor("")),
+            "карта добычи: неизвестный и пустой Id ведут к разным таблицам.");
+
+        Expect(_pickupRules.CoinAttractRadius > 0f && _pickupRules.CoinAttractSpeed > 0f, "подбор: притяжение монет не положительное.");
+        Expect(_pickupRules.MaxCoinsPerDrop >= 1, "подбор: монет на выпадение меньше одной.");
+        Expect(_pickupRules.HealthPotionFraction is > 0f and <= 1f, "подбор: доля лечения зелья вне (0, 1].");
+        Expect(_pickupRules.ManaPotionFraction is > 0f and <= 1f, "подбор: доля маны зелья вне (0, 1].");
+        Expect(_pickupRules.ScatterRadius >= 0f && _pickupRules.Lifetime >= 0f, "подбор: отрицательный разброс или время жизни.");
+
+        // Список усилений читаем из самой сцены добычи, не создавая узел: свойства сцены лежат в её SceneState.
+        SceneState state = _lootControllerScene.GetState();
+        var buffs = new List<BuffDef>();
+        for (int i = 0; i < state.GetNodePropertyCount(0); i++)
+        {
+            if (state.GetNodePropertyName(0, i) == "_buffs")
+                buffs.AddRange(state.GetNodePropertyValue(0, i).AsGodotArray<BuffDef>());
+        }
+
+        CheckIdsOf("усиления", buffs, d => d.Id);
+        foreach (BuffKind kind in Enum.GetValues<BuffKind>())
+            Expect(buffs.Count(b => b.Kind == kind) == 1, $"усиление вида {kind}: должно быть ровно одно в сцене добычи.");
+        foreach (BuffDef buff in buffs)
+        {
+            BuffSpec spec = buff.ToSpec();
+            GD.Print($"усиление {buff.Id}: {spec.Kind}, {spec.Duration} с, " +
+                     string.Join(", ", spec.Effects.Select(e => $"{e.Stat} {e.Kind} {e.Value:+0.##;-0.##}")));
+        }
     }
 
     private static string Percent(int part, int total) => total == 0 ? "—" : $"{100.0 * part / total:0.#}%";

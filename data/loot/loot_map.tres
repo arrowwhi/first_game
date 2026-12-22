@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LootTableMapDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/LootTableMapDef.cs" id="1_map"]
+[ext_resource type="Script" path="res://features/items/LootTableEntryDef.cs" id="2_entry"]
+[ext_resource type="Resource" path="res://data/loot/common_enemy.tres" id="3_common"]
+[ext_resource type="Resource" path="res://data/loot/elite_enemy.tres" id="4_elite"]
+
+[sub_resource type="Resource" id="Resource_skeleton_minion"]
+script = ExtResource("2_entry")
+EnemyId = "skeleton_minion"
+Table = ExtResource("3_common")
+
+[sub_resource type="Resource" id="Resource_skeleton_warrior"]
+script = ExtResource("2_entry")
+EnemyId = "skeleton_warrior"
+Table = ExtResource("3_common")
+
+[sub_resource type="Resource" id="Resource_elite_warrior"]
+script = ExtResource("2_entry")
+EnemyId = "elite_warrior"
+Table = ExtResource("4_elite")
+
+[resource]
+script = ExtResource("1_map")
+Id = "loot_map"
+Entries = Array[ExtResource("2_entry")]([SubResource("Resource_skeleton_minion"), SubResource("Resource_skeleton_warrior"), SubResource("Resource_elite_warrior")])
+DefaultTable = ExtResource("3_common")
