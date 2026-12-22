@@ -323,7 +323,7 @@ public sealed class EconomyReport
                     + $"{N(rarityUnc, 1)}/{N(rarityRare, 1)}/{N(rarityEpic, 1)}/{N(namedN, 2)} |");
 
                 // Набор для бота: герой с медианной оценкой в момент N.
-                if (n is 3 or 8)
+                if (n is 3 or 5 or 8)
                 {
                     double median = scores[scores.Count / 2];
                     int index = kitsAtN.FindIndex(k => Math.Abs(D(k["stats"]!["offense"]!) * D(k["stats"]!["toughness"]!) - median) < 1e-6 * median);
@@ -336,7 +336,7 @@ public sealed class EconomyReport
         }
 
         sb.AppendLine();
-        sb.AppendLine("Наборы для бота (`kits.json`): стартовый и герой с медианной оценкой после 3 и 8 заходов каждой сборки.");
+        sb.AppendLine("Наборы для бота (`kits.json`): стартовый и герой с медианной оценкой после 3, 5 и 8 заходов каждой сборки.");
         sb.AppendLine();
         foreach (JsonNode? k in kits)
         {

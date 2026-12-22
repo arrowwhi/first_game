@@ -5,18 +5,23 @@
 #
 # Запуск из корня репозитория после dotnet build Game.csproj:
 #   sh checks/balance/run_grid.sh /путь/к/папке [параллельно=4]
-# Набор точек — функция points ниже: ступени 1–2 по 5 зёрен, ступень 3 по 3, ступени 4–5 (старт и «после 8») по 2.
+# Набор точек — функция points ниже: ступень 1 (старт, после 3/5/8) и 2 (старт, после 3/8) по 5 зёрен,
+# ступень 3 по 3, ступени 4–5 (старт и «после 8») по 2. Пример круга: COMBOS="sword:stand bow:kite staff:kite" sh …
 set -eu
 OUT="$1"
 JOBS="${2:-4}"
 mkdir -p "$OUT/res" "$OUT/logs" "$OUT/home" "$OUT/tmp"
 
-combos="sword:stand bow:stand bow:kite staff:stand staff:kite"
+# Основные стили: мечник — stand, лук и посох — kite; ranged-stand — вторичная строка. COMBOS и TIERS задаются
+# окружением, чтобы гонять круг правок только по основным стилям или части ступеней.
+combos="${COMBOS:-sword:stand bow:kite staff:kite bow:stand staff:stand}"
+tiers="${TIERS:-1 2 3 4 5}"
 
 points() {
-  for tier in 1 2 3 4 5; do
+  for tier in $tiers; do
     case $tier in
-      1|2) kits="start n3 n8"; seeds="1 2 3 4 5" ;;
+      1) kits="start n3 n5 n8"; seeds="1 2 3 4 5" ;;
+      2) kits="start n3 n8"; seeds="1 2 3 4 5" ;;
       3) kits="start n3 n8"; seeds="1 2 3" ;;
       *) kits="start n8"; seeds="1 2" ;;
     esac
