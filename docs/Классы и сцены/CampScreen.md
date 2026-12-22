@@ -1,0 +1,85 @@
+---
+tags: [класс, сцена, интерфейс]
+---
+
+# CampScreen
+
+Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Магазин», выбор ступени сложности, переходы в заход и в главное меню, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
+
+Корневой скрипт экрана и его презентер (MVP, `CLAUDE.md`, «Интерфейс»). Модель — профиль героя ([[HeroProfile]]) из автозагрузки [[Session]]. Экраны вкладок получают его через `Setup` и сообщают об изменениях сигналами, а лагерь по каждому такому сигналу сохраняет игру. Сами экраны вкладок `Session` не читают (правило 6 зависимостей).
+
+## Дерево узлов
+
+```
+CampScreen (Control, тема ui_theme.tres)
+├─ Background (ColorRect)
+└─ Layout (VBoxContainer)
+   ├─ TopBar (MarginContainer) → Row (HBoxContainer)
+   │  ├─ Title (Label)              «Лагерь»
+   │  ├─ TierLabel (Label)          «Сложность:»
+   │  ├─ TierSelect (OptionButton)  «Ступень 1», «Ступень 2»…
+   │  ├─ Run (Button)               «В заход»
+   │  └─ Menu (Button)              «В меню»
+   ├─ Tabs (TabContainer)
+   │  ├─ InventoryScreen            вкладка «Снаряжение», features/camp/inventory/inventory_screen.tscn
+   │  ├─ StatsScreen                вкладка «Характеристики», features/camp/stats/stats_screen.tscn
+   │  └─ Shop (CenterContainer)     вкладка «Магазин», заглушка: Soon (Label) «Магазин скоро откроется.»
+   └─ StatusBar (MarginContainer) → Status (Label)   ошибка сохранения, скрыта, если всё сохранено
+```
+
+Названия вкладок заданы метаданными детей `TabContainer` (`metadata/_tab_name` в `camp.tscn`), имена узлов остаются в PascalCase.
+
+## Настройки (`[Export]`)
+
+| Поле | В `camp.tscn` | Смысл |
+|---|---|---|
+| `_level` | `data/levels/level_01/level_01.tres` | уровень захода; уровень пока один ([[LevelDef]]) |
+| `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
+| узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
+| `_tierFormat` | «Ступень {0}» | пункт списка ступеней |
+| `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
+
+## Что делает
+
+В `_Ready`:
+
+1. Берёт автозагрузки [[Session]] и [[SceneRouter]] по абсолютным путям (`Session.AutoloadPath`, `SceneRouter.AutoloadPath`).
+2. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, new ItemDatabaseTexts(_itemDatabase))` и `StatsScreen.Setup(profile)`.
+3. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
+4. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`. Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
+5. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода попадает на диск здесь (`DESIGN.md`, раздел 10).
+
+| Событие | Что делает лагерь |
+|---|---|
+| `InventoryScreen.EquipmentChanged`, `BackpackChanged` | сохранение в конце кадра |
+| `StatsScreen.AllocationApplied(points)` | сохранение в конце кадра |
+| выбор в `TierSelect` | `Session.TrySelectRun(level, tier)` |
+| смена вкладки | ушли с «Характеристик» — `StatsScreen.DiscardDraft()` |
+| «В заход» | `StatsScreen.DiscardDraft()`, `SceneRouter.GoToRun()` |
+| «В меню» | `StatsScreen.DiscardDraft()`, `SceneRouter.GoToMainMenu()` |
+
+Сохранение по сигналам откладывается до конца кадра (`CallDeferred`) и выполняется один раз: надеть предмет из рюкзака — это два сигнала (`EquipmentChanged` и `BackpackChanged`), а файл пишется один раз. Отложенный вызов стоит в очереди раньше смены сцены, которую попросят позже в том же кадре, поэтому уход из лагеря его не теряет.
+
+Если `Save()` вернул `false` (ошибка записи или запрет записи из-за файла новой версии), строка состояния показывает `_saveFailedFormat` с текстом ошибки из `Session.LastSaveError`. Игра продолжается. Удачное сохранение строку прячет.
+
+## Для проверок скриптом
+
+`StatusText` (текст строки состояния, пусто — всё сохранено), `TierCount` (сколько ступеней в списке).
+
+## Как подключить магазин
+
+Вкладка «Магазин» — заглушка `Shop` (`CenterContainer` с надписью). Когда появится экран магазина (`features/camp/shop/`), в `camp.tscn` узел `Shop` заменяется экземпляром его сцены с теми же `metadata/_tab_index = 2` и `metadata/_tab_name = "Магазин"`, а в `CampScreen` добавляются поле `[Export]` на экран, его `Setup(...)` в `_Ready` и подписка его сигнала об изменении профиля на `QueueSave`.
+
+## Черновые решения
+
+- Список ступеней показывает только открытые; по умолчанию выбрана прежняя ступень, а без прежнего выбора — высшая открытая.
+- Ошибка сохранения видна только строкой состояния; отдельного окна нет.
+- Черновик раскладки очков сбрасывается при уходе с вкладки «Характеристики» и при уходе из лагеря.
+- «В меню» не сохраняет отдельно: всё, что игрок поменял в лагере, уже сохранено по сигналам экранов.
+
+## Связи
+
+- Модель: [[Session]], [[HeroProfile]], [[DifficultyTiers]].
+- Экраны вкладок: [[InventoryScreen]], [[StatsScreen]].
+- Переходы: [[SceneRouter]], [[MainMenu]], [[Main]].
+- [[Цикл игры]], [[Общие виджеты интерфейса]].
