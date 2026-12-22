@@ -293,4 +293,95 @@ public class LootRollerTests
         Assert.Throws<ArgumentNullException>(() => LootRoller.PickNamed([one, null!], new Random(Seed)));
         Assert.Throws<ArgumentNullException>(() => LootRoller.PickNamed([one], null!));
     }
+
+    // ---------- Пол редкости ступени ----------
+
+    private static readonly Dictionary<Rarity, float> FloorTier1 = new() { [Rarity.Common] = 100f, [Rarity.Uncommon] = 0f, [Rarity.Rare] = 0f, [Rarity.Epic] = 0f };
+    private static readonly Dictionary<Rarity, float> FloorTier5 = new() { [Rarity.Common] = 15f, [Rarity.Uncommon] = 43f, [Rarity.Rare] = 36f, [Rarity.Epic] = 6f };
+
+    private static readonly Dictionary<Rarity, float> CommonEnemyWeights = new()
+    {
+        [Rarity.Common] = 80f,
+        [Rarity.Uncommon] = 17f,
+        [Rarity.Rare] = 3f,
+    };
+
+    private static List<LootDrop> RollManyWithFloor(LootTableSpec table, IReadOnlyDictionary<Rarity, float> floor, int count, Random rng) =>
+        Enumerable.Range(0, count).Select(_ => LootRoller.Roll(table, floor, rng)).ToList();
+
+    [Fact]
+    public void Roll_CommonOnlyFloor_SameAsRoll_SameRngUse()
+    {
+        // Ступень 1: та же добыча и тот же расход общего генератора на много бросков подряд, в том числе с именными.
+        foreach (LootTableSpec table in new[] { Table(rarityWeights: CommonEnemyWeights), NamedTable(named: 0.3f) })
+        {
+            var a = new Random(Seed);
+            var b = new Random(Seed);
+            Assert.Equal(Enumerable.Range(0, ManyRolls).Select(_ => LootRoller.Roll(table, a)).ToList(),
+                RollManyWithFloor(table, FloorTier1, ManyRolls, b));
+            Assert.Equal(a.Next(), b.Next());
+        }
+    }
+
+    [Fact]
+    public void Roll_WithFloor_AllButRarityUnchanged_RarityNotLower()
+    {
+        // Пол бросается последним: золото, зелья, усиление, наличие предмета и именной — те же, редкость не ниже.
+        LootTableSpec table = NamedTable(named: 0.3f, item: 0.7f);
+        for (int seed = 0; seed < 2000; seed++)
+        {
+            LootDrop plain = LootRoller.Roll(table, new Random(seed));
+            LootDrop raised = LootRoller.Roll(table, FloorTier5, new Random(seed));
+            Assert.Equal(plain.Gold, raised.Gold);
+            Assert.Equal(plain.HealthPotion, raised.HealthPotion);
+            Assert.Equal(plain.ManaPotion, raised.ManaPotion);
+            Assert.Equal(plain.Buff, raised.Buff);
+            Assert.Equal(plain.Named, raised.Named);
+            Assert.Equal(plain.HasItem, raised.HasItem);
+            if (plain.ItemRarity is { } r)
+                Assert.True(raised.ItemRarity >= r);
+        }
+    }
+
+    [Fact]
+    public void Roll_WithFloor_NoItem_NoFloorRoll()
+    {
+        // Предмет не выпал — второго броска нет: при шансе предмета 0 поток тот же, что без пола, и при высоком поле.
+        LootTableSpec table = Table(item: 0f);
+        var a = new Random(Seed);
+        var b = new Random(Seed);
+
+        Assert.Equal(Enumerable.Range(0, 2000).Select(_ => LootRoller.Roll(table, a)).ToList(),
+            RollManyWithFloor(table, FloorTier5, 2000, b));
+        Assert.Equal(a.Next(), b.Next());
+    }
+
+    [Fact]
+    public void Roll_WithFloor_SharesFollowProductOfCdfs()
+    {
+        // Обычный враг на ступени 5: P(≤ r) = Fтаблицы × Fпола → 12 / 44,26 / 37,74 / 6 %.
+        LootTableSpec table = Table(item: 1f, rarityWeights: CommonEnemyWeights);
+        List<LootDrop> drops = RollManyWithFloor(table, FloorTier5, ManyRolls, new Random(Seed));
+
+        Assert.InRange(Share(drops, d => d.ItemRarity == Rarity.Common), 0.105, 0.135);
+        Assert.InRange(Share(drops, d => d.ItemRarity == Rarity.Uncommon), 0.4276, 0.4576);
+        Assert.InRange(Share(drops, d => d.ItemRarity == Rarity.Rare), 0.3624, 0.3924);
+        Assert.InRange(Share(drops, d => d.ItemRarity == Rarity.Epic), 0.05, 0.07);
+    }
+
+    [Fact]
+    public void Roll_WithFloor_BadArguments_Throw()
+    {
+        var bad = new Dictionary<Rarity, float> { [Rarity.Common] = -1f };
+        var zero = new Dictionary<Rarity, float> { [Rarity.Common] = 0f };
+
+        // Неверный пол — исключение, даже если предмет не выпадает никогда.
+        Assert.Equal("rarityFloor", Assert.Throws<ArgumentOutOfRangeException>(() =>
+            LootRoller.Roll(Table(item: 0f), bad, new Random(Seed))).ParamName);
+        Assert.Equal("rarityFloor", Assert.Throws<ArgumentException>(() =>
+            LootRoller.Roll(Table(), zero, new Random(Seed))).ParamName);
+        Assert.Throws<ArgumentNullException>(() => LootRoller.Roll(null!, FloorTier5, new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.Roll(Table(), null!, new Random(Seed)));
+        Assert.Throws<ArgumentNullException>(() => LootRoller.Roll(Table(), FloorTier5, null!));
+    }
 }

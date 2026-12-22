@@ -39,8 +39,8 @@ public partial class CampScreen : Control
     // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
     /// <summary>
-    /// Пункт списка ступеней: {0} — номер ступени, {1}, {2}, {3} — множители здоровья и урона врагов и опыта
-    /// из правил ступеней (числа уже с запятой: «1,4»).
+    /// Пункт списка ступеней: {0} — номер ступени, {1}, {2}, {3}, {4} — множители здоровья и урона врагов, опыта
+    /// и золота из правил ступеней (числа уже с запятой: «1,4»).
     /// </summary>
     [Export] private string _tierFormat = "";
     /// <summary>Сохранить не удалось: {0} — текст ошибки Session.</summary>
@@ -135,7 +135,7 @@ public partial class CampScreen : Control
         {
             TierSpec spec = profile.Tiers.Rules.Tier(tier);
             _tierSelect.AddItem(string.Format(_tierFormat, tier, Multiplier(spec.EnemyHealthMultiplier),
-                Multiplier(spec.EnemyDamageMultiplier), Multiplier(spec.ExperienceMultiplier)), tier);
+                Multiplier(spec.EnemyDamageMultiplier), Multiplier(spec.ExperienceMultiplier), Multiplier(spec.GoldMultiplier)), tier);
         }
 
         int wanted = _session.SelectedLevelId == _level.Id && profile.Tiers.IsUnlocked(_level.Id, _session.SelectedTier)

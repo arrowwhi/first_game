@@ -9,6 +9,8 @@
 [ext_resource type="Resource" path="res://data/loot/loot_map.tres" id="7_loot_map"]
 [ext_resource type="Resource" path="res://data/loot/pickup_rules.tres" id="8_pickup_rules"]
 [ext_resource type="PackedScene" path="res://features/items/loot_controller.tscn" id="9_loot_controller"]
+[ext_resource type="Resource" path="res://data/difficulty/difficulty_rules.tres" id="10_difficulty"]
+[ext_resource type="Resource" path="res://data/progression/shop_rules.tres" id="11_shop_rules"]
 
 [node name="ItemDataCheck" type="Node"]
 script = ExtResource("1_check")
@@ -20,3 +22,5 @@ _heroStatRules = ExtResource("6_rules")
 _lootMap = ExtResource("7_loot_map")
 _pickupRules = ExtResource("8_pickup_rules")
 _lootControllerScene = ExtResource("9_loot_controller")
+_difficultyRules = ExtResource("10_difficulty")
+_shopRules = ExtResource("11_shop_rules")

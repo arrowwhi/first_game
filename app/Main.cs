@@ -26,7 +26,7 @@ namespace Game.App;
 /// Шаг 10: по кнопке HUD «В лагерь» уходит в лагерь (SceneRouter), по победе отмечает в профиле Session
 /// пройденную ступень выбранного уровня.
 /// Шаг 11: передаёт заходу ступень (Session.SelectedTier, без Session — 1) и её множители врагов, опыт за убийство
-/// умножает на множитель опыта ступени.
+/// умножает на множитель опыта ступени. Добыче передаёт параметры той же ступени: пол редкости и множитель золота.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -162,7 +162,7 @@ public partial class Main : Node3D
         ulong seed = _lootSeed != 0 ? _lootSeed : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
 
         _loot.Setup(_hero, _hero.Health, _hero.Stats, _pickupsRoot, _itemDatabase, _lootMap,
-            _run.Tier, seed, backpack.Capacity - backpack.Count);
+            _run.Tier, _tier, seed, backpack.Capacity - backpack.Count);
         _hud.SetupLoot(_loot);
 
         // Группа метода (_loot.DropFor) подписывается на сигнал напрямую: сигнатура совпадает (string, Vector3).
