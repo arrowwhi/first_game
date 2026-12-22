@@ -4,7 +4,7 @@ namespace Game.Core.Progression;
 
 /// <summary>
 /// Магазин в лагере (DESIGN.md, 9): ассортимент случайных предметов, покупка в рюкзак и продажа из рюкзака.
-/// Ассортимент пересоздаётся целиком через <see cref="Restock"/> после каждого захода.
+/// Ассортимент пересоздаётся целиком через <c>Restock</c> после каждого захода.
 /// Цены считает <see cref="PriceRules"/>.
 /// <para>
 /// Отказ покупки возвращается как <see cref="PurchaseResult"/>, отказ продажи как <c>false</c>; при отказе ничего не меняется.
@@ -22,7 +22,7 @@ public sealed class Shop
     private readonly List<ItemInstance> _stock = new();
     private readonly IReadOnlyList<ItemInstance> _stockView;
 
-    /// <summary>Магазин с пустым ассортиментом: его заполнит первый <see cref="Restock"/>.</summary>
+    /// <summary>Магазин с пустым ассортиментом: его заполнит первый <c>Restock</c>.</summary>
     // `: this(...)` — вызов другого конструктора этого класса, как делегирующий конструктор в C++11.
     public Shop(ShopRules rules, PriceRules prices)
         : this(rules, prices, [])
@@ -77,16 +77,47 @@ public sealed class Shop
 
     /// <summary>
     /// Пересоздаёт ассортимент целиком: <see cref="ShopRules.StockSize"/> новых предметов, прежние пропадают.
-    /// Для каждого предмета по порядку: база равновероятно из <paramref name="bases"/>, редкость по весам
-    /// <see cref="ShopRules.RarityWeights"/>, бонусы из набора слота базы — через <see cref="ItemGenerator"/>.
+    /// Для каждого предмета по порядку: база равновероятно из <see cref="ShopStockSource.Bases"/>, редкость по весам
+    /// <see cref="ShopRules.RarityWeights"/>, бонусы из набора этой базы — через <see cref="ItemGenerator"/>.
     /// При одном зерне и одних данных получается тот же ассортимент.
     /// </summary>
     /// <param name="itemLevel">
-    /// Уровень всех предметов, не меньше 1. ЧЕРНОВИК: вызывающий передаёт высшую открытую ступень героя
-    /// (<see cref="DifficultyTiers.HighestOverall"/>).
+    /// Уровень всех предметов, не меньше 1. ЧЕРНОВИК: <see cref="HeroProfile.RestockShop"/> передаёт уровень
+    /// высшей открытой ступени героя (<see cref="DifficultyTiers.HighestOverall"/>).
     /// </param>
+    /// <param name="source">Базы и наборы бонусов.</param>
+    /// <param name="rng">Источник случайности.</param>
+    /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Набор бонусов неверен (см. <see cref="ItemGenerator.Generate"/>).</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1.</exception>
+    public void Restock(int itemLevel, ShopStockSource source, Random rng)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(itemLevel, 1);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(rng);
+
+        // Новый ассортимент собирается целиком до замены: если генератор бросит, прежний останется.
+        var fresh = new List<ItemInstance>(Rules.StockSize);
+        for (int i = 0; i < Rules.StockSize; i++)
+        {
+            int index = rng.Next(source.Bases.Count);
+            Rarity rarity = ItemGenerator.RollRarity(Rules.RarityWeights, rng);
+            fresh.Add(ItemGenerator.Generate(source.Bases[index], itemLevel, rarity, source.AffixesAt(index), rng));
+        }
+
+        _stock.Clear();
+        _stock.AddRange(fresh);
+        StockChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// То же, что <see cref="Restock(int, ShopStockSource, Random)"/>, но набор бонусов выбирается по типу предмета
+    /// базы: <paramref name="affixPools"/>[слот], нет записи — без бонусов. Для данных, где у всего оружия один набор.
+    /// </summary>
+    /// <param name="itemLevel">Уровень всех предметов, не меньше 1.</param>
     /// <param name="bases">Из каких баз выбирать. Не пустой, без <c>null</c>.</param>
     /// <param name="affixPools">Набор бонусов для каждого типа предмета; нет записи — у предметов этого типа бонусов нет.</param>
+    /// <param name="rng">Источник случайности.</param>
     /// <exception cref="ArgumentNullException">Аргумент или база равны <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Список баз пуст или набор бонусов неверен (см. <see cref="ItemGenerator.Generate"/>).</exception>
     /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1.</exception>
@@ -100,24 +131,9 @@ public sealed class Shop
         ArgumentNullException.ThrowIfNull(bases);
         ArgumentNullException.ThrowIfNull(affixPools);
         ArgumentNullException.ThrowIfNull(rng);
-        if (bases.Count == 0)
-            throw new ArgumentException("Список баз пуст: магазину не из чего собирать предметы.", nameof(bases));
-        if (bases.Any(b => b is null))
-            throw new ArgumentNullException(nameof(bases), "В списке баз есть пустой элемент.");
 
-        // Новый ассортимент собирается целиком до замены: если генератор бросит, прежний останется.
-        var fresh = new List<ItemInstance>(Rules.StockSize);
-        for (int i = 0; i < Rules.StockSize; i++)
-        {
-            ItemBaseSpec itemBase = bases[rng.Next(bases.Count)];
-            Rarity rarity = ItemGenerator.RollRarity(Rules.RarityWeights, rng);
-            IReadOnlyList<AffixSpec> pool = affixPools.GetValueOrDefault(itemBase.Slot) ?? [];
-            fresh.Add(ItemGenerator.Generate(itemBase, itemLevel, rarity, pool, rng));
-        }
-
-        _stock.Clear();
-        _stock.AddRange(fresh);
-        StockChanged?.Invoke();
+        // Порядок обращений к rng тот же: база, редкость, бонусы. Поэтому ассортимент при том же зерне не изменился.
+        Restock(itemLevel, new ShopStockSource(bases, b => affixPools.GetValueOrDefault(b.Slot)), rng);
     }
 
     /// <summary>

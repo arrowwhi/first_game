@@ -7,7 +7,8 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Правила профиля героя одним ресурсом: характеристики, уровни, ступени сложности и вместимость рюкзака.
+/// Правила профиля героя одним ресурсом: характеристики, уровни, ступени сложности, вместимость рюкзака и магазин
+/// (размер ассортимента, веса редкостей, цены).
 /// Экземпляр лежит в data/progression/. В Core уходит через <see cref="ToSpec"/> как <see cref="ProfileRules"/>.
 /// Читает его автозагрузка <c>Session</c>: из этих правил она создаёт новый профиль (со стартовыми предметами,
 /// <see cref="HeroProfile.CreateNew"/>) и восстанавливает сохранение.
@@ -27,6 +28,12 @@ public partial class ProfileRulesDef : Resource
 
     /// <summary>Ячеек в рюкзаке. Не меньше 1.</summary>
     [Export] public int BackpackCapacity { get; set; } = Backpack.DefaultCapacity;
+
+    /// <summary>Размер ассортимента и веса редкостей магазина.</summary>
+    [Export] public ShopRulesDef? Shop { get; set; }
+
+    /// <summary>Цены магазина.</summary>
+    [Export] public PriceRulesDef? Prices { get; set; }
 
     // Стартовые предметы нового героя: Id баз, а не ссылки на ItemBaseDef — shared/ не видит фичу предметов
     // (CLAUDE.md, правило 2 зависимостей). Базу по Id находит справочник предметов при создании профиля.
@@ -61,8 +68,14 @@ public partial class ProfileRulesDef : Resource
             throw new InvalidOperationException($"{ResourcePath}: не задан Levels.");
         if (Difficulty == null)
             throw new InvalidOperationException($"{ResourcePath}: не задан Difficulty.");
+        // Магазин в Core необязателен (профили проверок), но у игрового профиля он есть всегда.
+        if (Shop == null)
+            throw new InvalidOperationException($"{ResourcePath}: не задан Shop.");
+        if (Prices == null)
+            throw new InvalidOperationException($"{ResourcePath}: не задан Prices.");
 
-        return new ProfileRules(Stats.ToSpec(), Levels.ToSpec(), Difficulty.ToSpec(), BackpackCapacity, StartingItems());
+        return new ProfileRules(Stats.ToSpec(), Levels.ToSpec(), Difficulty.ToSpec(), BackpackCapacity, StartingItems(),
+            Shop.ToSpec(), Prices.ToSpec());
     }
 
     // Пустой Id — слота нет в списке. Неверная редкость или уровень — исключение конструктора StartingItem.

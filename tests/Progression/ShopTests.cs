@@ -1,3 +1,4 @@
+using System.Globalization;
 using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Stats;
@@ -130,6 +131,112 @@ public class ShopTests
         Assert.Throws<ArgumentNullException>(() => shop.Restock(1, [Sword, null!], Pools, new Random(Seed)));
 
         Assert.Equal(before, shop.Stock);
+    }
+
+    // Записанный заранее ассортимент для зерна AnchorSeed, уровня 2, правил AnchorRules и данных выше. Якорь порядка
+    // обращений к rng: база, редкость, затем бонусы — для каждого товара по очереди. Перестановка обращений или новое
+    // обращение сменит список. Зерно подобрано так, что есть все базы и редкости, товары без бонусов, с одним
+    // и с двумя (у меча — в разном порядке). Список меняется сознательно, только вместе с порядком генерации.
+    private const int AnchorSeed = 8;
+
+    private static readonly string[] AnchorStock =
+    [
+        "amulet/2/Common/",
+        "helmet/2/Uncommon/max_health=8.52537",
+        "helmet/2/Uncommon/max_health=6.730423",
+        "sword/2/Rare/strength=2.489419,agility=1.1583751",
+        "sword/2/Epic/agility=2.006908,strength=2.8836398",
+        "helmet/2/Epic/max_health=9.194615",
+        "amulet/2/Rare/",
+        "amulet/2/Rare/",
+    ];
+
+    // Отпечаток с точными значениями бонусов: R — кратчайшая запись, которая читается обратно в то же число.
+    private static string ExactPrint(ItemInstance item) =>
+        $"{item.Base.Id}/{item.Level}/{item.Rarity}/"
+        + string.Join(",", item.Affixes.Select(a => $"{a.AffixId}={a.Value.ToString("R", CultureInfo.InvariantCulture)}"));
+
+    // Для якоря: восемь товаров всех редкостей, чтобы в списке были и предметы без бонусов, и с несколькими.
+    private static readonly ShopRules AnchorRules = new(8, new Dictionary<Rarity, float>
+    {
+        [Rarity.Common] = 1f,
+        [Rarity.Uncommon] = 1f,
+        [Rarity.Rare] = 1f,
+        [Rarity.Epic] = 1f,
+    });
+
+    [Fact]
+    public void Restock_Source_MatchesRecordedStock_ForFixedSeed()
+    {
+        var shop = new Shop(AnchorRules, Prices);
+        shop.Restock(2, new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot)), new Random(AnchorSeed));
+
+        Assert.Equal(AnchorStock, shop.Stock.Select(ExactPrint));
+    }
+
+    [Fact]
+    public void Restock_SlotPools_MatchesRecordedStock_ForFixedSeed()
+    {
+        // Перегрузка со словарём по слотам — обёртка над источником: тот же записанный ассортимент.
+        var shop = new Shop(AnchorRules, Prices);
+        shop.Restock(2, Bases, Pools, new Random(AnchorSeed));
+
+        Assert.Equal(AnchorStock, shop.Stock.Select(ExactPrint));
+    }
+
+    [Fact]
+    public void Restock_Source_AffixesPerBase()
+    {
+        // Два оружия с разными наборами: по одному ItemSlot их не различить, по базе — можно.
+        var swordPool = new AffixSpec("melee", StatId.MeleePower, ModifierKind.Flat, 0.1f, 0.2f);
+        var bowPool = new AffixSpec("ranged", StatId.RangedPower, ModifierKind.Flat, 0.1f, 0.2f);
+        var source = new ShopStockSource([Sword, Bow], b => b == Sword ? [swordPool] : [bowPool]);
+        var shop = new Shop(new ShopRules(40, new Dictionary<Rarity, float> { [Rarity.Uncommon] = 1f }), Prices);
+
+        shop.Restock(1, source, new Random(Seed));
+
+        Assert.Contains(shop.Stock, i => i.Base == Sword);
+        Assert.Contains(shop.Stock, i => i.Base == Bow);
+        Assert.All(shop.Stock, i => Assert.Equal(i.Base == Sword ? "melee" : "ranged", Assert.Single(i.Affixes).AffixId));
+    }
+
+    [Fact]
+    public void Restock_Source_SameSeed_SameStock_StockKeptWithoutRestock()
+    {
+        var source = new ShopStockSource(Bases, b => Pools.GetValueOrDefault(b.Slot));
+        var a = new Shop(Rules, Prices);
+        var b = new Shop(Rules, Prices);
+        a.Restock(1, source, new Random(Seed));
+        b.Restock(1, source, new Random(Seed));
+        string[] before = a.Stock.Select(Print).ToArray();
+
+        // Продажа и цены ассортимент не трогают.
+        var backpack = new Backpack();
+        var own = new ItemInstance(Helmet, 1, Rarity.Common, []);
+        backpack.TryAdd(own);
+        a.Sell(own, new Wallet(), backpack);
+        _ = a.BuyPrice(a.Stock[0]);
+
+        Assert.Equal(b.Stock.Select(Print), a.Stock.Select(Print));
+        Assert.Equal(before, a.Stock.Select(Print));
+    }
+
+    [Fact]
+    public void ShopStockSource_Validates_AndCopiesPools()
+    {
+        Assert.Throws<ArgumentException>(() => new ShopStockSource([], _ => []));
+        Assert.Throws<ArgumentNullException>(() => new ShopStockSource([Sword, null!], _ => []));
+        Assert.Throws<ArgumentNullException>(() => new ShopStockSource(null!, _ => []));
+        Assert.Throws<ArgumentNullException>(() => new ShopStockSource([Sword], null!));
+
+        var pool = new List<AffixSpec> { new("strength", StatId.Strength, ModifierKind.Flat, 1f, 2f) };
+        var source = new ShopStockSource([Sword, Amulet], b => b == Sword ? pool : null);
+        pool.Clear();
+
+        Assert.Equal([Sword, Amulet], source.Bases);
+        Assert.Single(source.AffixesAt(0));
+        Assert.Empty(source.AffixesAt(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.AffixesAt(2));
     }
 
     [Fact]

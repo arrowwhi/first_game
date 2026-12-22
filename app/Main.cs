@@ -58,7 +58,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// Правила профиля по умолчанию: только когда автозагрузки Session нет (прямой запуск сцены вне проекта).
-    /// Тогда профиль создаётся тем же путём, что новая игра (HeroProfile.CreateNew), со стартовыми мечом и луком.
+    /// Тогда профиль создаётся тем же путём, что новая игра (HeroProfile.CreateNew), со стартовыми мечом, луком и щитом.
     /// </summary>
     [Export] private ProfileRulesDef _defaultProfileRules = null!;
 
