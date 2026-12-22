@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/enemies/enemy.tscn" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/skeleton_archer.tres" id="2_def"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/characters/Skeleton_Rogue.glb" id="3_model"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_skeletons/props/Skeleton_Crossbow.gltf" id="4_crossbow"]
+[ext_resource type="Script" path="res://features/enemies/archer/ArcherKeepDistanceState.cs" id="5_keep"]
+[ext_resource type="Script" path="res://features/enemies/archer/RangedAttackState.cs" id="6_ranged"]
+[ext_resource type="Script" path="res://features/enemies/archer/ArcherRepositionState.cs" id="7_reposition"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.45
+height = 2.2
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.5
+height = 2.2
+
+[node name="SkeletonArcher" node_paths=PackedStringArray("_model", "_animationPlayer") instance=ExtResource("1_enemy")]
+_def = ExtResource("2_def")
+_model = NodePath("Model")
+_animationPlayer = NodePath("Model/AnimationPlayer")
+_idleAnimation = &"2H_Melee_Idle"
+_attackAnimation = &"2H_Ranged_Aiming"
+
+[node name="CollisionShape3D" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="CollisionShape3D" parent="HurtboxComponent" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="NavigationAgent3D" parent="." index="4"]
+height = 2.2
+radius = 0.45
+
+[node name="Chase" parent="StateMachine" index="1" node_paths=PackedStringArray("_attack", "_keepDistance")]
+_attack = NodePath("../RangedAttack")
+_keepDistance = NodePath("../KeepDistance")
+
+[node name="KeepDistance" parent="StateMachine" index="3" node_paths=PackedStringArray("_attack", "_reposition", "_shot")]
+script = ExtResource("5_keep")
+_attack = NodePath("../RangedAttack")
+_reposition = NodePath("../Reposition")
+_shot = NodePath("../RangedAttack")
+
+[node name="RangedAttack" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next", "_muzzle")]
+script = ExtResource("6_ranged")
+_next = NodePath("../KeepDistance")
+_muzzle = NodePath("../../Model/Rig/Skeleton3D/RightHand/Crossbow/Muzzle")
+
+[node name="Reposition" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next", "_shot")]
+script = ExtResource("7_reposition")
+_next = NodePath("../KeepDistance")
+_shot = NodePath("../RangedAttack")
+
+[node name="Model" parent="." instance=ExtResource("3_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="RightHand" type="BoneAttachment3D" parent="Model/Rig/Skeleton3D" index="0"]
+bone_name = "handslot.r"
+bone_idx = 13
+
+[node name="Crossbow" parent="Model/Rig/Skeleton3D/RightHand" instance=ExtResource("4_crossbow")]
+transform = Transform3D(0, -0.207912, 0.978148, 0, 0.978148, 0.207912, -1, 0, 0, 0, 0, 0)
+
+[node name="Muzzle" type="Marker3D" parent="Model/Rig/Skeleton3D/RightHand/Crossbow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 1.1)
