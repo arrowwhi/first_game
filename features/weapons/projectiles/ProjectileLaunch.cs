@@ -27,8 +27,9 @@ public readonly record struct ProjectileLaunch
     /// <summary>Урон оружия до усиления характеристикой, крита и брони.</summary>
     public required float Damage { get; init; }
 
-    /// <summary>Тип оружия: какая характеристика атакующего усиливает урон.</summary>
-    public required WeaponType WeaponType { get; init; }
+    /// <summary>Тип оружия: какая характеристика атакующего усиливает урон. null — остаётся тот, что задан в сцене снаряда.</summary>
+    // WeaponType? у перечисления — значение, которого может не быть, как std::optional<WeaponType>.
+    public WeaponType? WeaponType { get; init; }
 
     /// <summary>Маска зон получения урона, которые бьёт снаряд: Layers.EnemyHurtbox у героя, Layers.HeroHurtbox у врагов.</summary>
     public required uint TargetHurtboxMask { get; init; }

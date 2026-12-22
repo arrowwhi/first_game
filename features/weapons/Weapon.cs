@@ -119,10 +119,22 @@ public abstract partial class Weapon : Node3D
         Wielder = stats;
     }
 
-    /// <summary>Перезапускает генератор крита с этим зерном: для воспроизводимых проверок.</summary>
+    /// <summary>
+    /// Перезапускает генератор крита с этим зерном: для воспроизводимых проверок. Действует сразу:
+    /// новый генератор уходит во все зоны оружия (OnCritRandomChanged) и во все следующие снаряды.
+    /// Снаряды, уже летящие, держат прежний.
+    /// </summary>
     public void SetCritSeed(int seed)
     {
         CritRandom = new System.Random(seed);
+        OnCritRandomChanged();
+    }
+
+    /// <summary>
+    /// CritRandom заменён. Наследник с постоянными зонами атаки передаёт его в них (HitboxComponent.SetCritRandom).
+    /// </summary>
+    protected virtual void OnCritRandomChanged()
+    {
     }
 
     /// <summary>
@@ -166,7 +178,7 @@ public abstract partial class Weapon : Node3D
             Speed = speed,
             MaxRange = Range,
             Damage = Damage,
-            WeaponType = _def?.Type ?? WeaponType.Melee,
+            WeaponType = _def?.Type,
             AttackerStats = Wielder,
             TargetHurtboxMask = TargetHurtboxMask,
             CritRandom = CritRandom,

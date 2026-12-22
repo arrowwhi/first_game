@@ -95,7 +95,8 @@ public partial class Projectile : Node3D
         FaceDirection();
 
         _hitbox.Damage = launch.Damage;
-        _hitbox.WeaponType = launch.WeaponType;
+        if (launch.WeaponType is { } weaponType)
+            _hitbox.WeaponType = weaponType;
         _hitbox.AttackerStats = launch.AttackerStats;
         if (launch.CombatRules != null)
             _hitbox.CombatRules = launch.CombatRules;
@@ -182,6 +183,8 @@ public partial class Projectile : Node3D
         var query = PhysicsRayQueryParameters3D.Create(from, to, Layers.World);
         query.CollideWithBodies = true;
         query.CollideWithAreas = false;
+        // Снаряд, родившийся внутри стены (стрелок вплотную к ней), видит её на нулевом расстоянии и гаснет сразу.
+        query.HitFromInside = true;
         return Cast(query, from, out point, out _);
     }
 

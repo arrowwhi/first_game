@@ -34,6 +34,8 @@ public partial class MeleeWeapon : Weapon
         base._Ready();
         // Зона атаки — дочерний узел и живёт столько же: отписка не нужна.
         _hitbox.HitLanded += RelayHit;
+        // Генератор крита — один на оружие; зерно задаётся через SetCritSeed оружия, а не _critSeed зоны.
+        _hitbox.SetCritRandom(CritRandom);
     }
 
     public override void Setup(WeaponDef def)
@@ -67,18 +69,24 @@ public partial class MeleeWeapon : Weapon
             return false;
 
         // Числа оружия переходят в зону атаки в начале каждого удара: так действует урон, записанный после Setup,
-        // новый владелец и новое зерно крита.
+        // и новый владелец.
         _hitbox.Damage = Damage;
         _hitbox.WeaponType = Def?.Type ?? _hitbox.WeaponType;
         _hitbox.AttackerStats = Wielder;
         _hitbox.CollisionMask = TargetHurtboxMask;
-        _hitbox.SetCritRandom(CritRandom);
 
         _swingElapsed = 0f;
         _cooldownLeft = _cooldown;
         _hitboxActivated = false;
         EmitSignalAttackStarted();
         return true;
+    }
+
+    protected override void OnCritRandomChanged()
+    {
+        // До готовности сцены ссылки на зону может не быть: тогда генератор отдаст _Ready.
+        if (_hitbox != null)
+            _hitbox.SetCritRandom(CritRandom);
     }
 
     /// <summary>Прерывает замах: выключает зону атаки и шлёт AttackEnded. Задержка до следующего удара не сбрасывается.</summary>

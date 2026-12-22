@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Core.Stats;
 using Game.Shared;
 using Game.Weapons;
@@ -16,7 +17,8 @@ public partial class Hero : CharacterBody3D
     [Signal] public delegate void DiedEventHandler();
 
     /// <summary>
-    /// Текущее оружие героя нанесло урон: удар меча, попадание снаряда. Пересылает Weapon.HitLanded.
+    /// Оружие героя нанесло урон: удар меча, попадание снаряда. Пересылает Weapon.HitLanded текущего оружия
+    /// и прежнего, пока оно не удалено (стрела, выпущенная до смены оружия, тоже считается).
     /// При смене оружия герой переподписывается сам, внешним подписчикам ничего делать не нужно.
     /// Не путать с уроном по самому герою: его сообщают Health (HealthChanged) и HurtboxComponent (HitTaken).
     /// </summary>
@@ -55,8 +57,12 @@ public partial class Hero : CharacterBody3D
     private const string LifeAliveState = "alive";
     private const string LifeDeadState = "dead";
 
-    // Оружие, на сигналы которого герой подписан сейчас: при смене отписываемся от него.
+    // Текущее оружие, на AttackStarted которого герой подписан: при смене отписываемся от него.
     private Weapon? _boundWeapon;
+
+    // Всё оружие, на HitLanded которого герой подписан: текущее и прежнее, пока его не удалили.
+    // HashSet — как std::unordered_set в C++, сравнивает узлы по ссылке.
+    private readonly HashSet<Weapon> _hitSubscribed = new();
 
     private Vector2 _blendPosition;
     private bool _isDead;
@@ -227,15 +233,20 @@ public partial class Hero : CharacterBody3D
             ApplyAttackSpeed();
     }
 
-    // Делает оружие текущим: отписывается от прежнего, передаёт характеристики и скорость атаки,
-    // подписывается на атаку и попадания. Сейчас зовётся один раз из _Ready; смена оружия (слоты) пойдёт через него же.
+    // Делает оружие текущим. Прежнее останавливается (Cancel, Enabled = false) и теряет подписку на AttackStarted,
+    // но подписка на HitLanded остаётся у каждого оружия героя: стрела, выпущенная до смены, всё равно даст DamageDealt.
+    // Сейчас зовётся один раз из _Ready; смена оружия (слоты) пойдёт через него же.
     private void BindWeapon(Weapon weapon)
     {
-        // -= снимает подписку, как удалить обработчик из списка. IsInstanceValid — узел ещё не удалён движком.
+        if (weapon == _boundWeapon)
+            return;
+
+        // IsInstanceValid — узел ещё не удалён движком. -= снимает подписку, как удалить обработчик из списка.
         if (_boundWeapon != null && IsInstanceValid(_boundWeapon))
         {
+            _boundWeapon.Cancel();
+            _boundWeapon.Enabled = false;
             _boundWeapon.AttackStarted -= OnAttackStarted;
-            _boundWeapon.HitLanded -= OnWeaponHitLanded;
         }
 
         _weapon = weapon;
@@ -244,7 +255,13 @@ public partial class Hero : CharacterBody3D
         weapon.Enabled = !_isDead;
         ApplyAttackSpeed();
         weapon.AttackStarted += OnAttackStarted;
-        weapon.HitLanded += OnWeaponHitLanded;
+
+        // Подписка на попадания хранится в самом оружии и уходит вместе с ним, когда его удаляют
+        // (оружие — дочерний узел героя и живёт не дольше него). Удалённые выбрасываем из списка.
+        _hitSubscribed.RemoveWhere(w => !IsInstanceValid(w));
+        // Add вернёт false, если оружие уже было: второй подписки (и двойного DamageDealt) не будет.
+        if (_hitSubscribed.Add(weapon))
+            weapon.HitLanded += OnWeaponHitLanded;
     }
 
     private void OnWeaponHitLanded(HurtboxComponent target, float damage, bool isCritical)
