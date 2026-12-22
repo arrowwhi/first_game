@@ -20,7 +20,11 @@ namespace Game.DevTools;
 /// F1 прячет и показывает их. N — мелкий скелет перед героем (проверка вихря, ледяной волны и замедления: над врагом
 /// видна его скорость бега). Сетка навигации пекётся при запуске из пола и стены (группа ability_test_navigation).
 /// Строка справа показывает характеристики героя, запас жизней и неуязвимость.
-/// События боя (RunCombatEvents) создаёт сама сцена вместо RunController и пересылает в них Hero.ShotFired.
+/// Способности оружия (пачка 2 шага 8): U — следующий вид врага для N (мелкий скелет, воин, усиленный воин, маг,
+/// стрелок, босс), G — три скелета в ряд перед героем (пробивание, рикошет, цепная молния), H — скелет у стены
+/// (отбрасывание), T — следующее оружие в слоте 1 (лук, посох, посох метеоров). Щит героя — ПКМ с мечом.
+/// События боя (RunCombatEvents) создаёт сама сцена вместо RunController и пересылает в них Hero.ShotFired;
+/// события оружия и щита в них поднимает контроллер способностей.
 /// Лежит в dev_tools/, потому что собирает героя, способности и HUD вместе. Открытые методы — для проверки без окна.
 /// В игру не входит.
 /// </summary>
@@ -58,6 +62,18 @@ public partial class AbilityTest : Node3D
     /// <summary>На каком расстоянии перед героем встаёт враг по клавише N, м.</summary>
     [Export] private float _enemyDistance = 6f;
 
+    /// <summary>Виды врагов по клавише U (для N): первый — тот же, что _enemyScene.</summary>
+    [Export] private Godot.Collections.Array<PackedScene> _enemyKinds = new();
+
+    /// <summary>Оружие слота 1 по клавише T (по кругу).</summary>
+    [Export] private Godot.Collections.Array<WeaponDef> _weaponCycle = new();
+
+    /// <summary>Точка у стены для скелета по клавише H (отбрасывание к стене).</summary>
+    [Export] private Vector3 _wallEnemyPosition = new(-7.1f, 0f, 0f);
+
+    /// <summary>Расстояние между скелетами ряда по клавише G, м.</summary>
+    [Export] private float _groupSpacing = 1.6f;
+
     // Клавиши взятия способностей: Id по клавише. Dictionary — как std::unordered_map.
     private static readonly System.Collections.Generic.Dictionary<Key, string> AbilityKeys = new()
     {
@@ -82,8 +98,15 @@ public partial class AbilityTest : Node3D
     // Враги, поставленные клавишей N, и подписи скорости над ними.
     private readonly List<(Enemy Enemy, Label3D Label)> _enemies = new();
 
+    // Текущий вид врага для N (индекс в _enemyKinds) и текущее оружие слота 1 (индекс в _weaponCycle).
+    private int _enemyKind;
+    private int _weaponIndex;
+
     /// <summary>События боя сцены: для проверок из C#.</summary>
     public RunCombatEvents Events => _events;
+
+    /// <summary>Сколько видов врагов можно поставить (клавиша U).</summary>
+    public int EnemyKindCount => _enemyKinds.Count;
 
     public override void _Ready()
     {
@@ -153,7 +176,8 @@ public partial class AbilityTest : Node3D
             $"Жизни {_hero.ExtraLivesLeft} (сгорело {_hero.ExtraLivesUsed})\n" +
             $"Крит {stats.Get(StatId.CritChance):0.00}   Атака {stats.Get(StatId.AttackSpeed):0.00}   " +
             $"Бег {stats.Get(StatId.MoveSpeed):0.00}\n" +
-            $"Броня {stats.Get(StatId.Armor):0}   Мана/с {stats.Get(StatId.ManaRegen):0.0}";
+            $"Броня {stats.Get(StatId.Armor):0}   Мана/с {stats.Get(StatId.ManaRegen):0.0}\n" +
+            $"N: {EnemyKindName(_enemyKind)}   в руках: {_hero.Weapon?.Def?.DisplayName ?? "—"}";
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -183,7 +207,19 @@ public partial class AbilityTest : Node3D
                 SimulateKill();
                 break;
             case Key.N:
-                SpawnEnemy(_hero.GlobalPosition - _hero.GlobalBasis.Z * _enemyDistance);
+                SpawnEnemyOfKind(_enemyKind, _hero.GlobalPosition - _hero.GlobalBasis.Z * _enemyDistance);
+                break;
+            case Key.U:
+                _enemyKind = _enemyKinds.Count > 0 ? (_enemyKind + 1) % _enemyKinds.Count : 0;
+                break;
+            case Key.G:
+                SpawnGroup();
+                break;
+            case Key.H:
+                SpawnEnemy(_wallEnemyPosition);
+                break;
+            case Key.T:
+                CycleWeapon();
                 break;
             case Key.F1:
                 if (_abilityButtons != null)
@@ -229,15 +265,57 @@ public partial class AbilityTest : Node3D
     /// <summary>
     /// Мелкий скелет (или враг из _enemyScene) в этой точке с целью «герой». Возвращает его; null — сцена врага не задана.
     /// </summary>
-    public Enemy? SpawnEnemy(Vector3 position)
+    public Enemy? SpawnEnemy(Vector3 position) => SpawnEnemyScene(_enemyScene, position);
+
+    /// <summary>Враг вида kind (индекс в списке клавиши U) в этой точке; null — нет такого вида.</summary>
+    public Enemy? SpawnEnemyOfKind(int kind, Vector3 position)
     {
-        if (_enemyScene == null)
+        if (kind < 0 || kind >= _enemyKinds.Count)
+            return kind == 0 ? SpawnEnemy(position) : null;
+        return SpawnEnemyScene(_enemyKinds[kind], position);
+    }
+
+    /// <summary>Три мелких скелета в ряд перед героем: на _enemyDistance и дальше через _groupSpacing.</summary>
+    public Godot.Collections.Array<Enemy> SpawnGroup()
+    {
+        var group = new Godot.Collections.Array<Enemy>();
+        Vector3 forward = -_hero.GlobalBasis.Z;
+        for (int i = 0; i < 3; i++)
+        {
+            if (SpawnEnemy(_hero.GlobalPosition + forward * (_enemyDistance + _groupSpacing * i)) is Enemy enemy)
+                group.Add(enemy);
+        }
+        return group;
+    }
+
+    /// <summary>Следующее оружие из _weaponCycle в слот 1 (он в руках после смены). Возвращает его Id.</summary>
+    public string CycleWeapon()
+    {
+        if (_weaponCycle.Count == 0)
+            return "";
+        _weaponIndex = (_weaponIndex + 1) % _weaponCycle.Count;
+        WeaponDef def = _weaponCycle[_weaponIndex];
+        _hero.SetWeaponInSlot(0, def);
+        if (_hero.ActiveSlot != 0)
+            _hero.SwapWeapon();
+        return def.Id;
+    }
+
+    private string EnemyKindName(int kind)
+    {
+        PackedScene? scene = kind >= 0 && kind < _enemyKinds.Count ? _enemyKinds[kind] : _enemyScene;
+        return scene?.ResourcePath.GetFile().GetBaseName() ?? "—";
+    }
+
+    private Enemy? SpawnEnemyScene(PackedScene? scene, Vector3 position)
+    {
+        if (scene == null)
         {
             GD.PushError($"{Name}: не задана сцена врага (_enemyScene).");
             return null;
         }
         // Instantiate<T> создаёт копию сцены и приводит корень к типу, как static_cast после new в C++.
-        var enemy = _enemyScene.Instantiate<Enemy>();
+        var enemy = scene.Instantiate<Enemy>();
         enemy.Position = position;
         enemy.Setup(_hero);
         AddChild(enemy, forceReadableName: true);
