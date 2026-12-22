@@ -5,6 +5,7 @@ extends SceneTree
 # Фаза C (шаг 8, пачка 2): цифры на ударах способностей оружия — пробивание, рикошет, взрыв посоха,
 # цепная молния, возврат шипами (над атакующим); отбрасывание лишних цифр не даёт; пределы 40 надписей и 24 вспышки.
 # Запуск: godot-mono --headless --path . --fixed-fps 60 -s ability_hit_feedback.gd [-- --only=C]
+const Mouse := preload("res://checks/common/mouse.gd")
 const SCENE := "res://app/main.tscn"
 const ENEMY_COLORS := [Color(1, 0.95, 0.85), Color(1, 0.72, 0.1)]
 const HEAL_COLOR := Color(0.35, 1, 0.4)
@@ -81,6 +82,8 @@ func start(wanted: Array, to_wave: int) -> void:
 	rc = sc.get_node("Run")
 	hero = sc.get_node("Hero")
 	fb = sc.get_node("HudRoot").HitFeedback
+	# Подбор выключен: зелье, подобранное в случайный кадр, даёт свою зелёную цифру и путает подсчёт надписей лечения.
+	sc.get_node("Pickups").process_mode = Node.PROCESS_MODE_DISABLED
 	hero.set("_aimDeadZone", 100000.0)
 	keep_hero = true
 	await choose(wanted)
@@ -256,7 +259,7 @@ func phase_c() -> void:
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.button_mask = MOUSE_BUTTON_MASK_RIGHT
 	ev.pressed = true
-	ev.position = Vector2(900, 560)
+	ev.position = Mouse.to_window(root, Vector2(900, 560))
 	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 	await frames(5)
@@ -276,7 +279,8 @@ func phase_c() -> void:
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_RIGHT
 	up.pressed = false
-	up.position = Vector2(900, 560)
+	up.position = Mouse.to_window(root, Vector2(900, 560))
+	up.global_position = up.position
 	Input.parse_input_event(up)
 	await frames(2)
 	ok(max_n <= 40 and max_fx <= 24, "пределы: надписей до %d (≤ 40), вспышек до %d (≤ 24)" % [max_n, max_fx])

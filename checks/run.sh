@@ -58,6 +58,8 @@ HOME. Запуск, записавший user://save.json или user://settings
 Ключи:
   --group <имя>   сценарии одной папки checks/<имя>/ (можно повторять)
   --quick         без долгих заходов (метка long в scenarios.txt) и без прогонов GC
+  --window        добавить сценарии с меткой window: они открывают настоящее окно (снимки, полный экран,
+                  растяжение интерфейса) и мешают работать, поэтому по умолчанию не запускаются
   --list          показать сценарии: имя, примерное время, метки, аргументы
   --jobs <N>      сколько Godot запускать одновременно (по умолчанию 7)
   --gc <N>        сколько раз гонять main.tscn с DOTNET_GCgen0size=0x4000 (по умолчанию 5)
@@ -208,10 +210,14 @@ job_gc() { # $1 — номер прогона
 }
 
 job_scenario() { # $1 — имя из манифеста
-	local line file secs limit args log tmp allow start code total fails failed_lines n status note
+	local line file secs tags head limit args log tmp allow start code total fails failed_lines n status note
 	line=$(manifest_get "$1")
 	file=$(echo "$line" | awk '{ print $2 }')
 	secs=$(echo "$line" | awk '{ print $3 }')
+	tags=$(echo "$line" | awk '{ print $4 }')
+	# Сценарии с меткой window идут в настоящем окне (без --headless): снимки, полный экран, растяжение.
+	head="--headless"
+	[ "$tags" = "window" ] && head=""
 	limit="$SCENARIO_TIMEOUT"
 	if [ -z "$limit" ]; then
 		limit=$((secs * 3))
@@ -227,9 +233,10 @@ job_scenario() { # $1 — имя из манифеста
 	if [ -n "$args" ]; then
 		# Аргументы манифеста не содержат пробелов внутри, поэтому разбиение по словам здесь намеренное.
 		# shellcheck disable=SC2086
-		run_godot "$1" "$limit" "$log" "$allow" --headless --path . --fixed-fps 60 -s "$CHECKS/$file" -- $args
+		run_godot "$1" "$limit" "$log" "$allow" $head --path . --fixed-fps 60 -s "$CHECKS/$file" -- $args
 	else
-		run_godot "$1" "$limit" "$log" "$allow" --headless --path . --fixed-fps 60 -s "$CHECKS/$file"
+		# shellcheck disable=SC2086
+		run_godot "$1" "$limit" "$log" "$allow" $head --path . --fixed-fps 60 -s "$CHECKS/$file"
 	fi
 	code=$GODOT_CODE
 	total=$(sed -n 's/^ИТОГ: проверок \([0-9]*\), провалов \([0-9]*\).*/\1/p' "$log" | tail -1)
@@ -272,6 +279,7 @@ GC_RUNS=5
 QUICK=0
 LIST=0
 CHECK_OUT_ONLY=0
+WINDOW=0
 SEL_GROUPS=""
 SEL_NAMES=""
 TMP_ROOT="${TMPDIR:-/tmp}"
@@ -281,6 +289,7 @@ while [ $# -gt 0 ]; do
 		-h|--help) usage; exit 0 ;;
 		--group) SEL_GROUPS="$SEL_GROUPS $2"; shift ;;
 		--quick) QUICK=1 ;;
+		--window) WINDOW=1 ;;
 		--list) LIST=1 ;;
 		--jobs) JOBS="$2"; shift ;;
 		--gc) GC_RUNS="$2"; shift ;;
@@ -372,6 +381,10 @@ selected() {
 		if [ "$QUICK" -eq 1 ] && [ "$tags" = "long" ]; then
 			take=0
 		fi
+		# Оконные сценарии открывают окно поверх работы пользователя: только по ключу --window.
+		if [ "$tags" = "window" ] && [ "$WINDOW" -eq 0 ]; then
+			take=0
+		fi
 		[ "$take" -eq 1 ] && echo "$secs $name"
 	done | sort -rn | awk '{ print $2 }'
 }
@@ -428,10 +441,10 @@ USERDATA_FILES_BEFORE=$(userdata_files)
 GIT_BEFORE=$(git -C "$ROOT" status --porcelain)
 
 say "Папка прогона: $OUT"
-say "Сценариев: $(echo "$SCENARIOS" | wc -l | tr -d ' ')$([ "$QUICK" -eq 1 ] && echo ", --quick")"
+say "Сценариев: $(echo "$SCENARIOS" | wc -l | tr -d ' ')$([ "$QUICK" -eq 1 ] && echo ", --quick")$([ "$WINDOW" -eq 1 ] && echo ", --window")"
 
 # Каждый .gd в checks/ должен быть в манифесте, каждый файл манифеста — существовать.
-for f in $(cd "$CHECKS" && find . -name '*.gd' | sed 's|^\./||' | sort); do
+for f in $(cd "$CHECKS" && find . -name '*.gd' -not -path './common/*' | sed 's|^\./||' | sort); do
 	manifest_lines | awk -v f="$f" '$2 == f { found = 1 } END { exit !found }' || bad "сценарий $f не записан в checks/scenarios.txt"
 done
 for f in $(manifest_lines | awk '{ print $2 }' | sort -u); do

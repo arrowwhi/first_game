@@ -3,7 +3,7 @@
 #   имя      — <папка>/<сценарий>[:<режим>]; папка — группа для --group;
 #   файл     — путь к .gd от checks/;
 #   секунд   — примерное время одного прогона: раннер запускает долгие первыми;
-#   метки    — long (дольше ~100 с, пропускается с --quick) или «-»;
+#   метки    — long (дольше ~100 с, пропускается с --quick), window (настоящее окно, только с --window) или «-»;
 #   аргументы — всё, что идёт после «--» в командной строке Godot (необязательно).
 # Каждый .gd в checks/ должен встречаться здесь хотя бы раз, иначе раннер сочтёт прогон проваленным.
 
@@ -56,11 +56,14 @@ camp/stats_screen                     camp/stats_screen.gd                      
 camp/router_cycle:camp                camp/router_cycle.gd                       17      -      camp
 camp/router_cycle:cycle               camp/router_cycle.gd                       20      -      cycle
 camp/router_cycle:cycle2              camp/router_cycle.gd                       19      -      cycle2
+camp/router_cycle:pause               camp/router_cycle.gd                       25      -      pause
 
 session/session_save_load             session/session_save_load.gd               15      -
 session/profile_in_run                session/profile_in_run.gd                  24      -
 
-weapons/bow                           weapons/bow.gd                             64      -
+weapons/bow:1280x720                  weapons/bow.gd                             64      -      --size=1280x720
+weapons/bow:1920x1080                 weapons/bow.gd                             64      -      --size=1920x1080
+weapons/bow:1280x960                  weapons/bow.gd                             64      -      --size=1280x960
 weapons/magic_weapon                  weapons/magic_weapon.gd                    37      -
 weapons/weapon_slots                  weapons/weapon_slots.gd                    32      -
 weapons/shield                        weapons/shield.gd                          32      -
@@ -69,3 +72,17 @@ hud/hit_feedback                      hud/hit_feedback.gd                       
 hud/run_hit_feedback                  hud/run_hit_feedback.gd                    152     long
 hud/ability_hit_feedback              hud/ability_hit_feedback.gd                74      -
 hud/run_hud_spawner                   hud/run_hud_spawner.gd                     52      -
+
+menu/pause:camp                       menu/pause.gd                              90      -      camp
+menu/pause:direct                     menu/pause.gd                              30      -      direct
+menu/settings                         menu/settings.gd                           40      -      headless
+menu/gameplay_settings                menu/gameplay_settings.gd                  40      -
+
+# Только с --window: настоящее окно поверх работы пользователя.
+menu/pause:window                     menu/pause.gd                              90      window camp window
+menu/settings:window                  menu/settings.gd                           40      window window
+menu/gameplay_settings:window         menu/gameplay_settings.gd                  40      window window
+menu/stretch:1152x648                 menu/stretch.gd                            60      window 1152 648
+menu/stretch:1280x960                 menu/stretch.gd                            60      window 1280 960
+menu/stretch:1920x1080                menu/stretch.gd                            60      window 1920 1080
+menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440
