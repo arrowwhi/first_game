@@ -19,6 +19,7 @@ public sealed class Shop
     public int BuyPrice(ItemInstance item);
     public int SellPrice(ItemInstance item);
 
+    public void Restock(int itemLevel, ShopStockSource source, Random rng);
     public void Restock(int itemLevel, IReadOnlyList<ItemBaseSpec> bases,
         IReadOnlyDictionary<ItemSlot, IReadOnlyList<AffixSpec>> affixPools, Random rng);
     public PurchaseResult TryBuy(ItemInstance item, Wallet wallet, Backpack backpack);
@@ -31,17 +32,20 @@ public sealed class Shop
 | Член | Смысл |
 |---|---|
 | `Stock` | предметы на продажу по порядку; обёртка только для чтения; для сохранения достаточно этого списка |
-| `Restock(...)` | пересоздать ассортимент целиком |
+| `Restock(level, source, rng)` | пересоздать ассортимент целиком из [[ShopStockSource]]: набор бонусов у каждой базы свой |
+| `Restock(level, bases, affixPools, rng)` | то же, набор бонусов по типу предмета; обёртка над первой перегрузкой с тем же порядком обращений к `rng` |
 | `TryBuy(item, …)` | купить; результат — [[PurchaseResult]] |
 | `Sell(item, …)` | продать предмет из рюкзака; `false`, если его там нет |
 | `StockChanged` | ассортимент изменился: обновлён или куплен предмет |
 
 Второй конструктор принимает готовый ассортимент без генерации (восстановление из сохранения): не больше `StockSize` предметов, без `null` и повторов по ссылке.
 
+В игре магазин живёт в профиле героя: [[HeroProfile]]`.Shop` создаётся из правил профиля, ассортимент сохраняется вместе с героем ([[SaveData]], поле `shopStock`), обновляет его `HeroProfile.RestockShop`. Экран — [[ShopScreen]].
+
 Покупка и продажа по шагам, атомарность и черновые решения: [[Магазин и цены]].
 
-Связанные модели: [[ShopRules]], [[PriceRules]], [[Wallet]], [[Backpack]], [[ItemGenerator]].
+Связанные модели: [[ShopRules]], [[PriceRules]], [[ShopStockSource]], [[Wallet]], [[Backpack]], [[ItemGenerator]], [[HeroProfile]].
 
 ## Тесты
 
-`tests/Progression/ShopTests.cs`: размер ассортимента, детерминизм по зерну, пересоздание, покупка без денег и при полном рюкзаке ничего не меняет, продажа, восстановление.
+`tests/Progression/ShopTests.cs`: размер ассортимента, детерминизм по зерну, пересоздание, источник с наборами по базам, записанный заранее ассортимент для фиксированного зерна у обеих перегрузок (якорь порядка обращений к `rng`), ассортимент не меняется от продажи и цен, покупка без денег и при полном рюкзаке ничего не меняет, продажа, восстановление.

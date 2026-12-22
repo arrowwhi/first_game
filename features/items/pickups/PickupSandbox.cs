@@ -55,7 +55,7 @@ public partial class PickupSandbox : Node3D
         _loot.BackpackFull += () => _lastEvent = "рюкзак полон";
         _loot.BuffStarted += (kind, duration) => _lastEvent = $"усиление {(BuffKind)kind} на {duration:0.#} с";
         _loot.BuffEnded += kind => _lastEvent = $"усиление {(BuffKind)kind} кончилось";
-        _loot.ManaPotionPicked += fraction => _lastEvent = $"зелье маны: {fraction:P0} (маны у героя пока нет)";
+        _loot.ManaPotionPicked += fraction => _lastEvent = $"зелье маны: {fraction:P0} (в песочнице к мане не подключено)";
 
         StartLoot();
     }

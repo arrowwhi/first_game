@@ -4,6 +4,8 @@
 [ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="2_stats"]
 [ext_resource type="Resource" path="res://data/progression/level_rules.tres" id="3_levels"]
 [ext_resource type="Resource" path="res://data/difficulty/difficulty_rules.tres" id="4_difficulty"]
+[ext_resource type="Resource" path="res://data/progression/shop_rules.tres" id="5_shop"]
+[ext_resource type="Resource" path="res://data/progression/price_rules.tres" id="6_prices"]
 
 [resource]
 script = ExtResource("1_def")
@@ -12,3 +14,5 @@ Stats = ExtResource("2_stats")
 Levels = ExtResource("3_levels")
 Difficulty = ExtResource("4_difficulty")
 BackpackCapacity = 20
+Shop = ExtResource("5_shop")
+Prices = ExtResource("6_prices")

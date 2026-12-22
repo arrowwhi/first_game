@@ -70,6 +70,33 @@ public class PriceRulesTests
         Assert.Equal(70, rules.SellPrice(new ItemInstance(Sword, 1, Rarity.Common, [])));
     }
 
+    // Черновые числа из data/progression/price_rules.tres: база 100, рост 0,25 за уровень,
+    // множители 1 / 2 / 4 / 8, продажа за четверть с округлением вниз.
+    [Theory]
+    [InlineData(1, Rarity.Common, 100, 25)]
+    [InlineData(1, Rarity.Uncommon, 200, 50)]
+    [InlineData(1, Rarity.Rare, 400, 100)]
+    [InlineData(1, Rarity.Epic, 800, 200)]
+    [InlineData(2, Rarity.Common, 125, 31)]
+    [InlineData(2, Rarity.Uncommon, 250, 62)]
+    [InlineData(3, Rarity.Common, 150, 37)]
+    [InlineData(3, Rarity.Epic, 1200, 300)]
+    [InlineData(4, Rarity.Rare, 700, 175)]
+    public void DraftNumbers_BuyAndSell(int level, Rarity rarity, int buy, int sell)
+    {
+        var rules = new PriceRules(100, 0.25f, new Dictionary<Rarity, float>
+        {
+            [Rarity.Common] = 1f,
+            [Rarity.Uncommon] = 2f,
+            [Rarity.Rare] = 4f,
+            [Rarity.Epic] = 8f,
+        }, 0.25f);
+        var item = new ItemInstance(Helmet, level, rarity, []);
+
+        Assert.Equal(buy, rules.BuyPrice(item));
+        Assert.Equal(sell, rules.SellPrice(item));
+    }
+
     [Fact]
     public void BuyPrice_LevelBelowOne_Throws()
     {
