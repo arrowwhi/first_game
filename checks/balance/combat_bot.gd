@@ -13,6 +13,8 @@ extends SceneTree
 # Стили: stand — идёт к ближайшему врагу и бьёт (лук и посох — ближайшего видимого: колонны перекрывают снаряды);
 # с мечом поднимает щит, когда враг ближнего боя рядом в замахе
 # или рывке (MeleeAttackState, DashState) и меч не в замахе. kite — держит дистанцию 6–11 м, отходит от ближних.
+# Застревание: если 8 с нет урона по врагам и убийств, бот 3 с идёт прямо к ближайшему врагу и бьёт его.
+# Волна дольше 240 с — оставшиеся враги добиваются и пишутся в timeout_left (тайм-аут — признак сбоя бота).
 # Способности: случайный выбор из предложенных (зерно --seed). Применяемые: огненный шар — враг ближе 15 м,
 # ледяная волна — ближе 6 м, вихрь — ближе 3 м, лечение — запас ниже 60%.
 #
@@ -77,6 +79,11 @@ var target: Node3D = null
 var path: PackedVector3Array = PackedVector3Array()
 var path_age := 0
 var blocking := false
+# Застревание: нет урона по врагам 8 с — 3 с идти прямо к ближайшему (стрелок за колонной, враг в углу).
+var frames_since_progress := 0
+var force_approach_frames := 0
+var unstuck_count := 0
+var timeout_left: Array = []
 var started_msec := 0
 
 class Driver extends Node:
@@ -170,6 +177,8 @@ func run() -> void:
 			if wave_frames > WAVE_TIME_LIMIT * 60:
 				timeouts += 1
 				for e in alive():
+					timeout_left.append("в%d:%s@%.0fм" % [rc.CurrentWave, e.Def.Id, flat(e.global_position - hero.global_position).length()])
+				for e in alive():
 					e.Health.TakeDamage(1e9)
 				await physics_frame
 		elif rc.State == 2:
@@ -237,11 +246,13 @@ func _on_healed(amount: float) -> void:
 
 func _on_dealt(_target, damage: float, _crit: bool) -> void:
 	w_hero_dmg += damage
+	frames_since_progress = 0
 
 func _on_spawned(enemy) -> void:
 	enemy.Died.connect(_on_enemy_died.bind(enemy, rc.CurrentWave))
 
 func _on_enemy_died(enemy, wave: int) -> void:
+	frames_since_progress = 0
 	kills_by_wave[wave] = kills_by_wave.get(wave, 0) + 1
 	killed_hp_by_wave[wave] = killed_hp_by_wave.get(wave, 0.0) + enemy.Health.MaxHealth
 
@@ -288,6 +299,7 @@ func finish() -> void:
 		"deaths": deaths, "first_death_wave": first_death_wave, "timeouts": timeouts,
 		"extra_lives": int(hero.Stats.GetStat(22)), "heal_total": snappedf(heal_total, 0.1),
 		"potions_dropped": potions_total, "abilities": taken, "waves": waves,
+		"unstuck": unstuck_count, "timeout_left": timeout_left,
 		"wall_s": snappedf((Time.get_ticks_msec() - started_msec) / 1000.0, 0.1),
 	}
 	var line := JSON.stringify(res)
@@ -387,6 +399,19 @@ func drive() -> void:
 	var dist: float = flat(t.global_position - hero.global_position).length()
 	var aim_point: Vector3 = t.global_position + Vector3(0, 1.0, 0)
 	use_abilities(list, t, dist)
+	frames_since_progress += 1
+	if frames_since_progress > 8 * 60 and force_approach_frames <= 0:
+		force_approach_frames = 3 * 60
+		frames_since_progress = 0
+		unstuck_count += 1
+	if force_approach_frames > 0:
+		force_approach_frames -= 1
+		set_block(false)
+		hero.AimAtWorldPoint(aim_point)
+		if dist <= (MELEE_REACH if weapon_kind == "melee" else hero.Weapon.Range * 0.9):
+			hero.TryAttack()
+		steer(Vector3.ZERO if dist <= 1.5 else dir_to(t.global_position))
+		return
 
 	if weapon_kind == "melee":
 		drive_melee(list, t, dist, aim_point)
