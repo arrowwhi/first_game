@@ -106,6 +106,14 @@ godot-mono --headless --path . --import       # переимпортироват
 - Переход состояния в наследуемой сцене врага меняется переопределением `[Export]`-ссылки базового узла: `[node name="Chase" parent="StateMachine" node_paths=PackedStringArray("_attack")]` и `_attack = NodePath("../RangedAttack")`. Узел базовой сцены при этом остаётся.
 - В обработчике сигнала `Enemy.Died` текущее состояние автомата (`StateMachine.Current`) ещё прежнее: в `Dead` машина переходит после сигнала.
 
+Проверено на шаге 10:
+
+- Без окна перетаскивание мышью работает через `Input.parse_input_event`, если у движений с зажатой кнопкой задан `relative`: Godot копит его и начинает перетаскивание после 10 px. Идёт ли оно, показывает `Viewport.gui_is_dragging()`.
+- Двойной щелчок скриптом — второе нажатие с `InputEventMouseButton.double_click = true`. Отпускание приходит в `_gui_input` того узла, где кнопку нажали, даже если курсор ушёл.
+- В `PanelContainer` дочерний `Label` по умолчанию стоит по центру по вертикали; чтобы прижать его к краю, нужен `size_flags_vertical = 3` (Expand Fill).
+- Данные перетаскивания (`_GetDragData`, `_CanDropData`, `_DropData`) идут как `Variant`; объект C# в нём должен наследовать `GodotObject` (`ItemDragData : RefCounted`). Пустой `Variant` из `_GetDragData` перетаскивание не начинает.
+- Сценарию `-s` для чтения объектов Core (предмет в ячейке) нужен временный узел на C# под `res://`, как на шаге 4.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -121,7 +129,7 @@ game/
 │  ├─ Stats/        [4] Stat, Modifier, StatBlock, производные характеристики
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
-│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller
+│  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison
 │  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
@@ -129,21 +137,21 @@ game/
 ├─ app/             [0] main.tscn, Main.cs; [10] автозагрузка Session (session.tscn, Session.cs, SessionLoadResult.cs), SceneRouter
 ├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [9] LootDropComponent
-│  └─ ui/           [10] общие виджеты (ячейка предмета, подсказка), тема
+│  └─ ui/           [10] ItemCell.cs + item_cell.tscn, ItemDragData.cs, ItemTooltip.cs + item_tooltip.tscn, StatRow.cs + stat_row.tscn, TitledPanel.cs + titled_panel.tscn, GoldLabel.cs + gold_label.tscn, IItemTextSource.cs, ItemTextFormat.cs, UiColors.cs, ui_theme.tres
 ├─ features/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), WeaponAim.cs (прицел владельца), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
-│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/, archer/, mage/, elite/, boss/
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/ (skeleton_warrior.tscn, warrior_sandbox.tscn), elite/ (elite_warrior.tscn, EliteWarriorDef.cs, IDashDef.cs, DashChaseState.cs, DashState.cs, elite_sandbox.tscn), archer/, mage/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
-│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды
+│  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов)
 │  ├─ abilities/    [8] AbilityDef.cs, passive/, active/, upgrade/
-│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, pickups/ (монета, зелье, предмет)
+│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, pickups/ (монета, зелье, предмет); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов)
 │  ├─ camp/         [10] camp.tscn, inventory/, stats/, shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
-│  ├─ enemies/                          [2] skeleton_minion.tres
+│  ├─ enemies/                          [2] skeleton_minion.tres; [7] skeleton_warrior.tres, elite_warrior.tres
 │  ├─ heroes/                           [4] hero.tres
 │  ├─ stats/                            [4] hero_stat_rules.tres, enemy_stat_rules.tres, combat_rules.tres
 │  ├─ levels/level_01/                  [3] level_01.tres + wave_01…wave_10.tres
@@ -235,6 +243,8 @@ game/
 5. Виджет может принять объект Core для показа (ячейка предмета получает `ItemInstance`), но только читает его.
 6. Маленькому элементу HUD отдельный презентер не нужен: полоска HP — один скрипт, который слушает `HealthChanged` и пишет значение в `ProgressBar`.
 7. Модель экран получает так же, как любой узел: через `[Export]` или `Setup(...)` (правило 5 зависимостей).
+8. Тема `shared/ui/ui_theme.tres` назначается корням экранов и общих виджетов, а не глобально в настройках проекта; HUD её не использует. Цвета редкостей, сравнения и золота лежат в типе темы `ItemColors`, код читает их через `UiColors`.
+9. Общие виджеты (`shared/ui/`) не знают фич: тексты предмета приходят через `IItemTextSource`, адрес ячейки — `Variant`, который задаёт экран.
 
 ### Тесты
 
