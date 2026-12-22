@@ -47,7 +47,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | Модель | В редакторе | Из кода |
 |---|---|---|
 | здоровье | `[Export] _health` (так в [[HudTest]]) | `Setup(HealthComponent health)` (так [[Main]] и [[RunHudTest]]) |
-| заход | `[Export] _run` | `SetupRun(RunController run)` (так [[RunHudTest]]) |
+| заход | `[Export] _run` | `SetupRun(RunController run)` (так [[Main]] и [[RunHudTest]]) |
 
 `Setup` и `SetupRun` можно вызывать до добавления HUD в дерево и после. До `_Ready` модель только запоминается, а привязку делает `_Ready`: раньше узлы ещё не найдены. После `_Ready` привязка происходит сразу. Повторный `Setup` отписывает HUD от прежней модели.
 

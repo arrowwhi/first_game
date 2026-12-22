@@ -25,7 +25,7 @@ godot-mono --path . features/enemies/enemy_sandbox.tscn
 | `Target` | мишень: `StaticBody3D` на слое 2 `hero`, синяя капсула 0,5 × 2,4 м, [[HealthComponent]] на 100 000, [[HurtboxComponent]] на слое 4 `hero_hurtbox` | (0, 0, 8) |
 | `SpawnPoints/Spawn1…3` | точки появления (`Marker3D`) | (−3, 0, −9), (0, 0, −9), (3, 0, −9) |
 | `Camera3D` | камера сверху под 53° с юга | (0, 20, 14) |
-| `Sun`, `WorldEnvironment` | свет и небо, как в [[TestFloor]] | — |
+| `Sun`, `WorldEnvironment` | свет и небо | — |
 
 Мишень стоит на слое `hero`, как тело героя: враги упираются в неё. Под `NavigationRegion3D` она не лежит, поэтому в сетку не попадает.
 
