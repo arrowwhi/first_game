@@ -95,6 +95,12 @@ godot-mono --headless --path . --import       # переимпортироват
 - В первых кадрах без окна прицел поворачивает героя к курсору в (0, 0). Проверкам с направлением после `hero.set("_aimDeadZone", 100000)` нужно вернуть `hero.rotation = Vector3.ZERO`.
 - Свойство C# интерфейсного типа (`IHitGuard? Guard`) в инспектор не экспортируется, оно задаётся только из кода. Метод, возвращающий `record struct` (`TakeHitDetailed`), Godot для GDScript не регистрирует.
 
+Проверено на шаге 7:
+
+- Обход соседей (RVO) движок считает в нескольких потоках (`navigation/avoidance/thread_model/avoidance_use_multiple_threads`, по умолчанию включено), поэтому толпа врагов встаёт с разбросом в сантиметры от прогона к прогону. Сценарии с толпой запускаются только с `--fixed-fps 60`, а пороги расстояний ставятся с запасом, не впритык к месту, где встаёт второй ряд.
+- Переход состояния в наследуемой сцене врага меняется переопределением `[Export]`-ссылки базового узла: `[node name="Chase" parent="StateMachine" node_paths=PackedStringArray("_attack")]` и `_attack = NodePath("../RangedAttack")`. Узел базовой сцены при этом остаётся.
+- В обработчике сигнала `Enemy.Died` текущее состояние автомата (`StateMachine.Current`) ещё прежнее: в `Dead` машина переходит после сигнала.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -123,7 +129,7 @@ game/
 │  ├─ player/       [1] hero.tscn, Hero.cs, движение, прицел, follow_camera; [2] melee_test.tscn, MeleeTestTarget.cs; [4] HeroDef.cs; [6] shield/ (Shield.cs, ShieldDef.cs)
 │  ├─ arenas/       [2] arena_01.tscn (геометрия, навигация, точки появления), arena_01_test.tscn
 │  ├─ weapons/      [5] WeaponDef.cs, Weapon.cs (общий класс оружия), melee/ (MeleeWeapon.cs, MeleeWeaponDef.cs, melee_weapon.tscn), projectiles/ (Projectile.cs, ProjectileLaunch.cs, projectile.tscn), projectile_test.tscn, ProjectileTest.cs, ProjectileTestWeapon.cs, ranged/ (RangedWeapon.cs, RangedWeaponDef.cs, ranged_weapon.tscn), magic/ (MagicWeapon.cs, MagicWeaponDef.cs, MagicForm.cs, magic_weapon.tscn, HomingProjectile.cs, homing_projectile.tscn, AreaStrike.cs, AreaStrikeLaunch.cs, area_strike.tscn)
-│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/, warrior/, archer/, mage/, elite/, boss/
+│  ├─ enemies/      [2] enemy.tscn, Enemy.cs, EnemyDef.cs, skeleton_minion/, enemy_sandbox.tscn, EnemySandbox.cs; [7] state_machine/ (EnemyStateMachine.cs, EnemyState.cs, EnemyAttackState.cs, IdleState.cs, ChaseState.cs, MeleeAttackState.cs, KeepDistanceState.cs, HitStunState.cs, DeadState.cs), warrior/, archer/, mage/, elite/, boss/
 │  ├─ run/          [3] run.tscn, RunController.cs, RunState.cs, WaveSpawner.cs, spawn_marker.tscn, SpawnMarker.cs, WaveDef.cs, WaveGroupDef.cs, LevelDef.cs, run_sandbox.tscn, RunSandbox.cs
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [8] выбор способности, мана
 │  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды
@@ -161,7 +167,7 @@ game/
 2. Направление: `app → features → shared → core`. Обратных ссылок нет. `data/` и `assets/` кода не содержат.
 3. Порядок фич: `weapons ← player, enemies ← abilities, items ← run ← hud, camp, menu, dev_tools`. Фича использует только то, что левее. `player` и `enemies` не упоминают классы друг друга, они общаются через компоненты из `shared/components/` и цель типа `Node3D`. Это касается и сцен: тестовая сцена, которой нужны герой или враги, лежит в самой правой из нужных фич или в `dev_tools/`, а не в `weapons/` (`ranged_weapon_test.tscn`, `magic_weapon_test.tscn`).
 4. Интерфейс зависит от игры, игра от интерфейса нет: в `player/`, `enemies/`, `weapons/`, `abilities/`, `items/`, `run/` нет `using Game.Hud`, `Game.Camp`, `Game.Menu`.
-5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`).
+5. По дереву сцены: вниз идут вызовы методов, вверх сигналы. В коде нет `GetParent()` и путей с `..`. Зависимости приходят через `[Export]`, `%UniqueName` или метод `Setup(...)` при создании. Запрет не касается `NodePath`, которые редактор сам пишет в `.tscn`: значение `[Export]`-поля (`_target = NodePath("../Hero")` у камеры в `main.tscn`) или свойство узла (`anim_player = NodePath("../Model/AnimationPlayer")` у `AnimationTree`). Исключение: состояние конечного автомата врага (`EnemyState`) вызывает методы своего `Enemy` (`NavigateTo`, `FaceTarget`, `PlayAnimation`). Ссылку на врага оно получает от машины через `Setup(enemy)`, родителя не ищет; машину и соседние состояния не вызывает, а следующее состояние возвращает из `PhysicsUpdate`.
 6. Автозагрузки читают только корневые скрипты экранов (`RunController`, `CampScreen`, `MainMenu`). Компоненты, враги, оружие и способности к ним не обращаются.
 
 ### Имена
