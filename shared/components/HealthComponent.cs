@@ -17,6 +17,12 @@ public partial class HealthComponent : Node
     [Signal] public delegate void HealthChangedEventHandler(float current, float max);
     [Signal] public delegate void DiedEventHandler();
 
+    /// <summary>
+    /// Шаг 12: лечение (<see cref="Heal"/>) подняло здоровье на amount. Приходит после HealthChanged. Restore,
+    /// SetMaxHealth и перехват смерти его не шлют: по нему отклик показывает зелёные цифры только настоящего лечения.
+    /// </summary>
+    [Signal] public delegate void HealedEventHandler(float amount);
+
     // Свойство с { get; set; } — пара геттер/сеттер, которую компилятор пишет сам (в C++ — поле плюс два метода).
     [Export] public float MaxHealth { get; set; } = 100f;
 
@@ -69,8 +75,10 @@ public partial class HealthComponent : Node
         if (healed == Current)
             return;
 
+        float amountHealed = healed - Current;
         _current = healed;
         EmitSignalHealthChanged(Current, MaxHealth);
+        EmitSignalHealed(amountHealed);
     }
 
     /// <summary>

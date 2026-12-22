@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/hit_feedback/HitFeedback.cs" id="1_feedback"]
+[ext_resource type="PackedScene" path="res://features/hud/hit_feedback/damage_number.tscn" id="2_number"]
+[ext_resource type="PackedScene" path="res://assets/own/vfx/hit_spark.tscn" id="3_hit"]
+[ext_resource type="PackedScene" path="res://assets/own/vfx/crit_spark.tscn" id="4_crit"]
+[ext_resource type="PackedScene" path="res://assets/own/vfx/block_spark.tscn" id="5_block"]
+
+[node name="HitFeedback" type="Node3D"]
+process_mode = 1
+script = ExtResource("1_feedback")
+_numberScene = ExtResource("2_number")
+_hitEffect = ExtResource("3_hit")
+_critEffect = ExtResource("4_crit")
+_blockEffect = ExtResource("5_block")
