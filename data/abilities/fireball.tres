@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FireballDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/FireballDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/abilities/fireball_projectile.tscn" id="2_projectile"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/area_strike.tscn" id="3_explosion"]
+
+[resource]
+script = ExtResource("1_def")
+ManaCost = 20.0
+Cooldown = 4.0
+Damage = 40.0
+Speed = 14.0
+MaxRange = 16.0
+Radius = 2.5
+ProjectileScene = ExtResource("2_projectile")
+ExplosionScene = ExtResource("3_explosion")
+Id = "fireball"
+DisplayName = "Огненный шар"
+Description = "Q/E: шар летит в точку прицела и взрывается о врага, о стену или в конце пути. Урон по площади, растёт от Интеллекта."
+Kind = 2
+Weapon = 0
+MaxTakes = 1
+Weight = 1.0
