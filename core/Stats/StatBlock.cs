@@ -37,6 +37,9 @@ public sealed class StatBlock
     /// </summary>
     public event Action<StatId>? Changed;
 
+    /// <summary>Правила, по которым производные считаются из основных. Только для чтения.</summary>
+    public StatRules Rules => _rules;
+
     /// <summary>Итоговое значение с учётом модификаторов.</summary>
     public float Get(StatId id) => _stats[id].Value;
 

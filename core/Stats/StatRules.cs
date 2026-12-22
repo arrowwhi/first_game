@@ -37,6 +37,21 @@ public sealed class StatRules
     public DerivedStatRule For(StatId derived) => _derived.GetValueOrDefault(derived, Zero);
 
     /// <summary>
+    /// Производные, которые растут от основной <paramref name="primary"/> (связь с ней и <c>PerPoint</c> больше нуля),
+    /// по возрастанию <see cref="StatId"/>. Для подсказки «что даёт характеристика»: текст строится из данных.
+    /// </summary>
+    public IReadOnlyList<StatId> DerivedFrom(StatId primary)
+    {
+        var result = new List<StatId>();
+        foreach (StatId id in Enum.GetValues<StatId>())
+        {
+            if (id.IsDerived() && For(id) is { Primary: { } p, PerPoint: > 0f } && p == primary)
+                result.Add(id);
+        }
+        return result;
+    }
+
+    /// <summary>
     /// ЧЕРНОВЫЕ числа, баланс не выбран. Связи взяты из таблицы DESIGN.md 6.1.
     /// ВРЕМЕННОЕ свойство: живёт только до появления ресурса *Def с этими числами на шаге перевода
     /// героя и врагов на характеристики. После этого игровой код берёт правила из .tres
