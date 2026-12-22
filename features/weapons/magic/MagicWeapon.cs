@@ -16,6 +16,9 @@ public partial class MagicWeapon : Weapon
     // Меньше этого (с) задержка считается кончившейся. const — константа времени компиляции, как constexpr в C++.
     private const float CooldownEpsilon = 1e-4f;
 
+    // Наименьшая доля «вниз» у луча камеры (синус угла к полу), при которой точка пола под курсором считается.
+    private const float MinRayDownward = 0.05f;
+
     /// <summary>Высота выпуска снаряда над началом координат оружия (ногами владельца), м.</summary>
     [Export] private float _muzzleHeight = 1.2f;
 
@@ -27,6 +30,10 @@ public partial class MagicWeapon : Weapon
     private float _castElapsed = -1f;
     private float _cooldownLeft;
     private Vector3 _aimPoint;
+
+    // Точка на полу под курсором для удара по площади: считается в момент нажатия, пока камера там же,
+    // где была, когда игрок целился (за время каста она сдвинется вслед за владельцем).
+    private Vector3 _floorPoint;
 
     /// <summary>Идёт каст.</summary>
     public override bool IsBusy => _castElapsed >= 0f;
@@ -75,6 +82,7 @@ public partial class MagicWeapon : Weapon
             return false;
 
         _aimPoint = aimPoint;
+        _floorPoint = ProjectToFloor(aimPoint);
         _castElapsed = 0f;
         _cooldownLeft = _cooldown;
         EmitSignalAttackStarted();
@@ -149,12 +157,42 @@ public partial class MagicWeapon : Weapon
     }
 
     /// <summary>
-    /// Точка удара по площади для точки прицела: на полу (Y = 0), не дальше Range от оружия по горизонтали.
-    /// Открыт для подсказки прицела и проверок.
+    /// Точка на полу (Y = 0), которую камера видит там же, где точку прицела. Владелец отдаёт точку прицела
+    /// над полом (у героя — на высоте груди), а курсор указывает на пол дальше по тому же лучу камеры:
+    /// поэтому луч камеры через точку прицела продлевается до пола. Без камеры во вьюпорте (проверка без окна,
+    /// враг-заклинатель) или если луч почти параллелен полу — точка прицела, опущенная по вертикали.
+    /// Временное решение: точку пола под курсором должен отдавать владелец вместе с точкой прицела.
     /// </summary>
-    public Vector3 ClampStrikePoint(Vector3 aimPoint)
+    public Vector3 ProjectToFloor(Vector3 aimPoint)
     {
-        Vector3 offset = aimPoint - GlobalPosition;
+        var fallback = new Vector3(aimPoint.X, 0f, aimPoint.Z);
+        Camera3D? camera = IsInsideTree() ? GetViewport().GetCamera3D() : null;
+        if (camera == null || camera.IsPositionBehind(aimPoint))
+            return fallback;
+
+        // Через экранную точку, а не через позицию камеры: так годится и ортогональная камера (лучи параллельны).
+        Vector2 screen = camera.UnprojectPosition(aimPoint);
+        Vector3 rayNormal = camera.ProjectRayNormal(screen);
+        // Почти горизонтальный луч уходит к полу на сотни метров: такой точке не верим.
+        if (rayNormal.Y > -MinRayDownward)
+            return fallback;
+        var floor = new Plane(Vector3.Up, 0f);
+        // Vector3? — значение, которого может не быть (как std::optional); is not ... — нет пересечения.
+        if (floor.IntersectsRay(camera.ProjectRayOrigin(screen), rayNormal) is not Vector3 hit)
+            return fallback;
+        return new Vector3(hit.X, 0f, hit.Z);
+    }
+
+    /// <summary>
+    /// Точка удара по площади для точки прицела: луч камеры через неё до пола (ProjectToFloor),
+    /// затем не дальше Range от оружия по горизонтали. Открыт для проверок.
+    /// </summary>
+    public Vector3 ClampStrikePoint(Vector3 aimPoint) => ClampToRange(ProjectToFloor(aimPoint));
+
+    // Точка на полу не дальше Range от оружия по горизонтали, в ту же сторону.
+    private Vector3 ClampToRange(Vector3 floorPoint)
+    {
+        Vector3 offset = floorPoint - GlobalPosition;
         offset.Y = 0f;
         if (offset.Length() > Range)
             offset = offset.Normalized() * Range;
@@ -174,7 +212,7 @@ public partial class MagicWeapon : Weapon
         strike.Connect(AreaStrike.SignalName.Hit, Callable.From<HurtboxComponent, float, bool>(RelayHit));
         strike.Launch(new AreaStrikeLaunch
         {
-            Position = ClampStrikePoint(_aimPoint),
+            Position = ClampToRange(_floorPoint),
             Radius = magic.AreaRadius,
             Delay = magic.AreaDelay,
             Damage = Damage,

@@ -1,18 +1,19 @@
 using System.Text;
 using Game.Core.Stats;
 using Game.Shared;
+using Game.Weapons;
 using Godot;
 
-namespace Game.Weapons;
+namespace Game.DevTools;
 
 /// <summary>
 /// Тестовая сцена магического оружия: герой с посохом, мишени кучкой (для удара по площади), движущаяся мишень
 /// (для наведения), мишень за стеной и мелкие скелеты. Клавиши: Tab — сменить посох (форму), 1 и 2 — выбрать посох,
 /// R — восстановить мишени, M — остановить или пустить движущуюся мишень.
-/// Героя скрипт не знает: посох — дочерний узел героя, сюда он приходит через [Export].
+/// Посох — дочерний узел героя, сюда он приходит через [Export]; класс героя скрипту не нужен.
 /// Открытые методы — для проверки без окна. В игру не входит.
 /// </summary>
-public partial class MagicTest : Node3D
+public partial class MagicWeaponTest : Node3D
 {
     /// <summary>Посох героя: его Setup зовётся с другим описанием при смене формы.</summary>
     [Export] private MagicWeapon _weapon = null!;

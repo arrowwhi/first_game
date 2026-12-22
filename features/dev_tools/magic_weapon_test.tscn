@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://features/weapons/magic/MagicTest.cs" id="1_test"]
+[ext_resource type="Script" path="res://features/dev_tools/MagicWeaponTest.cs" id="1_test"]
 [ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
 [ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
 [ext_resource type="PackedScene" path="res://features/weapons/magic/magic_weapon.tscn" id="4_weapon"]
@@ -58,7 +58,7 @@ height = 1.8
 height = 1.8
 radius = 0.4
 
-[node name="MagicTest" type="Node3D" node_paths=PackedStringArray("_weapon", "_heroStats", "_targetHealth", "_targetStats", "_mover", "_info")]
+[node name="MagicWeaponTest" type="Node3D" node_paths=PackedStringArray("_weapon", "_heroStats", "_targetHealth", "_targetStats", "_mover", "_info")]
 script = ExtResource("1_test")
 _weapon = NodePath("Hero/MagicWeapon")
 _staffs = Array[ExtResource("12_staff_def")]([ExtResource("5_staff"), ExtResource("6_meteor")])
