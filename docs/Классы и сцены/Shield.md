@@ -25,7 +25,7 @@ tags: [класс]
 | `bool Raise()` | поднять; `false`, если щит недоступен, пробит, не настроен или без прочности |
 | `Lower()` | опустить |
 | `Reset()` | полная прочность, не пробит, опущен (оживление героя) |
-| `float Filter(float damage, Vector3 sourcePosition)` | перехват удара ([[IHitGuard]]): если щит поднят, не пробит, доступен и источник в секторе перед ним (`ShieldRules.IsInFront` по `-GlobalBasis.Z` и направлению от `GlobalPosition` к источнику на плоскости XZ) — `ShieldState.Absorb`, иначе весь урон проходит |
+| `float Filter(float damage, Vector3 sourcePosition)` | перехват удара ([[IHitGuard]]): если щит поднят, не пробит, доступен и источник в секторе перед ним (`ShieldRules.CanBlockFrom` по `-GlobalBasis.Z` и направлению от `GlobalPosition` к источнику на плоскости XZ) — `ShieldState.Absorb`, иначе весь урон проходит. Неблокируемый удар (`HitboxComponent.Unblockable`, удар по площади) сюда не приходит: зона получения урона не зовёт перехватчик |
 | `Durability`, `MaxDurability` | прочность и максимум; до `Setup` — 0 |
 | `IsRaised`, `IsBroken`, `BrokenTimeLeft` | состояние щита |
 | `MoveSpeedFactor` | множитель бега с поднятым щитом из [[ShieldDef]]; без ресурса — 1 |

@@ -1,0 +1,154 @@
+using Game.Core.Items;
+using Godot;
+
+namespace Game.Shared;
+
+/// <summary>
+/// Подсказка предмета: название цветом редкости, тип, редкость и уровень, главные свойства, бонусы, цена
+/// и сравнение с надетым. Бонусы и в описании, и в сравнении идут под подзаголовком «Бонусы», отдельно от главных свойств. Виджет: только показывает то, что ему передали, и ничего не считает сам —
+/// цену считает экран (<c>PriceRules</c>), сравнение — Core (<see cref="ItemComparison"/>).
+/// <para>
+/// Одна подсказка на экран: экран ставит её в свою сцену, подключает поставщика названий (<see cref="Setup"/>)
+/// и по сигналу наведения ячейки (<see cref="ItemCell.HoverStartedEventHandler"/>) зовёт <see cref="ShowFor"/>
+/// и <see cref="PlaceNear"/>, по <see cref="ItemCell.HoverEndedEventHandler"/> — <c>Hide()</c>.
+/// Подсказка стоит поверх всего (<c>top_level</c>), мышь её не замечает (<c>mouse_filter = Ignore</c>).
+/// </para>
+/// </summary>
+public partial class ItemTooltip : PanelContainer
+{
+    [Export] private Label _name = null!;
+    [Export] private Label _info = null!;
+    [Export] private Container _properties = null!;
+    [Export] private Label _affixesTitle = null!;
+    [Export] private Container _affixes = null!;
+    [Export] private StatRow _price = null!;
+    [Export] private Control _compare = null!;
+    [Export] private Label _compareTitle = null!;
+    [Export] private Container _compareRows = null!;
+    [Export] private Label _compareStatsTitle = null!;
+    [Export] private Container _compareStats = null!;
+
+    /// <summary>Сцена строки свойства, бонуса и сравнения (<c>stat_row.tscn</c>).</summary>
+    [Export] private PackedScene _rowScene = null!;
+
+    /// <summary>Отступ от ячейки, рядом с которой стоит подсказка, px.</summary>
+    [Export] private float _gap = 8f;
+
+    private IItemTextSource? _texts;
+
+    /// <summary>Какой предмет показан; <c>null</c> — ещё ни одного. Только для чтения.</summary>
+    public ItemInstance? Item { get; private set; }
+
+    /// <summary>Подключает поставщика названий баз и бонусов. Без него вместо названий видны Id.</summary>
+    public void Setup(IItemTextSource? texts) => _texts = texts;
+
+    /// <summary>
+    /// Заполняет подсказку и показывает её. Место на экране задаёт <see cref="PlaceNear"/>.
+    /// </summary>
+    /// <param name="item">Предмет.</param>
+    /// <param name="comparison">Сравнение этого предмета с надетым; <c>null</c> — блока сравнения нет.</param>
+    /// <param name="price">Цена; <c>null</c> — строки цены нет.</param>
+    /// <param name="priceCaption">Подпись цены: «Цена», «Продажа».</param>
+    public void ShowFor(ItemInstance item, ItemComparison? comparison = null, int? price = null, string priceCaption = "Цена")
+    {
+        Item = item;
+        _name.Text = ItemTextFormat.ItemName(item, _texts);
+        _name.AddThemeColorOverride("font_color", UiColors.OfRarity(this, item.Rarity));
+        _info.Text = ItemTextFormat.ItemInfo(item);
+
+        Clear(_properties);
+        foreach (ItemProperty property in item.Slot.MainProperties())
+            AddRow(_properties, ItemTextFormat.PropertyName(property), ItemTextFormat.PropertyValue(property, item.ValueOf(property)));
+
+        Clear(_affixes);
+        foreach (AffixRoll affix in item.Affixes)
+            AddRow(_affixes, ItemTextFormat.AffixName(affix, _texts), ItemTextFormat.StatBonus(affix.Stat, affix.Kind, affix.Value));
+        // Бонус может менять ту же характеристику, что главное свойство (броня 4 и бонус «Броня +3»):
+        // подзаголовок «Бонусы» отделяет одно от другого.
+        _affixes.Visible = item.Affixes.Count > 0;
+        _affixesTitle.Visible = _affixes.Visible;
+
+        _price.Visible = price is not null;
+        if (price is { } amount)
+            _price.Set(priceCaption, ItemTextFormat.Gold(amount), UiColors.Gold(this));
+
+        ShowComparison(comparison);
+
+        Show();
+        // Строки только что заменены: размер панели пересчитывается по новому содержимому сразу, а не в следующем кадре.
+        ResetSize();
+    }
+
+    /// <summary>
+    /// Ставит подсказку рядом с прямоугольником (обычно <c>cell.GetGlobalRect()</c>): справа, а если не влезает — слева;
+    /// по вертикали вровень с верхом и внутри окна.
+    /// </summary>
+    public void PlaceNear(Rect2 anchor)
+    {
+        Rect2 screen = GetViewportRect();
+        Vector2 size = Size;
+        float x = anchor.End.X + _gap;
+        if (x + size.X > screen.End.X)
+            x = anchor.Position.X - _gap - size.X;
+        float y = anchor.Position.Y;
+        // Clamp — как std::clamp: верх не выше окна, низ не ниже.
+        x = Mathf.Clamp(x, screen.Position.X, Mathf.Max(screen.Position.X, screen.End.X - size.X));
+        y = Mathf.Clamp(y, screen.Position.Y, Mathf.Max(screen.Position.Y, screen.End.Y - size.Y));
+        GlobalPosition = new Vector2(x, y);
+    }
+
+    public override void _Ready()
+    {
+        // Подсказка появляется только по ShowFor.
+        Hide();
+    }
+
+    private void ShowComparison(ItemComparison? comparison)
+    {
+        Clear(_compareRows);
+        Clear(_compareStats);
+        _compare.Visible = comparison is not null;
+        if (comparison is null)
+            return;
+
+        _compareTitle.Text = comparison.Equipped is { } equipped
+            ? $"Против надетого: {ItemTextFormat.ItemName(equipped, _texts)}"
+            : "Против надетого: место пусто";
+
+        foreach (PropertyDelta delta in comparison.Properties)
+        {
+            int sign = ItemTextFormat.PropertyDeltaSign(delta.Delta);
+            AddRow(_compareRows, ItemTextFormat.PropertyName(delta.Property),
+                ItemTextFormat.PropertyDelta(delta.Property, delta.Delta), UiColors.Delta(this, sign));
+        }
+
+        foreach (StatDelta delta in comparison.Stats)
+        {
+            int sign = ItemTextFormat.StatBonusSign(delta.Stat, delta.Kind, delta.Delta);
+            AddRow(_compareStats, ItemTextFormat.StatName(delta.Stat),
+                ItemTextFormat.StatBonus(delta.Stat, delta.Kind, delta.Delta), UiColors.Delta(this, sign));
+        }
+
+        // Как в описании предмета: главные свойства сверху, бонусы под своим подзаголовком.
+        _compareRows.Visible = comparison.Properties.Count > 0;
+        _compareStats.Visible = comparison.Stats.Count > 0;
+        _compareStatsTitle.Visible = _compareStats.Visible;
+    }
+
+    private void AddRow(Container box, string caption, string value, Color? color = null)
+    {
+        var row = _rowScene.Instantiate<StatRow>();
+        row.Set(caption, value, color);
+        box.AddChild(row);
+    }
+
+    // RemoveChild сразу, а QueueFree удалит в конце кадра: иначе старые строки ещё входили бы в размер панели.
+    private static void Clear(Container box)
+    {
+        foreach (Node child in box.GetChildren())
+        {
+            box.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+}
