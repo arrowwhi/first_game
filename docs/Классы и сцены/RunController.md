@@ -47,7 +47,8 @@ tags: [класс]
 | `RunLost()` | герой погиб | `Lost` |
 | `AbilityChoiceRequested(int kind)` | начался выбор способности ([[AbilityChoiceKind]] числом): после `IntermissionStarted` и после `ChooseAbility`, если в очереди есть следующий | `Intermission`, `IsChoosingAbility`, варианты в `CurrentChoice` |
 | `AbilityChoicesFinished()` | очередь выборов перерыва кончилась после последнего `ChooseAbility`. Если выборов в перерыве не было, не приходит | `Intermission`, `IsChoosingAbility == false` |
-| `EnemyDied(string enemyId, Vector3 position)` | умер враг захода (шаг 9): `enemyId` — `Id` его [[EnemyDef]] (пустая строка, если узел не `Enemy` или без `Def`), `position` — где он умер | до `EnemiesRemainingChanged` этой смерти; приходит и после поражения |
+| `EnemyDied(string enemyId, Vector3 position)` | умер враг захода (шаг 9): `enemyId` — `Id` его [[EnemyDef]] (пустая строка, если узел не `Enemy` или без `Def`), `position` — где он умер. **О призванных боссом не приходит** (шаг 7): по нему [[Main]] бросает добычу и начисляет опыт, а призванные не дают ни того, ни другого | до `EnemiesRemainingChanged` этой смерти; приходит и после поражения |
+| `EnemySpawned(Enemy enemy)` | враг захода появился, в том числе призванный (шаг 7, для интерфейса: [[HudRoot]] узнаёт босса) | после того, как враг посчитан и попал в `AliveEnemies` |
 
 Порядок на старте волны: `WaveStarted(wave, total)` → `EnemiesRemainingChanged(n, n)`.
 
@@ -67,7 +68,7 @@ tags: [класс]
 | `CurrentWave` | `int` | 0 до старта; во время волны — номер идущей; в перерыве и после победы — номер последней пройденной; после поражения — волна, на которой погиб герой |
 | `TotalWaves` | `int` | `Level.Waves.Count` |
 | `EnemiesRemaining` | `int` | враги текущей волны, ещё не убитые, включая ещё не появившихся. В перерыве и после победы 0 |
-| `EnemiesTotal` | `int` | всего врагов в текущей волне (`WaveDef.TotalEnemies()`) |
+| `EnemiesTotal` | `int` | всего врагов в текущей волне (`WaveDef.TotalEnemies()`) плюс уже появившиеся призванные |
 | `Level` | `LevelDef` | уровень захода ([[LevelDef]]) |
 | `AliveEnemies` | `IReadOnlyList<Node3D>` | враги для стрелок интерфейса, см. ниже |
 | `Abilities` | `RunAbilitiesController?` | способности захода ([[RunAbilitiesController]]); `null` — выборов нет |
@@ -133,8 +134,8 @@ Run            Node, скрипт RunController.cs; _level = level_01.tres, _spa
 ## Как создаются враги
 
 - `BeginWave` обновляет состояние и счётчики, шлёт `WaveStarted` и `EnemiesRemainingChanged`. Волна без врагов сразу проходит (`CompleteWave`). Иначе, если обработчики не поменяли заход, контроллер зовёт `_spawner.StartWave(волна, Level.SpawnWarningTime)`. Внутри этого вызова никто не появляется: враги приходят позже, в кадрах физики. Расписание и выбор точек — [[WaveSpawner]].
-- Перед первой волной `StartRun` передаёт спаунеру зависимости: `Setup(_hero, _enemiesRoot, _spawnPoints)`.
-- По `EnemySpawned(enemy)` контроллер добавляет врага в `AliveEnemies` и подписывается на его `Died`. Если враг пришёл не во время волны (так быть не должно), он ни в один счётчик не входит: контроллер пишет предупреждение и удаляет его.
+- Перед первой волной `StartRun` передаёт спаунеру зависимости: `Setup(_hero, _enemiesRoot, _spawnPoints)`, и лимит призванных: `MaxAliveSummoned = Level.MaxAliveSummoned`.
+- По `EnemySpawned(enemy)` контроллер добавляет врага в `AliveEnemies` и подписывается на его `Died`. Призванного (`_spawner.IsSummoned(enemy)`) он добавляет в волну: `EnemiesTotal` и `EnemiesRemaining` растут на 1, сразу идёт `EnemiesRemainingChanged`. Поэтому волна 10 кончается, только когда умрут и босс, и призванные ([[Призыв босса в заходе]]). Смерть призванного уменьшает счётчик, но `EnemyDied` о ней не приходит. Затем контроллер шлёт свой `EnemySpawned(enemy)`. Если враг пришёл не во время волны (так быть не должно), он ни в один счётчик не входит: контроллер пишет предупреждение и удаляет его.
 - При смерти героя контроллер до `RunLost` зовёт `_spawner.Stop()`: ждущие появления отменяются, маркеры исчезают. Живые враги остаются, `EnemiesRemaining` не меняется.
 - Если обработчик сигнала сам меняет заход (например, вызывает `StartNextWave` из `WaveCleared`), устаревшие сигналы того же вызова не испускаются: после каждого сигнала контроллер сверяет состояние и номер волны.
 

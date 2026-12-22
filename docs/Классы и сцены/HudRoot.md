@@ -23,6 +23,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 ├─ %WaveCounter (VBoxContainer)        вверху по центру, скрыт без захода
 │  ├─ %WaveLabel (Label)               шаблон «Волна {0} / {1}»
 │  └─ %EnemiesLabel (Label)            шаблон «Осталось: {0} / {1}»
+├─ %BossHealthBar (BossHealthBar)      внизу по центру над нижней строкой, 460 × 52 px, скрыта без босса
 ├─ %OffscreenArrows (OffscreenArrows)  весь экран, стрелки на врагов за кадром
 ├─ %IntermissionPanel (PanelContainer) внизу по центру, 380 px шириной, скрыта
 │  └─ Content (VBoxContainer)
@@ -95,6 +96,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | `AbilityChoicesFinished()` | то же, что `IntermissionStarted`: показывает перерыв с «Дальше» |
 | `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели) |
 | `RunWon()` | панель исхода с «Победа» и «Волна M из M» |
+| `EnemySpawned(enemy)` захода | если `enemy.Def.IsBoss` — `BossHealthBar.Setup(enemy.Health, def.DisplayName)`: полоска босса появляется (шаг 7). При `SetupRun` посреди волны то же делается для уже живых `AliveEnemies` |
 
 Стрелки: в `_Process`, пока `State == WaveInProgress`, HUD отдаёт виджету [[OffscreenArrows]] список `AliveEnemies` и текущую камеру (`GetViewport().GetCamera3D()`); в остальных состояниях и без захода стрелки убираются. Подробно — [[Стрелки на врагов за кадром]].
 
@@ -125,7 +127,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 ## Связи
 
-- Модели — [[HealthComponent]], [[RunController]], [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
+- Модели — [[HealthComponent]], [[RunController]] (и босс через [[BossHealthBar]]), [[Shield]] (через [[ShieldBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
 - Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).

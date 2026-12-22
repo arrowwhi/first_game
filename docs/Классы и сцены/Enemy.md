@@ -72,7 +72,7 @@ tags: [класс, сцена]
 ## Что делает в `_Ready`
 
 1. Без `EnemyDef` или без его `StatRules` пишет ошибку и стоит (физический кадр выключен).
-2. `StatsComponent.Setup(StatRules.ToSpec(), Сила, Ловкость, Интеллект, Выносливость)` из `EnemyDef`: блок характеристик и полное здоровье по `MaxHealth`.
+2. `StatsComponent.Setup(Def.BuildStatRules(), Сила, Ловкость, Интеллект, Выносливость)` из `EnemyDef`: блок характеристик и полное здоровье по `MaxHealth`. `BuildStatRules()` — общие правила с заменой `MoveSpeed` и `Armor` полями `EnemyDef` ([[EnemyDef]]).
 3. `HitboxComponent.Damage = AttackDamage`, `NavigationAgent3D.MaxSpeed` = характеристика `MoveSpeed`.
 4. Подписки на своих детей: `Block.Changed` (при смене `MoveSpeed` обновляет `MaxSpeed` агента), `Died`, `HitTaken`, `VelocityComputed`, конец анимации.
 5. `StateMachine.Setup(this)`: состояния получают ссылку на врага, враг входит в `Idle`. Если машина не задана или не настроена — ошибка, враг стоит.

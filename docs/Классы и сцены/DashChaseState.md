@@ -4,7 +4,7 @@ tags: [класс]
 
 # DashChaseState
 
-Погоня с рывком: выбор «удар или рывок». `Game.Enemies.DashChaseState : ChaseState` ([[ChaseState]]), `[GlobalClass]`, файл `features/enemies/elite/DashChaseState.cs`. Узел `StateMachine/DashChase` в сцене [[EliteWarrior]].
+Погоня с рывком: выбор «удар или рывок». `Game.Enemies.DashChaseState : ChaseState` ([[ChaseState]]), `[GlobalClass]`, файл `features/enemies/state_machine/DashChaseState.cs`. Узел `StateMachine/DashChase` в сцене [[EliteWarrior]].
 
 Каждый кадр: если [[DashState]] говорит `CanStart(расстояние до цели)` — переход в рывок. Иначе — кадр обычной погони (`base.PhysicsUpdate`): бег к цели по сетке и обычный удар, когда цель ближе `AttackRange`.
 
