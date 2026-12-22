@@ -54,6 +54,7 @@ camp/hero_classes                     camp/hero_classes.gd                      
 camp/ui_gallery                       camp/ui_gallery.gd                         16      -
 camp/shop_screen                      camp/shop_screen.gd                        16      -
 camp/stats_screen                     camp/stats_screen.gd                       16      -
+camp/camp_hints                       camp/camp_hints.gd                         20      -
 camp/router_cycle:camp                camp/router_cycle.gd                       17      -      camp
 camp/router_cycle:cycle               camp/router_cycle.gd                       20      -      cycle
 camp/router_cycle:cycle2              camp/router_cycle.gd                       19      -      cycle2
@@ -78,6 +79,7 @@ hud/hit_feedback                      hud/hit_feedback.gd                       
 hud/run_hit_feedback                  hud/run_hit_feedback.gd                    152     long
 hud/ability_hit_feedback              hud/ability_hit_feedback.gd                74      -
 hud/run_hud_spawner                   hud/run_hud_spawner.gd                     52      -
+hud/controls_tip                      hud/controls_tip.gd                        60      -
 
 menu/pause:camp                       menu/pause.gd                              90      -      camp
 menu/pause:direct                     menu/pause.gd                              30      -      direct
@@ -94,6 +96,8 @@ menu/stretch:1152x648                 menu/stretch.gd                           
 menu/stretch:1280x960                 menu/stretch.gd                            60      window 1280 960
 menu/stretch:1920x1080                menu/stretch.gd                            60      window 1920 1080
 menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440
+hud/controls_tip:window               hud/controls_tip.gd                        60      window window
+camp/camp_hints:window                camp/camp_hints.gd                         20      window window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
