@@ -19,6 +19,11 @@ config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 Session="*res://app/session.tscn"
 SceneRouter="*res://app/SceneRouter.cs"
 
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [dotnet]
 
 project/assembly_name="Game"
