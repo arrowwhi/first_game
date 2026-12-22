@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "endurance"
+DisplayName = "Выносливость"
 Stat = 4
 Kind = 1
 Min = 1.0

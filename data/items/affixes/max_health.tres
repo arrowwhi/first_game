@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "max_health"
+DisplayName = "Здоровье"
 Stat = 10
 Kind = 1
 Min = 8.0
