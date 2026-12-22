@@ -418,7 +418,6 @@ public partial class ShopScreen : Control
         _ => null,
     };
 
-    // Предмет по адресу — из модели, а не из ячейки: ячейка только показывает.
     /// <summary>
     /// Перетаскивание начато в ячейке этого экрана из панели <paramref name="container"/>, и предмет по адресу
     /// источника в модели — тот же объект, что тащат. Адреса у разных экранов пересекаются (у экрана экипировки
@@ -435,6 +434,7 @@ public partial class ShopScreen : Control
         return from.X == container && ReferenceEquals(ModelItem(from), drag.Item);
     }
 
+    // Предмет по адресу — из модели, а не из ячейки: ячейка только показывает.
     private ItemInstance? ModelItem(Vector2I address)
     {
         if (_shop is null || _profile is null || address.Y < 0)
