@@ -59,6 +59,8 @@ godot-mono --headless --path . --import       # переимпортироват
 - Чтобы в скрипте `-s` работала `ReloadCurrentScene()`, сцену нужно загружать через `change_scene_to_file`. Сцена, добавленная через `root.add_child(...)`, текущей не становится, и перезагрузка падает с ошибкой `Parameter "current_scene" is null`.
 - `Input.parse_input_event` с `InputEventAction` `ui_accept` (нажатие, затем отпускание) нажимает кнопку в фокусе, и без окна тоже. Так проверяются «Дальше» и «Начать заново».
 - `Camera3D.UnprojectPosition` для точки позади камеры отражает её через центр экрана. Перед проекцией нужна проверка `IsPositionBehind`.
+- `ProcessMode = Disabled` у поддерева с `CollisionObject` внутри нельзя ставить из обработчика физики (сигналы `area_entered` и всё, что вызвано из них, например смерть от удара). Движок пишет `Disabling a CollisionObject node during a physics callback is not allowed` и зону, которая шлёт сигнал, из физики не убирает. Ставить только отложенно: `SetDeferred(Node.PropertyName.ProcessMode, (int)ProcessModeEnum.Disabled)`.
+- Ошибки движка скрипт `-s` не видит и на код выхода они не влияют: после прогона лог нужно проверить `grep` на `ERROR`.
 
 ## Архитектура
 

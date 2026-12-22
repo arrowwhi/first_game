@@ -54,7 +54,11 @@ public partial class Main : Node3D
         // по телу героя. Новых врагов заход уже не создаёт (WaveSpawner.Stop до сигнала RunLost).
         // Disabled выключает _Process и _PhysicsProcess у Enemies и всех его потомков, а их тела и зоны
         // уходят из физики. Дерево целиком на паузу не ставится: HUD и камера работают как обычно.
-        _enemiesRoot.ProcessMode = ProcessModeEnum.Disabled;
+        // Запись отложена: смертельный удар обычно приходит из сигнала зоны (area_entered), пока движок
+        // рассылает события физики, а выключать в это время узлы с CollisionObject внутри нельзя — движок пишет
+        // ошибку и зону, которая шлёт сигнал, из физики не убирает. SetDeferred откладывает запись до конца кадра,
+        // как в HitboxComponent и HurtboxComponent (в C++ — лямбда в очереди главного цикла).
+        _enemiesRoot.SetDeferred(Node.PropertyName.ProcessMode, (int)ProcessModeEnum.Disabled);
     }
 
     private void OnRestartRequested()
