@@ -47,7 +47,7 @@ Session (Node, Session.cs)
 | `SelectedLevelId` | `string` | уровень следующего захода; пусто, пока не выбран |
 | `SelectedTier` | `int` | ступень следующего захода, по умолчанию 1 |
 | `ShopRestockDue` | `bool` | заход сыгран, ассортимент магазина пора обновить. Ставит [[Main]], снимает [[CampScreen]]; только в памяти, в файл не пишется |
-| `ShopSeed` | `int` | зерно генератора магазина: `System.Environment.TickCount` при запуске игры |
+| `ShopSeed` | `int` | зерно генератора магазина: `System.Environment.TickCount` (миллисекунды с загрузки системы), взятый при создании `Session`, то есть при запуске игры |
 | `ShopRandom` | `System.Random` | генератор ассортимента магазина; создаётся при первом обращении от `ShopSeed` и живёт, пока работает игра |
 | `LastLoad` | `SessionLoadResult?` | итог последнего `Load`, включая загрузку при запуске; `null`, если загрузки не было |
 | `LastLoadError` | `SaveError?` | ошибка последней загрузки ([[SaveError]]) |

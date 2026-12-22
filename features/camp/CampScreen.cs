@@ -67,14 +67,12 @@ public partial class CampScreen : Control
         var texts = new ItemDatabaseTexts(_itemDatabase);
         _inventory.Setup(profile, texts);
         _stats.Setup(profile);
-        _shop.Setup(profile, texts);
+        SetupShop(profile, texts);
 
         // Экраны вкладок и кнопки — дети лагеря и живут столько же: отписка не нужна.
         _inventory.EquipmentChanged += QueueSave;
         _inventory.BackpackChanged += QueueSave;
         _stats.AllocationApplied += OnAllocationApplied;
-        _shop.ItemBought += OnShopTraded;
-        _shop.ItemSold += OnShopTraded;
         _tabs.TabChanged += OnTabChanged;
         _tierSelect.ItemSelected += OnTierSelected;
         _runButton.Pressed += OnRunPressed;
@@ -96,6 +94,23 @@ public partial class CampScreen : Control
         if (profile.Shop is not null && (_session.ShopRestockDue || profile.Shop.Stock.Count == 0))
             profile.RestockShop(new ShopStockSource(_itemDatabase.BaseSpecs(), _itemDatabase.AffixesFor), _session.ShopRandom);
         _session.ShopRestockDue = false;
+    }
+
+    // Экран магазина. Профиль без магазина (правила профиля без него) экран не примет — Setup бросит
+    // ArgumentException, поэтому вкладка «Магазин» тогда скрыта и подключать её нечего.
+    private void SetupShop(HeroProfile profile, ItemDatabaseTexts texts)
+    {
+        if (profile.Shop is null)
+        {
+            _tabs.SetTabHidden(_tabs.GetTabIdxFromControl(_shop), true);
+            GD.PushWarning($"{Name}: в профиле нет магазина, вкладка «Магазин» скрыта.");
+            return;
+        }
+
+        _shop.Setup(profile, texts);
+        // Экран — ребёнок лагеря и живёт столько же: отписка не нужна.
+        _shop.ItemBought += OnShopTraded;
+        _shop.ItemSold += OnShopTraded;
     }
 
     // Список открытых ступеней уровня. Выбранной становится прежний выбор, если он был на этом уровне,

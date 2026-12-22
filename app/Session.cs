@@ -92,7 +92,10 @@ public partial class Session : Node
     /// </summary>
     public bool ShopRestockDue { get; set; }
 
-    /// <summary>Зерно <see cref="ShopRandom"/>: время запуска игры.</summary>
+    /// <summary>
+    /// Зерно <see cref="ShopRandom"/>: <c>System.Environment.TickCount</c> (миллисекунды с загрузки системы),
+    /// взятый при создании Session, то есть при запуске игры. Так зерно меняется от запуска к запуску.
+    /// </summary>
     public int ShopSeed { get; } = System.Environment.TickCount;
 
     /// <summary>
