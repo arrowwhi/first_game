@@ -23,4 +23,4 @@ public sealed class ProfileRules
 - Один объект нужен и новому профилю, и загрузке ([[SaveMapper]]`.Restore`), поэтому правила собраны вместе.
 - Класс, а не record: внутри классы со словарями, сравнение по значению сравнило бы их по ссылке.
 
-Откуда возьмутся числа: пока ниоткуда, ресурсов `*Def` для этих правил нет. Позже их соберёт слой Godot из `.tres` (план, шаги 4, 10, 11).
+Откуда числа: ресурс [[ProfileRulesDef]] (`data/progression/profile_rules.tres`) собирает их из [[StatRulesDef]], [[LevelRulesDef]] и [[DifficultyRulesDef]]. Создаёт запись автозагрузка [[Session]] при запуске.
