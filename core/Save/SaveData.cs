@@ -36,6 +36,13 @@ public sealed class SaveData
     public List<ItemSave>? Backpack { get; set; }
 
     /// <summary>
+    /// Ассортимент магазина по порядку. Поле добавочное, версию формата не меняет: файл без него (сохранённый до
+    /// появления магазина) читается как пустой ассортимент, а старая сборка лишнее поле пропускает.
+    /// Заполнить пустой ассортимент — дело вызывающего (лагерь при входе).
+    /// </summary>
+    public List<ItemSave>? ShopStock { get; set; }
+
+    /// <summary>
     /// Путь первого отсутствующего обязательного поля в именах JSON (<c>"hero.level"</c>); <c>null</c> — все на месте.
     /// Обязательны: <c>version</c>, <c>hero</c> с <c>level</c>, <c>experience</c>, <c>unspentPoints</c>, <c>gold</c>.
     /// Значения не проверяются: это работа <see cref="SaveMapper.Restore"/>.

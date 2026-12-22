@@ -1,0 +1,198 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/BossTest.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://features/enemies/boss/skeleton_boss.tscn" id="5_boss"]
+[ext_resource type="PackedScene" path="res://features/enemies/elite/elite_warrior.tscn" id="6_elite"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="7_minion"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_test"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+agent_height = 3.75
+agent_radius = 0.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.42, 0.45, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+material = SubResource("StandardMaterial3D_floor")
+size = Vector2(50, 50)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(50, 1, 50)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.55, 0.5, 0.45, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+material = SubResource("StandardMaterial3D_wall")
+size = Vector3(6, 2.5, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(6, 2.5, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_border"]
+material = SubResource("StandardMaterial3D_wall")
+size = Vector3(52, 2, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_border"]
+size = Vector3(52, 2, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.1, 0.1, 0.1, 0.8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
+bg_color = Color(0.75, 0.15, 0.2, 1)
+
+[node name="BossTest" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_navigationRegion", "_bossPoint", "_bossBarRoot", "_bossName", "_bossBar")]
+script = ExtResource("1_test")
+_hero = NodePath("Hero")
+_hud = NodePath("HudRoot")
+_navigationRegion = NodePath("NavigationRegion3D")
+_bossScene = ExtResource("5_boss")
+_eliteScene = ExtResource("6_elite")
+_minionScene = ExtResource("7_minion")
+_bossPoint = NodePath("BossPoint")
+_bossBarRoot = NodePath("BossBarLayer/BossBar")
+_bossName = NodePath("BossBarLayer/BossBar/Name")
+_bossBar = NodePath("BossBarLayer/BossBar/Health")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_test")
+
+[node name="Floor" type="StaticBody3D" parent="NavigationRegion3D"]
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Floor"]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Wall" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.25, -5)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Wall"]
+mesh = SubResource("BoxMesh_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Wall"]
+shape = SubResource("BoxShape3D_wall")
+
+[node name="BorderNorth" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -25.5)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/BorderNorth"]
+mesh = SubResource("BoxMesh_border")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/BorderNorth"]
+shape = SubResource("BoxShape3D_border")
+
+[node name="BorderSouth" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 25.5)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/BorderSouth"]
+mesh = SubResource("BoxMesh_border")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/BorderSouth"]
+shape = SubResource("BoxShape3D_border")
+
+[node name="BorderWest" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -25.5, 1, 0)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/BorderWest"]
+mesh = SubResource("BoxMesh_border")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/BorderWest"]
+shape = SubResource("BoxShape3D_border")
+
+[node name="BorderEast" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 25.5, 1, 0)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/BorderEast"]
+mesh = SubResource("BoxMesh_border")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/BorderEast"]
+shape = SubResource("BoxShape3D_border")
+
+[node name="Hero" parent="." instance=ExtResource("2_hero")]
+
+[node name="BossPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14)
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("3_camera")]
+_target = NodePath("../Hero")
+
+[node name="HudRoot" parent="." instance=ExtResource("4_hud")]
+
+[node name="BossBarLayer" type="CanvasLayer" parent="."]
+
+[node name="BossBar" type="VBoxContainer" parent="BossBarLayer"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 16.0
+offset_right = 300.0
+offset_bottom = 70.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="BossBarLayer/BossBar"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+horizontal_alignment = 1
+
+[node name="Health" type="ProgressBar" parent="BossBarLayer/BossBar"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+show_percentage = false
+
+[node name="Hint" type="Label" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -820.0
+offset_top = -48.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "WASD — бег, ЛКМ — атака, ПКМ — щит, X — оружие, B — босс, E — усиленный воин, M — скелет, R — оживить"
+horizontal_alignment = 2

@@ -22,6 +22,25 @@ public class HeroProfileTests
 
     private static readonly ProfileRules Rules = new(Stats, Levels, Difficulty, backpackCapacity: 5);
 
+    private static readonly ShopRules ShopRules = new(4, new Dictionary<Rarity, float> { [Rarity.Common] = 1f, [Rarity.Rare] = 1f });
+
+    private static readonly PriceRules Prices = new(100, 0.25f, new Dictionary<Rarity, float>
+    {
+        [Rarity.Common] = 1f,
+        [Rarity.Uncommon] = 2f,
+        [Rarity.Rare] = 4f,
+        [Rarity.Epic] = 8f,
+    }, 0.25f);
+
+    private static readonly ProfileRules ShopProfileRules = new(Stats, Levels, Difficulty, backpackCapacity: 5, ShopRules, Prices);
+
+    private static readonly ShopStockSource Source = new(
+        [TestItems.Sword, TestItems.Helmet, TestItems.Amulet],
+        _ => [new AffixSpec("strength", StatId.Strength, ModifierKind.Flat, 1f, 3f)]);
+
+    private static string Print(ItemInstance item) =>
+        $"{item.Base.Id}/{item.Level}/{item.Rarity}/" + string.Join(",", item.Affixes.Select(a => $"{a.AffixId}={a.Value}"));
+
     [Fact]
     public void New_EmptyProfile_StatsFromStartingBase()
     {
@@ -112,6 +131,96 @@ public class HeroProfileTests
         Assert.Throws<ArgumentNullException>(() => new HeroProfile(Rules, null!, new Wallet(), new DifficultyTiers(Difficulty)));
         Assert.Throws<ArgumentNullException>(() => new HeroProfile(Rules, new HeroLevel(Levels), null!, new DifficultyTiers(Difficulty)));
         Assert.Throws<ArgumentNullException>(() => new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), null!));
+    }
+
+    [Fact]
+    public void Shop_FromRules_EmptyStock_NoShopWithoutRules()
+    {
+        var profile = new HeroProfile(ShopProfileRules);
+
+        Assert.NotNull(profile.Shop);
+        Assert.Same(ShopRules, profile.Shop.Rules);
+        Assert.Same(Prices, profile.Shop.Prices);
+        Assert.Empty(profile.Shop.Stock);
+        Assert.True(ShopProfileRules.HasShop);
+
+        Assert.Null(new HeroProfile(Rules).Shop);
+        Assert.False(Rules.HasShop);
+        Assert.Throws<InvalidOperationException>(() => new HeroProfile(Rules).RestockShop(Source, new Random(1)));
+    }
+
+    [Fact]
+    public void RestockShop_LevelFromHighestTier_Deterministic()
+    {
+        var a = new HeroProfile(ShopProfileRules);
+        a.Tiers.MarkCleared("level_01", 1);
+        a.Tiers.MarkCleared("level_02", 1);
+        a.Tiers.MarkCleared("level_02", 2);
+        var b = new HeroProfile(ShopProfileRules);
+        b.Tiers.MarkCleared("level_03", 1);
+        b.Tiers.MarkCleared("level_03", 2);
+
+        a.RestockShop(Source, new Random(99));
+        b.RestockShop(Source, new Random(99));
+
+        // Высшая ступень у обоих — 3: уровень предметов 3, и при одном зерне ассортимент тот же.
+        Assert.Equal(4, a.Shop!.Stock.Count);
+        Assert.All(a.Shop.Stock, item => Assert.Equal(3, item.Level));
+        Assert.Equal(a.Shop.Stock.Select(Print), b.Shop!.Stock.Select(Print));
+
+        var fresh = new HeroProfile(ShopProfileRules);
+        fresh.RestockShop(Source, new Random(99));
+        Assert.All(fresh.Shop!.Stock, item => Assert.Equal(1, item.Level));
+    }
+
+    [Fact]
+    public void ShopStock_ChangesOnlyByBuyAndRestock()
+    {
+        var profile = new HeroProfile(ShopProfileRules);
+        profile.RestockShop(Source, new Random(7));
+        ItemInstance[] before = profile.Shop!.Stock.ToArray();
+
+        // Опыт, очки, золото, ступени и рюкзак ассортимент не трогают.
+        profile.HeroLevel.AddExperience(300);
+        profile.HeroLevel.TryAllocate(StatId.Endurance, 1);
+        profile.Wallet.Add(5000);
+        profile.Tiers.MarkCleared("level_01", 1);
+        profile.Backpack.TryAdd(new ItemInstance(TestItems.Boots, 1, Rarity.Common, []));
+        Assert.Equal(before, profile.Shop.Stock);
+
+        Assert.Equal(PurchaseResult.Bought, profile.Shop.TryBuy(before[2], profile.Wallet, profile.Backpack));
+        Assert.Equal(before.Where((_, i) => i != 2), profile.Shop.Stock);
+
+        profile.RestockShop(Source, new Random(8));
+        Assert.Equal(4, profile.Shop.Stock.Count);
+        Assert.All(profile.Shop.Stock, item => Assert.DoesNotContain(item, before));
+    }
+
+    [Fact]
+    public void FromParts_ShopStock_Restored_OrRejectedWithoutShop()
+    {
+        var item = new ItemInstance(TestItems.Helmet, 2, Rarity.Rare, []);
+
+        var profile = new HeroProfile(ShopProfileRules, new HeroLevel(Levels), new Wallet(), new DifficultyTiers(Difficulty), [item]);
+        Assert.Same(item, Assert.Single(profile.Shop!.Stock));
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), new DifficultyTiers(Difficulty), [item]));
+        Assert.Equal("shopStock", ex.ParamName);
+        Assert.Null(new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), new DifficultyTiers(Difficulty), []).Shop);
+        Assert.Throws<ArgumentException>(() => new HeroProfile(ShopProfileRules, new HeroLevel(Levels), new Wallet(),
+            new DifficultyTiers(Difficulty), Enumerable.Range(0, 5).Select(_ => new ItemInstance(TestItems.Sword, 1, Rarity.Common, []))));
+    }
+
+    [Fact]
+    public void ProfileRules_ShopAndPricesTogether()
+    {
+        var ex = Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, ShopRules, null));
+        Assert.Equal("prices", ex.ParamName);
+        ex = Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, null, Prices));
+        Assert.Equal("shop", ex.ParamName);
+        Assert.Null(Rules.Shop);
+        Assert.Null(Rules.Prices);
     }
 
     [Fact]

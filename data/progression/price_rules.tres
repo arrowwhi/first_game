@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PriceRulesDef" format=3]
+
+[ext_resource type="Script" path="res://shared/PriceRulesDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "price_rules"
+BasePrice = 100
+LevelGrowth = 0.25
+SellFraction = 0.25
+CommonMultiplier = 1.0
+UncommonMultiplier = 2.0
+RareMultiplier = 4.0
+EpicMultiplier = 8.0
