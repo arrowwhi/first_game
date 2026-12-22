@@ -9,6 +9,8 @@ namespace Game.Weapons;
 /// Тайминги берёт из MeleeWeaponDef, задержка между ударами — 1 / WeaponDef.AttackSpeed.
 /// Все тайминги заданы для скорости атаки 1 и делятся на Weapon.AttackSpeed.
 /// Ширину и глубину зоны удара можно увеличить множителями ArcScale и RangeScale (способность «широкий замах»).
+/// Дальняя грань зоны — на <see cref="Weapon.Range"/> (WeaponDef.Range) от владельца: ближний край и ширина
+/// коробки — из сцены, глубина — по дальности оружия (меч 1,9 м — как в сцене, топор 2,1 м — на 0,2 м дальше).
 /// </summary>
 // : Weapon — наследование, как public-наследование в C++; override ниже реализует виртуальные члены базы.
 public partial class MeleeWeapon : Weapon
@@ -62,7 +64,7 @@ public partial class MeleeWeapon : Weapon
     }
 
     /// <summary>
-    /// Множитель дальности удара: глубина зоны атаки вперёд, ближний край остаётся на месте. 1 — как в сцене;
+    /// Множитель дальности удара: глубина зоны атаки вперёд, ближний край остаётся на месте. 1 — по дальности оружия;
     /// не положительное считается за 1. Действует с начала следующего удара.
     /// </summary>
     public float RangeScale
@@ -187,13 +189,20 @@ public partial class MeleeWeapon : Weapon
             EndSwing();
     }
 
-    // Форма зоны под текущие ArcScale и RangeScale. Зона в этот момент выключена: включится после замаха.
+    // Форма зоны под дальность оружия и текущие ArcScale и RangeScale. Зона в этот момент выключена: включится после замаха.
     private void ApplySwingShape()
     {
         if (_hitShape == null || _baseBox == null)
             return;
 
-        if (Mathf.IsEqualApprox(_arcScale, 1f) && Mathf.IsEqualApprox(_rangeScale, 1f))
+        Vector3 size = _baseBox.Size;
+        // Перед — локальная −Z: ближний край коробки (больший Z) остаётся на месте, дальний уходит вперёд.
+        float nearZ = _baseShapePosition.Z + size.Z * 0.5f;
+        // Глубина без множителя — от ближнего края до Range. Дальность не дальше ближнего края (или 0 у оружия
+        // без Setup) — глубина как в сцене.
+        float baseDepth = Range > -nearZ ? Range + nearZ : size.Z;
+        float depth = baseDepth * _rangeScale;
+        if (Mathf.IsEqualApprox(_arcScale, 1f) && Mathf.IsEqualApprox(depth, size.Z))
         {
             _hitShape.Shape = _baseBox;
             _hitShape.Position = _baseShapePosition;
@@ -202,11 +211,8 @@ public partial class MeleeWeapon : Weapon
 
         // ??= — «создать, если null», как if (!p) p = new ... в C++.
         _ownBox ??= new BoxShape3D();
-        Vector3 size = _baseBox.Size;
-        _ownBox.Size = new Vector3(size.X * _arcScale, size.Y, size.Z * _rangeScale);
-        // Перед — локальная −Z: ближний край коробки (больший Z) остаётся на месте, дальний уходит вперёд.
-        float nearZ = _baseShapePosition.Z + size.Z * 0.5f;
-        _hitShape.Position = new Vector3(_baseShapePosition.X, _baseShapePosition.Y, nearZ - size.Z * _rangeScale * 0.5f);
+        _ownBox.Size = new Vector3(size.X * _arcScale, size.Y, depth);
+        _hitShape.Position = new Vector3(_baseShapePosition.X, _baseShapePosition.Y, nearZ - depth * 0.5f);
         _hitShape.Shape = _ownBox;
     }
 
