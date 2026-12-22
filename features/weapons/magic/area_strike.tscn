@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/weapons/magic/AreaStrike.cs" id="1_strike"]
+[ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="2_hitbox"]
+[ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="3_rules"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_hit"]
+height = 3.0
+radius = 1.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ring"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.35, 0.1, 0.3)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ring"]
+material = SubResource("StandardMaterial3D_ring")
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.02
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fill"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.55, 0.15, 0.4)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fill"]
+material = SubResource("StandardMaterial3D_fill")
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.02
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(1, 0.7, 0.3, 0.85)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_flash"]
+material = SubResource("StandardMaterial3D_flash")
+top_radius = 0.7
+bottom_radius = 1.0
+height = 1.6
+radial_segments = 48
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[node name="AreaStrike" type="Node3D" node_paths=PackedStringArray("_hitbox", "_hitShape", "_warning", "_warningFill", "_flash")]
+script = ExtResource("1_strike")
+_hitbox = NodePath("HitboxComponent")
+_hitShape = NodePath("HitboxComponent/CollisionShape3D")
+_warning = NodePath("Warning")
+_warningFill = NodePath("WarningFill")
+_flash = NodePath("Flash")
+
+[node name="HitboxComponent" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 16
+monitoring = false
+monitorable = false
+script = ExtResource("2_hitbox")
+WeaponType = 3
+CombatRules = ExtResource("3_rules")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("CylinderShape3D_hit")
+
+[node name="Warning" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_ring")
+
+[node name="WarningFill" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_fill")
+
+[node name="Flash" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_flash")
