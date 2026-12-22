@@ -1,3 +1,5 @@
+using Game.Core.Items;
+
 namespace Game.Shared;
 
 /// <summary>
@@ -21,4 +23,10 @@ public interface IItemTextSource
     /// компилируется без правок (в C++ — виртуальная функция с реализацией в базовом классе).
     /// </summary>
     string? NamedName(string namedId) => null;
+
+    /// <summary>
+    /// Название класса героя (<c>HeroClassDef.DisplayName</c>, DESIGN.md, 6.6); <c>null</c> или пустая строка — названия
+    /// нет, виджет покажет имя числа перечисления. Тело по умолчанию, как у <see cref="NamedName"/>.
+    /// </summary>
+    string? ClassName(HeroClass heroClass) => null;
 }

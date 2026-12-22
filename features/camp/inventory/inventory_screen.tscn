@@ -45,6 +45,8 @@ _backpackSwappedText = "Предметы в рюкзаке поменялись 
 _backpackMovedFormat = "{0} перенесён в конец рюкзака."
 _alreadyLastFormat = "{0} и так последний в рюкзаке."
 _wrongSlotFormat = "Отказ: {0} не подходит к месту «{1}»."
+_wrongClassFormat = "Не тот класс: {0} — для класса {1}."
+_noShieldSlotFormat = "У класса {0} нет щита."
 _backpackFullText = "Отказ: рюкзак полон, снять предмет некуда."
 _refusedText = "Отказ: перенос не удался."
 

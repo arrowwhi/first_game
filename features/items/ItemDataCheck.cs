@@ -16,7 +16,8 @@ namespace Game.Items;
 /// записи Core, генератор проходит по всем базам, редкостям и уровням, предметы переживают круг сохранения,
 /// а Id совпадают с именами файлов. Шаг 9: карта добычи по врагам, правила подбора и усиления из сцены добычи.
 /// Шаг 11: именные предметы (записи, уровни, круг сохранения, шанс в таблицах); ступени в добыче (пол редкости
-/// и множитель золота каждой ступени, сочетание с таблицами врагов и магазином). Пишет сводку в журнал и выходит:
+/// и множитель золота каждой ступени, сочетание с таблицами врагов и магазином). Шаг 13: классы героя (класс у баз,
+/// стартовые наборы классов из правил профиля, доля своего класса в выборе базы). Пишет сводку в журнал и выходит:
 /// 0 — всё прошло, 1 — есть провалы.
 /// В игру не входит. Запуск: godot-mono --headless --path . res://features/items/item_data_check.tscn
 /// </summary>
@@ -65,6 +66,12 @@ public partial class ItemDataCheck : Node
     /// <summary>Правила магазина: его веса редкостей сочетаются с полом высшей открытой ступени.</summary>
     [Export] private ShopRulesDef _shopRules = null!;
 
+    /// <summary>Правила профиля игры: классы героя и их стартовые наборы (шаг 13).</summary>
+    [Export] private ProfileRulesDef _profileRules = null!;
+
+    /// <summary>Сколько выборов базы на класс для проверки доли своего класса.</summary>
+    [Export] private int _classPicks = 2000;
+
     private int _failures;
     private int _warnings;
 
@@ -79,6 +86,7 @@ public partial class ItemDataCheck : Node
         Step("Именные предметы", CheckNamedItems);
         Step("Круг сохранения именных", CheckNamedSaveRoundTrip);
         Step("Ступени в добыче", CheckTierLoot);
+        Step("Классы героя", CheckClasses);
 
         if (_warnings > 0)
             GD.Print($"предупреждений: {_warnings}");
@@ -670,6 +678,75 @@ public partial class ItemDataCheck : Node
         }
 
         GD.Print($"сохранено и загружено {items.Count} именных в рюкзаке и {equipped.Count} надетых, JSON {json.Length} символов");
+    }
+
+    // Шаг 13 (DESIGN.md, 6.6). У оружия и щита есть класс, у брони и амулета нет; именной — класса своей базы.
+    // Каждый класс из правил профиля: Id по имени файла, название, стартовые базы есть и своего класса, новая игра
+    // за него собирается; у каждого класса есть хотя бы одна база оружия. Доля своего класса в выборе базы ≈ шансу.
+    private void CheckClasses()
+    {
+        IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
+        foreach (ItemBaseSpec spec in bases)
+        {
+            bool needsClass = spec.Slot.HasHeroClass();
+            Expect(needsClass == (spec.HeroClass != HeroClass.None),
+                $"база {spec.Id} ({spec.Slot}): класс {spec.HeroClass}, а {(needsClass ? "нужен класс" : "класса быть не должно")}.");
+        }
+
+        foreach (NamedItemDef? def in _database.NamedItems)
+        {
+            if (def?.Base != null)
+                Expect(def.ToSpec().Base.HeroClass == def.Base.HeroClass, $"именной {def.Id}: класс не совпадает с базой {def.Base.Id}.");
+        }
+
+        CheckIdsOf("классы", _profileRules.Classes, d => d.Id);
+        ProfileRules rules = _profileRules.ToSpec();
+        ItemCatalog catalog = _database.BuildCatalog();
+        Expect(rules.FindClass(rules.DefaultClass) != null, $"класса по умолчанию {rules.DefaultClass} нет в списке.");
+        foreach (HeroClassDef def in _profileRules.Classes)
+        {
+            Expect(def.DisplayName.Length > 0, $"класс {def.Id}: нет названия DisplayName.");
+            HeroClassSpec spec = rules.FindClass(def.Class)!;
+            foreach (StartingItem start in spec.StartingItems)
+            {
+                bool found = catalog.TryGetBase(start.BaseId, out ItemBaseSpec? itemBase);
+                Expect(found, $"класс {def.Id}: стартовой базы «{start.BaseId}» нет в базе данных предметов.");
+                if (found)
+                    Expect(itemBase!.HeroClass == def.Class, $"класс {def.Id}: стартовая база {start.BaseId} класса {itemBase.HeroClass}.");
+            }
+
+            Expect(bases.Any(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Class), $"класс {def.Id}: ни одной базы оружия.");
+
+            // Новая игра за класс: набор встаёт в места, у класса без щита место щита пусто.
+            HeroProfile profile = HeroProfile.CreateNew(rules, catalog, def.Class);
+            string kit = string.Join(", ", Enum.GetValues<EquipSlot>()
+                .Where(slot => profile.Equipment.Get(slot) != null)
+                .Select(slot => $"{slot}={profile.Equipment.Get(slot)!.Base.Id}"));
+            Expect(profile.Equipment.Get(EquipSlot.Weapon1) != null, $"класс {def.Id}: новая игра без оружия.");
+            Expect(def.HasShieldSlot || profile.Equipment.Get(EquipSlot.Shield) == null, $"класс {def.Id}: щит без слота щита.");
+            GD.Print($"класс {def.Id} ({def.DisplayName}): щит {(def.HasShieldSlot ? "есть" : "нет")}, набор: {kit}");
+
+            // «Чаще своё»: среди классовых баз доля своего класса около шанса из правил.
+            var rng = new Random(_seed);
+            int classed = 0;
+            int own = 0;
+            int total = 0;
+            for (int i = 0; i < _classPicks; i++)
+            {
+                ItemBaseSpec picked = LootRoller.PickBase(bases, def.Class, rules.OwnClassItemChance, rng);
+                total++;
+                if (picked.HeroClass == HeroClass.None)
+                    continue;
+                classed++;
+                if (picked.HeroClass == def.Class)
+                    own++;
+            }
+
+            double share = classed == 0 ? 0 : (double)own / classed;
+            Expect(Math.Abs(share - rules.OwnClassItemChance) <= 0.05,
+                $"класс {def.Id}: своих среди классовых {share:P1}, ожидалось {rules.OwnClassItemChance:P0} ± 5%.");
+            GD.Print($"класс {def.Id}: из {total} баз классовых {Percent(classed, total)}, своих среди классовых {Percent(own, classed)}");
+        }
     }
 
     // ItemBaseSpec и AffixRoll — record: Equals сравнивает все поля, float точно.

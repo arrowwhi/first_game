@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+
+[ext_resource type="Script" path="res://shared/HeroClassDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "warrior"
+Class = 1
+DisplayName = "Воин"
+HasShieldSlot = true
+StartingWeapon1 = "sword"
+StartingWeapon2 = ""
+StartingShield = "wooden_shield"

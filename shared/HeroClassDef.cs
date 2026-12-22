@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+using Game.Core.Items;
+using Game.Core.Progression;
+using Godot;
+
+namespace Game.Shared;
+
+/// <summary>
+/// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита и стартовое оружие. Экземпляры лежат
+/// в data/classes/, список классов — в <see cref="ProfileRulesDef.Classes"/>. В Core уходит через <see cref="ToSpec"/>
+/// как <see cref="HeroClassSpec"/>. Во время игры только читается.
+/// <para>
+/// Стартовые предметы заданы Id баз, а не ссылками на ItemBaseDef: shared/ не видит фичу предметов
+/// (CLAUDE.md, правило 2 зависимостей). Базу по Id находит справочник предметов при выдаче набора.
+/// Редкость и уровень набора общие для всех классов и лежат в <see cref="ProfileRulesDef"/>.
+/// </para>
+/// </summary>
+[GlobalClass]
+public partial class HeroClassDef : Resource
+{
+    /// <summary>Имя файла .tres без расширения.</summary>
+    [Export] public string Id { get; set; } = "";
+
+    /// <summary>
+    /// Номер класса. В .tres хранится числом (<see cref="HeroClass"/>): его пишут база предмета и сохранение,
+    /// значение не менять.
+    /// </summary>
+    [Export] public HeroClass Class { get; set; } = HeroClass.Warrior;
+
+    /// <summary>Название для интерфейса («Воин»). Пустое — интерфейс покажет Id.</summary>
+    [Export] public string DisplayName { get; set; } = "";
+
+    /// <summary>Есть ли у класса слот щита (у воина есть).</summary>
+    [Export] public bool HasShieldSlot { get; set; }
+
+    /// <summary>Id базы стартового оружия в первом месте; пусто — места нет в наборе.</summary>
+    [ExportGroup("Стартовые предметы")]
+    [Export] public string StartingWeapon1 { get; set; } = "";
+
+    /// <summary>Id базы стартового оружия во втором месте; пусто — места нет в наборе.</summary>
+    [Export] public string StartingWeapon2 { get; set; } = "";
+
+    /// <summary>Id базы стартового щита; пусто — без щита. Щит бывает только у класса со слотом щита.</summary>
+    [Export] public string StartingShield { get; set; } = "";
+
+    /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
+    public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
+
+    /// <summary>Запись для Core. Неверные данные дают исключение конструкторов <see cref="StartingItem"/> и <see cref="HeroClassSpec"/>.</summary>
+    /// <param name="rarity">Редкость стартовых предметов (<see cref="ProfileRulesDef.StartingRarity"/>).</param>
+    /// <param name="level">Уровень стартовых предметов (<see cref="ProfileRulesDef.StartingItemLevel"/>).</param>
+    public HeroClassSpec ToSpec(Rarity rarity, int level)
+    {
+        var items = new List<StartingItem>();
+        if (!string.IsNullOrWhiteSpace(StartingWeapon1))
+            items.Add(new StartingItem(EquipSlot.Weapon1, StartingWeapon1, rarity, level));
+        if (!string.IsNullOrWhiteSpace(StartingWeapon2))
+            items.Add(new StartingItem(EquipSlot.Weapon2, StartingWeapon2, rarity, level));
+        if (!string.IsNullOrWhiteSpace(StartingShield))
+            items.Add(new StartingItem(EquipSlot.Shield, StartingShield, rarity, level));
+        return new HeroClassSpec(Class, HasShieldSlot, items);
+    }
+}

@@ -7,8 +7,9 @@
 [ext_resource type="PackedScene" path="res://features/camp/inventory/inventory_screen.tscn" id="5_inventory"]
 [ext_resource type="PackedScene" path="res://features/camp/stats/stats_screen.tscn" id="6_stats"]
 [ext_resource type="PackedScene" path="res://features/camp/shop/shop_screen.tscn" id="7_shop"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="8_panel"]
 
-[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status")]
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -27,8 +28,15 @@ _tierSelect = NodePath("Layout/TopBar/Row/TierSelect")
 _runButton = NodePath("Layout/TopBar/Row/Run")
 _menuButton = NodePath("Layout/TopBar/Row/Menu")
 _status = NodePath("Layout/StatusBar/Status")
+_classSelect = NodePath("Layout/TopBar/Row/ClassSelect")
+_classConfirmPanel = NodePath("ClassConfirm")
+_classConfirmText = NodePath("ClassConfirm/Center/Panel/Box/Question")
+_classConfirmButton = NodePath("ClassConfirm/Center/Panel/Box/Buttons/Confirm")
+_classCancelButton = NodePath("ClassConfirm/Center/Panel/Box/Buttons/Cancel")
 _tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}"
 _saveFailedFormat = "Игра не сохранена. {0}"
+_classConfirmFormat = "Сменить класс на «{0}»? Оружие и щит уйдут в рюкзак, очки характеристик вернутся."
+_classBackpackFullFormat = "Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: {0}."
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -69,6 +77,15 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
 theme_override_font_sizes/font_size = 26
 text = "Лагерь"
+
+[node name="ClassLabel" type="Label" parent="Layout/TopBar/Row"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Класс:"
+
+[node name="ClassSelect" type="OptionButton" parent="Layout/TopBar/Row"]
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
 
 [node name="TierLabel" type="Label" parent="Layout/TopBar/Row"]
 layout_mode = 2
@@ -124,3 +141,59 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.38, 0.33, 1)
 text = "Игра не сохранена."
 autowrap_mode = 3
+
+[node name="ClassConfirm" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="ClassConfirm"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="ClassConfirm"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="ClassConfirm/Center" instance=ExtResource("8_panel")]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+Title = "Смена класса"
+
+[node name="Box" type="VBoxContainer" parent="ClassConfirm/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Question" type="Label" parent="ClassConfirm/Center/Panel/Box"]
+layout_mode = 2
+text = "Сменить класс?"
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="ClassConfirm/Center/Panel/Box"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="Confirm" type="Button" parent="ClassConfirm/Center/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Сменить"
+
+[node name="Cancel" type="Button" parent="ClassConfirm/Center/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Отмена"

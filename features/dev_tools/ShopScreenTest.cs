@@ -110,7 +110,7 @@ public partial class ShopScreenTest : Control
         if (_profile.Shop!.Stock.Count == 0)
             _profile.RestockShop(_source, _rng);
 
-        _screen.Setup(_profile, new ItemDatabaseTexts(_database));
+        _screen.Setup(_profile, new ItemDatabaseTexts(_database, _profileRules.Classes));
         // Экран — ребёнок сцены и живёт столько же: отписка не нужна.
         _screen.ItemBought += OnItemBought;
         _screen.ItemSold += OnItemSold;

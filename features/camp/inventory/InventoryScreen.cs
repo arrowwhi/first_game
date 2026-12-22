@@ -21,6 +21,12 @@ namespace Game.Camp;
 /// <see cref="BackpackChangedEventHandler"/> — по одному на действие. Пересчёт героя и сохранение — дело того,
 /// кто ставит экран (<see cref="CampScreen"/>).
 /// </para>
+/// <para>
+/// Шаг 13 (DESIGN.md, 6.6): чужое оружие и щит не надеваются — причину (<see cref="EquipRefusal"/>) экран пишет
+/// в строке состояния с названием класса. У класса без слота щита ячейка щита выключена. Рюкзак после загрузки
+/// старого сохранения может быть переполнен: ячеек тогда столько, сколько предметов, класть новые нельзя.
+/// По <see cref="HeroProfile.ClassChanged"/> экран перерисовывается целиком.
+/// </para>
 /// Адрес ячейки — <see cref="Vector2I"/>: X — контейнер (<see cref="EquipmentContainer"/> или
 /// <see cref="BackpackContainer"/>), Y — число <see cref="EquipSlot"/> или номер ячейки рюкзака.
 /// </summary>
@@ -76,6 +82,10 @@ public partial class InventoryScreen : Control
     [Export] private string _backpackMovedFormat = "";
     [Export] private string _alreadyLastFormat = "";
     [Export] private string _wrongSlotFormat = "";
+    /// <summary>Чужой класс (DESIGN.md, 6.6): {0} — описание предмета, {1} — название класса предмета.</summary>
+    [Export] private string _wrongClassFormat = "";
+    /// <summary>У класса героя нет слота щита: {0} — название класса героя.</summary>
+    [Export] private string _noShieldSlotFormat = "";
     [Export] private string _backpackFullText = "";
     [Export] private string _refusedText = "";
 
@@ -251,7 +261,8 @@ public partial class InventoryScreen : Control
         _ownCells.Add(cell);
     }
 
-    // Ячеек рюкзака столько, сколько его вместимость. Число может смениться с новым профилем.
+    // Ячеек рюкзака столько, сколько его вместимость, а если предметов больше (рюкзак переполнен после загрузки
+    // старого сохранения) — сколько предметов: все предметы видны. Число может смениться с новым профилем.
     private void EnsureBackpackCells(int capacity)
     {
         while (_backpackCells.Count > capacity)
@@ -284,8 +295,8 @@ public partial class InventoryScreen : Control
         _bound.Equipment.ActiveWeaponChanged += OnActiveWeaponChanged;
         _bound.Stats.Changed += OnStatChanged;
         _bound.Wallet.Changed += OnWalletChanged;
+        _bound.ClassChanged += OnClassChanged;
 
-        EnsureBackpackCells(_bound.Backpack.Capacity);
         RefreshAll();
     }
 
@@ -299,6 +310,7 @@ public partial class InventoryScreen : Control
         _bound.Equipment.ActiveWeaponChanged -= OnActiveWeaponChanged;
         _bound.Stats.Changed -= OnStatChanged;
         _bound.Wallet.Changed -= OnWalletChanged;
+        _bound.ClassChanged -= OnClassChanged;
         _bound = null;
     }
 
@@ -328,6 +340,14 @@ public partial class InventoryScreen : Control
     private void OnStatChanged(StatId stat) => RefreshStat(stat);
 
     private void OnWalletChanged(int amount) => _gold.Amount = amount;
+
+    // Смена класса меняет, что можно надеть, и слот щита: перерисовать всё. Само действие пришло извне (лагерь),
+    // поэтому сигналов наружу нет: сохраняет тот, кто сменил класс.
+    private void OnClassChanged(HeroClass heroClass)
+    {
+        if (!_inAction)
+            RefreshAll();
+    }
 
     // --- Действия игрока ---
 
@@ -392,7 +412,9 @@ public partial class InventoryScreen : Control
             case (EquipmentContainer, EquipmentContainer):
             {
                 var slot = (EquipSlot)to.Y;
-                return slot.Accepts(item.Slot) ? null : Format(_wrongSlotFormat, Describe(item), ItemTextFormat.EquipSlotName(slot));
+                if (!slot.Accepts(item.Slot))
+                    return Format(_wrongSlotFormat, Describe(item), ItemTextFormat.EquipSlotName(slot));
+                return ClassRefusalText(item);
             }
 
             // Из снаряжения в рюкзак: на подходящий предмет — обмен (место в рюкзаке не нужно), иначе — в конец.
@@ -485,8 +507,8 @@ public partial class InventoryScreen : Control
             return Format(_wrongSlotFormat, Describe(item), ItemTextFormat.EquipSlotName(slot));
 
         ItemInstance? previous = profile.Equipment.Get(slot);
-        if (!ItemTransfer.EquipFromBackpack(profile.Equipment, profile.Backpack, index, slot))
-            return _refusedText;
+        if (!ItemTransfer.EquipFromBackpack(profile.Equipment, profile.Backpack, index, slot, out EquipRefusal reason))
+            return RefusalText(item, reason);
 
         return previous is null
             ? Format(_equippedFormat, Describe(item), ItemTextFormat.EquipSlotName(slot))
@@ -505,6 +527,22 @@ public partial class InventoryScreen : Control
             ? Format(_unequippedFormat, Describe(item))
             : _refusedText;
     }
+
+    // Текст отказа по классу (чужой класс, нет слота щита); null — класс подходит.
+    private string? ClassRefusalText(ItemInstance item)
+    {
+        Equipment equipment = _profile!.Equipment;
+        EquipRefusal reason = Equipment.ClassRefusal(item, equipment.Class, equipment.HasShieldSlot);
+        return reason == EquipRefusal.None ? null : RefusalText(item, reason);
+    }
+
+    // Текст строки состояния по причине отказа Core.
+    private string RefusalText(ItemInstance item, EquipRefusal reason) => reason switch
+    {
+        EquipRefusal.WrongClass => Format(_wrongClassFormat, Describe(item), ItemTextFormat.ClassName(item.HeroClass, _texts)),
+        EquipRefusal.NoShieldSlot => Format(_noShieldSlotFormat, ItemTextFormat.ClassName(_profile!.Class, _texts)),
+        _ => _refusedText,
+    };
 
     // --- Перетаскивание: причина отказа в строке состояния ---
 
@@ -568,8 +606,13 @@ public partial class InventoryScreen : Control
         HeroProfile? profile = _bound;
         foreach ((EquipSlot slot, ItemCell cell) in _equipmentCells)
             cell.ShowItem(profile?.Equipment.Get(slot));
+        // Слот щита у класса без щита виден, но выключен: тень и курсор запрета, предметы в него не бросаются.
+        _shieldCell.Disabled = profile is not null && !profile.Equipment.HasShieldSlot;
+        _tooltip.HeroClass = profile?.Class ?? HeroClass.None;
 
         Backpack? backpack = profile?.Backpack;
+        if (backpack is not null)
+            EnsureBackpackCells(Math.Max(backpack.Capacity, backpack.Count));
         for (int i = 0; i < _backpackCells.Count; i++)
             _backpackCells[i].ShowItem(backpack is not null && i < backpack.Count ? backpack.Items[i] : null);
         _backpackCount.Text = Format(_backpackCountFormat, backpack?.Count ?? 0, backpack?.Capacity ?? 0);

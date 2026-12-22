@@ -22,6 +22,13 @@ public partial class ItemTooltip : PanelContainer
 
     /// <summary>Строка «Именной» под типом и редкостью: видна только у именного предмета.</summary>
     [Export] private Label _named = null!;
+
+    /// <summary>
+    /// Строка класса героя (DESIGN.md, 6.6): видна только у оружия и щита. Чужой класс — цветом «хуже».
+    /// Текст — формат <see cref="_heroClassFormat"/>, {0} — название класса.
+    /// </summary>
+    [Export] private Label _heroClass = null!;
+    [Export] private string _heroClassFormat = "";
     [Export] private Container _properties = null!;
     [Export] private Label _affixesTitle = null!;
     [Export] private Container _affixes = null!;
@@ -47,6 +54,15 @@ public partial class ItemTooltip : PanelContainer
     public void Setup(IItemTextSource? texts) => _texts = texts;
 
     /// <summary>
+    /// Класс героя, для которого показывается подсказка: предмет другого класса подсвечивается. Ставит экран
+    /// (по профилю и по <c>HeroProfile.ClassChanged</c>). <see cref="HeroClass.None"/> — без подсветки.
+    /// </summary>
+    public HeroClass HeroClass { get; set; } = HeroClass.None;
+
+    /// <summary>Текст строки класса; пусто — строки нет. Для проверок скриптом.</summary>
+    public string HeroClassText => _heroClass.Visible ? _heroClass.Text : "";
+
+    /// <summary>
     /// Заполняет подсказку и показывает её. Место на экране задаёт <see cref="PlaceNear"/>.
     /// </summary>
     /// <param name="item">Предмет.</param>
@@ -62,6 +78,7 @@ public partial class ItemTooltip : PanelContainer
         _named.Visible = item.IsNamed;
         _named.Text = ItemTextFormat.NamedCaption;
         _named.AddThemeColorOverride("font_color", UiColors.Named(this));
+        ShowHeroClass(item);
 
         Clear(_properties);
         foreach (ItemProperty property in item.Slot.MainProperties())
@@ -108,6 +125,20 @@ public partial class ItemTooltip : PanelContainer
     {
         // Подсказка появляется только по ShowFor.
         Hide();
+    }
+
+    // Класс есть только у оружия и щита. Свой — обычным цветом подписи, чужой — цветом «хуже».
+    private void ShowHeroClass(ItemInstance item)
+    {
+        _heroClass.Visible = item.HeroClass != HeroClass.None;
+        if (!_heroClass.Visible)
+            return;
+
+        _heroClass.Text = string.Format(_heroClassFormat, ItemTextFormat.ClassName(item.HeroClass, _texts));
+        if (HeroClass != HeroClass.None && item.HeroClass != HeroClass)
+            _heroClass.AddThemeColorOverride("font_color", UiColors.Delta(this, -1));
+        else
+            _heroClass.RemoveThemeColorOverride("font_color");
     }
 
     private void ShowComparison(ItemComparison? comparison)

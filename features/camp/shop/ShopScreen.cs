@@ -86,7 +86,10 @@ public partial class ShopScreen : Control
     /// <summary>Сколько ячеек магазина на экране (= <see cref="ShopRules.StockSize"/>). Для проверок скриптом.</summary>
     public int StockCellCount => _stockCells.Count;
 
-    /// <summary>Сколько ячеек рюкзака на экране (= <see cref="Backpack.Capacity"/>). Для проверок скриптом.</summary>
+    /// <summary>
+    /// Сколько ячеек рюкзака на экране: <see cref="Backpack.Capacity"/>, а у переполненного рюкзака — по числу предметов.
+    /// Для проверок скриптом.
+    /// </summary>
     public int BackpackCellCount => _backpackCells.Count;
 
     /// <summary>Ячейка магазина с номером <paramref name="index"/>; <c>null</c> — нет такой. Для проверок скриптом.</summary>
@@ -271,12 +274,15 @@ public partial class ShopScreen : Control
         }
 
         for (int i = 0; i < _profile.Backpack.Capacity; i++)
-        {
-            ItemCell cell = AddCell(_backpackGrid, new Vector2I(BackpackContainer, i));
-            // В рюкзак — только товары магазина: это покупка. Порядок внутри рюкзака здесь не меняется.
-            cell.DropFilter = drag => IsOwnDrag(drag, StockContainer);
-            _backpackCells.Add(cell);
-        }
+            AddBackpackCell();
+    }
+
+    private void AddBackpackCell()
+    {
+        ItemCell cell = AddCell(_backpackGrid, new Vector2I(BackpackContainer, _backpackCells.Count));
+        // В рюкзак — только товары магазина: это покупка. Порядок внутри рюкзака здесь не меняется.
+        cell.DropFilter = drag => IsOwnDrag(drag, StockContainer);
+        _backpackCells.Add(cell);
     }
 
     private ItemCell AddCell(Container parent, Vector2I address)
@@ -314,6 +320,7 @@ public partial class ShopScreen : Control
         _profile.Wallet.Changed += OnGoldChanged;
         _profile.Backpack.Changed += Refresh;
         _profile.Equipment.SlotChanged += OnEquipmentChanged;
+        _profile.ClassChanged += OnClassChanged;
         _shop.StockChanged += Refresh;
         _subscribed = true;
     }
@@ -326,6 +333,7 @@ public partial class ShopScreen : Control
         _profile.Wallet.Changed -= OnGoldChanged;
         _profile.Backpack.Changed -= Refresh;
         _profile.Equipment.SlotChanged -= OnEquipmentChanged;
+        _profile.ClassChanged -= OnClassChanged;
         _shop.StockChanged -= Refresh;
         _subscribed = false;
     }
@@ -333,6 +341,10 @@ public partial class ShopScreen : Control
     private void OnGoldChanged(int amount) => Refresh();
 
     private void OnEquipmentChanged(EquipSlot slot, ItemInstance? item) => Refresh();
+
+    // Класс влияет на подсветку чужих предметов в подсказке. Ассортимент при смене класса не обновляется:
+    // класс берётся на момент обновления (DESIGN.md, 6.6), а обновление — после захода.
+    private void OnClassChanged(HeroClass heroClass) => Refresh();
 
     private void OnCellDoubleClicked(Variant address)
     {
@@ -394,8 +406,12 @@ public partial class ShopScreen : Control
             _stockCells[i].ShowItem(i < _shop.Stock.Count ? _shop.Stock[i] : null);
 
         Backpack backpack = _profile.Backpack;
+        // Рюкзак после загрузки старого сохранения может быть переполнен: лишние предметы видны, их можно продать.
+        while (_backpackCells.Count < backpack.Count)
+            AddBackpackCell();
         for (int i = 0; i < _backpackCells.Count; i++)
             _backpackCells[i].ShowItem(i < backpack.Count ? backpack.Items[i] : null);
+        _tooltip.HeroClass = _profile.Class;
 
         _gold.Amount = _profile.Wallet.Amount;
         _backpackCount.Text = $"{backpack.Count} / {backpack.Capacity}";

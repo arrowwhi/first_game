@@ -567,7 +567,7 @@ public partial class DebugPanel : CanvasLayer
         if (profile.Equipment.Get(slot) != null && profile.Backpack.IsFull)
             return Report($"рюкзак полон, {name} не надет");
         if (!profile.Equipment.TryEquip(item, slot, out ItemInstance? previous))
-            return Report($"{name} не надевается в {ItemTextFormat.EquipSlotName(slot)}");
+            return Report($"{name} не надевается в {ItemTextFormat.EquipSlotName(slot)} ({profile.Equipment.CheckEquip(item, slot)})");
         if (previous != null)
             profile.Backpack.TryAdd(previous);
         return Report($"надет: {name} → {ItemTextFormat.EquipSlotName(slot)}");
