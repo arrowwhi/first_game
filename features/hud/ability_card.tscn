@@ -12,6 +12,7 @@ _descriptionLabel = NodePath("Content/DescriptionLabel")
 _takenLabel = NodePath("Content/TakenLabel")
 _kindLabel = NodePath("Content/KindLabel")
 _upgradeLabel = NodePath("Content/UpgradeLabel")
+metadata/no_ui_sound = true
 
 [node name="Content" type="VBoxContainer" parent="."]
 layout_mode = 1

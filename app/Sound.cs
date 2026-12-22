@@ -20,7 +20,7 @@ namespace Game.App;
 /// <para>
 /// Пулы. Звуки интерфейса (<see cref="Play"/>) — плееры <see cref="AudioStreamPlayer"/>, работают и на паузе.
 /// Звуки мира (<see cref="PlayAt"/>) — <see cref="AudioStreamPlayer3D"/> в мировых координатах: слушатель — текущая
-/// камера окна, панораму считает движок; на паузе дерева они стоят (паузу им ставит автозагрузка). Затухания
+/// камера окна, панораму считает движок; на паузе дерева они стоят (паузу ставит движок: плееры Pausable). Затухания
 /// с расстоянием нет: камера высоко, и всё, что видно на экране, должно звучать ровно. Оба пула на шине <c>Sfx</c>.
 /// </para>
 /// <para>
@@ -107,6 +107,10 @@ public partial class Sound : Node, ISoundSink
     private AudioStreamPlayer3D[] _world = Array.Empty<AudioStreamPlayer3D>();
     private StringName?[] _worldIds = Array.Empty<StringName?>();
     private ulong[] _worldFrames = Array.Empty<ulong>();
+    // Плеер мира занят своим звуком: от Play до сигнала Finished. Playing для этого не годится: на паузе дерева
+    // движок ставит плееру StreamPaused, и Playing становится false (проверено), хотя звук ещё не доигран; новый
+    // звук на паузе оборвал бы приостановленный.
+    private bool[] _worldActive = Array.Empty<bool>();
 
     // Музыка: два плеера; у каждого громкость трека, текущая доля (0–1, линейно) и куда она идёт.
     private readonly AudioStreamPlayer[] _musicPlayers = new AudioStreamPlayer[2];
@@ -116,8 +120,6 @@ public partial class Sound : Node, ISoundSink
     private int _musicActive;
     private StringName? _currentMusic;
     private float _duckDb;
-    // Пауза дерева, под которую уже подстроены плееры мира.
-    private bool _worldPaused;
 
     /// <summary>Id текущего фонового трека; пусто — музыки нет.</summary>
     public StringName CurrentMusic => _currentMusic ?? new StringName();
@@ -170,15 +172,6 @@ public partial class Sound : Node, ISoundSink
         float dt = (float)delta;
         bool paused = GetTree().Paused;
 
-        // Пауза дерева: звуки мира стоят вместе с миром. Плеер с ProcessMode = Pausable сам звук не останавливает
-        // (проверено: на паузе позиция звука растёт), поэтому пауза ставится явно, при каждой смене.
-        if (paused != _worldPaused)
-        {
-            _worldPaused = paused;
-            foreach (AudioStreamPlayer3D player in _world)
-                player.StreamPaused = paused;
-        }
-
         // Музыка на паузе плавно тише, после паузы так же возвращается.
         float duckTarget = paused ? _pausedMusicDb : 0f;
         float duckStep = _pauseDuckTime > 0f ? Mathf.Abs(_pausedMusicDb) * dt / _pauseDuckTime : float.MaxValue;
@@ -225,7 +218,7 @@ public partial class Sound : Node, ISoundSink
             return;
         }
 
-        int slot = position is null ? FreeSlot(_ui, _uiFrames) : FreeSlot(_world, _worldFrames);
+        int slot = position is null ? FreeUiSlot() : FreeWorldSlot();
         if (slot < 0)
         {
             EmitSignalDropped(id);
@@ -243,8 +236,10 @@ public partial class Sound : Node, ISoundSink
             player.PitchScale = Mathf.Max(pitch, 0.01f);
             player.GlobalPosition = at;
             player.Play();
-            // Звук мира, запрошенный на паузе, ждёт её конца вместе с остальными.
-            player.StreamPaused = _worldPaused;
+            // Звук мира, запрошенный на паузе, ждёт её конца вместе с остальными: остальным плеерам мира паузу
+            // ставит и снимает сам движок (Pausable, уведомления PAUSED и UNPAUSED).
+            player.StreamPaused = GetTree().Paused;
+            _worldActive[slot] = true;
             _worldIds[slot] = id;
             _worldFrames[slot] = frame;
         }
@@ -278,24 +273,30 @@ public partial class Sound : Node, ISoundSink
         }
         for (int i = 0; i < _world.Length; i++)
         {
-            if (_worldIds[i] == id && IsBusy(_world[i].Playing, _worldFrames[i]))
+            if (_worldIds[i] == id && IsWorldBusy(i))
                 count++;
         }
         return count;
     }
 
-    // Обобщённый метод (как шаблон функции в C++): первый свободный плеер пула, −1 — все заняты.
-    private static int FreeSlot<TPlayer>(TPlayer[] players, ulong[] frames) where TPlayer : Node
+    private bool IsWorldBusy(int i) => _worldActive[i] || IsBusy(false, _worldFrames[i]);
+
+    // Первый свободный плеер пула, −1 — все заняты.
+    private int FreeUiSlot()
     {
-        for (int i = 0; i < players.Length; i++)
+        for (int i = 0; i < _ui.Length; i++)
         {
-            bool playing = players[i] switch
-            {
-                AudioStreamPlayer p => p.Playing,
-                AudioStreamPlayer3D p => p.Playing,
-                _ => false,
-            };
-            if (!IsBusy(playing, frames[i]))
+            if (!IsBusy(_ui[i].Playing, _uiFrames[i]))
+                return i;
+        }
+        return -1;
+    }
+
+    private int FreeWorldSlot()
+    {
+        for (int i = 0; i < _world.Length; i++)
+        {
+            if (!IsWorldBusy(i))
                 return i;
         }
         return -1;
@@ -457,11 +458,12 @@ public partial class Sound : Node, ISoundSink
         _world = new AudioStreamPlayer3D[Mathf.Max(_worldVoices, 0)];
         _worldIds = new StringName?[_world.Length];
         _worldFrames = new ulong[_world.Length];
+        _worldActive = new bool[_world.Length];
         for (int i = 0; i < _world.Length; i++)
         {
             // Без затухания с расстоянием и без приглушения верхов вдали (AttenuationFilterDb = 0): всё на экране
-            // звучит ровно. Панорама остаётся. Pausable: на паузе плеер не пересчитывает панораму; сам звук ставит
-            // на паузу _Process автозагрузки.
+            // звучит ровно. Панорама остаётся. Pausable: на паузе дерева движок сам ставит звук плеера на паузу
+            // и после неё продолжает.
             _world[i] = new AudioStreamPlayer3D
             {
                 Name = $"World{i}",
@@ -473,6 +475,9 @@ public partial class Sound : Node, ISoundSink
                 PanningStrength = _panningStrength,
             };
             AddChild(_world[i]);
+            // Звук доигран: плеер свободен. Лямбда захватывает копию индекса (как [index] в C++).
+            int index = i;
+            _world[i].Finished += () => _worldActive[index] = false;
         }
 
         for (int i = 0; i < _musicPlayers.Length; i++)
