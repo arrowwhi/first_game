@@ -101,8 +101,15 @@ public partial class RunController : Node
     /// Умер враг захода: <paramref name="enemyId"/> — его EnemyDef.Id (пусто, если Def не задан), <paramref name="position"/> —
     /// его GlobalPosition в момент смерти. Приходит из обработки Enemy.Died, один раз на врага, до EnemiesRemainingChanged
     /// (и, если враг последний, до WaveCleared и RunWon). Приходит и после поражения. По нему выпадает добыча (шаг 9).
+    /// О призванных врагах (призыв босса, шаг 7) не приходит: с них нет ни добычи, ни опыта.
     /// </summary>
     [Signal] public delegate void EnemyDiedEventHandler(string enemyId, Vector3 position);
+
+    /// <summary>
+    /// Шаг 7: враг волны появился и уже посчитан (в том числе призванный). Для интерфейса: по нему HUD узнаёт босса.
+    /// Подписчик сам подписывается на нужные сигналы врага и сам от них отписывается.
+    /// </summary>
+    [Signal] public delegate void EnemySpawnedEventHandler(Enemy enemy);
 
     // Зависимости. В открытый контракт не входят: менеджер волн может их поменять.
 
@@ -211,6 +218,7 @@ public partial class RunController : Node
         }
 
         _spawner.EnemySpawned += OnEnemySpawned;
+        _spawner.SummonsSettled += TryCompleteWave;
 
         // Герой не дочерний узел: он может уйти из дерева раньше контроллера или позже.
         // Пустое поле не роняет игру здесь: о нём сообщит проверка в StartRun.
@@ -224,7 +232,10 @@ public partial class RunController : Node
     public override void _ExitTree()
     {
         if (_spawner != null && IsInstanceValid(_spawner))
+        {
             _spawner.EnemySpawned -= OnEnemySpawned;
+            _spawner.SummonsSettled -= TryCompleteWave;
+        }
 
         if (_hero != null && IsInstanceValid(_hero))
         {
@@ -250,6 +261,7 @@ public partial class RunController : Node
             return;
 
         _spawner.Setup(_hero, _enemiesRoot, _spawnPoints);
+        _spawner.MaxAliveSummoned = _level.MaxAliveSummoned;
         // Способности до первого сигнала: перерыв перед волной 1 уже строит предложение.
         _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random());
 
@@ -447,13 +459,25 @@ public partial class RunController : Node
             return;
         }
 
-        // Лямбда захватывает врага (в C++ — [enemy]). Отписка не нужна: источник сигнала — сам враг,
+        // Шаг 7: призванный (призыв босса) входит в волну сверх расписания: волна не кончится, пока он жив.
+        bool summoned = _spawner.IsSummoned(enemy);
+        if (summoned)
+        {
+            EnemiesTotal++;
+            EnemiesRemaining++;
+        }
+
+        // Лямбда захватывает врага (в C++ — [enemy, summoned]). Отписка не нужна: источник сигнала — сам враг,
         // подписка удаляется вместе с ним, а Died приходит один раз, до удаления.
-        enemy.Died += () => OnEnemyDied(enemy);
+        enemy.Died += () => OnEnemyDied(enemy, summoned);
         _alive.Add(enemy);
+
+        if (summoned)
+            EmitSignalEnemiesRemainingChanged(EnemiesRemaining, EnemiesTotal);
+        EmitSignalEnemySpawned(enemy);
     }
 
-    private void OnEnemyDied(Node3D enemy)
+    private void OnEnemyDied(Node3D enemy, bool summoned)
     {
         // Удаляем сразу, до анимации смерти: в AliveEnemies не бывает умирающих и удалённых узлов.
         // Remove вернёт false для чужого или повторного вызова — такой счётчики не трогает.
@@ -463,16 +487,27 @@ public partial class RunController : Node
         // Шаг 9: сообщаем о смерти с Id и местом — по ним выпадает добыча. Враг ещё в дереве: Died приходит до удаления.
         // «enemy is Enemy e» — проверка типа с приведением, как dynamic_cast с проверкой на nullptr в C++.
         string enemyId = enemy is Enemy e && e.Def != null ? e.Def.Id : "";
-        EmitSignalEnemyDied(enemyId, enemy.GlobalPosition);
-        // Шаг 8: то же — в события боя захода («при убийстве»), их слушают способности.
+        // Шаг 7: о призванных EnemyDied не шлём — с них нет ни добычи, ни опыта.
+        if (!summoned)
+            EmitSignalEnemyDied(enemyId, enemy.GlobalPosition);
+        // Шаг 8: то же — в события боя захода («при убийстве»), их слушают способности. Призванный — тоже
+        // убийство: способности «при убийстве» срабатывают и на нём.
         _combatEvents.RaiseEnemyKilled(enemyId, enemy.GlobalPosition);
 
         int wave = CurrentWave;
         EnemiesRemaining--;
         EmitSignalEnemiesRemainingChanged(EnemiesRemaining, EnemiesTotal);
 
-        // После поражения счётчик ещё уменьшается, но переходов из Lost нет.
-        if (EnemiesRemaining == 0 && State == RunState.WaveInProgress && CurrentWave == wave)
+        // Обработчик сигнала мог сменить волну: тогда смерть относится к прошлой и ничего не завершает.
+        if (CurrentWave == wave)
+            TryCompleteWave();
+    }
+
+    // Волна кончается, когда все её враги убиты и нет заказанных, но ещё не появившихся призванных (шаг 7).
+    // После поражения счётчик ещё уменьшается, но переходов из Lost нет.
+    private void TryCompleteWave()
+    {
+        if (EnemiesRemaining == 0 && _spawner.PendingSummons == 0 && State == RunState.WaveInProgress)
             CompleteWave();
     }
 

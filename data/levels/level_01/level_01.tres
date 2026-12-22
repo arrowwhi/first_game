@@ -18,4 +18,5 @@ script = ExtResource("1_level")
 Id = "level_01"
 Waves = Array[ExtResource("2_wave")]([ExtResource("3_wave_01"), ExtResource("4_wave_02"), ExtResource("5_wave_03"), ExtResource("6_wave_04"), ExtResource("7_wave_05"), ExtResource("8_wave_06"), ExtResource("9_wave_07"), ExtResource("10_wave_08"), ExtResource("11_wave_09"), ExtResource("12_wave_10")])
 SpawnWarningTime = 1.0
+MaxAliveSummoned = 6
 IntermissionHealFraction = 0.3

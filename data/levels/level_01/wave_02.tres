@@ -4,21 +4,21 @@
 [ext_resource type="Script" uid="uid://c1yjlac7ao5gb" path="res://features/run/WaveGroupDef.cs" id="2_group"]
 [ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="3_minion"]
 
-[sub_resource type="Resource" id="Resource_minions_1"]
+[sub_resource type="Resource" id="Resource_minion_1"]
 script = ExtResource("2_group")
 EnemyScene = ExtResource("3_minion")
 Count = 4
 StartDelay = 0.0
 SpawnInterval = 1.0
 
-[sub_resource type="Resource" id="Resource_minions_2"]
+[sub_resource type="Resource" id="Resource_minion_2"]
 script = ExtResource("2_group")
 EnemyScene = ExtResource("3_minion")
-Count = 2
+Count = 3
 StartDelay = 4.0
-SpawnInterval = 1.5
+SpawnInterval = 1.0
 
 [resource]
 script = ExtResource("1_wave")
 Id = "wave_02"
-Groups = Array[ExtResource("2_group")]([SubResource("Resource_minions_1"), SubResource("Resource_minions_2")])
+Groups = Array[ExtResource("2_group")]([SubResource("Resource_minion_1"), SubResource("Resource_minion_2")])

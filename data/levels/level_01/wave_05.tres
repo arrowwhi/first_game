@@ -3,29 +3,38 @@
 [ext_resource type="Script" uid="uid://ba8bi4x83o33m" path="res://features/run/WaveDef.cs" id="1_wave"]
 [ext_resource type="Script" uid="uid://c1yjlac7ao5gb" path="res://features/run/WaveGroupDef.cs" id="2_group"]
 [ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="3_minion"]
+[ext_resource type="PackedScene" path="res://features/enemies/archer/skeleton_archer.tscn" id="5_archer"]
+[ext_resource type="PackedScene" path="res://features/enemies/elite/elite_warrior.tscn" id="7_elite"]
 
-[sub_resource type="Resource" id="Resource_minions_1"]
+[sub_resource type="Resource" id="Resource_minion_1"]
 script = ExtResource("2_group")
 EnemyScene = ExtResource("3_minion")
 Count = 4
 StartDelay = 0.0
 SpawnInterval = 0.7
 
-[sub_resource type="Resource" id="Resource_minions_2"]
+[sub_resource type="Resource" id="Resource_elite_1"]
 script = ExtResource("2_group")
-EnemyScene = ExtResource("3_minion")
-Count = 3
+EnemyScene = ExtResource("7_elite")
+Count = 1
 StartDelay = 3.0
-SpawnInterval = 1.0
+SpawnInterval = 0.5
 
-[sub_resource type="Resource" id="Resource_minions_3"]
+[sub_resource type="Resource" id="Resource_minion_2"]
 script = ExtResource("2_group")
 EnemyScene = ExtResource("3_minion")
 Count = 3
 StartDelay = 7.0
-SpawnInterval = 0.5
+SpawnInterval = 0.8
+
+[sub_resource type="Resource" id="Resource_archer_1"]
+script = ExtResource("2_group")
+EnemyScene = ExtResource("5_archer")
+Count = 2
+StartDelay = 9.0
+SpawnInterval = 2.0
 
 [resource]
 script = ExtResource("1_wave")
 Id = "wave_05"
-Groups = Array[ExtResource("2_group")]([SubResource("Resource_minions_1"), SubResource("Resource_minions_2"), SubResource("Resource_minions_3")])
+Groups = Array[ExtResource("2_group")]([SubResource("Resource_minion_1"), SubResource("Resource_elite_1"), SubResource("Resource_minion_2"), SubResource("Resource_archer_1")])

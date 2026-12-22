@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/gold_counter.tscn" id="5_gold_counter"]
 [ext_resource type="PackedScene" path="res://features/hud/loot_toast.tscn" id="6_loot_toast"]
 [ext_resource type="PackedScene" path="res://features/hud/buff_icons.tscn" id="7_buff_icons"]
+[ext_resource type="PackedScene" path="res://features/hud/boss_health_bar.tscn" id="8_boss_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/extra_lives_counter.tscn" id="8_extra_lives"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
@@ -186,6 +187,20 @@ theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 20
 text = "Осталось: {0} / {1}"
 horizontal_alignment = 1
+
+[node name="BossHealthBar" parent="." instance=ExtResource("8_boss_bar")]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -230.0
+offset_top = -124.0
+offset_right = 230.0
+offset_bottom = -72.0
+grow_horizontal = 2
+grow_vertical = 0
 
 [node name="OffscreenArrows" type="Control" parent="."]
 unique_name_in_owner = true

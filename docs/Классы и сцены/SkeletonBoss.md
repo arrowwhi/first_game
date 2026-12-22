@@ -6,7 +6,7 @@ tags: [сцена]
 
 Босс десятой волны — «Король-некромант» (`DESIGN.md`, раздел 7): крупный скелет с клинком и большим щитом, три приёма с подсказкой (рывок, серия кругов, призыв мелких скелетов) и обычный удар клинком вплотную. Сцена `features/enemies/boss/skeleton_boss.tscn`, корень `SkeletonBoss` — [[Enemy]], наследник `enemy.tscn`. Числа — `data/enemies/skeleton_boss.tres` ([[BossDef]]). Как приёмы выглядят в бою: [[Приёмы босса]].
 
-В волны и заход босс ещё не включён: полоску здоровья и исполнение призыва делает сборка шага ([[Контракт врагов]], «Босс: что нужно от сборки»). Проверяется в тестовой сцене [[BossTest]].
+В заходе босс появляется на волне 10 ([[Волны первого уровня]]); полоска здоровья — [[BossHealthBar]], призыв исполняет [[WaveSpawner]] ([[Призыв босса в заходе]]). Отдельно проверяется в тестовой сцене [[BossTest]].
 
 ## Что переопределено
 
@@ -24,7 +24,7 @@ tags: [сцена]
 | `SummonTelegraph` (новый) | круг призыва: `CylinderMesh` радиусом 1 м и высотой 0,02 м, голубой полупрозрачный без освещения, `top_level`, скрыт. Растягивает [[BossSummonState]] |
 | `StateMachine._hitStunState` | пусто: оглушения нет |
 | `StateMachine/BossChase` (новый) | [[BossChaseState]]: `_attack` → `MeleeAttack`, `_summon` → `Summon`, `_dash` → `Dash`, `_areaAttack` → `AreaAttack` |
-| `StateMachine/Dash` (новый) | [[DashState]] из `elite/` без правок: `_next` → `BossChase`, `_hitbox` → `DashHitbox`, `_telegraph` → `DashTelegraph` |
+| `StateMachine/Dash` (новый) | [[DashState]] (`state_machine/`) без правок: `_next` → `BossChase`, `_hitbox` → `DashHitbox`, `_telegraph` → `DashTelegraph` |
 | `StateMachine/AreaAttack` (новый) | [[BossAreaAttackState]]: `_next` → `BossChase`, `_animation` = `Spellcast_Raise` |
 | `StateMachine/Summon` (новый) | [[BossSummonState]]: `_next` → `BossChase`, `_telegraph` → `SummonTelegraph` |
 | `Idle._next`, `MeleeAttack._next`, `HitStun._next` | → `BossChase` |
@@ -42,7 +42,7 @@ tags: [сцена]
 
 Череп, челюсть и ноги остаются с материалом модели, чтобы босс читался как скелет. Вспышка попадания ([[Enemy]]) идёт через `MaterialOverlay` и с этими материалами не конфликтует.
 
-Сетка арены рассчитана на агента радиусом 0,5 м ([[Arena01]]), а у босса 0,75 м: в узком месте он может задевать стены. В [[BossTest]] сетка запечена под радиус босса.
+Сетка арены с шага 7 запечена под радиус босса 0,75 м ([[Arena01]], [[Навигация крупных врагов]]). В [[BossTest]] своя сетка под тот же радиус.
 
 ## Поведение
 
@@ -78,6 +78,6 @@ stateDiagram-v2
 | вторая фаза | здоровье не больше 50 % |
 | `IsBoss`, `DisplayName` | да, «Король-некромант» |
 
-Правила характеристик лежат подресурсом в `skeleton_boss.tres` (копия правил элиты: `MoveSpeed` 3,6, `Armor` 10), как у воина и элиты. Числа черновые, баланс — шаг 11.
+Правила характеристик — общие `data/stats/enemy_stat_rules.tres`, скорость бега 3,6 м/с и броня 10 — поля `MoveSpeed` и `Armor` в `skeleton_boss.tres` ([[EnemyDef]]). Числа черновые, баланс — шаг 11. В заходе босс появляется на волне 10 ([[Волны первого уровня]]), полоска здоровья — [[BossHealthBar]], призыв исполняет [[WaveSpawner]] ([[Призыв босса в заходе]]).
 
 Связи: [[BossDef]], [[Приёмы босса]], [[BossTest]], [[Контракт врагов]].

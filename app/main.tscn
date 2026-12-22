@@ -14,12 +14,11 @@
 [ext_resource type="Script" path="res://features/items/HeroProfileBinder.cs" id="12_binder"]
 [ext_resource type="Resource" path="res://data/progression/profile_rules.tres" id="13_profile_rules"]
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_enemiesRoot", "_heroStart", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot", "_profileBinder")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_heroStart", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot", "_profileBinder")]
 script = ExtResource("1_main")
 _hero = NodePath("Hero")
 _hud = NodePath("HudRoot")
 _run = NodePath("Run")
-_enemiesRoot = NodePath("Enemies")
 _heroStart = NodePath("Arena01/HeroStart")
 _projectilesRoot = NodePath("Projectiles")
 _debugPanel = NodePath("DebugPanel")

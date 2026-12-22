@@ -1,5 +1,6 @@
 using Game.Abilities;
 using Game.Core.Progression;
+using Game.Enemies;
 using Game.Items;
 using Game.Player;
 using Game.Run;
@@ -17,6 +18,8 @@ namespace Game.Hud;
 /// свой презентер). Пока в перерыве идёт выбор способности, панель «Дальше» скрыта: она появляется
 /// по RunController.AbilityChoicesFinished. Счётчик дополнительных жизней (ExtraLivesCounter) рядом с HP
 /// получает того же героя, что и строка слотов оружия (SetupWeapons).
+/// Шаг 7: полоска здоровья босса (BossHealthBar). Босса HUD узнаёт по RunController.EnemySpawned (EnemyDef.IsBoss)
+/// и передаёт полоске его здоровье и имя; подписки на здоровье держит и снимает сама полоска.
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -62,6 +65,9 @@ public partial class HudRoot : CanvasLayer
     private ManaComponent? _mana;
     private RunAbilitiesController? _abilities;
     private ExtraLivesCounter _extraLives = null!;
+
+    // Шаг 7: полоска босса сама слушает здоровье босса и сама отписывается, HUD только передаёт его.
+    private BossHealthBar _bossHealthBar = null!;
 
     private Control _intermissionPanel = null!;
     private Label _intermissionLabel = null!;
@@ -206,6 +212,7 @@ public partial class HudRoot : CanvasLayer
         if (_abilities != null)
             _abilitySlotsBar.Setup(_abilities);
         _abilityChoiceScreen = GetNode<AbilityChoiceScreen>("%AbilityChoiceScreen");
+        _bossHealthBar = GetNode<BossHealthBar>("%BossHealthBar");
 
         _intermissionPanel = GetNode<Control>("%IntermissionPanel");
         _intermissionLabel = GetNode<Label>("%IntermissionLabel");
@@ -367,6 +374,7 @@ public partial class HudRoot : CanvasLayer
         _boundRun.RunWon += OnRunWon;
         _boundRun.RunLost += OnRunLost;
         _boundRun.AbilityChoicesFinished += OnAbilityChoicesFinished;
+        _boundRun.EnemySpawned += OnEnemySpawned;
         _abilityChoiceScreen.Setup(run);
 
         // Прежний исход больше не действует: панель «Вы погибли» принадлежит режиму без захода,
@@ -391,6 +399,7 @@ public partial class HudRoot : CanvasLayer
             _boundRun.RunWon -= OnRunWon;
             _boundRun.RunLost -= OnRunLost;
             _boundRun.AbilityChoicesFinished -= OnAbilityChoicesFinished;
+            _boundRun.EnemySpawned -= OnEnemySpawned;
         }
 
         _boundRun = null;
@@ -409,6 +418,12 @@ public partial class HudRoot : CanvasLayer
             case RunState.WaveInProgress:
                 OnWaveStarted(run.CurrentWave, run.TotalWaves);
                 OnEnemiesRemainingChanged(run.EnemiesRemaining, run.EnemiesTotal);
+                // Подключение посреди волны: босс мог появиться раньше.
+                foreach (Node3D enemy in run.AliveEnemies)
+                {
+                    if (enemy is Enemy e)
+                        OnEnemySpawned(e);
+                }
                 break;
             case RunState.Intermission:
                 OnIntermissionStarted(run.CurrentWave + 1, run.TotalWaves);
@@ -432,6 +447,14 @@ public partial class HudRoot : CanvasLayer
         _enemiesLabel.Visible = true;
         if (_boundRun != null)
             SetEnemiesText(_boundRun.EnemiesRemaining, _boundRun.EnemiesTotal);
+    }
+
+    // Шаг 7: появился враг волны. Босс (EnemyDef.IsBoss) получает свою полоску с именем из EnemyDef.DisplayName.
+    // `x is { P: true }` — «не null и P == true», как `x && x->P` в C++.
+    private void OnEnemySpawned(Enemy enemy)
+    {
+        if (enemy.Def is { IsBoss: true } def)
+            _bossHealthBar.Setup(enemy.Health, def.DisplayName);
     }
 
     private void OnEnemiesRemainingChanged(int remaining, int total)

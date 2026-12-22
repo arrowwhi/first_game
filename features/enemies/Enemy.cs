@@ -203,8 +203,8 @@ public partial class Enemy : CharacterBody3D
         }
 
         // Дети уже прошли _Ready (порядок: сначала дети, потом родитель). Setup создаёт блок характеристик
-        // и ставит HealthComponent полное здоровье по характеристике MaxHealth.
-        _stats.Setup(_def.StatRules.ToSpec(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
+        // и ставит HealthComponent полное здоровье по характеристике MaxHealth. Скорость бега и броня — из EnemyDef.
+        _stats.Setup(_def.BuildStatRules(), _def.Strength, _def.Agility, _def.Intelligence, _def.Endurance);
         _hitbox.Damage = _def.AttackDamage;
         _agent.MaxSpeed = MoveSpeed;
 

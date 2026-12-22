@@ -40,7 +40,7 @@ F, G, T, M, R — отладочные клавиши сцены (`Key.*` в `_U
 | `BackTurret` | (0; 0; 8) | [[TestTurret]] с целью `Hero` |
 | `SkeletonMinion` | (8; 0; 0) | экземпляр `skeleton_minion.tscn`, `process_mode = Disabled` до клавиши M; цель — герой (`Enemy.Setup`). Навигационной сетки в сцене нет, поэтому скелет не бегает, а бьёт с места |
 | `FollowCamera` | — | камера за героем |
-| `HudRoot` | — | [[HudRoot]]: здоровье (`Setup`) и щит (`SetupShield`) |
+| `HudRoot` | — | [[HudRoot]]: здоровье (`Setup`), щит (`SetupShield`) и строка слотов оружия (`SetupWeapons`, с шага 7: видно, что в руках; щит работает только с мечом) |
 | `Hint` | — | подсказка по клавишам, `mouse_filter = Ignore` |
 | `DebugPanel` | — | [[DebugPanel]], `Setup(hero.Stats, hero)` |
 

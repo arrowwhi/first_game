@@ -34,7 +34,7 @@ godot-mono --path . features/dev_tools/mage_test.tscn
 | `NavigationRegion3D/Wall` | (6; 1,25; −5) | стена 6 × 2,5 × 0,6 м: маг за ней всё равно кастует |
 | `Hero` | (0; 0; 0) | [[Hero]] из `hero.tscn`: в слотах меч и лук из `hero.tres` ([[Слоты оружия]]), щит |
 | `SpawnPoints/Spawn1`, `Spawn2` | (−6; 0; −12), (6; 0; −12) | точки появления магов |
-| `FollowCamera`, `HudRoot` | — | камера и HUD: здоровье и прочность щита; строка слотов оружия не подключена (`SetupWeapons` не вызывается) и скрыта |
+| `FollowCamera`, `HudRoot` | — | камера и HUD: здоровье, прочность щита и строка слотов оружия (`SetupWeapons(hero)`, с шага 7, как в [[ArcherTest]]) |
 
 ## Настройки и открытые члены
 
