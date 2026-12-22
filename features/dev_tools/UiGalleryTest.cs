@@ -93,6 +93,9 @@ public partial class UiGalleryTest : Control
     // Vector2I? — адрес, которого может не быть, как std::optional<Vector2I>.
     private Vector2I? _selected;
 
+    // Ячейка под курсором: после изменения модели подсказка показывает то, что в ней теперь лежит.
+    private Vector2I? _hovered;
+
     /// <summary>Итог последнего действия, как в строке состояния. Для проверок скриптом.</summary>
     public string LastResult => _status.Text;
 
@@ -238,8 +241,25 @@ public partial class UiGalleryTest : Control
     {
         cell.Clicked += OnCellClicked;
         cell.Dropped += OnCellDropped;
-        cell.HoverStarted += address => ShowTooltipFor(address.AsVector2I());
-        cell.HoverEnded += _ => _tooltip.Hide();
+        cell.HoverStarted += OnCellHoverStarted;
+        cell.HoverEnded += OnCellHoverEnded;
+    }
+
+    private void OnCellHoverStarted(Variant address)
+    {
+        _hovered = address.AsVector2I();
+        // Пока тащат предмет, подсказка закрывала бы ячейки, на которые его можно бросить.
+        if (GetViewport().GuiIsDragging())
+            _tooltip.Hide();
+        else
+            ShowTooltipFor(_hovered.Value);
+    }
+
+    private void OnCellHoverEnded(Variant address)
+    {
+        if (_hovered == address.AsVector2I())
+            _hovered = null;
+        _tooltip.Hide();
     }
 
     private void BuildStatRows()
@@ -384,7 +404,12 @@ public partial class UiGalleryTest : Control
         if (_selected is { } selected && ModelItem(selected) is null)
             _selected = null;
         RefreshSelection();
-        _sellButton.Disabled = _selected is not { X: BackpackContainer };
+
+        // Под курсором мог смениться предмет (продан, перенесён, ячейки сдвинулись): подсказка не должна устаревать.
+        if (_hovered is { } hovered)
+            ShowTooltipFor(hovered);
+        else
+            _tooltip.Hide();
     }
 
     private void RefreshSelection()

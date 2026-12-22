@@ -86,7 +86,7 @@ public static class ItemTextFormat
     public static string PropertyName(ItemProperty property) => property switch
     {
         ItemProperty.Damage => "Урон",
-        ItemProperty.AttackSpeed => "Ударов в секунду",
+        ItemProperty.AttackSpeed => "Скорость атаки",
         ItemProperty.Range => "Дальность",
         ItemProperty.Armor => "Броня",
         ItemProperty.ShieldDurability => "Прочность",
