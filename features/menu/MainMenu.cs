@@ -1,0 +1,195 @@
+using System;
+using System.IO;
+using Game.App;
+using Game.Core.Save;
+using Godot;
+
+namespace Game.Menu;
+
+/// <summary>
+/// Главное меню (PLAN.md, шаг 10): «Продолжить», «Новая игра», «Выход» и сообщение о файле сохранения.
+/// Корневой скрипт экрана и его презентер (CLAUDE.md, «Интерфейс»): модель — автозагрузка <see cref="Session"/>,
+/// вид — кнопки и надписи сцены, переходы — через автозагрузку <see cref="SceneRouter"/>.
+/// <para>
+/// Профиль к этому моменту уже прочитан: <c>Session</c> загружает файл при запуске игры. «Продолжить» читает файл
+/// ещё раз (<see cref="Session.Load"/>), как после перезапуска, и ведёт в лагерь. «Новая игра» при существующем
+/// файле сначала спрашивает подтверждение. Сохраняет лагерь при входе, меню на диск не пишет.
+/// </para>
+/// </summary>
+public partial class MainMenu : Control
+{
+    // Итог загрузки, о котором игрок уже знает: с ним он ушёл из меню («Продолжить» или «Новая игра»).
+    // static — одно значение на всю программу, как статическое поле класса в C++: сцена меню создаётся заново
+    // при каждом возврате, а это значение переживает её. По нему сообщение о загрузке показывается до первого
+    // ухода из меню, а не при каждом возврате из лагеря.
+    private static SessionLoadResult? _acknowledgedLoad;
+
+    // Неудачная загрузка, после которой файл остался на месте (отложить его не удалось), и время записи файла
+    // в тот момент. Пока файл тот же, «Продолжить» лишь повторила бы ту же ошибку, поэтому она скрыта.
+    private static SessionLoadResult? _stuckLoad;
+    private static DateTime _stuckFileTime;
+
+    [ExportGroup("Узлы")]
+    [Export] private Button _continueButton = null!;
+    [Export] private Button _newGameButton = null!;
+    [Export] private Button _quitButton = null!;
+    [Export] private Label _message = null!;
+    [Export] private Control _confirmPanel = null!;
+    [Export] private Button _confirmButton = null!;
+    [Export] private Button _cancelButton = null!;
+
+    // Тексты сообщений. Значения записаны в main_menu.tscn; {0} — подстановка string.Format.
+    [ExportGroup("Тексты")]
+    /// <summary>Файл повреждён и отложен: {0} — куда.</summary>
+    [Export] private string _corruptedFormat = "";
+    /// <summary>Файл не загрузился, отложить не удалось: {0} — текст ошибки.</summary>
+    [Export] private string _notMovedFormat = "";
+    /// <summary>Файл сделан более новой версией игры: запись запрещена.</summary>
+    [Export] private string _newerVersionText = "";
+    /// <summary>Загружено с предупреждениями: {0} — сколько.</summary>
+    [Export] private string _warningsFormat = "";
+
+    private Session _session = null!;
+    private SceneRouter _router = null!;
+
+    /// <summary>Текст сообщения о файле сохранения; пусто — сообщения нет. Для проверок скриптом.</summary>
+    public string MessageText => _message.Visible ? _message.Text : "";
+
+    /// <summary>Показан ли вопрос «перезаписать сохранение?». Для проверок скриптом.</summary>
+    public bool IsConfirmVisible => _confirmPanel.Visible;
+
+    public override void _Ready()
+    {
+        // Автозагрузки — дети корня дерева, путь к ним абсолютный и не зависит от того, где стоит меню.
+        _session = GetNode<Session>(Session.AutoloadPath);
+        _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
+
+        // Кнопки — дети меню и живут столько же: отписка не нужна.
+        _continueButton.Pressed += OnContinuePressed;
+        _newGameButton.Pressed += OnNewGamePressed;
+        _quitButton.Pressed += OnQuitPressed;
+        _confirmButton.Pressed += OnConfirmPressed;
+        _cancelButton.Pressed += OnCancelPressed;
+
+        _confirmPanel.Visible = false;
+        Refresh();
+    }
+
+    // Рисует меню по состоянию Session: кнопки, сообщение, фокус.
+    private void Refresh()
+    {
+        // Файл есть и эта версия его прочитает. Файл новее этой сборки лежит, но «Продолжить» его не откроет.
+        // Файл, который уже не загрузился и с тех пор не менялся, тоже не откроет.
+        _continueButton.Visible = _session.HasSave && !_session.IsSaveBlocked && !LastLoadFailedOnSameFile();
+
+        string message = LoadMessage();
+        _message.Text = message;
+        _message.Visible = message.Length > 0;
+
+        // Кнопка в фокусе нажимается с клавиатуры (Enter, пробел).
+        (_continueButton.Visible ? _continueButton : _newGameButton).GrabFocus();
+    }
+
+    // Последняя загрузка не удалась, файл не отложен и с тех пор не перезаписан (время записи то же).
+    private bool LastLoadFailedOnSameFile()
+    {
+        SessionLoadResult? load = _session.LastLoad;
+        if (load is null || load.IsSuccess || load.FileMissing || load.CorruptCopyPath is not null)
+            return false;
+
+        // GlobalizePath переводит user:// в путь системы. Время записи берётся из System.IO: у него точность
+        // выше секунды, и сохранение лагеря в ту же секунду тоже считается изменением файла.
+        DateTime fileTime = File.GetLastWriteTimeUtc(ProjectSettings.GlobalizePath(_session.SavePath));
+        if (!ReferenceEquals(load, _stuckLoad))
+        {
+            _stuckLoad = load;
+            _stuckFileTime = fileTime;
+        }
+
+        return fileTime == _stuckFileTime;
+    }
+
+    private string LoadMessage()
+    {
+        // Запрет записи действует, пока игрок не начнёт новую игру: о нём говорим всегда.
+        if (_session.IsSaveBlocked)
+            return _newerVersionText;
+
+        SessionLoadResult? load = _session.LastLoad;
+        // ReferenceEquals — сравнение ссылок, как сравнение указателей в C++.
+        if (load is null || ReferenceEquals(load, _acknowledgedLoad) || load.FileMissing)
+            return "";
+
+        if (load.IsSuccess)
+            return load.Warnings.Count > 0 ? string.Format(_warningsFormat, load.Warnings.Count) : "";
+
+        // Файл новее этой сборки без запрета записи не бывает (запрет снимает только новая игра): молчим.
+        if (load.Error == SaveError.UnsupportedVersion)
+            return "";
+
+        return load.CorruptCopyPath is { } copy
+            ? string.Format(_corruptedFormat, copy)
+            : string.Format(_notMovedFormat, load.ErrorMessage);
+    }
+
+    private void OnContinuePressed()
+    {
+        // Переход уже запрошен (двойное нажатие): второй раз файл не читаем.
+        if (_router.IsChanging)
+            return;
+
+        // Профиль читается из файла заново, как после перезапуска игры: в памяти могло остаться то,
+        // что не сохранено. Не загрузился — Session уже отложил файл и начал новый профиль, меню это покажет.
+        SessionLoadResult result = _session.Load();
+        if (!result.IsSuccess)
+        {
+            Refresh();
+            return;
+        }
+
+        _acknowledgedLoad = result;
+        _router.GoToCamp();
+    }
+
+    private void OnNewGamePressed()
+    {
+        if (_router.IsChanging)
+            return;
+
+        // Есть файл (в том числе новой версии) — новая игра его заменит: сначала спросить.
+        if (_session.HasSave)
+        {
+            _confirmPanel.Visible = true;
+            _cancelButton.GrabFocus();
+            return;
+        }
+
+        StartNewGame();
+    }
+
+    private void OnConfirmPressed()
+    {
+        _confirmPanel.Visible = false;
+        StartNewGame();
+    }
+
+    private void OnCancelPressed()
+    {
+        _confirmPanel.Visible = false;
+        Refresh();
+    }
+
+    private void StartNewGame()
+    {
+        if (_router.IsChanging)
+            return;
+
+        // Новый профиль в памяти; файл перепишет лагерь, сохраняя при входе.
+        // Файл новой версии Session при этом откладывает рядом и снимает запрет записи.
+        _session.NewGame();
+        _acknowledgedLoad = _session.LastLoad;
+        _router.GoToCamp();
+    }
+
+    private void OnQuitPressed() => GetTree().Quit();
+}

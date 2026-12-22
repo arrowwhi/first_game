@@ -27,6 +27,9 @@ public partial class Session : Node
     /// <summary>Путь сохранения по умолчанию.</summary>
     public const string DefaultSavePath = "user://save.json";
 
+    /// <summary>Путь узла автозагрузки в дереве: автозагрузки — дети корня с именем из <c>project.godot</c>.</summary>
+    public const string AutoloadPath = "/root/Session";
+
     // Сколько номеров перебирать для копии повреждённого файла, если имена с той же секундой уже заняты.
     private const int MaxCorruptCopyAttempts = 100;
 
@@ -70,11 +73,38 @@ public partial class Session : Node
     /// <summary>Справочник баз и бонусов предметов для загрузки. Не <c>null</c> после <c>_Ready</c>.</summary>
     public IItemCatalog Catalog { get; private set; } = null!;
 
-    /// <summary>Id уровня следующего захода; пусто, пока не выбран (<see cref="TrySelectRun"/>). Заход его пока не читает.</summary>
+    /// <summary>
+    /// Id уровня следующего захода; пусто, пока не выбран (<see cref="TrySelectRun"/>). Читает корень захода <c>Main</c>:
+    /// по победе отмечает пройденную ступень, если Id совпадает с уровнем захода.
+    /// </summary>
     public string SelectedLevelId { get; private set; } = "";
 
-    /// <summary>Ступень сложности следующего захода, по умолчанию 1. Заход её пока не читает.</summary>
+    /// <summary>
+    /// Ступень сложности следующего захода, по умолчанию 1. Читает корень захода <c>Main</c>: уровень предметов добычи
+    /// и отметка пройденной ступени по победе. Множители ступени к врагам заход пока не применяет.
+    /// </summary>
     public int SelectedTier { get; private set; } = 1;
+
+    /// <summary>
+    /// Заход сыгран, ассортимент магазина пора обновить. Ставит корень захода <c>Main</c>, когда сцену захода убирают;
+    /// лагерь при входе обновляет ассортимент и снимает флаг. Только в памяти: перезапуск игры без захода даёт
+    /// ассортимент из файла.
+    /// </summary>
+    public bool ShopRestockDue { get; set; }
+
+    /// <summary>
+    /// Зерно <see cref="ShopRandom"/>: <c>System.Environment.TickCount</c> (миллисекунды с загрузки системы),
+    /// взятый при создании Session, то есть при запуске игры. Так зерно меняется от запуска к запуску.
+    /// </summary>
+    public int ShopSeed { get; } = System.Environment.TickCount;
+
+    /// <summary>
+    /// Генератор ассортимента магазина (только <see cref="Random"/>, CLAUDE.md, «Слои и сборки», 6). Создаётся
+    /// при первом обращении от <see cref="ShopSeed"/> и живёт, пока работает игра.
+    /// </summary>
+    public Random ShopRandom => _shopRandom ??= new Random(ShopSeed);
+
+    private Random? _shopRandom;
 
     /// <summary>Итог последнего <see cref="Load"/> (в том числе при запуске); <c>null</c>, если загрузки не было.</summary>
     public SessionLoadResult? LastLoad { get; private set; }

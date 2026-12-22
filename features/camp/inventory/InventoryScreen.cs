@@ -19,7 +19,7 @@ namespace Game.Camp;
 /// Модель экран не создаёт и не сохраняет: профиль и названия приходят через <see cref="Setup"/>, а о том,
 /// что игрок что-то поменял, экран сообщает наружу сигналами <see cref="EquipmentChangedEventHandler"/> и
 /// <see cref="BackpackChangedEventHandler"/> — по одному на действие. Пересчёт героя и сохранение — дело того,
-/// кто ставит экран (будущий <c>CampScreen</c>).
+/// кто ставит экран (<see cref="CampScreen"/>).
 /// </para>
 /// Адрес ячейки — <see cref="Vector2I"/>: X — контейнер (<see cref="EquipmentContainer"/> или
 /// <see cref="BackpackContainer"/>), Y — число <see cref="EquipSlot"/> или номер ячейки рюкзака.

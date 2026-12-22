@@ -10,9 +10,9 @@ namespace Game.Hud;
 
 /// <summary>
 /// Корень HUD и его презентер: здоровье героя, прочность щита, слоты оружия, счётчик волны и врагов, стрелки на врагов за кадром,
-/// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопкой перезапуска.
+/// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопками перезапуска и «В лагерь».
 /// Модели (HealthComponent и RunController) только читает; заход меняет единственным вызовом StartNextWave()
-/// по кнопке, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
+/// по кнопке, сцену сам не перезагружает и не меняет: просит об этом сигналами RestartRequested и CampRequested.
 /// Шаг 8: полоска маны (ManaBar), значки Q/E (AbilitySlotsBar) и экран выбора способности (AbilityChoiceScreen,
 /// свой презентер). Пока в перерыве идёт выбор способности, панель «Дальше» скрыта: она появляется
 /// по RunController.AbilityChoicesFinished.
@@ -21,6 +21,9 @@ public partial class HudRoot : CanvasLayer
 {
     // Слушает корень игровой сцены и перезапускает игру.
     [Signal] public delegate void RestartRequestedEventHandler();
+
+    // Игрок нажал «В лагерь» на панели исхода. Слушает корень игровой сцены и переходит в лагерь.
+    [Signal] public delegate void CampRequestedEventHandler();
 
     // Какой исход сейчас на панели. None — панель скрыта.
     private enum Outcome { None, Death, Defeat, Victory }
@@ -31,6 +34,10 @@ public partial class HudRoot : CanvasLayer
     [Export] private RunController? _run;
     [Export] private Shield? _shield;
     [Export] private Hero? _weaponsOwner;
+
+    // Показывать ли «В лагерь» на панели исхода. По умолчанию нет: в тестовых сценах сигнал CampRequested
+    // никто не слушает, и кнопка молча ничего бы не делала. Включает корень сцены захода.
+    [Export] private bool _campAvailable;
 
     private ProgressBar _healthBar = null!;
     private Label _healthLabel = null!;
@@ -64,6 +71,7 @@ public partial class HudRoot : CanvasLayer
     private Label _victoryTitle = null!;
     private Label _outcomeWaveLabel = null!;
     private Button _restartButton = null!;
+    private Button _campButton = null!;
 
     // Шаблоны надписей с числами. Сами тексты лежат в .tscn (например «Волна {0} / {1}»),
     // код только подставляет числа: string.Format здесь — как snprintf по строке формата из ресурса.
@@ -133,6 +141,17 @@ public partial class HudRoot : CanvasLayer
             _weaponSlotsBar.Setup(hero);
     }
 
+    /// <summary>
+    /// Показывает или прячет кнопку «В лагерь» на панели исхода. Включает тот, кто слушает
+    /// <see cref="CampRequestedEventHandler">CampRequested</see>. Можно вызывать до добавления в дерево и после.
+    /// </summary>
+    public void SetCampAvailable(bool available)
+    {
+        _campAvailable = available;
+        if (IsNodeReady())
+            _campButton.Visible = available;
+    }
+
     /// <summary>Подключает ману героя к полоске маны. Можно вызывать и до добавления в дерево, и после.</summary>
     public void SetupMana(ManaComponent mana)
     {
@@ -188,6 +207,8 @@ public partial class HudRoot : CanvasLayer
         _victoryTitle = GetNode<Label>("%VictoryTitle");
         _outcomeWaveLabel = GetNode<Label>("%OutcomeWaveLabel");
         _restartButton = GetNode<Button>("%RestartButton");
+        _campButton = GetNode<Button>("%CampButton");
+        _campButton.Visible = _campAvailable;
 
         _goldCounter = GetNode<GoldCounter>("%GoldCounter");
         _lootToast = GetNode<LootToast>("%LootToast");
@@ -206,6 +227,7 @@ public partial class HudRoot : CanvasLayer
         // += на сигнале — подписка, -= — отписка: как добавить/убрать функцию в списке std::function.
         // Кнопки — дочерние узлы HUD и живут столько же, поэтому от них не отписываемся.
         _restartButton.Pressed += OnRestartPressed;
+        _campButton.Pressed += EmitSignalCampRequested;
         _nextWaveButton.Pressed += OnNextWavePressed;
 
         BindModels();

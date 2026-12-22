@@ -69,4 +69,4 @@ InventoryScreen (Control, тема ui_theme.tres, mouse_filter = Ignore)
 
 ## Где стоит
 
-Пока только в тестовой сцене [[InventoryScreenTest]]. Экран лагеря (`CampScreen`) и чтение профиля из [[Session]] — план шага 10.
+Вкладка «Снаряжение» лагеря [[CampScreen]]: профиль из [[Session]] приходит через `Setup`, по `EquipmentChanged` и `BackpackChanged` лагерь сохраняет игру. Отдельно экран проверяется в тестовой сцене [[InventoryScreenTest]].
