@@ -1,5 +1,8 @@
+using System;
+using Game.Core.Items;
 using Game.DevTools;
 using Game.Hud;
+using Game.Items;
 using Game.Player;
 using Game.Run;
 using Godot;
@@ -12,7 +15,9 @@ namespace Game.App;
 /// Снаряды и удары по площади оружия героя кладутся в узел Projectiles.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
 /// Подключает к характеристикам героя отладочную панель (F3 или `).
-/// Шаг 8: подключает к HUD ману героя и способности захода (значки Q/E, выбор способности в перерыве).
+/// Шаг 8: подключает к HUD ману героя и способности захода (значки Q/E, выбор способности в перерыве), зелье маны из добычи — к мане героя.
+/// Шаг 9: подключает добычу захода (LootController) к смертям врагов и к HUD, а накопленное за заход переносит
+/// в профиль автозагрузки Session.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -29,6 +34,19 @@ public partial class Main : Node3D
 
     /// <summary>Куда оружие героя кладёт снаряды и удары по площади: живёт столько же, сколько сцена, переживает смену оружия.</summary>
     [Export] private Node3D _projectilesRoot = null!;
+
+    // ---------- Добыча (шаг 9) ----------
+
+    [Export] private LootController _loot = null!;
+
+    /// <summary>Куда кладутся монеты, зелья, усиления и предметы на арене.</summary>
+    [Export] private Node3D _pickupsRoot = null!;
+
+    [Export] private ItemDatabaseDef _itemDatabase = null!;
+    [Export] private LootTableMapDef _lootMap = null!;
+
+    /// <summary>Зерно добычи захода. 0 — случайное при каждом запуске сцены; не 0 — одинаковая добыча для проверок.</summary>
+    [Export] private ulong _lootSeed;
 
     // Перезагрузка уже стоит в очереди: второе нажатие в том же кадре не ставит вторую.
     private bool _restartQueued;
@@ -57,6 +75,10 @@ public partial class Main : Node3D
         _hud.RestartRequested += OnRestartRequested;
         _run.RunLost += OnRunLost;
 
+        SetupLoot();
+        // Шаг 8: зелье маны из добычи пополняет ману героя (группа метода, сигнатура совпадает: float).
+        _loot.ManaPotionPicked += _hero.Mana.RestoreFraction;
+
         _run.StartRun();
     }
 
@@ -64,6 +86,13 @@ public partial class Main : Node3D
     {
         _hud.RestartRequested -= OnRestartRequested;
         _run.RunLost -= OnRunLost;
+
+        // Сцену убирают (перезапуск, выход): подобранное за заход не должно пропасть.
+        TransferLoot();
+        _run.EnemyDied -= _loot.DropFor;
+        _run.RunWon -= TransferLoot;
+        _run.RunLost -= TransferLoot;
+        _loot.ManaPotionPicked -= _hero.Mana.RestoreFraction;
     }
 
     private void OnRunLost()
@@ -86,9 +115,65 @@ public partial class Main : Node3D
             return;
         _restartQueued = true;
 
+        // Подобранное после победы (добыча последнего врага) переносится здесь, до перезагрузки сцены.
+        TransferLoot();
+
         // Всё состояние захода живёт в сцене, автозагрузок нет: новый заход — это перезагрузка сцены.
         // ReloadCurrentScene сразу вынимает текущую сцену из дерева, а сигнал пришёл посреди обработки
         // нажатия кнопки HUD. CallDeferred откладывает вызов до конца кадра (в C++ — лямбда в очереди главного цикла).
         GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
+    }
+
+    // ---------- Добыча (шаг 9) ----------
+
+    // Добыча захода: новый заход с чистой ареной, без усилений, со свободными ячейками рюкзака профиля.
+    // Смерть врага (сигнал захода) → бросок и раскладка добычи; итог захода → перенос накопленного в профиль.
+    private void SetupLoot()
+    {
+        Session session = GetNode<Session>("/root/Session");
+        Backpack backpack = session.Profile.Backpack;
+        // 0 — случайное зерно: Random.Shared — общий генератор .NET с зерном от времени, как std::random_device.
+        ulong seed = _lootSeed != 0 ? _lootSeed : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+
+        _loot.Setup(_hero, _hero.Health, _hero.Stats, _pickupsRoot, _itemDatabase, _lootMap,
+            session.SelectedTier, seed, backpack.Capacity - backpack.Count);
+        _hud.SetupLoot(_loot);
+
+        // Группа метода (_loot.DropFor) подписывается на сигнал напрямую: сигнатура совпадает (string, Vector3).
+        _run.EnemyDied += _loot.DropFor;
+        _run.RunWon += TransferLoot;
+        _run.RunLost += TransferLoot;
+    }
+
+    /// <summary>
+    /// Переносит накопленное за заход в профиль: золото в кошелёк, предметы в рюкзак. DESIGN.md, 3: после поражения
+    /// ничего не теряется. Вызывается при победе, при поражении, перед перезапуском и при выходе сцены из дерева;
+    /// повторный вызов переносит только подобранное после прошлого (TakeRunLoot обнуляет накопленное), поэтому
+    /// ничего не теряется и не удваивается. На диск не пишет: сохраняет лагерь (DESIGN.md, 10).
+    /// </summary>
+    private void TransferLoot()
+    {
+        if (!_loot.IsSetUp)
+            return;
+
+        RunLootTaken taken = _loot.TakeRunLoot();
+        if (taken.IsEmpty)
+            return;
+
+        // GetNodeOrNull: при закрытии игры автозагрузка может уйти из дерева раньше главной сцены.
+        Session? session = GetNodeOrNull<Session>("/root/Session");
+        if (session == null)
+        {
+            GD.PushError($"{Name}: нет автозагрузки Session, добыча захода ({taken.Gold} золота, предметов {taken.Items.Count}) не перенесена.");
+            return;
+        }
+
+        session.Profile.Wallet.Add(taken.Gold);
+        foreach (ItemInstance item in taken.Items)
+        {
+            // Места хватает: вместимость рюкзака захода — свободные ячейки профиля на старте. Отказ — ошибка сборки.
+            if (!session.Profile.Backpack.TryAdd(item))
+                GD.PushError($"{Name}: предмет {item.Base.Id} не поместился в рюкзак профиля и потерян.");
+        }
     }
 }

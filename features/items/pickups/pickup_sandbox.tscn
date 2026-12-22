@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/items/pickups/PickupSandbox.cs" id="1_sandbox"]
+[ext_resource type="PackedScene" path="res://features/arenas/arena_01.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="3_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="4_camera"]
+[ext_resource type="PackedScene" path="res://features/items/loot_controller.tscn" id="5_loot"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="6_item_database"]
+[ext_resource type="Resource" path="res://data/loot/loot_map.tres" id="7_loot_map"]
+
+[node name="PickupSandbox" type="Node3D" node_paths=PackedStringArray("_hero", "_loot", "_pickupsRoot", "_heroStart", "_info")]
+script = ExtResource("1_sandbox")
+_hero = NodePath("Hero")
+_loot = NodePath("LootController")
+_pickupsRoot = NodePath("Pickups")
+_heroStart = NodePath("Arena01/HeroStart")
+_info = NodePath("Overlay/Info")
+_itemDatabase = ExtResource("6_item_database")
+_lootMap = ExtResource("7_loot_map")
+
+[node name="Arena01" parent="." instance=ExtResource("2_arena")]
+
+[node name="Hero" parent="." instance=ExtResource("3_hero")]
+
+[node name="Pickups" type="Node3D" parent="."]
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("4_camera")]
+_target = NodePath("../Hero")
+
+[node name="LootController" parent="." instance=ExtResource("5_loot")]
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+
+[node name="Info" type="Label" parent="Overlay"]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 900.0
+offset_bottom = 160.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18

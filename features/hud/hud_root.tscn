@@ -7,6 +7,9 @@
 [ext_resource type="PackedScene" path="res://features/hud/mana_bar.tscn" id="5_mana_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/ability_slots_bar.tscn" id="6_ability_slots"]
 [ext_resource type="PackedScene" path="res://features/hud/ability_choice_screen.tscn" id="7_ability_choice"]
+[ext_resource type="PackedScene" path="res://features/hud/gold_counter.tscn" id="5_gold_counter"]
+[ext_resource type="PackedScene" path="res://features/hud/loot_toast.tscn" id="6_loot_toast"]
+[ext_resource type="PackedScene" path="res://features/hud/buff_icons.tscn" id="7_buff_icons"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -113,6 +116,35 @@ offset_right = -20.0
 offset_bottom = -20.0
 grow_horizontal = 0
 grow_vertical = 0
+
+[node name="GoldCounter" parent="." instance=ExtResource("5_gold_counter")]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 54.0
+grow_horizontal = 0
+
+[node name="BuffIcons" parent="." instance=ExtResource("7_buff_icons")]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 116.0
+offset_right = 520.0
+offset_bottom = 146.0
+
+[node name="LootToast" parent="." instance=ExtResource("6_loot_toast")]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 92.0
+offset_right = 200.0
+offset_bottom = 132.0
+grow_horizontal = 2
 
 [node name="WaveCounter" type="VBoxContainer" parent="."]
 unique_name_in_owner = true

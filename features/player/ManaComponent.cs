@@ -86,6 +86,25 @@ public partial class ManaComponent : Node
         return true;
     }
 
+    /// <summary>
+    /// Вернуть долю максимума маны (зелье маны: fraction 0,3 — +30% максимума), не выше максимума.
+    /// Отрицательная доля — ошибка, ничего не меняется. Мёртвому владельцу тоже добавляет: решает вызывающий.
+    /// </summary>
+    public void RestoreFraction(float fraction)
+    {
+        if (fraction < 0f)
+        {
+            GD.PushError($"{Name}: отрицательная доля маны {fraction}.");
+            return;
+        }
+
+        float restored = Mathf.Min(_current + fraction * _max, _max);
+        if (restored == _current)
+            return;
+        _current = restored;
+        EmitSignalManaChanged(_current, _max);
+    }
+
     /// <summary>Полный запас маны.</summary>
     public void Refill()
     {

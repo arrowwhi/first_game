@@ -47,10 +47,11 @@ tags: [класс]
 | `RunLost()` | герой погиб | `Lost` |
 | `AbilityChoiceRequested(int kind)` | начался выбор способности ([[AbilityChoiceKind]] числом): после `IntermissionStarted` и после `ChooseAbility`, если в очереди есть следующий | `Intermission`, `IsChoosingAbility`, варианты в `CurrentChoice` |
 | `AbilityChoicesFinished()` | очередь выборов перерыва кончилась после последнего `ChooseAbility`. Если выборов в перерыве не было, не приходит | `Intermission`, `IsChoosingAbility == false` |
+| `EnemyDied(string enemyId, Vector3 position)` | умер враг захода (шаг 9): `enemyId` — `Id` его [[EnemyDef]] (пустая строка, если узел не `Enemy` или без `Def`), `position` — где он умер | до `EnemiesRemainingChanged` этой смерти; приходит и после поражения |
 
 Порядок на старте волны: `WaveStarted(wave, total)` → `EnemiesRemainingChanged(n, n)`.
 
-Порядок на смерти врага: `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
+Порядок на смерти врага: `EnemyDied(enemyId, position)`, затем `EnemiesRemainingChanged(remaining, total)`; если `remaining == 0`, затем `WaveCleared(wave, total)`, затем `IntermissionStarted(wave + 1, total)` или, после последней волны, `RunWon()`.
 
 Порядок в перерыве: `IntermissionStarted(next, total)` → `AbilityChoiceRequested(kind)` → … → `AbilityChoicesFinished()`. Очередь выборов построена до `IntermissionStarted`: его обработчик уже видит `IsChoosingAbility`.
 
@@ -158,6 +159,6 @@ Run            Node, скрипт RunController.cs; _level = level_01.tres, _spa
 - Как идёт заход: [[Ход захода]].
 - Данные: [[LevelDef]], [[WaveDef]], [[WaveGroupDef]].
 - Кто создаёт врагов: [[WaveSpawner]], маркер места — [[SpawnMarker]]. Враги: [[Enemy]]. За кем следит: [[Hero]].
-- Кто слушает: [[HudRoot]] ([[Интерфейс захода]], [[Стрелки на врагов за кадром]]).
+- Кто слушает: [[HudRoot]] ([[Интерфейс захода]], [[Стрелки на врагов за кадром]]); `EnemyDied` — [[LootController]] через подписку в [[Main]] ([[Добыча с монстров]]).
 - Тестовые сцены: [[RunSandbox]] (заход без интерфейса, выборы берёт сама), [[RunHudTest]] (с интерфейсом, голый контроллер сам создаёт спаунер, способностей нет).
 - Способности: [[RunAbilitiesController]], [[События боя захода]], [[Выбор способности]].

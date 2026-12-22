@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/items/LootController.cs" id="1_loot"]
+[ext_resource type="Resource" path="res://data/loot/pickup_rules.tres" id="2_rules"]
+[ext_resource type="Resource" path="res://data/loot/buffs/double_damage.tres" id="3_double_damage"]
+[ext_resource type="Resource" path="res://data/loot/buffs/speed.tres" id="4_speed"]
+[ext_resource type="Script" path="res://features/items/BuffDef.cs" id="5_buff_def"]
+[ext_resource type="PackedScene" path="res://features/items/pickups/coin_pickup.tscn" id="6_coin"]
+[ext_resource type="PackedScene" path="res://features/items/pickups/health_potion_pickup.tscn" id="7_health"]
+[ext_resource type="PackedScene" path="res://features/items/pickups/mana_potion_pickup.tscn" id="8_mana"]
+[ext_resource type="PackedScene" path="res://features/items/pickups/buff_pickup.tscn" id="9_buff"]
+[ext_resource type="PackedScene" path="res://features/items/pickups/item_pickup.tscn" id="10_item"]
+
+[node name="LootController" type="Node"]
+script = ExtResource("1_loot")
+_rules = ExtResource("2_rules")
+_buffs = Array[ExtResource("5_buff_def")]([ExtResource("3_double_damage"), ExtResource("4_speed")])
+_coinScene = ExtResource("6_coin")
+_healthPotionScene = ExtResource("7_health")
+_manaPotionScene = ExtResource("8_mana")
+_buffScene = ExtResource("9_buff")
+_itemScene = ExtResource("10_item")

@@ -5,6 +5,7 @@ using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Save;
 using Game.Core.Stats;
+using Game.Enemies;
 using Game.Shared;
 using Godot;
 
@@ -13,7 +14,7 @@ namespace Game.Items;
 /// <summary>
 /// Проверочная сцена данных предметов: грузит базу предметов и таблицы добычи, проверяет, что из них строятся
 /// записи Core, генератор проходит по всем базам, редкостям и уровням, предметы переживают круг сохранения,
-/// а Id совпадают с именами файлов. Пишет сводку в журнал и выходит: 0 — всё прошло, 1 — есть провалы.
+/// а Id совпадают с именами файлов. Шаг 9: карта добычи по врагам, правила подбора и усиления из сцены добычи. Пишет сводку в журнал и выходит: 0 — всё прошло, 1 — есть провалы.
 /// В игру не входит. Запуск: godot-mono --headless --path . res://features/items/item_data_check.tscn
 /// </summary>
 public partial class ItemDataCheck : Node
@@ -28,6 +29,27 @@ public partial class ItemDataCheck : Node
 
     [Export] private int _seed = 12345;
 
+    /// <summary>Карта «враг → таблица добычи».</summary>
+    [Export] private LootTableMapDef _lootMap = null!;
+
+    [Export] private PickupRulesDef _pickupRules = null!;
+
+    /// <summary>
+    /// Папка с ресурсами врагов. Проверка обходит её целиком: это проверка полноты карты добычи, а не набор данных
+    /// (наборы задаются явными списками, CLAUDE.md, «Данные», правило 5).
+    /// </summary>
+    [Export(PropertyHint.Dir)] private string _enemiesDir = "res://data/enemies";
+
+    /// <summary>
+    /// Id врагов, которые сознательно получают таблицу по умолчанию и поэтому в карте не записаны.
+    /// Враг, которого нет ни в карте, ни здесь, — предупреждение в сводке (не провал): новые враги приходят из своих
+    /// веток раньше, чем их запишут в карту, а в игре они получают таблицу по умолчанию.
+    /// </summary>
+    [Export] private string[] _enemiesOnDefaultTable = [];
+
+    /// <summary>Сцена добычи: из неё берётся список усилений, тот же, что в игре.</summary>
+    [Export] private PackedScene _lootControllerScene = null!;
+
     /// <summary>Уровни предметов 1.._maxLevel: столько ступеней сложности ожидается в игре.</summary>
     [Export] private int _maxLevel = 10;
 
@@ -35,6 +57,7 @@ public partial class ItemDataCheck : Node
     [Export] private int _lootRolls = 5000;
 
     private int _failures;
+    private int _warnings;
 
     public override void _Ready()
     {
@@ -43,7 +66,10 @@ public partial class ItemDataCheck : Node
         Step("Записи и генератор", CheckGenerator);
         Step("Круг сохранения", CheckSaveRoundTrip);
         Step("Таблицы добычи", CheckLoot);
+        Step("Карта добычи, подбор и усиления", CheckLootMapAndBuffs);
 
+        if (_warnings > 0)
+            GD.Print($"предупреждений: {_warnings}");
         GD.Print(_failures == 0 ? "ItemDataCheck: OK" : $"ItemDataCheck: провалов {_failures}");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -66,6 +92,14 @@ public partial class ItemDataCheck : Node
     {
         _failures++;
         GD.PushError($"ItemDataCheck: {message}");
+    }
+
+    // Предупреждение: в сводку и в журнал движка, но провалом не считается.
+    private void Warn(string message)
+    {
+        _warnings++;
+        GD.Print($"предупреждение: {message}");
+        GD.PushWarning($"ItemDataCheck: {message}");
     }
 
     private void Expect(bool condition, string message)
@@ -296,6 +330,94 @@ public partial class ItemDataCheck : Node
             "редкость предметов должна расти: обычный монстр < усиленный < босс.");
         Expect(averageGold[_commonTable] < averageGold[_eliteTable] && averageGold[_eliteTable] < averageGold[_bossTable],
             "золото должно расти: обычный монстр < усиленный < босс.");
+    }
+
+    private void CheckLootMapAndBuffs()
+    {
+        CheckIdsOf("карта добычи", [_lootMap], d => d.Id);
+        CheckIdsOf("правила подбора", [_pickupRules], d => d.Id);
+
+        foreach (string error in _lootMap.Validate())
+            Fail($"карта добычи: {error}");
+        foreach (LootTableEntryDef entry in _lootMap.Entries)
+            GD.Print($"враг {entry.EnemyId} → {entry.Table?.Id}");
+        GD.Print($"по умолчанию → {_lootMap.DefaultTable?.Id}");
+        CheckLootMapCoversEnemies();
+        // Одна запись на один ресурс таблицы: elite_warrior ведёт к той же записи, что и в кеше карты.
+        Expect(ReferenceEquals(_lootMap.TableFor("no_such_enemy"), _lootMap.TableFor("")),
+            "карта добычи: неизвестный и пустой Id ведут к разным таблицам.");
+
+        Expect(_pickupRules.CoinAttractRadius > 0f && _pickupRules.CoinAttractSpeed > 0f, "подбор: притяжение монет не положительное.");
+        Expect(_pickupRules.MaxCoinsPerDrop >= 1, "подбор: монет на выпадение меньше одной.");
+        Expect(_pickupRules.HealthPotionFraction is > 0f and <= 1f, "подбор: доля лечения зелья вне (0, 1].");
+        Expect(_pickupRules.ManaPotionFraction is > 0f and <= 1f, "подбор: доля маны зелья вне (0, 1].");
+        Expect(_pickupRules.ScatterRadius >= 0f && _pickupRules.Lifetime >= 0f, "подбор: отрицательный разброс или время жизни.");
+
+        // Список усилений читаем из самой сцены добычи, не создавая узел: свойства сцены лежат в её SceneState.
+        SceneState state = _lootControllerScene.GetState();
+        var buffs = new List<BuffDef>();
+        for (int i = 0; i < state.GetNodePropertyCount(0); i++)
+        {
+            if (state.GetNodePropertyName(0, i) == "_buffs")
+                buffs.AddRange(state.GetNodePropertyValue(0, i).AsGodotArray<BuffDef>());
+        }
+
+        CheckIdsOf("усиления", buffs, d => d.Id);
+        foreach (BuffKind kind in Enum.GetValues<BuffKind>())
+            Expect(buffs.Count(b => b.Kind == kind) == 1, $"усиление вида {kind}: должно быть ровно одно в сцене добычи.");
+        foreach (BuffDef buff in buffs)
+        {
+            BuffSpec spec = buff.ToSpec();
+            GD.Print($"усиление {buff.Id}: {spec.Kind}, {spec.Duration} с, " +
+                     string.Join(", ", spec.Effects.Select(e => $"{e.Stat} {e.Kind} {e.Value:+0.##;-0.##}")));
+        }
+    }
+
+    // Каждый враг из папки врагов должен быть записан в карте добычи или явно перечислен в _enemiesOnDefaultTable;
+    // если нет — предупреждение в сводке. Провалы: враг и в карте, и в списке; запись о несуществующем враге (опечатка).
+    private void CheckLootMapCoversEnemies()
+    {
+        var enemyIds = new HashSet<string>();
+        foreach (string file in DirAccess.GetFilesAt(_enemiesDir))
+        {
+            // В экспортированной игре рядом лежат .remap; здесь важно только имя ресурса.
+            string name = file.TrimSuffix(".remap");
+            if (name.GetExtension() != "tres")
+                continue;
+
+            string path = _enemiesDir.PathJoin(name);
+            if (ResourceLoader.Load(path) is not EnemyDef enemy)
+            {
+                Fail($"враги: {path} не EnemyDef.");
+                continue;
+            }
+
+            enemyIds.Add(enemy.Id);
+        }
+
+        Expect(enemyIds.Count > 0, $"враги: в {_enemiesDir} нет ни одного EnemyDef.");
+
+        var mapped = new HashSet<string>(_lootMap.Entries.Where(e => e != null).Select(e => e.EnemyId));
+        var onDefault = new HashSet<string>(_enemiesOnDefaultTable);
+        int unmapped = 0;
+        foreach (string id in enemyIds.Order())
+        {
+            if (!mapped.Contains(id) && !onDefault.Contains(id))
+            {
+                unmapped++;
+                Warn($"карта добычи: враг {id} не записан в карте и не перечислен в «по умолчанию сознательно», " +
+                     "в игре у него таблица по умолчанию.");
+            }
+
+            Expect(!(mapped.Contains(id) && onDefault.Contains(id)),
+                $"карта добычи: враг {id} и записан в карте, и перечислен в «по умолчанию сознательно».");
+        }
+
+        foreach (string id in mapped.Concat(onDefault).Where(id => !enemyIds.Contains(id)).Distinct())
+            Fail($"карта добычи: враг {id} есть в карте или в списке по умолчанию, но его нет в {_enemiesDir}.");
+
+        GD.Print($"враги в {_enemiesDir}: {enemyIds.Count}, в карте {enemyIds.Count(mapped.Contains)}, " +
+                 $"по умолчанию сознательно {enemyIds.Count(onDefault.Contains)}, без записи {unmapped}");
     }
 
     private static string Percent(int part, int total) => total == 0 ? "—" : $"{100.0 * part / total:0.#}%";

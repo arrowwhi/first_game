@@ -96,6 +96,13 @@ public partial class RunController : Node
     /// </summary>
     [Signal] public delegate void AbilityChoicesFinishedEventHandler();
 
+    /// <summary>
+    /// Умер враг захода: <paramref name="enemyId"/> — его EnemyDef.Id (пусто, если Def не задан), <paramref name="position"/> —
+    /// его GlobalPosition в момент смерти. Приходит из обработки Enemy.Died, один раз на врага, до EnemiesRemainingChanged
+    /// (и, если враг последний, до WaveCleared и RunWon). Приходит и после поражения. По нему выпадает добыча (шаг 9).
+    /// </summary>
+    [Signal] public delegate void EnemyDiedEventHandler(string enemyId, Vector3 position);
+
     // Зависимости. В открытый контракт не входят: менеджер волн может их поменять.
 
     [Export] private LevelDef _level = null!;
@@ -449,6 +456,10 @@ public partial class RunController : Node
         // Remove вернёт false для чужого или повторного вызова — такой счётчики не трогает.
         if (!_alive.Remove(enemy))
             return;
+
+        // Шаг 9: сообщаем о смерти с Id и местом — по ним выпадает добыча. Враг ещё в дереве: Died приходит до удаления.
+        // «enemy is Enemy e» — проверка типа с приведением, как dynamic_cast с проверкой на nullptr в C++.
+        EmitSignalEnemyDied(enemy is Enemy e && e.Def != null ? e.Def.Id : "", enemy.GlobalPosition);
 
         int wave = CurrentWave;
         EnemiesRemaining--;
