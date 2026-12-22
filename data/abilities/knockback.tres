@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="KnockbackDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/melee/KnockbackDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Speed = 12.0
+Duration = 0.3
+Id = "knockback"
+DisplayName = "Отбрасывание"
+Description = "Удар оружием ближнего боя отбрасывает врага назад. Босса не сдвинуть."
+Kind = 1
+Weapon = 1
+MaxTakes = 1
+Weight = 1.0

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PierceDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/ranged/PierceDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+ExtraTargets = 2
+Id = "pierce"
+DisplayName = "Пробивание насквозь"
+Description = "Стрела пробивает врага и летит дальше: до трёх целей, каждой полный урон. Стена её останавливает."
+Kind = 1
+Weapon = 2
+MaxTakes = 1
+Weight = 1.0

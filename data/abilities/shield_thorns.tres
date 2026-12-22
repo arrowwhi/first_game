@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ShieldThornsDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/melee/ShieldThornsDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+ReturnPercentPerTake = 0.3
+Id = "shield_thorns"
+DisplayName = "Шипы на щите"
+Description = "30% урона, принятого щитом, возвращается атакующему."
+Kind = 1
+Weapon = 1
+MaxTakes = 3
+Weight = 1.0

@@ -8,6 +8,7 @@ namespace Game.Weapons;
 /// Бьёт вперёд по локальной −Z владельца, точку прицела не смотрит.
 /// Тайминги берёт из MeleeWeaponDef, задержка между ударами — 1 / WeaponDef.AttackSpeed.
 /// Все тайминги заданы для скорости атаки 1 и делятся на Weapon.AttackSpeed.
+/// Ширину и глубину зоны удара можно увеличить множителями ArcScale и RangeScale (способность «широкий замах»).
 /// </summary>
 // : Weapon — наследование, как public-наследование в C++; override ниже реализует виртуальные члены базы.
 public partial class MeleeWeapon : Weapon
@@ -17,6 +18,12 @@ public partial class MeleeWeapon : Weapon
     private const float TimeEpsilon = 1e-4f;
 
     [Export] private HitboxComponent _hitbox = null!;
+
+    /// <summary>
+    /// Форма зоны атаки (коробка): ширина — дуга замаха, глубина — дальность. Через неё действуют ArcScale и RangeScale.
+    /// Не задана — множители не действуют.
+    /// </summary>
+    [Export] private CollisionShape3D? _hitShape;
 
     // Тайминги из MeleeWeaponDef, с. Пишет Setup.
     private float _windupTime;
@@ -30,11 +37,42 @@ public partial class MeleeWeapon : Weapon
     private bool _hitboxActivated;
     private bool _hitboxOn;
 
+    // Коробка зоны из сцены и её место. Ресурс формы общий для всех экземпляров сцены (два меча в слотах героя),
+    // поэтому он не меняется: при множителях не 1 у оружия своя коробка _ownBox.
+    private BoxShape3D? _baseBox;
+    private Vector3 _baseShapePosition;
+    private BoxShape3D? _ownBox;
+    private float _arcScale = 1f;
+    private float _rangeScale = 1f;
+
     /// <summary>Идёт замах. Задержка после замаха — «не готов», но не «занят».</summary>
     public override bool IsBusy => _swingElapsed >= 0f;
 
     /// <summary>Видимое действие — замах: MeleeWeaponDef.SwingDuration.</summary>
     public override float ActionDuration => _swingDuration;
+
+    /// <summary>
+    /// Множитель дуги замаха: ширина зоны атаки. 1 — как в сцене; не положительное считается за 1.
+    /// Ставит способность (широкий замах, шаг 8); действует с начала следующего удара.
+    /// </summary>
+    public float ArcScale
+    {
+        get => _arcScale;
+        set => _arcScale = value > 0f ? value : 1f;
+    }
+
+    /// <summary>
+    /// Множитель дальности удара: глубина зоны атаки вперёд, ближний край остаётся на месте. 1 — как в сцене;
+    /// не положительное считается за 1. Действует с начала следующего удара.
+    /// </summary>
+    public float RangeScale
+    {
+        get => _rangeScale;
+        set => _rangeScale = value > 0f ? value : 1f;
+    }
+
+    /// <summary>Размер зоны атаки последнего удара (ширина, высота, глубина), м. Для проверок.</summary>
+    public Vector3 SwingSize => _hitShape?.Shape is BoxShape3D box ? box.Size : Vector3.Zero;
 
     public override void _Ready()
     {
@@ -43,6 +81,12 @@ public partial class MeleeWeapon : Weapon
         _hitbox.HitLanded += RelayHit;
         // Генератор крита — один на оружие; зерно задаётся через SetCritSeed оружия, а не _critSeed зоны.
         _hitbox.SetCritRandom(CritRandom);
+
+        if (_hitShape?.Shape is BoxShape3D box)
+        {
+            _baseBox = box;
+            _baseShapePosition = _hitShape.Position;
+        }
     }
 
     public override void Setup(WeaponDef def)
@@ -81,6 +125,7 @@ public partial class MeleeWeapon : Weapon
         _hitbox.WeaponType = Def?.Type ?? _hitbox.WeaponType;
         _hitbox.AttackerStats = Wielder;
         _hitbox.CollisionMask = TargetHurtboxMask;
+        ApplySwingShape();
 
         _swingElapsed = 0f;
         _cooldownLeft = _cooldown;
@@ -140,6 +185,29 @@ public partial class MeleeWeapon : Weapon
 
         if (_swingElapsed + TimeEpsilon >= _swingDuration)
             EndSwing();
+    }
+
+    // Форма зоны под текущие ArcScale и RangeScale. Зона в этот момент выключена: включится после замаха.
+    private void ApplySwingShape()
+    {
+        if (_hitShape == null || _baseBox == null)
+            return;
+
+        if (Mathf.IsEqualApprox(_arcScale, 1f) && Mathf.IsEqualApprox(_rangeScale, 1f))
+        {
+            _hitShape.Shape = _baseBox;
+            _hitShape.Position = _baseShapePosition;
+            return;
+        }
+
+        // ??= — «создать, если null», как if (!p) p = new ... в C++.
+        _ownBox ??= new BoxShape3D();
+        Vector3 size = _baseBox.Size;
+        _ownBox.Size = new Vector3(size.X * _arcScale, size.Y, size.Z * _rangeScale);
+        // Перед — локальная −Z: ближний край коробки (больший Z) остаётся на месте, дальний уходит вперёд.
+        float nearZ = _baseShapePosition.Z + size.Z * 0.5f;
+        _hitShape.Position = new Vector3(_baseShapePosition.X, _baseShapePosition.Y, nearZ - size.Z * _rangeScale * 0.5f);
+        _hitShape.Shape = _ownBox;
     }
 
     private void EndSwing()

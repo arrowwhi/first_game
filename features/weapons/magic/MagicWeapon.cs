@@ -14,6 +14,12 @@ namespace Game.Weapons;
 /// </summary>
 public partial class MagicWeapon : Weapon
 {
+    /// <summary>
+    /// Поставлен удар по площади обычной атакой (форма Area): удар сразу после Launch, до срабатывания.
+    /// Нужен способностям, которые отвечают на удар целиком (цепная молния — одна цепь на удар, шаг 8).
+    /// </summary>
+    [Signal] public delegate void StrikePlacedEventHandler(AreaStrike strike);
+
     // Меньше этого (с) задержка считается кончившейся. const — константа времени компиляции, как constexpr в C++.
     private const float CooldownEpsilon = 1e-4f;
 
@@ -32,6 +38,8 @@ public partial class MagicWeapon : Weapon
     // Точка пола для удара по площади: берётся из прицела в момент нажатия (за время каста владелец может сдвинуться).
     private Vector3 _floorPoint;
 
+    private float _areaRadiusScale = 1f;
+
     /// <summary>Идёт каст. Задержка после каста — «не готов», но не «занят».</summary>
     public override bool IsBusy => _castElapsed >= 0f;
 
@@ -43,6 +51,19 @@ public partial class MagicWeapon : Weapon
 
     /// <summary>Сколько секунд (при скорости 1) осталось до следующей атаки. Для проверок и подсказки.</summary>
     public float CooldownLeft => _cooldownLeft;
+
+    /// <summary>
+    /// Множитель радиуса удара по площади: итог — MagicWeaponDef.AreaRadius × AreaRadiusScale. 1 — без изменений;
+    /// не положительное считается за 1. Ставит способность (увеличенная площадь, шаг 8); ресурс не меняется.
+    /// </summary>
+    public float AreaRadiusScale
+    {
+        get => _areaRadiusScale;
+        set => _areaRadiusScale = value > 0f ? value : 1f;
+    }
+
+    /// <summary>Радиус удара по площади с множителем, м; без MagicWeaponDef — 0.</summary>
+    public float AreaRadius => (_magic?.AreaRadius ?? 0f) * _areaRadiusScale;
 
     /// <summary>
     /// Применяет числа посоха. Можно звать повторно с другим описанием (смена формы): идущий каст прерывается,
@@ -186,7 +207,7 @@ public partial class MagicWeapon : Weapon
         strike.Launch(new AreaStrikeLaunch
         {
             Position = ClampToRange(_floorPoint),
-            Radius = magic.AreaRadius,
+            Radius = magic.AreaRadius * _areaRadiusScale,
             Delay = magic.AreaDelay,
             Damage = Damage,
             WeaponType = magic.Type,
@@ -194,5 +215,6 @@ public partial class MagicWeapon : Weapon
             AttackerStats = Wielder,
             CritRandom = CritRandom,
         });
+        EmitSignalStrikePlaced(strike);
     }
 }

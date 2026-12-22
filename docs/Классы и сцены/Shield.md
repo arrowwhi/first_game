@@ -30,6 +30,7 @@ tags: [класс]
 | `bool Raise()` | поднять; `false`, если щит недоступен, пробит, не настроен или без прочности |
 | `Lower()` | опустить |
 | `Reset()` | полная прочность, не пробит, опущен (оживление героя) |
+| `float FilterHit(float damage, in HitSource source)` | перехват с полным источником ([[HitSource]]): то же, что `Filter`, и если поглощено больше нуля — сигнал `Blocked` с атакующим. Зовёт [[HurtboxComponent]] |
 | `float Filter(float damage, Vector3 sourcePosition)` | перехват удара ([[IHitGuard]]): если щит поднят, не пробит, доступен и источник в секторе перед ним (`ShieldRules.CanBlockFrom` по `-GlobalBasis.Z` и направлению от `GlobalPosition` к источнику на плоскости XZ) — `ShieldState.Absorb`, иначе весь урон проходит. Неблокируемый удар (`HitboxComponent.Unblockable`, удар по площади) сюда не приходит: зона получения урона не зовёт перехватчик |
 | `Durability`, `MaxDurability` | прочность и максимум; до `Setup` — 0 |
 | `IsRaised`, `IsBroken`, `BrokenTimeLeft` | состояние щита |
@@ -44,8 +45,9 @@ tags: [класс]
 | `BrokenChanged(bool broken)` | щит пробит (`true`) или пробитие кончилось (`false`) |
 | `RaisedChanged(bool raised)` | щит поднят или опущен |
 | `AvailableChanged(bool available)` | изменилась доступность (смена оружия в руках или `SetDef`) |
+| `Blocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, int weaponType)` | щит принял удар: сколько поглотил, откуда удар, характеристики атакующего (null — неизвестен или уже удалён: стрелок мог исчезнуть, пока летела стрела, а удалённый объект в сигнал движка не передать) и тип его оружия числом ([[WeaponType]], 0 — неизвестен). По нему [[HeroCombatRelay]] поднимает «при блоке» ([[События боя захода]]), его слушает [[Шипы на щите]] |
 
-Сигналы пересылают события [[ShieldState]]. Слушает их полоска [[ShieldBar]].
+Сигналы, кроме `Blocked`, пересылают события [[ShieldState]]. Слушает их полоска [[ShieldBar]].
 
 Максимум прочности следует за характеристикой: изменение Силы (или модификатор на `ShieldDurability`) сразу зовёт `ShieldState.SetMaxDurability`. Отрицательная характеристика даёт щит без прочности.
 
