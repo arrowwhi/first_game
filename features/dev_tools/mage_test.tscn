@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/MageTest.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://features/player/hero.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://features/player/follow_camera.tscn" id="3_camera"]
+[ext_resource type="PackedScene" path="res://features/hud/hud_root.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://features/enemies/mage/skeleton_mage.tscn" id="5_mage"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="6_minion"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_test"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+agent_height = 2.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.42, 0.45, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+material = SubResource("StandardMaterial3D_floor")
+size = Vector2(40, 40)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.55, 0.5, 0.45, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+material = SubResource("StandardMaterial3D_wall")
+size = Vector3(6, 2.5, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(6, 2.5, 0.6)
+
+[node name="MageTest" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_navigationRegion", "_spawnPoints")]
+script = ExtResource("1_test")
+_hero = NodePath("Hero")
+_hud = NodePath("HudRoot")
+_navigationRegion = NodePath("NavigationRegion3D")
+_mageScene = ExtResource("5_mage")
+_minionScene = ExtResource("6_minion")
+_spawnPoints = NodePath("SpawnPoints")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_test")
+
+[node name="Floor" type="StaticBody3D" parent="NavigationRegion3D"]
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Floor"]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="Wall" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.25, -5)
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Wall"]
+mesh = SubResource("BoxMesh_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Wall"]
+shape = SubResource("BoxShape3D_wall")
+
+[node name="Hero" parent="." instance=ExtResource("2_hero")]
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -12)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -12)
+
+[node name="FollowCamera" parent="." node_paths=PackedStringArray("_target") instance=ExtResource("3_camera")]
+_target = NodePath("../Hero")
+
+[node name="HudRoot" parent="." instance=ExtResource("4_hud")]
+
+[node name="Hint" type="Label" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -720.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 48.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "WASD — бег, ЛКМ — меч, ПКМ — щит, N — маги, M — скелет перед героем, R — оживить"
+horizontal_alignment = 2
