@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="4_settings"]
 [ext_resource type="PackedScene" path="res://features/menu/settings/controls_hint.tscn" id="5_controls"]
 
-[node name="MainMenu" type="Control" node_paths=PackedStringArray("_continueButton", "_newGameButton", "_quitButton", "_message", "_confirmPanel", "_confirmButton", "_cancelButton", "_settingsButton", "_controlsButton", "_settings", "_controls")]
+[node name="MainMenu" type="Control" node_paths=PackedStringArray("_continueButton", "_newGameButton", "_quitButton", "_message", "_confirmPanel", "_confirmButton", "_cancelButton", "_settingsButton", "_controlsButton", "_settings", "_controls", "_center")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -23,6 +23,7 @@ _confirmPanel = NodePath("ConfirmPanel")
 _confirmButton = NodePath("ConfirmPanel/Center/Panel/Box/Buttons/Confirm")
 _cancelButton = NodePath("ConfirmPanel/Center/Panel/Box/Buttons/Cancel")
 _settingsButton = NodePath("Center/Box/Buttons/Settings")
+_center = NodePath("Center")
 _controlsButton = NodePath("Center/Box/Buttons/Controls")
 _settings = NodePath("SettingsScreen")
 _controls = NodePath("ControlsHint")

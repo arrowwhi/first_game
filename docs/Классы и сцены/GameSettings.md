@@ -25,7 +25,7 @@ tags: [класс]
 | `RebindableActions` | действия, которые можно переназначить, в порядке показа |
 | `GetBinding(action)` | первая привязка действия в `InputMap` |
 | `CreateBinding(event)` | нажатие игрока → привязка (клавиша по физическому коду, кнопка мыши по номеру, `device = -1`); колесо, отпускание, повтор — `null` |
-| `FindConflict(action, binding)` | другое действие с такой же клавишей, среди переназначаемых и `toggle_debug_panel` |
+| `FindConflict(action, binding)` | другое действие с такой же клавишей, среди переназначаемых, `toggle_debug_panel` и встроенных `ui_accept`, `ui_focus_next`, `ui_focus_prev` (их клавиши берутся из `InputMap`) |
 | `SetBinding(action, binding)` | заменить клавиши действия одной |
 | `ResetBindings()` | клавиши переназначаемых действий из `project.godot` |
 | `SameInput(a, b)` | одна и та же клавиша или кнопка мыши (модификаторы и устройство не учитываются) |

@@ -43,6 +43,8 @@ public partial class MainMenu : Control
     [Export] private Button _controlsButton = null!;
     [Export] private SettingsScreen _settings = null!;
     [Export] private ControlsHint _controls = null!;
+    /// <summary>Заголовок, сообщение и кнопки меню: скрываются, пока открыт подэкран, чтобы Tab не уводил на них фокус.</summary>
+    [Export] private Control _center = null!;
 
     // Тексты сообщений. Значения записаны в main_menu.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -79,11 +81,12 @@ public partial class MainMenu : Control
         _quitButton.Pressed += OnQuitPressed;
         _confirmButton.Pressed += OnConfirmPressed;
         _cancelButton.Pressed += OnCancelPressed;
-        _settingsButton.Pressed += _settings.Open;
-        _controlsButton.Pressed += _controls.Open;
-        // Экраны закрываются сами (Esc, «Назад»): фокус возвращается на кнопку, которой их открыли.
-        _settings.Closed += _settingsButton.GrabFocus;
-        _controls.Closed += _controlsButton.GrabFocus;
+        _settingsButton.Pressed += OnSettingsPressed;
+        _controlsButton.Pressed += OnControlsPressed;
+        // Экраны закрываются сами (Esc, «Назад»): меню снова видно, фокус на кнопке, которой их открыли.
+        // Лямбда с захватом кнопки — как [btn]{…} в C++.
+        _settings.Closed += () => OnSubscreenClosed(_settingsButton);
+        _controls.Closed += () => OnSubscreenClosed(_controlsButton);
 
         _confirmPanel.Visible = false;
         Refresh();
@@ -163,6 +166,25 @@ public partial class MainMenu : Control
 
         _acknowledgedLoad = result;
         _router.GoToCamp();
+    }
+
+    // Пока открыт подэкран, кнопки меню скрыты: Tab ходит только по подэкрану, а Enter не нажмёт кнопку под ним.
+    private void OnSettingsPressed()
+    {
+        _center.Visible = false;
+        _settings.Open();
+    }
+
+    private void OnControlsPressed()
+    {
+        _center.Visible = false;
+        _controls.Open();
+    }
+
+    private void OnSubscreenClosed(Button opener)
+    {
+        _center.Visible = true;
+        opener.GrabFocus();
     }
 
     private void OnNewGamePressed()

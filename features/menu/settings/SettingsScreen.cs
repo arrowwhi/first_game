@@ -14,8 +14,9 @@ namespace Game.Menu;
 /// </para>
 /// <para>
 /// Смена клавиши: щелчок по клавише строки — экран ждёт следующую клавишу или кнопку мыши и забирает её в
-/// <c>_Input</c>, раньше интерфейса и игры. Esc отменяет ожидание. Клавиша другого действия (или отладочной панели)
-/// не принимается: экран пишет, кому она назначена, и ждёт дальше.
+/// <c>_Input</c>, раньше интерфейса и игры. Esc отменяет ожидание. Клавиша другого действия, отладочной панели или
+/// кнопок интерфейса (Enter, пробел, Tab) не принимается: экран пишет, кому она назначена, и ждёт дальше.
+/// Экран, вынутый из дерева открытым, тоже записывает изменения (<c>_ExitTree</c>).
 /// </para>
 /// </summary>
 public partial class SettingsScreen : Control
@@ -50,6 +51,10 @@ public partial class SettingsScreen : Control
     [Export] private string _conflictFormat = "";
     /// <summary>Название отладочной панели для сообщения о занятой клавише.</summary>
     [Export] private string _debugActionTitle = "";
+    /// <summary>Название встроенного ui_accept (нажать кнопку в фокусе) для сообщения о занятой клавише.</summary>
+    [Export] private string _uiAcceptTitle = "";
+    /// <summary>Название встроенных ui_focus_next и ui_focus_prev (переход по кнопкам) для того же сообщения.</summary>
+    [Export] private string _uiFocusTitle = "";
     [Export] private string _resetDoneText = "";
     /// <summary>Настройки не записались: {0} — текст ошибки.</summary>
     [Export] private string _saveFailedFormat = "";
@@ -148,7 +153,7 @@ public partial class SettingsScreen : Control
 
         if (GameSettings.FindConflict(action, binding) is { } other)
         {
-            string owner = other == InputActions.ToggleDebugPanel ? _debugActionTitle : FindRow(other)?.Title ?? other;
+            string owner = OwnerTitle(other);
             ShowMessage(string.Format(_conflictFormat, FindRow(action)?.Describe(binding), owner));
             return;
         }
@@ -164,11 +169,19 @@ public partial class SettingsScreen : Control
         FindRow(action)?.KeyButton.GrabFocus();
     }
 
+    // Экран вынимают из дерева открытым (закрыли окно игры, сменилась сцена): изменения не должны пропасть.
+    public override void _ExitTree()
+    {
+        if (IsDirty && !GameSettings.Save())
+            GD.PushWarning(string.Format(_saveFailedFormat, GameSettings.LastSaveError));
+        IsDirty = false;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!Visible || IsWaiting)
             return;
-        if (@event.IsActionPressed(InputActions.Pause) || @event.IsActionPressed("ui_cancel"))
+        if (@event.IsActionPressed(InputActions.Pause) || @event.IsActionPressed(InputActions.UiCancel))
         {
             GetViewport().SetInputAsHandled();
             Close();
@@ -254,6 +267,18 @@ public partial class SettingsScreen : Control
             return;
         _waitingAction = null;
         RefreshRows();
+    }
+
+    // Кому принадлежит занятая клавиша — для сообщения игроку.
+    private string OwnerTitle(StringName other)
+    {
+        if (other == InputActions.ToggleDebugPanel)
+            return _debugActionTitle;
+        if (other == InputActions.UiAccept)
+            return _uiAcceptTitle;
+        if (other == InputActions.UiFocusNext || other == InputActions.UiFocusPrev)
+            return _uiFocusTitle;
+        return FindRow(other)?.Title ?? other;
     }
 
     private BindingRow? FindRow(StringName action)

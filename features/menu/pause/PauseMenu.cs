@@ -164,7 +164,7 @@ public partial class PauseMenu : CanvasLayer
             return;
         }
 
-        if (!pause && !@event.IsActionPressed("ui_cancel"))
+        if (!pause && !@event.IsActionPressed(InputActions.UiCancel))
             return;
         GetViewport().SetInputAsHandled();
         if (_confirmPanel.Visible)

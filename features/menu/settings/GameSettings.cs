@@ -67,8 +67,10 @@ public static class GameSettings
         InputActions.Pause,
     };
 
-    // Действия, с клавишами которых новая привязка не должна совпадать: переназначаемые и отладочная панель
-    // (она забирает свою клавишу в _Input раньше игры).
+    // Действия, с клавишами которых новая привязка не должна совпадать: переназначаемые, отладочная панель
+    // (она забирает свою клавишу в _Input раньше игры) и встроенные действия интерфейса «нажать кнопку» и
+    // «фокус дальше/назад» (Enter, пробел, Tab): иначе кнопка HUD в фокусе («Дальше» в перерыве) перехватит клавишу
+    // игры. Их клавиши читаются из InputMap, а не записаны здесь. Стрелки (ui_left и др.) не запрещены.
     private static readonly StringName[] ConflictActions = BuildConflictActions();
 
     /// <summary>Путь файла настроек. Проверки подменяют его до первого <see cref="EnsureLoaded"/>, как <c>Session.SavePath</c>.</summary>
@@ -278,7 +280,8 @@ public static class GameSettings
 
     /// <summary>
     /// Действие, у которого уже есть такая клавиша (кроме самого <paramref name="action"/>); <c>null</c> — свободна.
-    /// Проверяются переназначаемые действия и отладочная панель.
+    /// Проверяются переназначаемые действия, отладочная панель и действия интерфейса ui_accept, ui_focus_next,
+    /// ui_focus_prev.
     /// </summary>
     public static StringName? FindConflict(StringName action, InputEvent binding)
     {
@@ -322,9 +325,12 @@ public static class GameSettings
 
     private static StringName[] BuildConflictActions()
     {
-        var list = new StringName[RebindableActions.Length + 1];
+        var list = new StringName[RebindableActions.Length + 4];
         RebindableActions.CopyTo(list, 0);
-        list[^1] = InputActions.ToggleDebugPanel;
+        list[^4] = InputActions.ToggleDebugPanel;
+        list[^3] = InputActions.UiAccept;
+        list[^2] = InputActions.UiFocusNext;
+        list[^1] = InputActions.UiFocusPrev;
         return list;
     }
 
@@ -490,10 +496,10 @@ public static class GameSettings
     private static bool IsWheel(MouseButton button) =>
         button is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight;
 
-    // Клавиша без физического кода сравнивается по коду символа; у разных видов кода разные числа, поэтому
-    // к коду символа добавлен признак в старшем бите, чтобы «физическая A» и «символ A» не совпали случайно.
+    // Клавиша без физического кода сравнивается по коду символа. Числа у обоих видов кода общие (Key), поэтому
+    // физический Enter совпадает с Enter по коду символа, как он записан у встроенного ui_accept.
     private static long KeyId(InputEventKey key) =>
-        key.PhysicalKeycode != Key.None ? (long)key.PhysicalKeycode : (long)key.Keycode | (1L << 40);
+        key.PhysicalKeycode != Key.None ? (long)key.PhysicalKeycode : (long)key.Keycode;
 
     private static void ApplyAudio()
     {

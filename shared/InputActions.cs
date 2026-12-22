@@ -30,4 +30,19 @@ public static class InputActions
 
     /// <summary>Показать или скрыть отладочную панель (F3).</summary>
     public static readonly StringName ToggleDebugPanel = "toggle_debug_panel";
+
+    // Встроенные действия интерфейса Godot: их нет в разделе [input] project.godot, движок задаёт их сам
+    // (клавиши видны в InputMap). Игра их не переназначает.
+
+    /// <summary>Встроенное действие Godot: нажать кнопку в фокусе (Enter, пробел, Enter цифрового блока).</summary>
+    public static readonly StringName UiAccept = "ui_accept";
+
+    /// <summary>Встроенное действие Godot: отмена, закрыть окно (Esc).</summary>
+    public static readonly StringName UiCancel = "ui_cancel";
+
+    /// <summary>Встроенное действие Godot: фокус на следующий элемент интерфейса (Tab).</summary>
+    public static readonly StringName UiFocusNext = "ui_focus_next";
+
+    /// <summary>Встроенное действие Godot: фокус на предыдущий элемент интерфейса (Shift+Tab).</summary>
+    public static readonly StringName UiFocusPrev = "ui_focus_prev";
 }

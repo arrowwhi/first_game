@@ -54,7 +54,7 @@ public partial class ControlsHint : Control
     {
         if (!Visible)
             return;
-        if (@event.IsActionPressed(InputActions.Pause) || @event.IsActionPressed("ui_cancel"))
+        if (@event.IsActionPressed(InputActions.Pause) || @event.IsActionPressed(InputActions.UiCancel))
         {
             GetViewport().SetInputAsHandled();
             Close();
