@@ -8,8 +8,9 @@
 [ext_resource type="PackedScene" path="res://features/camp/stats/stats_screen.tscn" id="6_stats"]
 [ext_resource type="PackedScene" path="res://features/camp/shop/shop_screen.tscn" id="7_shop"]
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="8_panel"]
+[ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="9_settings"]
 
-[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton")]
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_statsEffectsHint", "_shopHint", "_campHint")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,12 +34,23 @@ _classConfirmPanel = NodePath("ClassConfirm")
 _classConfirmText = NodePath("ClassConfirm/Center/Panel/Box/Question")
 _classConfirmButton = NodePath("ClassConfirm/Center/Panel/Box/Buttons/Confirm")
 _classCancelButton = NodePath("ClassConfirm/Center/Panel/Box/Buttons/Cancel")
+_settingsButton = NodePath("Layout/TopBar/Row/Settings")
+_settings = NodePath("SettingsScreen")
+_layout = NodePath("Layout")
+_hints = NodePath("Layout/Hints")
+_inventoryHint = NodePath("Layout/Hints/Box/InventoryHint")
+_statsHint = NodePath("Layout/Hints/Box/StatsHint")
+_statsEffectsHint = NodePath("Layout/Hints/Box/StatsEffectsHint")
+_shopHint = NodePath("Layout/Hints/Box/ShopHint")
+_campHint = NodePath("Layout/Hints/Box/CampHint")
 _tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}"
 _saveFailedFormat = "Игра не сохранена. {0}"
 _classConfirmFormat = "Сменить класс на «{0}»? Оружие и щит уйдут в рюкзак, очки характеристик вернутся."
 _classBackpackFullFormat = "Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: {0}."
 _classSameText = "Класс не сменён: герой уже этого класса."
 _classUnknownFormat = "Класс не сменён: класса «{0}» нет в данных игры."
+_primaryEffectFormat = "{0} — {1}"
+_primaryEffectSeparator = "; "
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -75,7 +87,6 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Layout/TopBar/Row"]
 layout_mode = 2
-size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
 theme_override_font_sizes/font_size = 26
 text = "Лагерь"
@@ -95,13 +106,21 @@ theme_type_variation = &"DimLabel"
 text = "Сложность:"
 
 [node name="TierSelect" type="OptionButton" parent="Layout/TopBar/Row"]
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(200, 40)
 layout_mode = 2
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+fit_to_longest_item = false
 
 [node name="Run" type="Button" parent="Layout/TopBar/Row"]
 custom_minimum_size = Vector2(160, 40)
 layout_mode = 2
 text = "В заход"
+
+[node name="Settings" type="Button" parent="Layout/TopBar/Row"]
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+text = "Настройки"
 
 [node name="Menu" type="Button" parent="Layout/TopBar/Row"]
 custom_minimum_size = Vector2(120, 40)
@@ -129,6 +148,52 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 metadata/_tab_name = "Магазин"
+
+[node name="Hints" type="MarginContainer" parent="Layout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 4
+
+[node name="Box" type="VBoxContainer" parent="Layout/Hints"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="InventoryHint" type="Label" parent="Layout/Hints/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Оружие и щит другого класса не надеваются. Наведите мышь на предмет: подсказка сравнит его с надетым."
+autowrap_mode = 3
+
+[node name="StatsHint" type="Label" parent="Layout/Hints/Box"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Разложенные очки вступают в силу только после «Применить», до этого «Сбросить» их вернёт."
+autowrap_mode = 3
+
+[node name="StatsEffectsHint" type="Label" parent="Layout/Hints/Box"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Что дают основные характеристики: {0}."
+autowrap_mode = 3
+
+[node name="ShopHint" type="Label" parent="Layout/Hints/Box"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Проданный предмет приносит {0} % цены покупки. Товары в магазине меняются после каждого захода."
+autowrap_mode = 3
+
+[node name="CampHint" type="Label" parent="Layout/Hints/Box"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Класс меняется бесплатно, очки характеристик при этом возвращаются. Следующая ступень сложности открывается победой на предыдущей."
+autowrap_mode = 3
 
 [node name="StatusBar" type="MarginContainer" parent="Layout"]
 layout_mode = 2
@@ -199,3 +264,7 @@ text = "Сменить"
 custom_minimum_size = Vector2(180, 44)
 layout_mode = 2
 text = "Отмена"
+
+[node name="SettingsScreen" parent="." instance=ExtResource("9_settings")]
+visible = false
+layout_mode = 1

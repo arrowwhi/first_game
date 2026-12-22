@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Game.App;
 using Game.Core.Items;
 using Game.Core.Progression;
+using Game.Core.Stats;
 using Game.Items;
+using Game.Menu;
 using Game.Run;
 using Game.Shared;
 using Godot;
@@ -25,6 +28,17 @@ namespace Game.Camp;
 /// сохраняет игру. Вкладки перерисовываются сами по <see cref="HeroProfile.ClassChanged"/>.
 /// Шаг 12: звук через автозагрузку <see cref="Sound"/> — фоновая музыка меню и лагеря, покупка и продажа по сигналам
 /// магазина, перенос предмета по сигналам экрана экипировки. Щелчки кнопок автозагрузка слушает сама.
+/// </para>
+/// <para>
+/// Подсказки новичку (DESIGN.md, 11): под вкладками одна-две строки о текущей вкладке и строка о классе и ступени.
+/// Тексты — в camp_screen.tscn; числа берутся из данных: доля цены продажи — из правил цен магазина, что даёт каждая
+/// основная характеристика — из правил характеристик профиля. Галочка «Подсказки управления»
+/// (<see cref="GameSettings.ControlHints"/>) прячет их; лагерь читает её сам при входе и после настроек.
+/// </para>
+/// <para>
+/// Кнопка «Настройки» открывает тот же экран настроек (<see cref="SettingsScreen"/>), что в меню и в паузе, поверх
+/// лагеря. Пока он открыт, содержимое лагеря скрыто: Tab ходит только по настройкам, Enter не нажмёт кнопку лагеря.
+/// Esc или «Назад» закрывают экран (настройки пишутся в файл, если менялись), фокус возвращается на «Настройки».
 /// </para>
 /// </summary>
 public partial class CampScreen : Control
@@ -49,6 +63,19 @@ public partial class CampScreen : Control
     [Export] private Label _classConfirmText = null!;
     [Export] private Button _classConfirmButton = null!;
     [Export] private Button _classCancelButton = null!;
+    [Export] private Button _settingsButton = null!;
+    [Export] private SettingsScreen _settings = null!;
+    /// <summary>Верхняя строка, вкладки, подсказки и строка состояния: скрываются, пока открыты настройки.</summary>
+    [Export] private Control _layout = null!;
+    /// <summary>Блок подсказок под вкладками: прячется галочкой «Подсказки управления».</summary>
+    [Export] private Control _hints = null!;
+    [Export] private Label _inventoryHint = null!;
+    [Export] private Label _statsHint = null!;
+    /// <summary>Что дают основные характеристики: {0} — список по <see cref="_primaryEffectFormat"/>.</summary>
+    [Export] private Label _statsEffectsHint = null!;
+    /// <summary>Продажа и обновление магазина: {0} — доля цены продажи в процентах.</summary>
+    [Export] private Label _shopHint = null!;
+    [Export] private Label _campHint = null!;
 
     // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -67,6 +94,10 @@ public partial class CampScreen : Control
     [Export] private string _classSameText = "";
     /// <summary>Отказ смены: класса нет в правилах профиля; {0} — что выбрано.</summary>
     [Export] private string _classUnknownFormat = "";
+    /// <summary>Одна основная в подсказке: {0} — её название, {1} — производные, которые от неё растут.</summary>
+    [Export] private string _primaryEffectFormat = "";
+    /// <summary>Разделитель основных в подсказке характеристик.</summary>
+    [Export] private string _primaryEffectSeparator = "";
 
     private Session _session = null!;
     private SceneRouter _router = null!;
@@ -106,8 +137,35 @@ public partial class CampScreen : Control
 
     public Button ClassCancelButton => _classCancelButton;
 
+    /// <summary>Кнопка «Настройки» и экран настроек. Для проверок скриптом.</summary>
+    public Button SettingsButton => _settingsButton;
+
+    public SettingsScreen Settings => _settings;
+
+    /// <summary>Видны ли подсказки под вкладками. Для проверок скриптом.</summary>
+    public bool AreHintsVisible => _hints.Visible;
+
+    /// <summary>Видимые строки подсказок через перевод строки; пусто — подсказки скрыты. Для проверок скриптом.</summary>
+    public string HintsText
+    {
+        get
+        {
+            if (!_hints.Visible)
+                return "";
+            var lines = new List<string>();
+            foreach (Label label in HintLabels())
+            {
+                if (label.Visible)
+                    lines.Add(label.Text);
+            }
+            return string.Join("\n", lines);
+        }
+    }
+
     public override void _Ready()
     {
+        // Галочку подсказок лагерь читает сам. Обычно настройки уже прочитаны меню; повторный вызов ничего не делает.
+        GameSettings.EnsureLoaded();
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
         _sound = GetNodeOrNull<Sound>(Sound.AutoloadPath);
@@ -135,11 +193,16 @@ public partial class CampScreen : Control
         _classSelect.ItemSelected += OnClassSelected;
         _classConfirmButton.Pressed += OnClassConfirmPressed;
         _classCancelButton.Pressed += OnClassCancelPressed;
+        _settingsButton.Pressed += OnSettingsPressed;
+        _settings.Closed += OnSettingsClosed;
+        _settings.GameplaySettingsChanged += UpdateHints;
 
         _currentTab = _tabs.CurrentTab;
         _classConfirmPanel.Visible = false;
         FillTiers(profile);
         FillClasses(profile);
+        FillHints(profile);
+        UpdateHints();
 
         // Вход в лагерь — в том числе возврат из захода: сохранение автоматическое (DESIGN.md, 10).
         // Новый ассортимент магазина уже в профиле и попадает в файл этой же записью.
@@ -320,6 +383,72 @@ public partial class CampScreen : Control
         if (_tabs.GetTabControl(_currentTab) == _stats && _tabs.GetTabControl((int)tab) != _stats)
             _stats.DiscardDraft();
         _currentTab = (int)tab;
+        UpdateHints();
+    }
+
+    // ---------- Подсказки ----------
+
+    // Числа подсказок из данных: доля цены продажи и связи основных характеристик с производными. Профиль за время
+    // лагеря не меняется (смена класса меняет только базы характеристик, а не правила), поэтому один раз при входе.
+    private void FillHints(HeroProfile profile)
+    {
+        if (profile.Shop is { } shop)
+            _shopHint.Text = string.Format(_shopHint.Text, Mathf.RoundToInt(shop.Prices.SellFraction * 100f));
+
+        StatRules rules = profile.Stats.Rules;
+        var parts = new List<string>();
+        foreach (StatId primary in Enum.GetValues<StatId>())
+        {
+            if (!primary.IsPrimary())
+                continue;
+            IReadOnlyList<StatId> derived = rules.DerivedFrom(primary);
+            if (derived.Count == 0)
+                continue;
+            var names = new List<string>();
+            foreach (StatId id in derived)
+                names.Add(LowerFirst(ItemTextFormat.StatName(id)));
+            parts.Add(string.Format(_primaryEffectFormat, ItemTextFormat.StatName(primary), string.Join(", ", names)));
+        }
+        _statsEffectsHint.Text = string.Format(_statsEffectsHint.Text, string.Join(_primaryEffectSeparator, parts));
+        // Без связей (правила без основных) строке нечего сказать.
+        _hasStatsEffects = parts.Count > 0;
+    }
+
+    // Есть ли что сказать строке «что дают основные характеристики».
+    private bool _hasStatsEffects;
+
+    // «Урон ближнего боя» → «урон ближнего боя»: название внутри фразы. ToLowerInvariant знает и кириллицу.
+    private static string LowerFirst(string text) =>
+        text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
+
+    // Видна строка текущей вкладки и общая строка о классе и ступени; галочка в настройках прячет все.
+    private void UpdateHints()
+    {
+        _hints.Visible = GameSettings.ControlHints;
+        Control current = _tabs.GetCurrentTabControl();
+        _inventoryHint.Visible = current == _inventory;
+        _statsHint.Visible = current == _stats;
+        _statsEffectsHint.Visible = current == _stats && _hasStatsEffects;
+        _shopHint.Visible = current == _shop;
+        _campHint.Visible = true;
+    }
+
+    private Label[] HintLabels() => new[] { _inventoryHint, _statsHint, _statsEffectsHint, _shopHint, _campHint };
+
+    // ---------- Настройки ----------
+
+    // Пока открыт экран настроек, лагерь скрыт: фокус не уйдёт на его кнопки (урок главного меню).
+    private void OnSettingsPressed()
+    {
+        _layout.Visible = false;
+        _settings.Open();
+    }
+
+    private void OnSettingsClosed()
+    {
+        _layout.Visible = true;
+        UpdateHints();
+        _settingsButton.GrabFocus();
     }
 
     private void OnRunPressed()
