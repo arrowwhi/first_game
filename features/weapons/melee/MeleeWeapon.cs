@@ -12,6 +12,10 @@ namespace Game.Weapons;
 // : Weapon — наследование, как public-наследование в C++; override ниже реализует виртуальные члены базы.
 public partial class MeleeWeapon : Weapon
 {
+    // Допуск сравнения времени, с, как RangedWeapon.TimeEpsilon: сумма float-шагов delta не попадает в границу точно,
+    // и без допуска цикл 0,6 с при скорости 0,8 длился 46 кадров вместо 45.
+    private const float TimeEpsilon = 1e-4f;
+
     [Export] private HitboxComponent _hitbox = null!;
 
     // Тайминги из MeleeWeaponDef, с. Пишет Setup.
@@ -26,8 +30,11 @@ public partial class MeleeWeapon : Weapon
     private bool _hitboxActivated;
     private bool _hitboxOn;
 
-    /// <summary>Идёт замах.</summary>
+    /// <summary>Идёт замах. Задержка после замаха — «не готов», но не «занят».</summary>
     public override bool IsBusy => _swingElapsed >= 0f;
+
+    /// <summary>Видимое действие — замах: MeleeWeaponDef.SwingDuration.</summary>
+    public override float ActionDuration => _swingDuration;
 
     public override void _Ready()
     {
@@ -63,7 +70,7 @@ public partial class MeleeWeapon : Weapon
     /// Начинает замах вперёд по взгляду владельца; точку прицела не смотрит.
     /// Возвращает false во время замаха, до конца задержки и у выключенного оружия.
     /// </summary>
-    public override bool TryAttack(Vector3 aimPoint)
+    public override bool TryAttack(in WeaponAim aim)
     {
         if (!Enabled || IsBusy || _cooldownLeft > 0f)
             return false;
@@ -107,27 +114,31 @@ public partial class MeleeWeapon : Weapon
         float dt = (float)delta * AttackSpeed;
 
         if (_cooldownLeft > 0f)
-            _cooldownLeft = Mathf.Max(_cooldownLeft - dt, 0f);
+        {
+            _cooldownLeft -= dt;
+            if (_cooldownLeft < TimeEpsilon)
+                _cooldownLeft = 0f;
+        }
 
         if (!IsBusy)
             return;
 
         _swingElapsed += dt;
 
-        if (!_hitboxActivated && _swingElapsed >= _windupTime)
+        if (!_hitboxActivated && _swingElapsed + TimeEpsilon >= _windupTime)
         {
             _hitbox.Activate();
             _hitboxActivated = true;
             _hitboxOn = true;
         }
 
-        if (_hitboxOn && _swingElapsed >= _windupTime + _activeTime)
+        if (_hitboxOn && _swingElapsed + TimeEpsilon >= _windupTime + _activeTime)
         {
             _hitbox.Deactivate();
             _hitboxOn = false;
         }
 
-        if (_swingElapsed >= _swingDuration)
+        if (_swingElapsed + TimeEpsilon >= _swingDuration)
             EndSwing();
     }
 

@@ -129,7 +129,11 @@ public partial class ProjectileTest : Node3D
     public Projectile FireMiss() => Fire(_muzzle.GlobalPosition, _missDirection, _speed, _range, Layers.EnemyHurtbox);
 
     /// <summary>Выстрел оружием стрелка в мишень A. Возвращает, начата ли атака.</summary>
-    public bool FireWithWeapon() => _weapon.TryAttack(_aimTarget.GlobalPosition);
+    public bool FireWithWeapon()
+    {
+        Vector3 target = _aimTarget.GlobalPosition;
+        return _weapon.TryAttackAt(target, new Vector3(target.X, 0f, target.Z));
+    }
 
     /// <summary>Выстрел с маской HeroHurtbox: так стрелял бы враг. Летит через мишени в стрелка.</summary>
     public Projectile FireAtShooter()

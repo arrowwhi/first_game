@@ -6,7 +6,7 @@ using Godot;
 namespace Game.Hud;
 
 /// <summary>
-/// Корень HUD и его презентер: здоровье героя, прочность щита, счётчик волны и врагов, стрелки на врагов за кадром,
+/// Корень HUD и его презентер: здоровье героя, прочность щита, слоты оружия, счётчик волны и врагов, стрелки на врагов за кадром,
 /// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопкой перезапуска.
 /// Модели (HealthComponent и RunController) только читает; заход меняет единственным вызовом StartNextWave()
 /// по кнопке, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
@@ -24,6 +24,7 @@ public partial class HudRoot : CanvasLayer
     [Export] private HealthComponent? _health;
     [Export] private RunController? _run;
     [Export] private Shield? _shield;
+    [Export] private Hero? _weaponsOwner;
 
     private ProgressBar _healthBar = null!;
     private Label _healthLabel = null!;
@@ -36,6 +37,9 @@ public partial class HudRoot : CanvasLayer
 
     // Полоска щита сама слушает щит и сама отписывается: HUD только передаёт ей модель.
     private ShieldBar _shieldBar = null!;
+
+    // Строка слотов оружия сама слушает героя и сама отписывается, как полоска щита.
+    private WeaponSlotsBar _weaponSlotsBar = null!;
 
     private Control _intermissionPanel = null!;
     private Label _intermissionLabel = null!;
@@ -98,6 +102,17 @@ public partial class HudRoot : CanvasLayer
             _shieldBar.Setup(shield);
     }
 
+    /// <summary>
+    /// Подключает героя к строке слотов оружия (что в руках и что в запасе). Можно вызывать и до добавления
+    /// в дерево, и после. Без героя строка скрыта.
+    /// </summary>
+    public void SetupWeapons(Hero hero)
+    {
+        _weaponsOwner = hero;
+        if (IsNodeReady())
+            _weaponSlotsBar.Setup(hero);
+    }
+
     public override void _Ready()
     {
         // % — поиск по уникальному имени внутри этой сцены, не зависит от того, где узел лежит в дереве.
@@ -112,6 +127,9 @@ public partial class HudRoot : CanvasLayer
         _shieldBar = GetNode<ShieldBar>("%ShieldBar");
         if (_shield != null)
             _shieldBar.Setup(_shield);
+        _weaponSlotsBar = GetNode<WeaponSlotsBar>("%WeaponSlotsBar");
+        if (_weaponsOwner != null)
+            _weaponSlotsBar.Setup(_weaponsOwner);
 
         _intermissionPanel = GetNode<Control>("%IntermissionPanel");
         _intermissionLabel = GetNode<Label>("%IntermissionLabel");

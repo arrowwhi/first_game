@@ -118,11 +118,11 @@ game/
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
 │  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller
 │  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules
-│  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning
+│  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
-├─ app/             [0] main.tscn, Main.cs; [9–10] автозагрузки Session, SceneRouter
-├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs
+├─ app/             [0] main.tscn, Main.cs; [10] автозагрузка Session (session.tscn, Session.cs, SessionLoadResult.cs), SceneRouter
+├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [9] LootDropComponent
 │  └─ ui/           [10] общие виджеты (ячейка предмета, подсказка), тема
 ├─ features/
@@ -146,7 +146,8 @@ game/
 │  ├─ shields/                          [6] hero_shield.tres
 │  ├─ abilities/                        [8]
 │  ├─ items/bases/  items/affixes/  loot/   [9] девять баз, тринадцать бонусов, items/item_database.tres, loot/common_enemy.tres, elite_enemy.tres, boss.tres
-│  └─ items/named/  difficulty/         [11]
+│  ├─ progression/  difficulty/         [10] progression/level_rules.tres, profile_rules.tres, difficulty/difficulty_rules.tres
+│  └─ items/named/                      [11]
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/, kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
    └─ own/          [2] materials/hit_flash.tres; [2+] vfx/, ui/
@@ -215,10 +216,10 @@ game/
 ### Автозагрузки
 
 1. Их не больше трёх, они лежат в `app/` и не содержат игровой логики.
-2. `Session` [9–10] держит профиль (объект Core: герой, экипировка, рюкзак, золото, ступени сложности), параметры текущего захода и чтение/запись `user://save.json`. Сериализация находится в `core/Save/`.
+2. `Session` [10] — сцена `app/session.tscn`; правила профиля (`ProfileRulesDef`) и список предметов (`ItemDatabaseDef`) она получает через `[Export]`. Держит профиль (объект Core: герой, экипировка, рюкзак, золото, ступени сложности), выбор захода (уровень и ступень) и файл `user://save.json`. Сериализация находится в `core/Save/`. Запись идёт через временный файл с заменой; повреждённый файл не затирается, а откладывается рядом; файл более новой версии игры не трогается, и запись запрещена до новой игры. Запуск игры на диск ничего не пишет.
 3. `SceneRouter` [10] переключает экраны меню, лагеря и захода. Третье место зарезервировано под звук на шаге 12.
 4. Глобальной шины событий нет. События боя («при выстреле», «при убийстве», «при блоке») принадлежат объекту захода, который создаёт `RunController` и передаёт через `Setup()`.
-5. До шага 9 автозагрузок нет вообще: состоянием захода владеет `RunController` в `run.tscn`.
+5. Состоянием захода владеет `RunController` в `run.tscn`; `Session` держит только постоянный профиль. Пока нет меню и лагеря (шаг 10), `Session` никто не читает.
 
 ### Интерфейс
 

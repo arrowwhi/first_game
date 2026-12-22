@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://features/player/HeroDef.cs" id="1_def"]
 [ext_resource type="Resource" path="res://data/stats/hero_stat_rules.tres" id="2_rules"]
+[ext_resource type="Resource" path="res://data/weapons/sword.tres" id="3_sword"]
+[ext_resource type="Resource" path="res://data/weapons/bow.tres" id="4_bow"]
 
 [resource]
 script = ExtResource("1_def")
@@ -11,3 +13,5 @@ Agility = 0.0
 Intelligence = 0.0
 Endurance = 0.0
 StatRules = ExtResource("2_rules")
+Weapon1 = ExtResource("3_sword")
+Weapon2 = ExtResource("4_bow")

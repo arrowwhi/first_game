@@ -11,7 +11,10 @@ namespace Game.Player;
 /// Герой: бег на WASD, поворот к курсору, атака оружием по ЛКМ, смешивание анимаций по скорости.
 /// Здоровье в дочернем HealthComponent; на нуле герой умирает и шлёт Died.
 /// Характеристики в дочернем StatsComponent: из них запас здоровья, скорость бега, скорость атаки и урон оружия.
-/// Оружие — любой наследник Weapon: герой зовёт TryAttack с точкой прицела и слушает AttackStarted, не зная типа.
+/// Оружие — любой наследник Weapon: герой зовёт TryAttack с прицелом (WeaponAim) и слушает AttackStarted, не зная типа.
+/// Два слота оружия: оба создаются из HeroDef.Weapon1/Weapon2 в _Ready и живут дочерними узлами Weapon1 и Weapon2,
+/// в руках одно (ActiveSlot), второе выключено. Клавиша swap_weapon (X) меняет их местами, SetWeaponInSlot заменяет оружие.
+/// Модель оружия в руке и клип атаки берутся из WeaponDef текущего оружия.
 /// Щит (дочерний Shield) поднимается, пока зажата ПКМ, и только с оружием ближнего боя: с ним герой идёт медленнее
 /// и не атакует, а удары спереди перехватывает щит через HurtboxComponent.Guard.
 /// </summary>
@@ -26,6 +29,15 @@ public partial class Hero : CharacterBody3D
     /// Не путать с уроном по самому герою: его сообщают Health (HealthChanged) и HurtboxComponent (HitTaken).
     /// </summary>
     [Signal] public delegate void DamageDealtEventHandler(HurtboxComponent target, float damage, bool isCritical);
+
+    /// <summary>
+    /// Изменилось оружие героя: смена слота (SwapWeapon) или замена оружия в слоте (SetWeaponInSlot).
+    /// Что именно, подписчик читает сам: ActiveSlot, Weapon, GetWeapon(slot).
+    /// </summary>
+    [Signal] public delegate void WeaponsChangedEventHandler();
+
+    /// <summary>Сколько слотов оружия у героя.</summary>
+    public const int SlotCount = 2;
 
     /// <summary>Стартовые основные характеристики и правила производных.</summary>
     [Export] private HeroDef _def = null!;
@@ -42,14 +54,13 @@ public partial class Hero : CharacterBody3D
     /// <summary>Скорость сглаживания параметра смешивания анимаций, 1/с. Больше — резче.</summary>
     [Export] private float _blendSmoothing = 10f;
 
-    /// <summary>
-    /// Множитель скорости клипа удара при скорости атаки 1: клип длиной ~1,07 с должен уложиться в замах оружия.
-    /// Итоговая скорость клипа — этот множитель × скорость атаки.
-    /// </summary>
-    [Export] private float _attackAnimSpeed = 2.1f;
-
     [Export] private AnimationTree _animationTree = null!;
-    [Export] private Weapon _weapon = null!;
+
+    /// <summary>
+    /// Куда кладутся модели оружия: узел-обёртка под костью handslot_r. Его поворот и сдвиг — общий для пропов KayKit
+    /// хват правой руки (как у встроенного меча Knight.glb).
+    /// </summary>
+    [Export] private Node3D _weaponHold = null!;
     [Export] private HealthComponent _health = null!;
     [Export] private StatsComponent _stats = null!;
     [Export] private HurtboxComponent _hurtbox = null!;
@@ -61,11 +72,27 @@ public partial class Hero : CharacterBody3D
     private static readonly StringName LifeRequestParam = "parameters/Life/transition_request";
     private static readonly StringName BlockAmountParam = "parameters/Block/blend_amount";
     private static readonly StringName BlockHitRequestParam = "parameters/BlockHit/request";
+    // Узел клипа атаки в дереве анимаций hero.tscn: его Animation меняется на клип текущего оружия.
+    private static readonly StringName AttackClipNode = "AttackClip";
     private const string LifeAliveState = "alive";
     private const string LifeDeadState = "dead";
 
+    // Оружие в слотах и их модели в руке. Пустой слот — null. Массив ссылок, как std::array<Weapon*, 2> в C++.
+    private readonly Weapon?[] _slots = new Weapon?[SlotCount];
+    private readonly Node3D?[] _slotModels = new Node3D?[SlotCount];
+    private int _activeSlot;
+
+    // Текущее оружие (в руках). null — оба слота пусты.
+    private Weapon? _weapon;
+
     // Текущее оружие, на AttackStarted которого герой подписан: при смене отписываемся от него.
     private Weapon? _boundWeapon;
+
+    // Куда оружие кладёт снаряды; раздаётся обоим слотам и новому оружию при замене.
+    private Node? _projectileParent;
+
+    // Длина клипа атаки текущего оружия при скорости 1, с. 0 — неизвестна.
+    private float _attackClipLength;
 
     // Всё оружие, на HitLanded которого герой подписан: текущее и прежнее, пока его не удалили.
     // HashSet — как std::unordered_set в C++, сравнивает узлы по ссылке.
@@ -75,9 +102,9 @@ public partial class Hero : CharacterBody3D
     private float _blockBlend;
     private bool _isDead;
 
-    // Последняя точка прицела в мире (на плоскости прицела) и есть ли она вообще: её получает оружие при атаке.
-    private Vector3 _aimPoint;
-    private bool _hasAimPoint;
+    // Последний прицел: точка на плоскости прицела, точка пола и есть ли прицел. Его получает оружие при атаке.
+    // default(WeaponAim) — все поля нулевые, HasAim = false: прицела ещё не было.
+    private WeaponAim _aim;
 
     // Нажатие attack дошло до _UnhandledInput (его не забрал интерфейс), и кнопка ещё держится.
     private bool _attackHeld;
@@ -94,9 +121,33 @@ public partial class Hero : CharacterBody3D
 
     public bool IsDead => _isDead;
 
-    /// <summary>Оружие в руках героя, только для чтения ссылки.</summary>
+    /// <summary>Оружие в руках героя (из слота ActiveSlot), только для чтения ссылки. null — оба слота пусты.</summary>
     // Свойство называется так же, как его тип: в C# это допустимо (в C++ пришлось бы писать class Weapon).
-    public Weapon Weapon => _weapon;
+    public Weapon? Weapon => _weapon;
+
+    /// <summary>Номер слота (0 или 1), чьё оружие сейчас в руках.</summary>
+    public int ActiveSlot => _activeSlot;
+
+    /// <summary>Есть ли прицел: курсор вне мёртвой зоны и попал на плоскость прицела. Для проверок.</summary>
+    public bool HasAim => _aim.HasAim;
+
+    /// <summary>
+    /// Куда оружие героя кладёт снаряды и удары по площади: узел мира, который переживает смену оружия.
+    /// Раздаётся обоим слотам и каждому новому оружию. null — текущая сцена дерева (запасной вариант Weapon).
+    /// </summary>
+    public Node? ProjectileParent
+    {
+        get => _projectileParent;
+        set
+        {
+            _projectileParent = value;
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (SlotWeapon(i) is Weapon weapon)
+                    weapon.ProjectileParent = value;
+            }
+        }
+    }
 
     /// <summary>Щит героя: прочность и пробитие для HUD, только для чтения ссылки.</summary>
     public Shield Shield => _shield;
@@ -112,7 +163,12 @@ public partial class Hero : CharacterBody3D
         // Щит читает максимум прочности из характеристик, поэтому после их Setup; доступность выставит BindWeapon.
         _shield.Setup(_stats);
         _hurtbox.Guard = _shield;
-        BindWeapon(_weapon);
+
+        // Оружие после характеристик: оно сразу получает владельца и скорость атаки.
+        _slots[0] = _def?.Weapon1 != null ? CreateWeapon(_def.Weapon1, 0) : null;
+        _slots[1] = _def?.Weapon2 != null ? CreateWeapon(_def.Weapon2, 1) : null;
+        _activeSlot = _slots[0] == null && _slots[1] != null ? 1 : 0;
+        BindWeapon(_slots[_activeSlot]);
 
         // Узел перехода стартует без выбранного состояния и тогда ничего не выводит: выбираем «жив» явно.
         _animationTree.Set(LifeRequestParam, LifeAliveState);
@@ -135,6 +191,9 @@ public partial class Hero : CharacterBody3D
             _attackHeld = true;
         if (@event.IsActionPressed(InputActions.Block))
             _blockHeld = true;
+        // IsActionPressed без allowEcho не видит повторов зажатой клавиши: одно нажатие — одна смена.
+        if (@event.IsActionPressed(InputActions.SwapWeapon) && !_isDead)
+            SwapWeapon();
     }
 
     public override void _PhysicsProcess(double delta)
@@ -158,58 +217,222 @@ public partial class Hero : CharacterBody3D
     }
 
     /// <summary>
-    /// Начинает атаку оружием в последнюю точку прицела. Тот же путь, что и ЛКМ. Возвращает false, если атака не начата
-    /// (герой мёртв, поднят щит, оружие отказало).
-    /// Без прицела (курсор ещё ни разу не попал на плоскость) точка — впереди героя на дальности оружия.
+    /// Начинает атаку текущим оружием по последнему прицелу. Тот же путь, что и ЛКМ. Возвращает false, если атака
+    /// не начата (герой мёртв, поднят щит, оружия нет, оружие отказало).
+    /// Без прицела (курсор в мёртвой зоне или ещё ни разу не попал на плоскость) — WeaponAim.None: точка прицела
+    /// впереди героя на дальности оружия, точка пола под ногами.
     /// </summary>
     public bool TryAttack()
     {
         // С поднятым щитом атаковать нельзя (DESIGN.md, 5).
-        if (_isDead || _shield.IsRaised)
+        if (_isDead || _shield.IsRaised || _weapon == null)
             return false;
 
-        Vector3 aimPoint = _hasAimPoint
-            ? _aimPoint
-            : GlobalPosition - GlobalBasis.Z * _weapon.Range + Vector3.Up * _aimPlaneHeight;
-        return _weapon.TryAttack(aimPoint);
+        WeaponAim aim = _aim.HasAim
+            ? _aim
+            : WeaponAim.None(GlobalPosition, -GlobalBasis.Z, _weapon.Range, _aimPlaneHeight);
+        return _weapon.TryAttack(aim);
     }
 
     /// <summary>
-    /// Поворачивает героя к точке на высоте груди (_aimPlaneHeight над ногами), которая видна под экранной точкой.
-    /// Запоминает эту точку как точку прицела для оружия; курсор ближе мёртвой зоны прицел сбрасывает.
-    /// Во время атаки и после смерти ничего не делает: атака идёт туда, куда герой смотрел при нажатии.
+    /// Прицел по экранной точке: луч камеры через неё пересекается с плоскостью прицела (_aimPlaneHeight над ногами)
+    /// и с полом на высоте ног. Герой поворачивается к первой точке; обе запоминаются для оружия.
+    /// Курсор ближе мёртвой зоны (по точке на плоскости прицела) прицел сбрасывает: HasAim = false.
+    /// Во время атаки (Weapon.IsBusy) и после смерти ничего не делает: атака идёт туда, куда герой смотрел при нажатии.
     /// </summary>
     public void AimAtScreenPoint(Vector2 screenPoint)
     {
-        if (_isDead || _weapon.IsBusy)
+        if (!CanAim())
             return;
 
         Camera3D? camera = GetViewport().GetCamera3D();
         if (camera == null)
             return;
 
+        Vector3 rayOrigin = camera.ProjectRayOrigin(screenPoint);
+        Vector3 rayNormal = camera.ProjectRayNormal(screenPoint);
+
         // Камера наклонена: на уровне ног курсор на груди врага указывает в пол за его спиной,
-        // поэтому плоскость поднята на высоту груди.
-        var plane = new Plane(Vector3.Up, GlobalPosition.Y + _aimPlaneHeight);
-        Vector3? hit = plane.IntersectsRay(camera.ProjectRayOrigin(screenPoint), camera.ProjectRayNormal(screenPoint));
-        if (hit is not Vector3 point)
+        // поэтому направление и снаряды берут плоскость на высоте груди.
+        // Vector3? — значение, которого может не быть (как std::optional); is not ... — нет пересечения.
+        var aimPlane = new Plane(Vector3.Up, GlobalPosition.Y + _aimPlaneHeight);
+        if (aimPlane.IntersectsRay(rayOrigin, rayNormal) is not Vector3 aimPoint)
             return;
 
-        Vector3 toPoint = point - GlobalPosition;
+        // Удар по площади бьёт в пол ровно под курсором: тот же луч, плоскость на высоте ног.
+        var floorPlane = new Plane(Vector3.Up, GlobalPosition.Y);
+        Vector3 floorPoint = floorPlane.IntersectsRay(rayOrigin, rayNormal) is Vector3 hit
+            ? hit
+            : new Vector3(aimPoint.X, GlobalPosition.Y, aimPoint.Z);
+
+        SetAim(aimPoint, floorPoint);
+    }
+
+    /// <summary>
+    /// Прицел в точку мира без камеры (для ботов и проверок): берутся её X и Z, точка прицела — на высоте
+    /// плоскости прицела, точка пола — на высоте ног. Мёртвая зона и условия те же, что у AimAtScreenPoint.
+    /// </summary>
+    public void AimAtWorldPoint(Vector3 point)
+    {
+        if (!CanAim())
+            return;
+
+        SetAim(new Vector3(point.X, GlobalPosition.Y + _aimPlaneHeight, point.Z), new Vector3(point.X, GlobalPosition.Y, point.Z));
+    }
+
+    // ?. и == true: null у оружия значит «не занято» (bool? в C# — как std::optional<bool>).
+    private bool CanAim() => !_isDead && _weapon?.IsBusy != true;
+
+    private void SetAim(Vector3 aimPoint, Vector3 floorPoint)
+    {
+        Vector3 toPoint = aimPoint - GlobalPosition;
         toPoint.Y = 0f;
         if (toPoint.Length() < _aimDeadZone)
         {
-            // Курсор у самых ног: взгляд прежний, оружие бьёт вперёд на свою дальность (см. TryAttack).
-            _hasAimPoint = false;
+            // Курсор у самых ног: взгляд прежний, оружие бьёт вперёд на свою дальность, удар по площади — под ноги.
+            _aim = default;
             return;
         }
 
-        _aimPoint = point;
-        _hasAimPoint = true;
+        _aim = new WeaponAim(aimPoint, floorPoint, true);
 
         // Перед героя — локальная −Z (соглашение Godot). Поворот на угол a вокруг Y
         // переводит −Z в (−sin a, 0, −cos a), отсюда a = atan2(−x, −z).
         Rotation = new Vector3(0f, Mathf.Atan2(-toPoint.X, -toPoint.Z), 0f);
+    }
+
+    // ---------- Слоты оружия ----------
+
+    /// <summary>Оружие в слоте (0 или 1); null — слот пуст или номер вне диапазона.</summary>
+    public Weapon? GetWeapon(int slot) => slot >= 0 && slot < SlotCount ? SlotWeapon(slot) : null;
+
+    /// <summary>
+    /// Берёт в руки оружие другого слота. Прерывает текущую атаку (Cancel): стрела, которая не вылетела, не вылетит,
+    /// каст прерван. Выпущенные снаряды долетают и дают DamageDealt. Второй слот пуст — ничего не делает.
+    /// У каждого оружия своя задержка: она идёт и у выключенного, поэтому смена туда-обратно её не обходит.
+    /// </summary>
+    public void SwapWeapon()
+    {
+        int other = OtherSlot(_activeSlot);
+        if (SlotWeapon(other) is not Weapon next)
+            return;
+
+        _activeSlot = other;
+        BindWeapon(next);
+        EmitSignalWeaponsChanged();
+    }
+
+    /// <summary>
+    /// Заменяет оружие в слоте новым из описания (null — слот пуст). Старое прерывается и удаляется
+    /// (его снаряды, ещё летящие, урон наносят, но DamageDealt уже не дают). Если слот в руках — новое сразу в руках;
+    /// если в руках оказался пустой слот, а во втором есть оружие, в руки берётся второе.
+    /// Вызывать после _Ready героя.
+    /// </summary>
+    public void SetWeaponInSlot(int slot, WeaponDef? def)
+    {
+        if (slot < 0 || slot >= SlotCount)
+        {
+            GD.PushError($"{Name}: нет слота оружия {slot}, слотов {SlotCount}.");
+            return;
+        }
+
+        Weapon? old = SlotWeapon(slot);
+        Node3D? oldModel = _slotModels[slot];
+        if (old != null)
+        {
+            old.Cancel();
+            // Имя Weapon1/Weapon2 нужно новому узлу, а старый удалится только в конце кадра.
+            old.Name = $"{old.Name}Removed";
+        }
+        if (oldModel != null && IsInstanceValid(oldModel))
+        {
+            oldModel.Visible = false;
+            oldModel.Name = $"{oldModel.Name}Removed";
+        }
+        _slotModels[slot] = null;
+
+        _slots[slot] = def != null ? CreateWeapon(def, slot) : null;
+
+        if (slot == _activeSlot || SlotWeapon(_activeSlot) == null)
+        {
+            // В руки — оружие этого слота, а если он теперь пуст — второго (если есть).
+            int active = SlotWeapon(slot) == null && SlotWeapon(OtherSlot(slot)) != null ? OtherSlot(slot) : slot;
+            _activeSlot = active;
+            BindWeapon(SlotWeapon(active));
+        }
+        else
+        {
+            UpdateHandModels();
+        }
+
+        // Удаление после BindWeapon: прежнее оружие уже отвязано (Cancel, отписка), удалить его безопасно.
+        old?.QueueFree();
+        if (oldModel != null && IsInstanceValid(oldModel))
+            oldModel.QueueFree();
+
+        EmitSignalWeaponsChanged();
+    }
+
+    private static int OtherSlot(int slot) => (slot + 1) % SlotCount;
+
+    // Оружие слота, если оно есть и ещё не удалено движком.
+    private Weapon? SlotWeapon(int slot)
+    {
+        Weapon? weapon = _slots[slot];
+        return weapon != null && IsInstanceValid(weapon) ? weapon : null;
+    }
+
+    // Создаёт оружие из описания дочерним узлом героя (WeaponN) в его начале координат, выключенным,
+    // и модель для руки под _weaponHold (скрытой). В руки его берёт BindWeapon.
+    private Weapon? CreateWeapon(WeaponDef def, int slot)
+    {
+        if (def.WeaponScene == null)
+        {
+            GD.PushError($"{Name}: в {def.Id} не задан WeaponScene, слот {slot + 1} пуст.");
+            return null;
+        }
+
+        // Instantiate без типа и проверка is: корень сцены может оказаться не оружием, тогда слот пуст, а не исключение.
+        Node node = def.WeaponScene.Instantiate();
+        if (node is not Weapon weapon)
+        {
+            GD.PushError($"{Name}: корень WeaponScene в {def.Id} — не Weapon ({node.GetType().Name}), слот {slot + 1} пуст.");
+            node.Free();
+            return null;
+        }
+
+        weapon.Name = $"Weapon{slot + 1}";
+        // Setup до добавления в дерево: _Ready оружия второй раз его не позовёт и урон не затрёт.
+        weapon.Setup(def);
+        weapon.Enabled = false;
+        weapon.ProjectileParent = _projectileParent;
+        AddChild(weapon);
+        weapon.SetWielder(_stats);
+        weapon.AttackSpeed = _stats.Block.Get(StatId.AttackSpeed);
+        SubscribeHits(weapon);
+
+        if (def.Model != null)
+        {
+            var model = def.Model.Instantiate<Node3D>();
+            model.Name = $"Weapon{slot + 1}Model";
+            model.Transform = def.ModelTransform;
+            model.Visible = false;
+            _weaponHold.AddChild(model);
+            _slotModels[slot] = model;
+        }
+
+        return weapon;
+    }
+
+    // Видна только модель оружия в руках.
+    private void UpdateHandModels()
+    {
+        for (int i = 0; i < SlotCount; i++)
+        {
+            Node3D? model = _slotModels[i];
+            if (model != null && IsInstanceValid(model))
+                model.Visible = _weapon != null && SlotWeapon(i) == _weapon;
+        }
     }
 
     // Поднимает щит, пока держится ПКМ, и опускает, когда её отпустили. Щит сам откажет, пока пробит:
@@ -222,7 +445,7 @@ public partial class Hero : CharacterBody3D
             // Поднятие щита прерывает замах: удар и блок одновременно не бывают.
             if (_shield.Raise())
             {
-                _weapon.Cancel();
+                _weapon?.Cancel();
                 _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
             }
         }
@@ -249,7 +472,7 @@ public partial class Hero : CharacterBody3D
         float speed = moveSpeed;
         if (_shield.IsRaised)
             speed *= _shield.MoveSpeedFactor;
-        else if (_weapon.IsBusy)
+        else if (_weapon?.IsBusy == true)
             speed *= _attackMoveFactor;
 
         Vector3 velocity = Velocity;
@@ -293,11 +516,11 @@ public partial class Hero : CharacterBody3D
 
     // Делает оружие текущим. Прежнее останавливается (Cancel, Enabled = false) и теряет подписку на AttackStarted,
     // но подписка на HitLanded остаётся у каждого оружия героя: стрела, выпущенная до смены, всё равно даст DamageDealt.
-    // Сейчас зовётся один раз из _Ready; смена оружия (слоты) пойдёт через него же.
+    // Зовётся из _Ready, SwapWeapon и SetWeaponInSlot. null — в руках ничего.
     // Щит доступен только с оружием ближнего боя: при смене на лук или посох он опускается и прячется.
-    private void BindWeapon(Weapon weapon)
+    private void BindWeapon(Weapon? weapon)
     {
-        if (weapon == _boundWeapon)
+        if (weapon != null && weapon == _boundWeapon)
             return;
 
         // IsInstanceValid — узел ещё не удалён движком. -= снимает подписку, как удалить обработчик из списка.
@@ -306,19 +529,30 @@ public partial class Hero : CharacterBody3D
             _boundWeapon.Cancel();
             _boundWeapon.Enabled = false;
             _boundWeapon.AttackStarted -= OnAttackStarted;
+            // Клип прежнего оружия не доигрывается поверх нового.
+            _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
         }
 
         _weapon = weapon;
         _boundWeapon = weapon;
+        // ?. — обращение, только если слева не null: оружие без описания щит не открывает.
+        _shield.Available = weapon?.Def?.Type == WeaponType.Melee;
+        UpdateHandModels();
+        if (weapon == null)
+            return;
+
         weapon.SetWielder(_stats);
         weapon.Enabled = !_isDead;
-        // ?. — обращение, только если слева не null: оружие без описания щит не открывает.
-        _shield.Available = weapon.Def?.Type == WeaponType.Melee;
+        ApplyAttackClip(weapon);
         ApplyAttackSpeed();
         weapon.AttackStarted += OnAttackStarted;
+        SubscribeHits(weapon);
+    }
 
-        // Подписка на попадания хранится в самом оружии и уходит вместе с ним, когда его удаляют
-        // (оружие — дочерний узел героя и живёт не дольше него). Удалённые выбрасываем из списка.
+    // Подписка на попадания хранится в самом оружии и уходит вместе с ним, когда его удаляют
+    // (оружие — дочерний узел героя и живёт не дольше него). Удалённые выбрасываем из списка.
+    private void SubscribeHits(Weapon weapon)
+    {
         _hitSubscribed.RemoveWhere(w => !IsInstanceValid(w));
         // Add вернёт false, если оружие уже было: второй подписки (и двойного DamageDealt) не будет.
         if (_hitSubscribed.Add(weapon))
@@ -330,11 +564,53 @@ public partial class Hero : CharacterBody3D
         EmitSignalDamageDealt(target, damage, isCritical);
     }
 
-    // Оружие само считает не положительную скорость за 1, клип берёт ту же итоговую скорость.
+    // Клип атаки — WeaponDef.AttackAnimation текущего оружия. Ресурс узла AttackClip в hero.tscn помечен
+    // resource_local_to_scene: у каждого героя своя копия дерева, и правка не задевает других героев.
+    private void ApplyAttackClip(Weapon weapon)
+    {
+        _attackClipLength = 0f;
+        // is с объявлением переменной — как dynamic_cast с проверкой на nullptr в C++.
+        if (_animationTree.TreeRoot is not AnimationNodeBlendTree tree
+            || tree.GetNode(AttackClipNode) is not AnimationNodeAnimation clip)
+        {
+            GD.PushWarning($"{Name}: в дереве анимаций нет узла {AttackClipNode}, клип атаки не меняется.");
+            return;
+        }
+
+        StringName? wanted = weapon.Def?.AttackAnimation;
+        if (wanted != null && !wanted.IsEmpty)
+        {
+            if (_animationTree.HasAnimation(wanted))
+                clip.Animation = wanted;
+            else
+                GD.PushWarning($"{Name}: нет анимации {wanted} для {weapon.Def?.Id}, клип атаки прежний ({clip.Animation}).");
+        }
+
+        if (_animationTree.HasAnimation(clip.Animation))
+            _attackClipLength = (float)_animationTree.GetAnimation(clip.Animation).Length;
+    }
+
+    // Скорость атаки из характеристик — всем оружиям слотов: у выключенного идёт задержка, и она тоже ускоряется.
+    // Оружие само считает не положительную скорость за 1.
     private void ApplyAttackSpeed()
     {
-        _weapon.AttackSpeed = _stats.Block.Get(StatId.AttackSpeed);
-        _animationTree.Set(AttackSpeedParam, _attackAnimSpeed * _weapon.AttackSpeed);
+        float attackSpeed = _stats.Block.Get(StatId.AttackSpeed);
+        for (int i = 0; i < SlotCount; i++)
+        {
+            if (SlotWeapon(i) is Weapon slotWeapon)
+                slotWeapon.AttackSpeed = attackSpeed;
+        }
+        if (_weapon == null)
+            return;
+        _weapon.AttackSpeed = attackSpeed;
+
+        // Клип укладывается в видимое действие оружия: длина клипа / (ActionDuration / AttackSpeed).
+        // Длительность неизвестна — клип просто ускоряется вместе со скоростью атаки.
+        float duration = _weapon.ActionDuration;
+        float scale = duration > 0f && _attackClipLength > 0f
+            ? _attackClipLength * _weapon.AttackSpeed / duration
+            : _weapon.AttackSpeed;
+        _animationTree.Set(AttackSpeedParam, scale);
     }
 
     // Щит принял удар: короткий клип отдачи поверх стойки.
@@ -356,7 +632,8 @@ public partial class Hero : CharacterBody3D
             return;
 
         _isDead = false;
-        _weapon.Enabled = true;
+        if (_weapon != null)
+            _weapon.Enabled = true;
         // Черновик: оживший герой получает полный, не пробитый щит.
         _shield.Reset();
         _animationTree.Set(LifeRequestParam, LifeAliveState);
@@ -366,7 +643,9 @@ public partial class Hero : CharacterBody3D
     {
         _isDead = true;
         // Выключение оружия прерывает текущую атаку (у меча гаснет зона атаки, приходит AttackEnded) и не даёт начать новую.
-        _weapon.Enabled = false;
+        // Оружие второго слота и так выключено.
+        if (_weapon != null)
+            _weapon.Enabled = false;
         _shield.Lower();
 
         Vector3 velocity = Velocity;

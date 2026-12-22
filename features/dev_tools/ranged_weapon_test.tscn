@@ -9,7 +9,7 @@
 [ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="7_stats"]
 [ext_resource type="Resource" path="res://data/stats/enemy_stat_rules.tres" id="8_rules"]
 [ext_resource type="PackedScene" path="res://features/dev_tools/debug_panel.tscn" id="9_panel"]
-[ext_resource type="PackedScene" path="res://features/weapons/ranged/ranged_weapon.tscn" id="10_ranged"]
+[ext_resource type="Resource" path="res://data/weapons/sword.tres" id="10_sword"]
 [ext_resource type="Resource" path="res://data/weapons/bow.tres" id="11_bow"]
 [ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="12_minion"]
 
@@ -63,10 +63,11 @@ height = 1.8
 height = 1.8
 radius = 0.4
 
-[node name="RangedWeaponTest" type="Node3D" node_paths=PackedStringArray("_hero", "_heroAnimationTree", "_projectiles", "_navigationRegion", "_spawnPoints")]
+[node name="RangedWeaponTest" type="Node3D" node_paths=PackedStringArray("_hero", "_projectiles", "_navigationRegion", "_spawnPoints")]
 script = ExtResource("1_test")
 _hero = NodePath("Hero")
-_heroAnimationTree = NodePath("Hero/AnimationTree")
+_weapon1 = ExtResource("11_bow")
+_weapon2 = ExtResource("10_sword")
 _projectiles = NodePath("Projectiles")
 _enemyScene = ExtResource("12_minion")
 _navigationRegion = NodePath("NavigationRegion3D")
@@ -102,11 +103,7 @@ mesh = SubResource("BoxMesh_wall")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Wall"]
 shape = SubResource("BoxShape3D_wall")
 
-[node name="Hero" parent="." node_paths=PackedStringArray("_weapon") instance=ExtResource("2_hero")]
-_weapon = NodePath("RangedWeapon")
-
-[node name="RangedWeapon" parent="Hero" instance=ExtResource("10_ranged")]
-_def = ExtResource("11_bow")
+[node name="Hero" parent="." instance=ExtResource("2_hero")]
 
 [node name="TargetA" type="Node3D" parent="." node_paths=PackedStringArray("_health", "_stats", "_label")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8)

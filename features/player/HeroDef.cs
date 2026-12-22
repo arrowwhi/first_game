@@ -1,10 +1,11 @@
 using Game.Shared;
+using Game.Weapons;
 using Godot;
 
 namespace Game.Player;
 
 /// <summary>
-/// Стартовые числа героя: базы четырёх основных характеристик и правила производных.
+/// Стартовые числа героя: базы четырёх основных характеристик, правила производных и стартовая пара оружия.
 /// Экземпляр лежит в data/heroes/, герой получает его через поле _def. Во время игры только читается.
 /// </summary>
 [GlobalClass]
@@ -22,4 +23,12 @@ public partial class HeroDef : Resource
     /// <summary>Как производные считаются из основных.</summary>
     [ExportGroup("")]
     [Export] public StatRulesDef? StatRules { get; set; }
+
+    /// <summary>
+    /// Стартовое оружие в слотах 1 и 2. Пустой слот — null. Герой создаёт оба из WeaponDef.WeaponScene в _Ready,
+    /// в руках оружие слота 1 (если он пуст — слота 2). До шага 9 (экипировка) пара задаётся здесь.
+    /// </summary>
+    [ExportGroup("Оружие")]
+    [Export] public WeaponDef? Weapon1 { get; set; }
+    [Export] public WeaponDef? Weapon2 { get; set; }
 }

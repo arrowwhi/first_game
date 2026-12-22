@@ -5,7 +5,9 @@ namespace Game.Weapons;
 
 /// <summary>
 /// Дальнобойное оружие: цикл выстрела «натяжение → вылет снаряда → остаток цикла».
-/// Снаряд летит по горизонтали в сторону точки прицела из точки вылета (дочерний узел Muzzle).
+/// Занято (IsBusy) только натяжение: после вылета стрелы владелец бежит и поворачивается свободно,
+/// а следующий выстрел ждёт конца цикла (TryAttack вернёт false).
+/// Снаряд летит по горизонтали в сторону WeaponAim.AimPoint из точки вылета (дочерний узел Muzzle).
 /// Числа берёт из RangedWeaponDef: цикл 1 / WeaponDef.AttackSpeed, натяжение DrawTime, скорость снаряда ProjectileSpeed,
 /// дальность WeaponDef.Range. Все времена — при скорости атаки 1, делятся на Weapon.AttackSpeed.
 /// Урон считает зона атаки снаряда формулой с типом Ranged (мощь от Ловкости): оружие только передаёт числа через SpawnProjectile.
@@ -27,16 +29,20 @@ public partial class RangedWeapon : Weapon
     private float _cycle;
 
     // Время от начала текущего цикла в «секундах при скорости 1»; отрицательное — цикла нет, можно стрелять.
-    // Цикл идёт и после Cancel: прерванный выстрел не ускоряет следующий.
+    // Цикл идёт и после Cancel и у выключенного оружия: прерванный выстрел и смена оружия не ускоряют следующий.
     private float _cycleElapsed = -1f;
-    private bool _shooting;
-    private bool _released;
+
+    // Идёт натяжение: от TryAttack до вылета стрелы, если его не прервали.
+    private bool _drawing;
 
     // Направление выстрела, взятое в кадре TryAttack: владелец во время выстрела не поворачивается.
     private Vector3 _direction;
 
-    /// <summary>Идёт выстрел: от TryAttack до конца цикла, если его не прервали.</summary>
-    public override bool IsBusy => _shooting;
+    /// <summary>Идёт натяжение: от TryAttack до вылета стрелы, если его не прервали. Остаток цикла — «не готов», но не «занят».</summary>
+    public override bool IsBusy => _drawing;
+
+    /// <summary>Видимое действие — весь цикл выстрела (натяжение, выстрел, возврат): 1 / WeaponDef.AttackSpeed.</summary>
+    public override float ActionDuration => _cycle;
 
     public override void Setup(WeaponDef def)
     {
@@ -63,32 +69,31 @@ public partial class RangedWeapon : Weapon
     }
 
     /// <summary>
-    /// Начинает выстрел в сторону точки прицела по горизонтали. Возвращает false у выключенного оружия,
-    /// во время выстрела и до конца цикла прерванного выстрела.
+    /// Начинает выстрел в сторону aim.AimPoint по горизонтали. Возвращает false у выключенного оружия
+    /// и до конца цикла предыдущего выстрела (в том числе прерванного).
     /// </summary>
-    public override bool TryAttack(Vector3 aimPoint)
+    public override bool TryAttack(in WeaponAim aim)
     {
         if (!Enabled || _cycleElapsed >= 0f || _projectileScene == null)
             return false;
 
-        _direction = AimDirection(aimPoint);
+        _direction = AimDirection(aim.AimPoint);
         _cycleElapsed = 0f;
-        _shooting = true;
-        _released = false;
+        _drawing = true;
         EmitSignalAttackStarted();
         return true;
     }
 
     /// <summary>
-    /// Прерывает выстрел: снаряд, ещё не вылетевший, уже не вылетит; приходит AttackEnded.
-    /// Без выстрела ничего не делает. Цикл (задержку до следующего выстрела) не сбрасывает.
+    /// Прерывает натяжение: снаряд, ещё не вылетевший, уже не вылетит; приходит AttackEnded.
+    /// Без натяжения (в том числе после вылета стрелы) ничего не делает. Цикл (задержку до следующего выстрела) не сбрасывает.
     /// </summary>
     public override void Cancel()
     {
         if (!IsBusy)
             return;
 
-        EndShot();
+        EndDraw();
     }
 
     // Таймеры ведутся здесь по delta, как у MeleeWeapon: ход выстрела зависит только от числа физических кадров
@@ -101,17 +106,19 @@ public partial class RangedWeapon : Weapon
 
         _cycleElapsed += (float)delta * AttackSpeed;
 
-        if (_shooting && !_released && _cycleElapsed + TimeEpsilon >= _drawTime)
+        // Вылет стрелы кончает натяжение: AttackEnded приходит здесь, а не в конце цикла.
+        if (_drawing && _cycleElapsed + TimeEpsilon >= _drawTime)
         {
-            _released = true;
             Release();
+            EndDraw();
         }
 
         if (_cycleElapsed + TimeEpsilon >= _cycle)
         {
             _cycleElapsed = -1f;
-            if (_shooting)
-                EndShot();
+            // Натяжение длиннее цикла (ошибка данных, о ней предупреждает Setup): стрела уже не вылетит.
+            if (_drawing)
+                EndDraw();
         }
     }
 
@@ -155,9 +162,9 @@ public partial class RangedWeapon : Weapon
         return hit.Count == 0 ? muzzle : hit["position"].AsVector3();
     }
 
-    private void EndShot()
+    private void EndDraw()
     {
-        _shooting = false;
+        _drawing = false;
         EmitSignalAttackEnded();
     }
 }
