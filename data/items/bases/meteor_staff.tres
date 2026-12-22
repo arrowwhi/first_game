@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemBaseDef" format=3]
+
+[ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="1_def"]
+[ext_resource type="Resource" path="res://data/weapons/meteor_staff.tres" id="2_weapon"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "meteor_staff"
+Slot = 1
+LevelGrowth = 0.15
+Weapon = ExtResource("2_weapon")
+Armor = 0.0
