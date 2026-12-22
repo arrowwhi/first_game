@@ -157,9 +157,9 @@ public partial class AbilityTest : Node3D
                 FocusMode = Control.FocusModeEnum.None,
                 Alignment = HorizontalAlignment.Left,
                 ClipText = true,
-                CustomMinimumSize = new Vector2(215f, 0f),
+                CustomMinimumSize = new Vector2(180f, 0f),
             };
-            button.AddThemeFontSizeOverride("font_size", 12);
+            button.AddThemeFontSizeOverride("font_size", 11);
             // Кнопка — дочерний узел сцены и живёт столько же: отписка не нужна.
             button.Pressed += () => TakeAbility(id);
             _abilityButtons.AddChild(button);
