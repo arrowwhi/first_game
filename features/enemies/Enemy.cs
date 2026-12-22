@@ -6,27 +6,30 @@ using Godot.Collections;
 namespace Game.Enemies;
 
 /// <summary>
-/// Враг ближнего боя: идёт к цели по навигационной сетке, бьёт вблизи с замахом,
-/// отлетает и вспыхивает от попадания, умирает с анимацией и удаляет себя.
+/// Корень любого врага: тело, движение, повороты, клипы, вспышка, характеристики и сигналы.
+/// Что враг делает, решает конечный автомат (<see cref="EnemyStateMachine"/> и его состояния),
+/// а Enemy даёт состояниям помощники: идти к точке по сетке, задать скорость, повернуться к цели, проиграть клип.
 /// Числа берёт из EnemyDef, характеристики (здоровье, броня, скорость бега и атаки) — из своего StatsComponent.
-/// Цель получает через Setup. Классов героя не знает: цель — любой Node3D.
+/// Цель получает через Setup. Классов героя не знает: цель — любой Node3D, её здоровье — дочерний HealthComponent.
 /// </summary>
 public partial class Enemy : CharacterBody3D
 {
     /// <summary>Здоровье кончилось. Приходит один раз, до анимации смерти; узел удалится позже сам.</summary>
     [Signal] public delegate void DiedEventHandler();
 
-    // Состояния «в лоб»: enum и switch. Общий конечный автомат появится на шаге 7.
-    private enum State
-    {
-        Idle,    // цели нет или навигация ещё не готова
-        Chase,   // бежит к цели
-        Attack,  // замах, окно удара, пауза после удара
-        HitStun, // отлетает после попадания
-        Dead,    // играет анимацию смерти
-    }
+    /// <summary>
+    /// Враг просит создать count врагов из scene вокруг center в радиусе radius (призыв босса).
+    /// Врагов создаёт тот, кто создал этого врага (заход): сам враг о заходе не знает. Без подписчика ничего не происходит.
+    /// </summary>
+    [Signal] public delegate void SummonRequestedEventHandler(PackedScene scene, int count, Vector3 center, float radius);
 
-    private enum AttackPhase { Windup, Active, Recovery }
+    // Как движение задано на этот кадр. Состояние выбирает его помощниками; по умолчанию враг стоит.
+    private enum MoveMode
+    {
+        Stand,    // стоит на месте
+        Navigate, // идёт по сетке: скорость сглажена обходом соседей, корпус поворачивается по ходу
+        Direct,   // скорость задана напрямую (отброс, рывок), без обхода соседей
+    }
 
     [Export] private EnemyDef _def = null!;
 
@@ -37,6 +40,7 @@ public partial class Enemy : CharacterBody3D
     [Export] private HitboxComponent _hitbox = null!;
     [Export] private NavigationAgent3D _agent = null!;
     [Export] private CollisionShape3D _bodyShape = null!;
+    [Export] private EnemyStateMachine _stateMachine = null!;
 
     // Модели нет в базовой сцене enemy.tscn: её добавляет сцена конкретного врага.
     [Export] private Node3D? _model;
@@ -58,21 +62,27 @@ public partial class Enemy : CharacterBody3D
     [Export] private Material? _flashMaterial;
     [Export] private float _flashDuration = 0.12f;
 
-    /// <summary>Путь пересчитывается, когда цель ушла от прошлой точки назначения дальше этого, м.</summary>
+    /// <summary>Путь пересчитывается, когда точка назначения ушла от прошлой дальше этого, м.</summary>
     [ExportGroup("Навигация")]
     [Export] private float _repathDistance = 0.5f;
 
     private Node3D? _target;
-    private State _state = State.Idle;
-    private AttackPhase _attackPhase;
-    private float _stateTime;
-    // Отсчёт до следующего возможного удара. Идёт и во время оглушения, поэтому прерванный удар не ускоряет следующий.
-    private float _attackCooldownLeft;
+    // Здоровье цели (её дочерний HealthComponent) и то, на чей Died враг подписан сейчас.
+    private HealthComponent? _targetHealth;
+    private HealthComponent? _subscribedHealth;
+
+    private bool _isDead;
+
+    // Автомат настроен (Setup вернул true). Без него враг стоит, а смерть и удары обходятся без состояний.
+    private bool _machineReady;
     private float _flashLeft;
-    private Vector3 _knockbackVelocity;
     private Vector3 _safeVelocity;
     // Точка, на которую последний раз запрошен путь. Пусто, пока путь не запрашивался (как std::optional в C++).
     private Vector3? _pathTarget;
+
+    // Движение, заданное состоянием на текущий кадр.
+    private MoveMode _moveMode;
+    private Vector3 _desiredVelocity;
 
     // Меши модели, на которые ставится вспышка. Обычный массив C#: как std::vector, только длина фиксирована.
     private MeshInstance3D[] _meshes = System.Array.Empty<MeshInstance3D>();
@@ -82,23 +92,98 @@ public partial class Enemy : CharacterBody3D
     /// <see cref="Died"/>, поэтому тот, кто создаёт врагов (заход), может проверить это заранее.
     /// Верно сразу после <c>Instantiate()</c>, до добавления в дерево: экспортные поля к этому моменту уже заданы.
     /// Ресурс во время игры только читается, поэтому отдавать его наружу безопасно.
+    /// У врага с наследником EnemyDef состояния берут свой тип приведением: <c>(ArcherDef)Enemy.Def!</c>.
     /// </summary>
     // Свойство только для чтения через `=>`: как const-геттер в C++, `const EnemyDef* Def() const { return _def; }`.
     public EnemyDef? Def => _def;
 
-    /// <summary>Здоровье врага: для отладочных команд и всего, что слушает HealthChanged.</summary>
+    /// <summary>Здоровье врага: для отладочных команд, полоски босса и всего, что слушает HealthChanged.</summary>
     public HealthComponent Health => _health;
 
     /// <summary>Характеристики врага. Рабочий блок появляется в _Ready (до него — нейтральный, все нули).</summary>
     public StatsComponent Stats => _stats;
 
+    /// <summary>Зона ближнего удара врага. Урон в неё пишет _Ready из EnemyDef.AttackDamage.</summary>
+    public HitboxComponent Hitbox => _hitbox;
+
+    /// <summary>Конечный автомат врага: текущее состояние — StateMachine.Current.</summary>
+    public EnemyStateMachine StateMachine => _stateMachine;
+
+    /// <summary>Цель, заданная через Setup. Может быть удалённым узлом: живая ли она, говорит HasLiveTarget.</summary>
+    public Node3D? Target => _target;
+
+    /// <summary>Враг мёртв (здоровье кончилось). Мёртвый не бьёт, не двигается, не просит призыва.</summary>
+    public bool IsDead => _isDead;
+
     /// <summary>
-    /// Задаёт цель. Можно вызывать до и после добавления в дерево.
-    /// Если цель удалена из игры, враг стоит на месте.
+    /// Время врага, с: идёт в физических кадрах, пока он жив. По нему состояния отсчитывают паузы,
+    /// которые переживают смену состояния (готовность атаки после оглушения).
+    /// </summary>
+    public float Clock { get; private set; }
+
+    /// <summary>Откуда пришло последнее попадание (мировая позиция атакующего). Читает оглушение.</summary>
+    public Vector3 LastHitSource { get; private set; }
+
+    /// <summary>
+    /// Цель есть и жива: узел не удалён, стоит в дереве, и его HealthComponent (если есть) не мёртв.
+    /// Цель без HealthComponent считается живой, пока она в дереве.
+    /// </summary>
+    public bool HasLiveTarget
+    {
+        get
+        {
+            // IsInstanceValid ловит уже удалённый узел: в C# ссылка на него остаётся, но объект движка мёртв
+            // (как висячий указатель в C++, только проверяемый).
+            if (_target == null || !IsInstanceValid(_target) || !_target.IsInsideTree())
+                return false;
+            return _targetHealth == null || (IsInstanceValid(_targetHealth) && !_targetHealth.IsDead);
+        }
+    }
+
+    /// <summary>Карта навигации врага прошла первую синхронизацию: до неё путь пуст.</summary>
+    public bool IsNavigationReady => NavigationServer3D.MapGetIterationId(_agent.GetNavigationMap()) > 0;
+
+    /// <summary>Скорость бега из характеристик, м/с. Отрицательная считается нулём.</summary>
+    public float MoveSpeed => Mathf.Max(_stats.Block.Get(StatId.MoveSpeed), 0f);
+
+    /// <summary>Скорость атаки из характеристик. Не положительная считается за 1, как у оружия героя.</summary>
+    public float AttackSpeed
+    {
+        get
+        {
+            float value = _stats.Block.Get(StatId.AttackSpeed);
+            return value > 0f ? value : 1f;
+        }
+    }
+
+    public StringName IdleAnimation => _idleAnimation;
+    public StringName MoveAnimation => _moveAnimation;
+    public StringName AttackAnimation => _attackAnimation;
+    public StringName HitAnimation => _hitAnimation;
+    public StringName DeathAnimation => _deathAnimation;
+
+    /// <summary>
+    /// Задаёт цель. Можно вызывать до и после добавления в дерево, в том числе повторно (смена цели).
+    /// Враг подписывается на Died дочернего HealthComponent цели и при её смерти сразу уходит в покой.
     /// </summary>
     public void Setup(Node3D target)
     {
+        UnsubscribeFromTarget();
         _target = target;
+        _targetHealth = FindHealth(target);
+        if (IsInsideTree())
+            SubscribeToTarget();
+    }
+
+    public override void _EnterTree()
+    {
+        SubscribeToTarget();
+    }
+
+    public override void _ExitTree()
+    {
+        // Цель (герой) живёт дольше врага: подписку снимаем сами, иначе её Died позвал бы удалённого врага.
+        UnsubscribeFromTarget();
     }
 
     public override void _Ready()
@@ -141,7 +226,12 @@ public partial class Enemy : CharacterBody3D
                 _meshes[i] = (MeshInstance3D)found[i];
         }
 
-        EnterIdle();
+        _machineReady = _stateMachine != null && _stateMachine.Setup(this);
+        if (!_machineReady)
+        {
+            GD.PushError($"{Name}: конечный автомат (_stateMachine) не задан или не настроен. Враг стоит на месте.");
+            SetPhysicsProcess(false);
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -151,25 +241,26 @@ public partial class Enemy : CharacterBody3D
         UpdateFlash(dt);
 
         // Мёртвый не двигается: коллизия тела выключена, гравитация утянула бы его сквозь пол.
-        if (_state == State.Dead)
+        if (_isDead)
             return;
 
-        _stateTime += dt;
-        _attackCooldownLeft -= dt;
+        Clock += dt;
 
-        Vector3 planar = _state switch
-        {
-            State.Idle => ProcessIdle(),
-            State.Chase => ProcessChase(),
-            State.Attack => ProcessAttack(dt),
-            State.HitStun => ProcessHitStun(),
-            _ => Vector3.Zero,
-        };
+        // Состояние задаёт движение кадра помощниками; не задало — враг стоит.
+        _moveMode = MoveMode.Stand;
+        _desiredVelocity = Vector3.Zero;
+        _stateMachine.PhysicsUpdate(delta);
+        // Стоящий в погоне (в том числе в кадре входа в неё) уступает дорогу соседям: берёт безопасную скорость
+        // обхода при нулевой желаемой. Без этого задний враг навсегда застревал за двумя бьющими.
+        // `x is { P: true }` — «не null и P == true», как `x && x->P` в C++.
+        if (_moveMode == MoveMode.Stand && _stateMachine.Current is { YieldsWhenStanding: true })
+            _moveMode = MoveMode.Navigate;
 
         // Обход соседей (RVO): агент получает желаемую скорость, а безопасную присылает сигналом VelocityComputed.
-        // Желаемую сообщаем в любом состоянии: стоящий враг тоже препятствие, другие обходят его.
-        _agent.Velocity = planar;
-        if (_state == State.Chase)
+        // Желаемую сообщаем в любом режиме: стоящий враг тоже препятствие, другие обходят его.
+        _agent.Velocity = _desiredVelocity;
+        Vector3 planar = _desiredVelocity;
+        if (_moveMode == MoveMode.Navigate)
         {
             // Безопасная скорость приходит с опозданием на кадр: для бега это незаметно.
             planar = _safeVelocity;
@@ -184,137 +275,125 @@ public partial class Enemy : CharacterBody3D
         MoveAndSlide();
     }
 
-    // ---------- Состояния ----------
+    // ---------- Помощники для состояний ----------
 
-    private void EnterIdle()
+    /// <summary>
+    /// Идти в этом кадре к точке по навигационной сетке со скоростью speed (по умолчанию MoveSpeed),
+    /// обходя соседей; корпус поворачивается по ходу. Путь пересчитывается, только когда точка сдвинулась
+    /// дальше _repathDistance. Звать каждый кадр, пока нужно идти.
+    /// </summary>
+    public void NavigateTo(Vector3 point, float? speed = null)
     {
-        _state = State.Idle;
-        _stateTime = 0f;
-        PlayAnimation(_idleAnimation);
-    }
-
-    private Vector3 ProcessIdle()
-    {
-        if (HasTarget() && IsNavigationReady())
-            EnterChase();
-        return Vector3.Zero;
-    }
-
-    private void EnterChase()
-    {
-        _state = State.Chase;
-        _stateTime = 0f;
-        PlayAnimation(_moveAnimation);
-    }
-
-    private Vector3 ProcessChase()
-    {
-        if (!HasTarget())
-        {
-            EnterIdle();
-            return Vector3.Zero;
-        }
-
-        Vector3 targetPosition = _target!.GlobalPosition;
-        if (HorizontalDistanceTo(targetPosition) <= _def.AttackRange && _attackCooldownLeft <= 0f)
-        {
-            EnterAttack();
-            return Vector3.Zero;
-        }
-
         // Своя последняя точка, а не _agent.TargetPosition: у агента она по умолчанию (0, 0, 0),
         // и цель рядом с началом координат никогда не получила бы путь.
-        if (_pathTarget is not Vector3 last || last.DistanceTo(targetPosition) > _repathDistance)
+        if (_pathTarget is not Vector3 last || last.DistanceTo(point) > _repathDistance)
         {
-            _agent.TargetPosition = targetPosition;
-            _pathTarget = targetPosition;
+            _agent.TargetPosition = point;
+            _pathTarget = point;
         }
 
+        _moveMode = MoveMode.Navigate;
         Vector3 toNext = _agent.GetNextPathPosition() - GlobalPosition;
         toNext.Y = 0f;
-        if (toNext.LengthSquared() < 1e-4f)
-            return Vector3.Zero;
-
-        return toNext.Normalized() * MoveSpeed;
+        _desiredVelocity = toNext.LengthSquared() < 1e-4f ? Vector3.Zero : toNext.Normalized() * (speed ?? MoveSpeed);
     }
 
-    private void EnterAttack()
+    /// <summary>
+    /// Задать скорость по горизонтали на этот кадр напрямую, без сетки и обхода соседей (отброс, рывок).
+    /// Корпус не поворачивается. Упрётся в стену — остановится (MoveAndSlide).
+    /// </summary>
+    public void SetPlanarVelocity(Vector3 velocity)
     {
-        _state = State.Attack;
-        _attackPhase = AttackPhase.Windup;
-        _stateTime = 0f;
-        PlayAnimation(_attackAnimation, restart: true, speed: AttackSpeed);
+        velocity.Y = 0f;
+        _moveMode = MoveMode.Direct;
+        _desiredVelocity = velocity;
     }
 
-    private Vector3 ProcessAttack(float dt)
+    /// <summary>Расстояние по горизонтали от центра врага до центра цели, м. Без живой цели — бесконечность.</summary>
+    public float HorizontalDistanceToTarget()
     {
-        // Во время замаха враг доворачивается к цели, дальше удар идёт туда, куда начат.
-        if (_attackPhase == AttackPhase.Windup && HasTarget())
-        {
-            Vector3 toTarget = _target!.GlobalPosition - GlobalPosition;
-            toTarget.Y = 0f;
-            if (toTarget.LengthSquared() > 1e-4f)
-                TurnTowards(toTarget.Normalized(), dt);
-        }
-
-        // Тайминги из EnemyDef заданы для скорости атаки 1: быстрее атака — короче замах, окно и пауза.
-        float attackSpeed = AttackSpeed;
-        switch (_attackPhase)
-        {
-            case AttackPhase.Windup when _stateTime >= _def.AttackWindup / attackSpeed:
-                _hitbox.Activate();
-                _attackPhase = AttackPhase.Active;
-                _stateTime = 0f;
-                _attackCooldownLeft = (_def.AttackActiveTime + _def.AttackCooldown) / attackSpeed;
-                break;
-
-            case AttackPhase.Active when _stateTime >= _def.AttackActiveTime / attackSpeed:
-                _hitbox.Deactivate();
-                _attackPhase = AttackPhase.Recovery;
-                _stateTime = 0f;
-                break;
-
-            case AttackPhase.Recovery when _attackCooldownLeft <= 0f:
-                // Пауза кончилась: снова оценить обстановку. В Chase враг сразу ударит, если цель рядом.
-                EnterChase();
-                break;
-        }
-
-        return Vector3.Zero;
+        if (!HasLiveTarget)
+            return float.PositiveInfinity;
+        return HorizontalDistanceTo(_target!.GlobalPosition);
     }
 
-    private void EnterHitStun(Vector3 sourcePosition)
+    /// <summary>Расстояние по горизонтали от центра врага до точки, м.</summary>
+    public float HorizontalDistanceTo(Vector3 point)
     {
-        // Попадание прерывает удар на любой фазе.
-        _hitbox.Deactivate();
-
-        Vector3 away = GlobalPosition - sourcePosition;
-        away.Y = 0f;
-        // Источник ровно в центре врага: отлетаем назад относительно взгляда (перед — локальная −Z).
-        Vector3 direction = away.LengthSquared() > 1e-4f ? away.Normalized() : GlobalBasis.Z;
-        _knockbackVelocity = direction * _def.KnockbackSpeed;
-
-        _state = State.HitStun;
-        _stateTime = 0f;
-        PlayAnimation(_hitAnimation, restart: true);
+        Vector3 offset = point - GlobalPosition;
+        offset.Y = 0f;
+        return offset.Length();
     }
 
-    private Vector3 ProcessHitStun()
+    /// <summary>Повернуться к цели на этот кадр со скоростью EnemyDef.TurnSpeed. Без живой цели — ничего.</summary>
+    public void FaceTarget(float dt)
     {
-        if (_stateTime >= _def.HitStunDuration)
-        {
-            EnterChase();
-            return Vector3.Zero;
-        }
+        if (!HasLiveTarget)
+            return;
 
-        // Скорость отброса линейно спадает к концу оглушения.
-        return _knockbackVelocity * (1f - _stateTime / _def.HitStunDuration);
+        Vector3 toTarget = _target!.GlobalPosition - GlobalPosition;
+        toTarget.Y = 0f;
+        if (toTarget.LengthSquared() > 1e-4f)
+            TurnTowards(toTarget.Normalized(), dt);
     }
 
-    private void EnterDead()
+    /// <summary>Повернуться к направлению (по горизонтали, длина 1) на этот кадр со скоростью EnemyDef.TurnSpeed.</summary>
+    public void TurnTowards(Vector3 direction, float dt)
     {
-        _state = State.Dead;
+        // Перед врага — локальная −Z (модель KayKit повёрнута в сцене на 180°), отсюда atan2(−x, −z).
+        float targetYaw = Mathf.Atan2(-direction.X, -direction.Z);
+        float yaw = Mathf.RotateToward(Rotation.Y, targetYaw, Mathf.DegToRad(_def.TurnSpeed) * dt);
+        Rotation = new Vector3(0f, yaw, 0f);
+    }
+
+    /// <summary>
+    /// Проиграть клип модели. Тот же клип, если уже идёт, продолжается; restart — начать его с начала.
+    /// Клипа нет — ничего (враг без модели, опечатка в имени).
+    /// </summary>
+    public void PlayAnimation(StringName animationName, bool restart = false, float speed = 1f)
+    {
+        if (_animationPlayer == null || animationName.IsEmpty || !_animationPlayer.HasAnimation(animationName))
+            return;
+
+        // CurrentAnimation — обычная строка, а animationName — StringName движка: сравниваем строки.
+        bool same = _animationPlayer.IsPlaying() && _animationPlayer.CurrentAnimation == animationName.ToString();
+        _animationPlayer.Play(animationName, _animationBlend, speed);
+        // Play того же клипа, который уже идёт, ничего не делает: удар и попадание начинаем с начала вручную.
+        if (same && restart)
+            _animationPlayer.Seek(0, update: true);
+    }
+
+    /// <summary>
+    /// Положить узел в мир (снаряд, подсветка удара по площади): в текущую сцену дерева, а не во врага.
+    /// Так он не двигается вместе с врагом и не пропадает, когда враг удалён после смерти.
+    /// Тот же выбор родителя, что у Weapon.GetProjectileParent.
+    /// </summary>
+    public void AddToWorld(Node node)
+    {
+        // ?? — «если слева null, взять правое», цепочкой: как a ? a : (b ? b : c) в C++.
+        Node parent = GetTree().CurrentScene ?? GetTree().Root;
+        parent.AddChild(node, forceReadableName: true);
+    }
+
+    /// <summary>Попросить того, кто создал врага, создать count врагов из scene вокруг center (сигнал SummonRequested).</summary>
+    public void RequestSummon(PackedScene scene, int count, Vector3 center, float radius)
+    {
+        if (_isDead || count <= 0)
+            return;
+        EmitSignalSummonRequested(scene, count, center, radius);
+    }
+
+    // ---------- Смерть ----------
+
+    private void Die()
+    {
+        if (_isDead)
+            return;
+        _isDead = true;
         Velocity = Vector3.Zero;
+
+        // Сначала то, что должно случиться при любой смерти, и только потом код состояний: исключение в Exit
+        // состояния ветки не должно оставить живое тело и волну, ждущую Died.
 
         // Мёртвый больше не бьёт, не получает ударов и не толкается. Флаги физики — через SetDeferred:
         // смерть обычно приходит из обработчика сигнала зоны, где прямая запись запрещена.
@@ -327,17 +406,72 @@ public partial class Enemy : CharacterBody3D
         // В группе enemies только живые: по ней пока никто не ищет. Счётчик волны идёт не по группе, а по Died.
         RemoveFromGroup(Groups.Enemies);
 
-        if (_animationPlayer != null && _animationPlayer.HasAnimation(_deathAnimation))
-            PlayAnimation(_deathAnimation, restart: true);
-        else
+        // Без клипа смерти (или без автомата, который его ставит) ждать нечего: узел удаляется в конце кадра.
+        // От клипа зависит только способ удаления, выход из состояния ниже идёт в любом случае.
+        bool waitsForDeathClip = _machineReady
+            && _animationPlayer != null && _animationPlayer.HasAnimation(_deathAnimation);
+        if (!waitsForDeathClip)
             QueueFree();
 
         EmitSignalDied();
+
+        if (!_machineReady)
+            return;
+
+        // Выход из текущего состояния убирает его следы (зоны прерванного удара, подсветка в мире),
+        // вход в смерть ставит клип. try/catch — как catch (const std::exception&) в C++: ошибка в коде
+        // состояния пишется в журнал, а враг всё равно удаляется, раз клип смерти мог не начаться.
+        try
+        {
+            _stateMachine.HandleDeath();
+        }
+        catch (System.Exception e)
+        {
+            GD.PushError($"{Name}: исключение при переходе в смерть, враг удалён без клипа: {e}");
+            QueueFree();
+        }
+    }
+
+    // ---------- Цель ----------
+
+    // Здоровье цели — её дочерний HealthComponent (первый по порядку). Ищем по типу, без классов героя.
+    private static HealthComponent? FindHealth(Node3D target)
+    {
+        foreach (Node child in target.GetChildren())
+        {
+            if (child is HealthComponent health)
+                return health;
+        }
+        return null;
+    }
+
+    private void SubscribeToTarget()
+    {
+        if (_subscribedHealth != null || _targetHealth == null || !IsInstanceValid(_targetHealth))
+            return;
+
+        _targetHealth.Died += OnTargetDied;
+        _subscribedHealth = _targetHealth;
+    }
+
+    private void UnsubscribeFromTarget()
+    {
+        // Удалённый объект движка отписки не примет: проверяем, что он ещё жив.
+        if (_subscribedHealth != null && IsInstanceValid(_subscribedHealth))
+            _subscribedHealth.Died -= OnTargetDied;
+        _subscribedHealth = null;
     }
 
     // ---------- Обработчики сигналов ----------
 
-    private void OnHealthDied() => EnterDead();
+    private void OnHealthDied() => Die();
+
+    private void OnTargetDied()
+    {
+        // Цель умерла посреди замаха или удара: атака обрывается, зона выключается, урона по телу нет.
+        if (!_isDead && _machineReady)
+            _stateMachine.HandleTargetLost();
+    }
 
     private void OnStatChanged(StatId id)
     {
@@ -349,9 +483,12 @@ public partial class Enemy : CharacterBody3D
     {
         StartFlash();
 
-        // HitTaken приходит после Died: смертельный удар отброса не даёт, враг уже в состоянии Dead.
-        if (_state != State.Dead)
-            EnterHitStun(sourcePosition);
+        // HitTaken приходит после Died: смертельный удар отброса не даёт, враг уже мёртв.
+        if (_isDead || !_machineReady)
+            return;
+
+        LastHitSource = sourcePosition;
+        _stateMachine.HandleHit();
     }
 
     private void OnVelocityComputed(Vector3 safeVelocity)
@@ -362,65 +499,11 @@ public partial class Enemy : CharacterBody3D
 
     private void OnAnimationFinished(StringName animationName)
     {
-        if (_state == State.Dead && animationName == _deathAnimation)
+        if (_isDead && animationName == _deathAnimation)
             QueueFree();
     }
 
-    // ---------- Вспомогательное ----------
-
-    // Скорость бега из характеристик, м/с. Отрицательная считается нулём.
-    private float MoveSpeed => Mathf.Max(_stats.Block.Get(StatId.MoveSpeed), 0f);
-
-    // Скорость атаки из характеристик. Не положительная считается за 1, как у MeleeWeapon.
-    private float AttackSpeed
-    {
-        get
-        {
-            float value = _stats.Block.Get(StatId.AttackSpeed);
-            return value > 0f ? value : 1f;
-        }
-    }
-
-    private bool HasTarget()
-    {
-        // IsInstanceValid ловит уже удалённый узел: в C# ссылка на него остаётся, но объект движка мёртв
-        // (как висячий указатель в C++, только проверяемый).
-        return _target != null && IsInstanceValid(_target) && _target.IsInsideTree();
-    }
-
-    private bool IsNavigationReady()
-    {
-        // Пока карта навигации ни разу не синхронизирована, путь пуст: ждём первый кадр синхронизации.
-        return NavigationServer3D.MapGetIterationId(_agent.GetNavigationMap()) > 0;
-    }
-
-    private float HorizontalDistanceTo(Vector3 point)
-    {
-        Vector3 offset = point - GlobalPosition;
-        offset.Y = 0f;
-        return offset.Length();
-    }
-
-    private void TurnTowards(Vector3 direction, float dt)
-    {
-        // Перед врага — локальная −Z (модель KayKit повёрнута в сцене на 180°), отсюда atan2(−x, −z).
-        float targetYaw = Mathf.Atan2(-direction.X, -direction.Z);
-        float yaw = Mathf.RotateToward(Rotation.Y, targetYaw, Mathf.DegToRad(_def.TurnSpeed) * dt);
-        Rotation = new Vector3(0f, yaw, 0f);
-    }
-
-    private void PlayAnimation(StringName animationName, bool restart = false, float speed = 1f)
-    {
-        if (_animationPlayer == null || !_animationPlayer.HasAnimation(animationName))
-            return;
-
-        // CurrentAnimation — обычная строка, а animationName — StringName движка: сравниваем строки.
-        bool same = _animationPlayer.IsPlaying() && _animationPlayer.CurrentAnimation == animationName.ToString();
-        _animationPlayer.Play(animationName, _animationBlend, speed);
-        // Play того же клипа, который уже идёт, ничего не делает: удар и попадание начинаем с начала вручную.
-        if (same && restart)
-            _animationPlayer.Seek(0, update: true);
-    }
+    // ---------- Вспышка ----------
 
     private void StartFlash()
     {
