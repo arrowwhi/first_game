@@ -29,9 +29,9 @@ godot-mono --path . res://features/dev_tools/debug_panel_test.tscn
 В инспекторе, без скрипта:
 
 - `_stats` = `../Hero/StatsComponent`;
-- `_hitbox` = `../Hero/MeleeWeapon/HitboxComponent`.
+- `_hero` = `../Hero`.
 
-[[Hero]] наружу отдаёт `Stats`, но не оружие и не его зону атаки (`_weapon` закрытый). Поэтому у экземпляров `Hero` и `Hero/MeleeWeapon` в этой сцене включены Editable Children (`[editable path="Hero"]`, `[editable path="Hero/MeleeWeapon"]`): так редактор показывает узлы внутри героя и меча и сам пишет путь к зоне атаки. Сцены `hero.tscn` и `melee_weapon.tscn` не меняются. Порядок `_Ready` неважен: панель перечитывает значения при открытии.
+Удары панель берёт из сигнала `DamageDealt` героя ([[Hero]]), а не из зоны атаки меча, поэтому путь внутрь меча не нужен. Для пути к `StatsComponent` у экземпляра `Hero` в этой сцене включены Editable Children (`[editable path="Hero"]`): так редактор показывает узлы внутри героя. Сцена `hero.tscn` не меняется. Порядок `_Ready` неважен: панель перечитывает значения при открытии.
 
 ## Что попробовать руками
 

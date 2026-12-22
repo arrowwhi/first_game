@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Game.Core.Stats;
+using Game.Player;
 using Game.Shared;
 using Godot;
 
@@ -10,16 +11,19 @@ namespace Game.DevTools;
 /// <summary>
 /// Отладочная панель характеристик: базы основных с кнопками «−»/«+», итоги всех характеристик
 /// и урон последнего удара. Показывается и прячется действием toggle_debug_panel (F3 или `), игру на паузу не ставит.
-/// По MVP панель — вид и презентер, модель — StatsComponent и HitboxComponent. Игра о панели не знает:
-/// панель берёт только компоненты из shared/, поэтому подключается к любому существу.
+/// По MVP панель — вид и презентер, модель — StatsComponent и сигнал Hero.DamageDealt. Игра о панели не знает.
+/// Характеристики — компонент из shared/, поэтому подключаются к любому существу; удары — только героя.
 /// </summary>
 public partial class DebugPanel : CanvasLayer
 {
     // Подключение в редакторе. Можно оставить пустым и вызвать Setup из кода.
     [Export] private StatsComponent? _stats;
 
-    /// <summary>Зона атаки, чей урон показывать в строке «Последний удар». Можно не задавать.</summary>
-    [Export] private HitboxComponent? _hitbox;
+    /// <summary>
+    /// Герой, чьи удары показывать в строке «Последний удар»: сигнал Hero.DamageDealt — любое оружие героя,
+    /// меч и снаряды. Можно не задавать.
+    /// </summary>
+    [Export] private Hero? _hero;
 
     /// <summary>На сколько кнопки «−»/«+» меняют базу основной характеристики.</summary>
     [Export] private float _primaryStep = 1f;
@@ -79,26 +83,26 @@ public partial class DebugPanel : CanvasLayer
     // Итог основной: виден, только когда модификаторы делают его отличным от базы.
     private readonly Dictionary<StatId, Label> _totalLabels = new();
 
-    // Модели, на чьи сигналы панель подписана прямо сейчас. Отдельно от _stats и _hitbox: после выхода
-    // из дерева подписок нет, а _stats и _hitbox помнят, к чему привязаться при возвращении (как в HudRoot).
+    // Модели, на чьи сигналы панель подписана прямо сейчас. Отдельно от _stats и _hero: после выхода
+    // из дерева подписок нет, а _stats и _hero помнят, к чему привязаться при возвращении (как в HudRoot).
     private StatsComponent? _boundStats;
-    private HitboxComponent? _boundHitbox;
+    private Hero? _boundHero;
 
-    // Зона атаки, чей удар сейчас в строке «Последний удар». Переживает отписку при выходе из дерева:
-    // вернувшись с той же зоной, панель строку не сбрасывает.
-    private HitboxComponent? _lastHitSource;
+    // Герой, чей удар сейчас в строке «Последний удар». Переживает отписку при выходе из дерева:
+    // вернувшись с тем же героем, панель строку не сбрасывает.
+    private Hero? _lastHitSource;
 
     /// <summary>Открыта ли панель.</summary>
     public bool IsOpen => IsNodeReady() && _panel.Visible;
 
     /// <summary>
-    /// Подключает характеристики и (если есть) зону атаки из кода. Можно вызывать и до добавления в дерево,
-    /// и после, и повторно: от прежних моделей панель отпишется.
+    /// Подключает характеристики и (если есть) героя, чьи удары показывать, из кода. Можно вызывать и до
+    /// добавления в дерево, и после, и повторно: от прежних моделей панель отпишется.
     /// </summary>
-    public void Setup(StatsComponent stats, HitboxComponent? hitbox)
+    public void Setup(StatsComponent stats, Hero? hero)
     {
         _stats = stats;
-        _hitbox = hitbox;
+        _hero = hero;
 
         // До _Ready строки ещё не созданы: только запоминаем, _Ready привяжет сам.
         if (IsNodeReady())
@@ -128,8 +132,9 @@ public partial class DebugPanel : CanvasLayer
 
     public override void _ExitTree()
     {
+        // Панель может жить меньше героя (её убирают из дерева): подписки на его сигналы снимаем здесь.
         UnbindStats();
-        UnbindHitbox();
+        UnbindHero();
     }
 
     // _Input, а не _UnhandledInput: _Input получает событие раньше интерфейса, и кнопка в фокусе
@@ -295,7 +300,7 @@ public partial class DebugPanel : CanvasLayer
     private void BindModels()
     {
         BindStats(_stats);
-        BindHitbox(_hitbox);
+        BindHero(_hero);
     }
 
     private bool HasStats() => _boundStats != null && IsInstanceValid(_boundStats);
@@ -322,34 +327,35 @@ public partial class DebugPanel : CanvasLayer
         _boundStats = null;
     }
 
-    // Единственное место подписки на удары. План на шаг 5: здесь панель подпишется на общий источник
-    // ударов героя (сигнал вида HitLanded(цель, урон, крит) для меча и снарядов) вместо одной зоны атаки.
-    private void BindHitbox(HitboxComponent? hitbox)
+    // Единственное место подписки на удары: общий источник попаданий героя — Hero.DamageDealt.
+    // Он пересылает HitLanded любого оружия героя (меч, снаряды) и переживает смену оружия:
+    // панели при смене переподписываться не нужно.
+    private void BindHero(Hero? hero)
     {
-        UnbindHitbox();
+        UnbindHero();
 
         // Без источника ударов строки «Последний удар» нет вовсе: прочерк выглядел бы как «ещё не бил».
-        _lastHitLabel.Visible = hitbox != null;
-        _lastHitSeparator.Visible = hitbox != null;
+        _lastHitLabel.Visible = hero != null;
+        _lastHitSeparator.Visible = hero != null;
 
-        _boundHitbox = hitbox;
-        if (_boundHitbox != null)
-            _boundHitbox.HitLanded += OnHitLanded;
+        _boundHero = hero;
+        if (_boundHero != null)
+            _boundHero.DamageDealt += OnDamageDealt;
 
-        // Прежний удар к новой зоне атаки не относится; та же зона (возврат в дерево, повторный Setup) строку сохраняет.
-        if (hitbox != _lastHitSource)
+        // Прежний удар к новому герою не относится; тот же герой (возврат в дерево, повторный Setup) строку сохраняет.
+        if (hero != _lastHitSource)
         {
-            _lastHitSource = hitbox;
+            _lastHitSource = hero;
             _lastHitLabel.Text = LastHitPrefix + NoValue;
         }
     }
 
-    private void UnbindHitbox()
+    private void UnbindHero()
     {
-        if (_boundHitbox != null && IsInstanceValid(_boundHitbox))
-            _boundHitbox.HitLanded -= OnHitLanded;
+        if (_boundHero != null && IsInstanceValid(_boundHero))
+            _boundHero.DamageDealt -= OnDamageDealt;
 
-        _boundHitbox = null;
+        _boundHero = null;
     }
 
     // Обновляется и при скрытой панели: дёшево, а при открытии строка уже верная.
@@ -360,7 +366,7 @@ public partial class DebugPanel : CanvasLayer
             RefreshRow((StatId)statId);
     }
 
-    private void OnHitLanded(HurtboxComponent target, float damage, bool isCritical)
+    private void OnDamageDealt(HurtboxComponent target, float damage, bool isCritical)
     {
         _lastHitLabel.Text = LastHitPrefix + FormatNumber(damage) + (isCritical ? CriticalSuffix : "");
     }
