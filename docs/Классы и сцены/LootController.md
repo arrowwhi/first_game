@@ -69,6 +69,7 @@ tags: [класс, сцена]
 | `BackpackFull()` | герой коснулся предмета, а места нет |
 | `BuffStarted(int kind, float duration)` | усиление началось или продлено; `duration` — сколько осталось теперь |
 | `BuffEnded(int kind)` | усиление кончилось или снято |
+| `HealthPotionPicked(float fraction)` | подобрано зелье здоровья (шаг 12), после лечения; `fraction` — доля максимума. Слушает [[RunSounds]] (звук `potion`) |
 | `ManaPotionPicked(float fraction)` | подобрано зелье маны; [[Main]] подписывает на него `ManaComponent.RestoreFraction` героя ([[Мана]]) |
 
 ## Методы и свойства

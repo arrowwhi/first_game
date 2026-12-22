@@ -229,6 +229,12 @@ func inventory_refusals() -> void:
 	inv.CellAt(bow_from).DoubleClicked.emit(bow_from)
 	await frames(1)
 	ok(inv.StatusText.begins_with("Не тот класс:") and probe.Kit(session) == "Weapon1=sword,Shield=wooden_shield", "двойной щелчок: лук не надет: " + inv.StatusText)
+	# Надетый меч на лук в рюкзаке — это обмен, то есть «надеть лук»: тоже отказ по классу, ничего не меняется.
+	var bag_before: String = probe.Bag(session)
+	inv.CellAt(bow_from).Dropped.emit(Vector2i(EQUIPMENT, W1), bow_from)
+	await frames(1)
+	ok(inv.StatusText.begins_with("Не тот класс:") and inv.StatusText.contains("для класса Лучник"), "меч на лук в рюкзаке: отказ с причиной: " + inv.StatusText)
+	ok(probe.Kit(session) == "Weapon1=sword,Shield=wooden_shield" and probe.Bag(session) == bag_before, "меч на лук: снаряжение и рюкзак не изменились")
 	await shot("04_inventory_wrong_class")
 
 	inv.ShowTooltipFor(bow_from)
@@ -284,6 +290,12 @@ func old_save_version1(full: bool) -> void:
 		"%s: лук в конце рюкзака, стартовый набор не выдан заново (%d/%d)" % [tag, probe.BagCount(session), probe.BagCapacity(session)])
 	ok((probe.BagCount(session) > probe.BagCapacity(session)) == full, "%s: сверх вместимости только при полном рюкзаке" % tag)
 
+	# Меню говорит о переводе своими словами: ничего не пропало, рюкзак переполнен — только при полном.
+	var menu: Node = await go(router.GoToMainMenu)
+	var expected_message := "Сохранение переведено на классы героя: герой продолжает воином. Оружие и щит, которые классу не подходят, перенесены в рюкзак."
+	if full:
+		expected_message += " Рюкзак переполнен: освободите место в лагере."
+	ok(menu.MessageText == expected_message, "%s: сообщение меню: %s" % [tag, menu.MessageText])
 	var camp: Node = await go(router.GoToCamp)
 	var inv: Node = camp.get_node("Layout/Tabs/InventoryScreen")
 	var last: int = probe.BagCount(session) - 1

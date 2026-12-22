@@ -48,6 +48,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 | `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
 | узлы смены класса | `Layout/TopBar/Row/ClassSelect`, `ClassConfirm/…` | `_classSelect`, `_classConfirmPanel`, `_classConfirmQuestion`, `_classConfirmButton`, `_classCancelButton` |
 | `_classConfirmFormat` | «Сменить класс на «{0}»? Оружие и щит уйдут в рюкзак, очки характеристик вернутся.» | вопрос перед сменой, `{0}` — название класса ([[HeroClassDef]]) |
+| `_classSameText`, `_classUnknownFormat` | «Класс не сменён: герой уже этого класса.», «Класс не сменён: класса «{0}» нет в данных игры.» | прочие отказы смены ([[ClassChangeResult]]); из интерфейса не достижимы, тексты на случай ошибки данных |
 | `_classBackpackFullFormat` | «Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: {0}.» | строка состояния при отказе `BackpackFull`, `{0}` — `HeroProfile.ClassChangeSpaceNeeded` |
 
 ## Что делает
@@ -60,7 +61,8 @@ ClassConfirm (Control)             вопрос перед сменой клас
 4. Заполняет список классов по `Session.Classes` (id пункта — число [[HeroClass]]) и выбирает текущий класс профиля.
 5. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
 6. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`; подпись пункта — номер и множители ступени из `profile.Tiers.Rules.Tier(t)` (шаг 11, [[Ступени в заходе]]). Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
-7. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода и новый ассортимент магазина попадают на диск здесь (`DESIGN.md`, раздел 10).
+7. Включает трек меню у автозагрузки [[Sound]] (`PlayMusic(MusicMenu)`; из меню он уже играет и не перезапускается) и подписывается на звуки экранов (см. «Звук» ниже).
+8. Сохраняет игру: `Session.Save()`. Вход в лагерь — в том числе возврат из захода, поэтому прогресс захода и новый ассортимент магазина попадают на диск здесь (`DESIGN.md`, раздел 10).
 
 | Событие | Что делает лагерь |
 |---|---|
@@ -69,7 +71,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 | `ShopScreen.ItemBought(price)`, `ItemSold(price)` | сохранение в конце кадра. Отказ покупки сигнала не даёт и не сохраняет |
 | выбор в `TierSelect` | `Session.TrySelectRun(level, tier)` |
 | выбор другого класса в `ClassSelect` | показывает `ClassConfirm` с вопросом `_classConfirmFormat` |
-| «Сменить» | `StatsScreen.DiscardDraft()`, `profile.TryChangeClass(класс)` ([[ClassChangeResult]]). `Changed` — сразу `Session.Save()`; экраны вкладок перерисовываются сами по событию Core `HeroProfile.ClassChanged`. `BackpackFull` — строка состояния `_classBackpackFullFormat`. В любом случае вопрос закрывается, а список показывает класс профиля |
+| «Сменить» | `StatsScreen.DiscardDraft()`, `profile.TryChangeClass(класс)` ([[ClassChangeResult]]). `Changed` — сразу `Session.Save()`; экраны вкладок перерисовываются сами по событию Core `HeroProfile.ClassChanged`. Удачная смена звучит `item_move` (оружие и щит переложены, а экран экипировки при смене класса сигналов не шлёт). `BackpackFull` — строка состояния `_classBackpackFullFormat`, `SameClass` — `_classSameText`, `UnknownClass` — `_classUnknownFormat`; отказ без звука, как отказ покупки. В любом случае вопрос закрывается, а список показывает класс профиля |
 | «Отмена» | закрывает вопрос, список возвращается к классу профиля |
 | смена вкладки | ушли с «Характеристик» — `StatsScreen.DiscardDraft()` |
 | «В заход» | `StatsScreen.DiscardDraft()`, `SceneRouter.GoToRun()` |
@@ -78,6 +80,17 @@ ClassConfirm (Control)             вопрос перед сменой клас
 Сохранение по сигналам откладывается до конца кадра (`CallDeferred`) и выполняется один раз: надеть предмет из рюкзака — это два сигнала (`EquipmentChanged` и `BackpackChanged`), а файл пишется один раз. Отложенный вызов стоит в очереди раньше смены сцены, которую попросят позже в том же кадре, поэтому уход из лагеря его не теряет.
 
 Если `Save()` вернул `false` (ошибка записи или запрет записи из-за файла новой версии), строка состояния показывает `_saveFailedFormat` с текстом ошибки из `Session.LastSaveError`. Игра продолжается. Удачное сохранение строку прячет.
+
+## Звук (шаг 12)
+
+Лагерь — корень экрана, поэтому читает автозагрузку [[Sound]] сам (`GetNodeOrNull`, без неё звука нет). Экраны вкладок о звуке не знают: лагерь слушает их сигналы.
+
+| Сигнал | Звук |
+|---|---|
+| `ShopScreen.ItemBought`, `ItemSold` | `shop_buy`, `shop_sell` |
+| `InventoryScreen.EquipmentChanged`, `BackpackChanged` | `item_move`, не больше одного за кадр: надеть предмет — два сигнала, а звук один |
+
+Щелчки и наведение кнопок лагеря озвучивает сама автозагрузка ([[Звук]]).
 
 ## Для проверок скриптом
 
@@ -114,3 +127,4 @@ ClassConfirm (Control)             вопрос перед сменой клас
 - Магазин: [[Магазин и цены]], [[Shop]], [[ShopStockSource]].
 - Переходы: [[SceneRouter]], [[MainMenu]], [[Main]].
 - [[Цикл игры]], [[Общие виджеты интерфейса]].
+- Звук: [[Sound]], [[Звук]].

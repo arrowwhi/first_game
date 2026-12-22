@@ -79,6 +79,8 @@ menu/pause:direct                     menu/pause.gd                             
 menu/settings                         menu/settings.gd                           40      -      headless
 menu/gameplay_settings                menu/gameplay_settings.gd                  40      -
 
+audio/sound                           audio/sound.gd                             30      -
+
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
 menu/settings:window                  menu/settings.gd                           40      window window

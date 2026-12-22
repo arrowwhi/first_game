@@ -37,6 +37,8 @@ _tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} ур
 _saveFailedFormat = "Игра не сохранена. {0}"
 _classConfirmFormat = "Сменить класс на «{0}»? Оружие и щит уйдут в рюкзак, очки характеристик вернутся."
 _classBackpackFullFormat = "Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: {0}."
+_classSameText = "Класс не сменён: герой уже этого класса."
+_classUnknownFormat = "Класс не сменён: класса «{0}» нет в данных игры."
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1

@@ -28,6 +28,8 @@ namespace Game.App;
 /// пройденную ступень выбранного уровня.
 /// Шаг 11: передаёт заходу ступень (Session.SelectedTier, без Session — 1) и её множители врагов, опыт за убийство
 /// умножает на множитель опыта ступени. Добыче передаёт параметры той же ступени: пол редкости и множитель золота.
+/// Шаг 12: подключает слушатель звука боя (RunSounds) к автозагрузке Sound и меняет музыку: бой при входе, трек босса
+/// при его появлении, после победы или поражения — спокойный фон меню и лагеря.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -113,6 +115,8 @@ public partial class Main : Node3D
 
         // Шаг 12: настройки игры и меню паузы (раздел «Пауза» ниже).
         SetupPause();
+        // Шаг 12: звук и музыка — до StartRun, чтобы прозвучало начало волны 1 (раздел «Звук» ниже).
+        SetupSound();
 
         _run.StartRun();
     }
@@ -135,6 +139,13 @@ public partial class Main : Node3D
         _run.RunWon -= TransferLoot;
         _run.RunLost -= TransferLoot;
         _loot.ManaPotionPicked -= _hero.Mana.RestoreFraction;
+        // Подписки музыки есть, только если SetupSound нашёл автозагрузку: отписка от неподключённого сигнала — ошибка.
+        if (_sound != null)
+        {
+            _run.EnemySpawned -= OnEnemySpawnedForMusic;
+            _run.RunWon -= OnRunEndedForMusic;
+            _run.RunLost -= OnRunEndedForMusic;
+        }
     }
 
     // Отладочная панель есть только в отладочной сборке: в редакторе и при запуске из терминала
@@ -349,5 +360,42 @@ public partial class Main : Node3D
         _restartQueued = true;
         // Добыча переносится в профиль в _ExitTree, как при уходе в лагерь; на диск её запишет только лагерь.
         GetNode<SceneRouter>(SceneRouter.AutoloadPath).GoToMainMenu();
+    }
+
+    // ---------- Звук (шаг 12) ----------
+
+    // Слушатель боя: переводит сигналы захода, героя и добычи в звуки. Узел сцены захода.
+    [Export] private RunSounds _sounds = null!;
+
+    // Автозагрузка звука; null — её нет (проверочное дерево без автозагрузок): тогда заход идёт без звука.
+    private Sound? _sound;
+
+    private void SetupSound()
+    {
+        _sound = GetNodeOrNull<Sound>(Sound.AutoloadPath);
+        if (_sound == null)
+            return;
+
+        // Слушатель — фича run и автозагрузку видеть не может: получает её интерфейсом ISoundSink.
+        _sounds.Setup(_run, _loot, _hero, _profile.HeroLevel, _sound);
+
+        _sound.PlayMusic(SoundIds.MusicBattle);
+        _run.EnemySpawned += OnEnemySpawnedForMusic;
+        _run.RunWon += OnRunEndedForMusic;
+        _run.RunLost += OnRunEndedForMusic;
+    }
+
+    // Босс появился (EnemyDef.IsBoss, как полоска босса в HUD) — его трек. Обычные враги музыку не меняют.
+    private void OnEnemySpawnedForMusic(Game.Enemies.Enemy enemy)
+    {
+        if (enemy.Def is { IsBoss: true })
+            _sound?.PlayMusic(SoundIds.MusicBoss);
+    }
+
+    // Исход захода: бой кончился, звучит спокойный фон меню и лагеря. Переход в лагерь его не перезапускает,
+    // а «Начать заново» перезагрузит сцену, и Main снова включит боевой трек.
+    private void OnRunEndedForMusic()
+    {
+        _sound?.PlayMusic(SoundIds.MusicMenu);
     }
 }

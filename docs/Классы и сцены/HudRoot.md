@@ -122,7 +122,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 | Кнопка | Что делает |
 |---|---|
-| `NextWaveButton` | `RunController.StartNextWave()`. Двойное нажатие безопасно по контракту: вне перерыва метод ничего не делает. Панель прячет не кнопка, а сигнал `WaveStarted` |
+| `NextWaveButton` | `RunController.StartNextWave()`. Двойное нажатие безопасно по контракту: вне перерыва метод ничего не делает. Панель прячет не кнопка, а сигнал `WaveStarted`. У кнопки метаданные `no_ui_sound` (шаг 12): нажатие звучит началом волны `wave_start`, без щелчка ([[Звук]]) |
 | `RestartButton` | сигнал `RestartRequested()` |
 | `CampButton` | сигнал `CampRequested()`. Видна, только если включена: `SetCampAvailable(true)` или `_campAvailable` в инспекторе |
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Game.App;
 using Game.Core.Items;
@@ -23,6 +24,7 @@ namespace Game.Menu;
 /// Шаг 13: после подтверждения «Новая игра» показывает выбор класса (DESIGN.md, 6.6) — по кнопке на каждый класс
 /// из правил профиля (<see cref="Session.Classes"/>) и «Назад». Новая игра начинается выбранным классом.
 /// </para>
+/// <para>Шаг 12: включает фоновую музыку меню через автозагрузку <see cref="Sound"/> (тот же трек звучит в лагере).</para>
 /// </summary>
 public partial class MainMenu : Control
 {
@@ -65,8 +67,14 @@ public partial class MainMenu : Control
     [Export] private string _notMovedFormat = "";
     /// <summary>Файл сделан более новой версией игры: запись запрещена.</summary>
     [Export] private string _newerVersionText = "";
-    /// <summary>Загружено с предупреждениями: {0} — сколько.</summary>
+    /// <summary>Загружено, часть данных отброшена или поправлена: {0} — сколько таких предупреждений.</summary>
     [Export] private string _warningsFormat = "";
+    /// <summary>Сохранение до классов героя переведено на классы (шаг 13): класс по умолчанию, ничего не потеряно.</summary>
+    [Export] private string _classConvertedText = "";
+    /// <summary>Чужое для класса оружие или щит при загрузке сняты в рюкзак.</summary>
+    [Export] private string _foreignMovedText = "";
+    /// <summary>Рюкзак после загрузки больше вместимости: предметы целы, класть в рюкзак нельзя.</summary>
+    [Export] private string _backpackOverflowText = "";
 
     private Session _session = null!;
     private SceneRouter _router = null!;
@@ -94,6 +102,8 @@ public partial class MainMenu : Control
         // Автозагрузки — дети корня дерева, путь к ним абсолютный и не зависит от того, где стоит меню.
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
+        // Музыка меню и лагеря одна: из лагеря в меню трек не перезапускается. Щелчки кнопок автозагрузка слушает сама.
+        GetNodeOrNull<Sound>(Sound.AutoloadPath)?.PlayMusic(SoundIds.MusicMenu);
 
         // Кнопки — дети меню и живут столько же: отписка не нужна.
         _continueButton.Pressed += OnContinuePressed;
@@ -161,7 +171,7 @@ public partial class MainMenu : Control
             return "";
 
         if (load.IsSuccess)
-            return load.Warnings.Count > 0 ? string.Format(_warningsFormat, load.Warnings.Count) : "";
+            return WarningsMessage(load);
 
         // Файл новее этой сборки без запрета записи не бывает (запрет снимает только новая игра): молчим.
         if (load.Error == SaveError.UnsupportedVersion)
@@ -170,6 +180,35 @@ public partial class MainMenu : Control
         return load.CorruptCopyPath is { } copy
             ? string.Format(_corruptedFormat, copy)
             : string.Format(_notMovedFormat, load.ErrorMessage);
+    }
+
+    // Предупреждения загрузки по смыслу: перевод на классы и переполненный рюкзак ничего не теряют и говорятся
+    // своими словами; «пропущено» — только про остальные предупреждения, где данные отброшены или поправлены.
+    private string WarningsMessage(SessionLoadResult load)
+    {
+        bool classConverted = false, foreignMoved = false, overflow = false;
+        int other = 0;
+        foreach (SaveWarning warning in load.Warnings)
+        {
+            switch (warning.Kind)
+            {
+                case SaveWarningKind.ClassMissing: classConverted = true; break;
+                case SaveWarningKind.ForeignItemUnequipped: foreignMoved = true; break;
+                case SaveWarningKind.BackpackOverflow: overflow = true; break;
+                default: other++; break;
+            }
+        }
+
+        var parts = new List<string>();
+        if (classConverted)
+            parts.Add(_classConvertedText);
+        if (foreignMoved)
+            parts.Add(_foreignMovedText);
+        if (overflow)
+            parts.Add(_backpackOverflowText);
+        if (other > 0)
+            parts.Add(string.Format(_warningsFormat, other));
+        return string.Join(" ", parts);
     }
 
     private void OnContinuePressed()

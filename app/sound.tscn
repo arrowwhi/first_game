@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://app/Sound.cs" id="1_sound"]
+[ext_resource type="Resource" path="res://data/audio/sound_bank.tres" id="2_bank"]
+
+[node name="Sound" type="Node"]
+process_mode = 3
+script = ExtResource("1_sound")
+_bank = ExtResource("2_bank")

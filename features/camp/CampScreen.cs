@@ -23,6 +23,8 @@ namespace Game.Camp;
 /// Шаг 13 (DESIGN.md, 6.6): список классов в верхней строке. Выбор другого класса спрашивает подтверждение, затем
 /// <see cref="HeroProfile.TryChangeClass"/>; отказ (нет места в рюкзаке) пишется в строке состояния, удача
 /// сохраняет игру. Вкладки перерисовываются сами по <see cref="HeroProfile.ClassChanged"/>.
+/// Шаг 12: звук через автозагрузку <see cref="Sound"/> — фоновая музыка меню и лагеря, покупка и продажа по сигналам
+/// магазина, перенос предмета по сигналам экрана экипировки. Щелчки кнопок автозагрузка слушает сама.
 /// </para>
 /// </summary>
 public partial class CampScreen : Control
@@ -61,9 +63,18 @@ public partial class CampScreen : Control
     [Export] private string _classConfirmFormat = "";
     /// <summary>Смена класса не прошла, нет места в рюкзаке: {0} — сколько свободных ячеек нужно.</summary>
     [Export] private string _classBackpackFullFormat = "";
+    /// <summary>Отказ смены: выбран тот же класс.</summary>
+    [Export] private string _classSameText = "";
+    /// <summary>Отказ смены: класса нет в правилах профиля; {0} — что выбрано.</summary>
+    [Export] private string _classUnknownFormat = "";
 
     private Session _session = null!;
     private SceneRouter _router = null!;
+    // Автозагрузка звука; null — её нет (проверочное дерево), тогда лагерь без звука.
+    private Sound? _sound;
+
+    // Кадр, в котором уже прозвучал перенос предмета: одно действие (надеть из рюкзака) шлёт два сигнала.
+    private ulong _itemMoveSoundFrame = ulong.MaxValue;
 
     // Сохранение уже стоит в очереди на конец кадра: одно действие игрока может прислать несколько сигналов
     // (надеть предмет из рюкзака — EquipmentChanged и BackpackChanged), а файл пишется один раз.
@@ -99,6 +110,9 @@ public partial class CampScreen : Control
     {
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
+        _sound = GetNodeOrNull<Sound>(Sound.AutoloadPath);
+        // Тот же трек, что в меню: из меню в лагерь он не перезапускается.
+        _sound?.PlayMusic(SoundIds.MusicMenu);
 
         HeroProfile profile = _session.Profile;
         RestockShopIfDue(profile);
@@ -111,6 +125,8 @@ public partial class CampScreen : Control
         // Экраны вкладок и кнопки — дети лагеря и живут столько же: отписка не нужна.
         _inventory.EquipmentChanged += QueueSave;
         _inventory.BackpackChanged += QueueSave;
+        _inventory.EquipmentChanged += PlayItemMoveSound;
+        _inventory.BackpackChanged += PlayItemMoveSound;
         _stats.AllocationApplied += OnAllocationApplied;
         _tabs.TabChanged += OnTabChanged;
         _tierSelect.ItemSelected += OnTierSelected;
@@ -155,6 +171,8 @@ public partial class CampScreen : Control
         // Экран — ребёнок лагеря и живёт столько же: отписка не нужна.
         _shop.ItemBought += OnShopTraded;
         _shop.ItemSold += OnShopTraded;
+        _shop.ItemBought += price => _sound?.Play(SoundIds.ShopBuy);
+        _shop.ItemSold += price => _sound?.Play(SoundIds.ShopSell);
     }
 
     // Множитель ступени для подписи: до двух знаков после запятой, без лишних нулей (1,4; 1,25; 2).
@@ -238,14 +256,19 @@ public partial class CampScreen : Control
         SelectCurrentClass(profile);
         if (result == ClassChangeResult.Changed)
         {
-            // Смена класса — действие игрока, как надеть предмет: игра сохраняется сразу.
+            // Смена класса — действие игрока, как надеть предмет: игра сохраняется сразу. Оружие и щит переложены,
+            // поэтому звук тот же, что у переноса предмета (экран экипировки при смене класса сигналов не шлёт).
             SaveProfile();
+            _sound?.Play(SoundIds.ItemMove);
             return;
         }
 
-        _status.Text = result == ClassChangeResult.BackpackFull
-            ? string.Format(_classBackpackFullFormat, needed)
-            : $"{result}";
+        _status.Text = result switch
+        {
+            ClassChangeResult.BackpackFull => string.Format(_classBackpackFullFormat, needed),
+            ClassChangeResult.SameClass => _classSameText,
+            _ => string.Format(_classUnknownFormat, target),
+        };
         _status.Visible = true;
     }
 
@@ -260,6 +283,17 @@ public partial class CampScreen : Control
 
     // Покупка и продажа уже изменили золото и рюкзак профиля; экран экипировки перерисуется по событиям Core сам.
     private void OnShopTraded(int price) => QueueSave();
+
+    // Предмет надет, снят или переставлен. Звучит один раз за кадр: EquipmentChanged и BackpackChanged одного действия
+    // приходят подряд. Engine.GetProcessFrames — номер кадра, как счётчик кадров главного цикла.
+    private void PlayItemMoveSound()
+    {
+        ulong frame = Engine.GetProcessFrames();
+        if (_itemMoveSoundFrame == frame)
+            return;
+        _itemMoveSoundFrame = frame;
+        _sound?.Play(SoundIds.ItemMove);
+    }
 
     private void QueueSave()
     {

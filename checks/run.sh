@@ -217,8 +217,10 @@ job_scenario() { # $1 — имя из манифеста
 	secs=$(echo "$line" | awk '{ print $3 }')
 	tags=$(echo "$line" | awk '{ print $4 }')
 	# Сценарии с меткой window идут в настоящем окне (без --headless): снимки, полный экран, растяжение.
+	# Звука нет и в окне: --headless даёт драйвер Dummy, окну он задаётся явно (игра с шага 12 звучит, а раннер
+	# идёт, пока пользователь за машиной).
 	head="--headless"
-	[ "$tags" = "window" ] && head=""
+	[ "$tags" = "window" ] && head="--audio-driver Dummy"
 	limit="$SCENARIO_TIMEOUT"
 	if [ -z "$limit" ]; then
 		limit=$((secs * 3))

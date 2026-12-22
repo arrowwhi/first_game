@@ -18,6 +18,12 @@ public partial class DashState : EnemyState
 {
     public enum DashPhase { Windup, Dash, Recovery }
 
+    /// <summary>
+    /// Шаг 12: начался бросок (подготовка кончилась); <paramref name="position"/> — где стоит враг. Для звука рывка:
+    /// слушатель захода (RunSounds) находит состояние у появившегося врага и подписывается.
+    /// </summary>
+    [Signal] public delegate void DashStartedEventHandler(Vector3 position);
+
     /// <summary>Куда после паузы. Обычно своё состояние погони (DashChase).</summary>
     [Export] private EnemyState _next = null!;
 
@@ -188,6 +194,7 @@ public partial class DashState : EnemyState
         HideTelegraph();
         _hitbox.Activate();
         Enemy.PlayAnimation(_dashAnimation, restart: true, speed: _dashAnimationSpeed);
+        EmitSignalDashStarted(Enemy.GlobalPosition);
     }
 
     // Кадр броска: задаёт скорость или возвращает true, если бросок кончился.

@@ -133,6 +133,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 100.0
+metadata/sound_preview = true
 
 [node name="SfxValue" type="Label" parent="Center/Panel/Box/Columns/Left/Sound"]
 layout_mode = 2

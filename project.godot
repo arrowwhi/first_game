@@ -19,6 +19,7 @@ config/icon="res://assets/own/ui/icon.png"
 
 Session="*res://app/session.tscn"
 SceneRouter="*res://app/SceneRouter.cs"
+Sound="*res://app/sound.tscn"
 
 [display]
 
