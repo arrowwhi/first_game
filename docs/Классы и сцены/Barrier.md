@@ -10,11 +10,11 @@ tags: [класс]
 
 | Член | Смысл |
 |---|---|
-| `Setup(StatsComponent stats, ManaComponent mana)` | характеристики (предел `BarrierCapacity`) и мана (цена); зовёт `_Ready` героя |
+| `Setup(StatsComponent stats, ManaComponent mana, HealthComponent health)` | характеристики (предел `BarrierCapacity`), мана (цена) и здоровье (неуязвимость); зовёт `_Ready` героя |
 | `SetDef(BarrierMoveDef? def)` | включить барьер с этими числами или убрать (`null`). Тот же ресурс — ничего; поднятый гаснет. Зовёт `Hero.SetupMove` |
 | `bool TryRaise()` | поднять. Отказ без траты маны: барьера нет, не подключён, уже поднят, перезарядка, предел не положительный, маны меньше цены |
 | `Cancel()` | снять поднятый (смерть героя); перезарядка идёт дальше |
-| `Filter`, `FilterHit` | перехват удара ([[IHitGuard]]): поднятый поглощает до остатка с любой стороны, иначе пропускает всё |
+| `Filter`, `FilterHit` | перехват удара ([[IHitGuard]]): поднятый поглощает до остатка с любой стороны, иначе пропускает всё. Пока здоровье героя неуязвимо, тоже пропускает всё: предел не тратится |
 | `CatchesUnblockable` | `true`: перехватывает и неблокируемые удары по площади |
 | `Available`, `Def` | есть ли барьер, его ресурс ([[BarrierMoveDef]]) |
 | `IsActive`, `Capacity`, `Left`, `TimeLeft`, `CooldownLeft`, `Cooldown`, `ManaCost` | состояние и числа |

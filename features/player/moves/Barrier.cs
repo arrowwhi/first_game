@@ -89,12 +89,18 @@ public partial class Barrier : Node3D, IHitGuard
         UpdateSphere();
     }
 
-    /// <summary>Подключает характеристики (предел) и ману (цена) героя. Звать из _Ready героя после их Setup.</summary>
-    public void Setup(StatsComponent stats, ManaComponent mana)
+    /// <summary>
+    /// Подключает характеристики (предел), ману (цена) и здоровье героя (неуязвимость: см. <see cref="FilterHit"/>).
+    /// Звать из _Ready героя после их Setup.
+    /// </summary>
+    public void Setup(StatsComponent stats, ManaComponent mana, HealthComponent health)
     {
         _stats = stats;
         _mana = mana;
+        _health = health;
     }
+
+    private HealthComponent? _health;
 
     /// <summary>Включает барьер с этими числами или убирает его (null). Тот же ресурс — ничего. Поднятый гаснет.</summary>
     public void SetDef(BarrierMoveDef? def)
@@ -140,9 +146,14 @@ public partial class Barrier : Node3D, IHitGuard
     public float Filter(float damage, Vector3 sourcePosition) => FilterHit(damage, new HitSource(sourcePosition));
 
     /// <summary>То же, что <see cref="Filter"/>, с полным источником удара: сигнал <see cref="Absorbed"/> знает точку.</summary>
+    /// <remarks>
+    /// Пока герой неуязвим (воскрешение, защитная вспышка), барьер удар не принимает: предел не тратится, событий
+    /// барьера нет, удар идёт дальше и гасится неуязвимостью здоровья. Щит воина так не делает (поведение шага 6
+    /// не менялось).
+    /// </remarks>
     public float FilterHit(float damage, in HitSource source)
     {
-        if (_state == null || !_state.IsActive)
+        if (_state == null || !_state.IsActive || (_health != null && _health.IsInvulnerable))
             return damage;
         _lastSource = source.Position;
         return _state.Absorb(damage);

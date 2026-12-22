@@ -54,9 +54,6 @@ public partial class Hero : CharacterBody3D
     /// </summary>
     [Signal] public delegate void ShotFiredEventHandler(Weapon weapon, Projectile projectile);
 
-    /// <summary>Сменился приём на ПКМ (<see cref="SetupMove"/>): что теперь, подписчик читает сам (<see cref="SecondaryMove"/>).</summary>
-    [Signal] public delegate void MoveChangedEventHandler();
-
     /// <summary>Сколько слотов оружия у героя.</summary>
     public const int SlotCount = 2;
 
@@ -244,7 +241,7 @@ public partial class Hero : CharacterBody3D
         // Шаг 13: приёмы на ПКМ. Перекат двигает тело героя и даёт неуязвимость, барьер берёт предел из характеристик
         // и тратит ману. Какой из них (или щит) работает и кто перехватывает удары, решает SetupMove.
         _dodgeRoll.Setup(this, _health);
-        _barrier.Setup(_stats, _mana);
+        _barrier.Setup(_stats, _mana, _health);
         SetupMove(_move);
 
         // Оружие после характеристик: оно сразу получает владельца и скорость атаки.
@@ -561,6 +558,10 @@ public partial class Hero : CharacterBody3D
     /// </summary>
     public void SetupMove(HeroMoveDef? move)
     {
+        // Тот же приём повторно — ранний выход: зажатое нажатие не сбрасывается, узлы не трогаются.
+        if (_moveApplied && move == _move)
+            return;
+        _moveApplied = true;
         _move = move;
         // as — приведение, которое при чужом типе даёт null, а не исключение (как dynamic_cast указателя в C++).
         _shield.ClassAllows = move is ShieldBlockMoveDef;
@@ -568,8 +569,10 @@ public partial class Hero : CharacterBody3D
         _barrier.SetDef(move as BarrierMoveDef);
         _hurtbox.Guard = move is BarrierMoveDef && _barrier.Available ? _barrier : _shield;
         _movePressed = false;
-        EmitSignalMoveChanged();
     }
+
+    // Приём уже ставился (в _Ready или корнем захода): до этого _move из сцены ещё не применён к узлам.
+    private bool _moveApplied;
 
     // Нажатие ПКМ для приёмов «по нажатию»: перекат и барьер. Щит держится удержанием (UpdateShield).
     private void UpdateMovePress()

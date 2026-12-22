@@ -6,6 +6,7 @@ extends SceneTree
 #   3. Перебор: остаток проходит в здоровье, барьер гаснет (разбит), сфера скрыта.
 #   4. Истечение через 2 с (120 кадров), перезарядка 6 с от поднятия (360 кадров): раньше — ничего, и мана цела.
 #   5. Без маны не поднимается и ману не тратит.
+#   5а. Пока герой неуязвим, барьер удар не принимает: предел не тратится, событий барьера нет.
 #   6. Дополнительная жизнь: смертельный перебор сквозь барьер сжигает жизнь, как без барьера. Пауза: таймеры стоят.
 # Запуск: HOME="$(mktemp -d)" godot-mono --headless --path . --fixed-fps 60 -s "$PWD/checks/player/barrier.gd"
 const INTELLIGENCE := 3
@@ -202,6 +203,20 @@ func run() -> void:
 	hero.Mana.Refill()
 	await tap_block()
 	ok(barrier.IsActive, "с полной маной поднят")
+	# Неуязвимость героя (воскрешение, защитная вспышка): барьер удар не принимает, предел не тратится.
+	hero.Health.InvulnerableFor(0.3)
+	reset_events()
+	var inv_left: float = barrier.Left
+	var inv_hp: float = hero.Health.Current
+	hurtbox.TakeHit(10.0, hero.global_position + Vector3(0, 1, -2))
+	await physics_frame
+	ok(barrier.IsActive and barrier.Left == inv_left and absorbed.is_empty() and ended.is_empty() and hero.Health.Current == inv_hp,
+		"герой неуязвим: барьер не тратит предел (%s → %s), событий барьера нет, здоровье %s → %s" % [inv_left, barrier.Left, inv_hp, hero.Health.Current])
+	await pframes(20)
+	hurtbox.TakeHit(5.0, hero.global_position + Vector3(0, 1, -2))
+	await physics_frame
+	ok(not hero.Health.IsInvulnerable and is_equal_approx(inv_left - barrier.Left, 5.0) and absorbed.size() == 1,
+		"неуязвимость кончилась — барьер снова поглощает: остаток %s → %s" % [inv_left, barrier.Left])
 
 	print("== 6. Пауза и дополнительная жизнь")
 	var t0: float = barrier.TimeLeft
