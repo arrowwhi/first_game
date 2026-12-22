@@ -57,7 +57,7 @@ attack="mouse:3"
 
 | Что | Куда | Когда |
 |---|---|---|
-| громкость | `AudioServer.SetBusVolumeDb`, `SetBusMute` шин `Master`, `Music`, `Sfx` (`res://default_bus_layout.tres`) | при чтении и при каждом движении ползунка |
+| громкость | `AudioServer.SetBusVolumeDb`, `SetBusMute` шин `Master`, `Music`, `Sfx` (`res://default_bus_layout.tres`). На `Sfx` играют звуки, на `Music` — музыка автозагрузки [[Sound]] (шаг 12); громкость своих плееров она шин не трогает | при чтении и при каждом движении ползунка; отпускание ползунка «Звуки» даёт пример — один щелчок ([[Звук]]) |
 | полный экран, размер окна, VSync | `DisplayServer.WindowSetMode`, `WindowSetSize` (по центру рабочей области экрана, не больше её), `WindowSetVsyncMode` | при изменении; при чтении — только если файл есть: без файла окно остаётся таким, каким его открыл движок. Без окна (`--headless`) не применяется |
 | клавиши | `InputMap.ActionEraseEvents` + `ActionAddEvent` | при чтении и при переназначении |
 | цифры урона, вспышки, тряска камеры (`[game]`) | `HitFeedback.DamageNumbersEnabled`, `HitEffectsEnabled`, `FollowCamera.ShakeEnabled` — выставляет [[Main]] ([[Отклик на попадание]]) | при входе в заход и по сигналу `GameplaySettingsChanged` из паузы; в меню — только запись в файл |
@@ -85,4 +85,4 @@ attack="mouse:3"
 ## Связи
 
 - [[GameSettings]], [[SettingsScreen]], [[ControlsHint]], [[BindingRow]].
-- [[Ввод]], [[Пауза]], [[MainMenu]].
+- [[Ввод]], [[Пауза]], [[MainMenu]], [[Звук]].

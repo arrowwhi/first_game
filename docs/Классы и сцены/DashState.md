@@ -55,4 +55,6 @@ tags: [класс]
 
 Для проверок открыты `Phase`, `IsReady`, `DashPoint` (куда идёт бросок) и `LastStopReason`.
 
-Связи: [[EnemyStateMachine]], [[Урон через зоны]], [[Блок щитом]].
+Сигнал `DashStarted(Vector3 position)` (шаг 12): кончилась подготовка, начался бросок; `position` — где враг в этот момент. Слушает [[RunSounds]] (звук `enemy_dash`, [[Звук]]).
+
+Связи: [[EnemyStateMachine]], [[Урон через зоны]], [[Блок щитом]], [[RunSounds]].
