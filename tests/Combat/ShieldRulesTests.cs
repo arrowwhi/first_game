@@ -62,8 +62,9 @@ public class ShieldRulesTests
     {
         (float x, float z) = At(45f);
         Assert.True(Rules.IsInFront(0f, -5f, x * 30f, z * 30f));
+        // Короткий, но дальше допуска NearSourceRadius: решает угол.
         (x, z) = At(70f);
-        Assert.False(Rules.IsInFront(0f, -0.2f, x * 0.01f, z * 0.01f));
+        Assert.False(Rules.IsInFront(0f, -0.2f, x * 0.2f, z * 0.2f));
     }
 
     [Fact]
@@ -79,6 +80,24 @@ public class ShieldRulesTests
     {
         Assert.True(Rules.IsInFront(0f, -1f, 0f, 0f));
         Assert.True(Rules.IsInFront(0f, 0f, 1f, 0f));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(90f)]
+    [InlineData(180f)]
+    [InlineData(-135f)]
+    public void IsInFront_WithinNearSourceRadius_FrontFromAnyDirection(float degrees)
+    {
+        (float x, float z) = At(degrees);
+        Assert.True(Rules.IsInFront(0f, -1f, x * 0.05f, z * 0.05f));
+    }
+
+    [Fact]
+    public void IsInFront_BehindJustOutsideNearSourceRadius_IsBehind()
+    {
+        (float x, float z) = At(180f);
+        Assert.False(Rules.IsInFront(0f, -1f, x * 0.15f, z * 0.15f));
     }
 
     [Fact]
