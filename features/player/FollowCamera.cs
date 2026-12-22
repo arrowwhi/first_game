@@ -95,6 +95,12 @@ public partial class FollowCamera : Camera3D
     public void StopShake()
     {
         _trauma = 0f;
+        ResetRenderTransform();
+    }
+
+    // Картинка — туда, где стоит узел; сила тряски не меняется.
+    private void ResetRenderTransform()
+    {
         ShakeOffset = Vector3.Zero;
         if (_shakeApplied && IsInsideTree())
             RenderingServer.CameraSetTransform(GetCameraRid(), GetCameraTransform());
@@ -137,9 +143,10 @@ public partial class FollowCamera : Camera3D
 
     public override void _Notification(int what)
     {
-        // Пауза дерева останавливает _Process: сдвинутая картинка так бы и застыла. Гасим тряску сразу.
+        // Пауза дерева останавливает _Process: сила не гаснет, а сдвинутая картинка застыла бы. Возвращаем картинку
+        // на место, силу оставляем: после снятия паузы _Process продолжит тряску с того же места.
         if (what == NotificationPaused)
-            StopShake();
+            ResetRenderTransform();
     }
 
     // Гладкая «случайная» волна от −1 до 1: сумма двух синусов с несоизмеримыми частотами, своя фаза на канал.
