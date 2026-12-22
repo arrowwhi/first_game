@@ -31,6 +31,13 @@ public abstract partial class Weapon : Node3D
     /// </summary>
     [Signal] public delegate void ProjectileFiredEventHandler(Projectile projectile);
 
+    /// <summary>
+    /// Оружие выпустило любой снаряд: обычный (SpawnProjectile, до ProjectileFired) и дополнительный способности
+    /// (SpawnExtraProjectile, вторая стрела раздвоения). Приходит сразу после запуска, снаряд ещё в точке вылета.
+    /// Нужен способностям, которые меняют сам снаряд (пробивание, рикошет, шаг 8): им важна и вторая стрела.
+    /// </summary>
+    [Signal] public delegate void ProjectileSpawnedEventHandler(Projectile projectile);
+
     /// <summary>Описание оружия. Можно задать в сцене или передать в Setup.</summary>
     // protected — как в C++: видно наследникам, но не снаружи.
     [Export] protected WeaponDef? _def;
@@ -202,6 +209,7 @@ public abstract partial class Weapon : Node3D
     /// <summary>
     /// То же, что SpawnProjectile, но без сигнала ProjectileFired и с множителем урона: дополнительный снаряд
     /// способности (вторая стрела раздвоения). Попадания так же приходят в HitLanded оружия.
+    /// ProjectileSpawned приходит и здесь (у обычного снаряда — тоже отсюда, до ProjectileFired).
     /// </summary>
     protected Projectile SpawnExtraProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed, float damageFactor)
     {
@@ -224,6 +232,7 @@ public abstract partial class Weapon : Node3D
         // движковая: Connect с Callable, чей объект — это оружие; движок сам рвёт связь, когда оружие удаляют.
         // Callable.From — обёртка над делегатом, как std::function, но известная движку.
         projectile.Connect(Projectile.SignalName.Hit, Callable.From<HurtboxComponent, float, bool>(RelayHit));
+        EmitSignalProjectileSpawned(projectile);
         return projectile;
     }
 }

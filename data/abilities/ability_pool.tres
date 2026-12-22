@@ -31,8 +31,15 @@
 [ext_resource type="Resource" path="res://data/abilities/ice_wave_area.tres" id="29_ice_wave_area"]
 [ext_resource type="Resource" path="res://data/abilities/ice_wave_duration.tres" id="30_ice_wave_duration"]
 [ext_resource type="Resource" path="res://data/abilities/ice_wave_freeze.tres" id="31_ice_wave_freeze"]
+[ext_resource type="Resource" path="res://data/abilities/wide_swing.tres" id="32_wide_swing"]
+[ext_resource type="Resource" path="res://data/abilities/knockback.tres" id="33_knockback"]
+[ext_resource type="Resource" path="res://data/abilities/shield_thorns.tres" id="34_shield_thorns"]
+[ext_resource type="Resource" path="res://data/abilities/pierce.tres" id="35_pierce"]
+[ext_resource type="Resource" path="res://data/abilities/ricochet.tres" id="36_ricochet"]
+[ext_resource type="Resource" path="res://data/abilities/magic_area.tres" id="37_magic_area"]
+[ext_resource type="Resource" path="res://data/abilities/chain_lightning.tres" id="38_chain_lightning"]
 
 [resource]
 script = ExtResource("1_pool")
 Id = "ability_pool"
-Abilities = Array[ExtResource("2_def")]([ExtResource("3_fireball"), ExtResource("4_crit"), ExtResource("5_split"), ExtResource("6_attack_speed"), ExtResource("7_max_health"), ExtResource("8_move_speed"), ExtResource("9_armor"), ExtResource("10_mana_regen"), ExtResource("11_heal_on_kill"), ExtResource("12_extra_life"), ExtResource("13_whirlwind"), ExtResource("14_heal"), ExtResource("15_ice_wave"), ExtResource("16_fireball_damage"), ExtResource("17_fireball_area"), ExtResource("18_fireball_mana"), ExtResource("19_fireball_burning_ground"), ExtResource("20_whirlwind_damage"), ExtResource("21_whirlwind_area"), ExtResource("22_whirlwind_cooldown"), ExtResource("23_whirlwind_double_spin"), ExtResource("24_heal_power"), ExtResource("25_heal_mana"), ExtResource("26_heal_cooldown"), ExtResource("27_heal_protective_flash"), ExtResource("28_ice_wave_damage"), ExtResource("29_ice_wave_area"), ExtResource("30_ice_wave_duration"), ExtResource("31_ice_wave_freeze")])
+Abilities = Array[ExtResource("2_def")]([ExtResource("3_fireball"), ExtResource("4_crit"), ExtResource("5_split"), ExtResource("6_attack_speed"), ExtResource("7_max_health"), ExtResource("8_move_speed"), ExtResource("9_armor"), ExtResource("10_mana_regen"), ExtResource("11_heal_on_kill"), ExtResource("12_extra_life"), ExtResource("13_whirlwind"), ExtResource("14_heal"), ExtResource("15_ice_wave"), ExtResource("16_fireball_damage"), ExtResource("17_fireball_area"), ExtResource("18_fireball_mana"), ExtResource("19_fireball_burning_ground"), ExtResource("20_whirlwind_damage"), ExtResource("21_whirlwind_area"), ExtResource("22_whirlwind_cooldown"), ExtResource("23_whirlwind_double_spin"), ExtResource("24_heal_power"), ExtResource("25_heal_mana"), ExtResource("26_heal_cooldown"), ExtResource("27_heal_protective_flash"), ExtResource("28_ice_wave_damage"), ExtResource("29_ice_wave_area"), ExtResource("30_ice_wave_duration"), ExtResource("31_ice_wave_freeze"), ExtResource("32_wide_swing"), ExtResource("33_knockback"), ExtResource("34_shield_thorns"), ExtResource("35_pierce"), ExtResource("36_ricochet"), ExtResource("37_magic_area"), ExtResource("38_chain_lightning")])

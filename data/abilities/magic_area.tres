@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MagicAreaDef" format=3]
+
+[ext_resource type="Script" path="res://features/abilities/magic/MagicAreaDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/weapons/magic/area_strike.tscn" id="2_burst"]
+
+[resource]
+script = ExtResource("1_def")
+AreaPercentPerTake = 0.2
+BurstRadiusPerTake = 1.0
+BurstDamageFactor = 0.5
+BurstScene = ExtResource("2_burst")
+Id = "magic_area"
+DisplayName = "Увеличенная площадь"
+Description = "Удар посоха по площади на 20% шире. Снаряд посоха при попадании взрывается: радиус 1 м, половина урона."
+Kind = 1
+Weapon = 3
+MaxTakes = 3
+Weight = 1.0

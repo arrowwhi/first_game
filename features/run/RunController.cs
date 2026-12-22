@@ -40,8 +40,9 @@ namespace Game.Run;
 /// StartRun открывает перерыв перед ней (IntermissionStarted(1, total)) вместо волны 1.
 /// Игра на время выбора не на паузе: выбор идёт в перерыве, врагов нет. Без контроллера способностей
 /// выборов нет и всё идёт как раньше. Ещё контроллер создаёт события боя захода (RunCombatEvents) и пересылает в них
-/// Hero.ShotFired («при выстреле») и смерть врага захода («при убийстве»). В перерыве после пройденной волны герой
-/// восстанавливает Level.IntermissionHealFraction максимума здоровья (не перед волной 1).
+/// Hero.ShotFired («при выстреле»), сигналы оружия и щита героя через HeroCombatRelay («при попадании оружием»,
+/// «снаряд выпущен», «удар по площади поставлен», «при блоке») и смерть врага захода («при убийстве»).
+/// В перерыве после пройденной волны герой восстанавливает Level.IntermissionHealFraction максимума здоровья (не перед волной 1).
 /// </para>
 /// <para>
 /// Ступень сложности (шаг 11). Сборщик захода до StartRun вызывает SetupTier: номер ступени и множители здоровья и урона
@@ -151,6 +152,10 @@ public partial class RunController : Node
     // События боя захода: создаются вместе с заходом и раздаются способностям через Setup.
     private readonly RunCombatEvents _combatEvents = new();
 
+    // Пересылка сигналов оружия и щита героя в _combatEvents («при попадании оружием», «снаряд выпущен»,
+    // «удар по площади поставлен», «при блоке»). Подключается вместе с подпиской на Hero.ShotFired.
+    private readonly HeroCombatRelay _combatRelay = new();
+
     // Очередь выборов текущего перерыва и варианты текущего выбора. Queue — очередь, как std::queue.
     private readonly Queue<AbilityChoiceKind> _pendingChoices = new();
     private IReadOnlyList<AbilityDef> _currentChoice = System.Array.Empty<AbilityDef>();
@@ -241,6 +246,7 @@ public partial class RunController : Node
         {
             _hero.Died += OnHeroDied;
             _hero.ShotFired += OnHeroShotFired;
+            _combatRelay.Connect(_hero, _combatEvents);
         }
     }
 
@@ -257,6 +263,7 @@ public partial class RunController : Node
             _hero.Died -= OnHeroDied;
             _hero.ShotFired -= OnHeroShotFired;
         }
+        _combatRelay.Disconnect();
     }
 
     /// <summary>

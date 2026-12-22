@@ -8,6 +8,7 @@ tags: [класс, компонент]
 
 ```csharp
 float Filter(float damage, Vector3 sourcePosition);
+float FilterHit(float damage, in HitSource source) => Filter(damage, source.Position);
 ```
 
 Возвращает урон, который проходит в здоровье, от 0 до `damage`; разницу перехватчик поглотил. Своё состояние (прочность щита) перехватчик меняет сам. `damage` — готовый урон после брони и крита, `sourcePosition` — откуда удар (корень атакующего или снаряд).
@@ -16,5 +17,5 @@ float Filter(float damage, Vector3 sourcePosition);
 
 ## Связи
 
-- Вызывает [[HurtboxComponent]] в `TakeHit`.
+- Вызывает [[HurtboxComponent]] в `TakeHitFrom` через `FilterHit`. `FilterHit` — метод интерфейса с реализацией по умолчанию (как невиртуальный метод с телом в C++-интерфейсе): перехватчику, которому источник не нужен, хватает `Filter`. [[Shield]] переопределяет `FilterHit`, чтобы знать атакующего ([[HitSource]]).
 - Реализует [[Shield]]. Механизм: [[Блок щитом]].

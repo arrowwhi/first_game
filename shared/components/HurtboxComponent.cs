@@ -69,9 +69,27 @@ public partial class HurtboxComponent : Area3D
     /// <param name="isCritical">
     /// Удар критический (его посчитала зона атаки): только передаётся в HitResolved, на урон не влияет.
     /// </param>
+    /// <param name="react">
+    /// false — удар «без реакции»: урон проходит и HitResolved (цифра урона) отправляется, а HitTaken нет — владелец
+    /// не вспыхивает и не оглушается. Так бьют шипы на щите. По умолчанию true: всё как обычно.
+    /// </param>
     // Параметры со значением по умолчанию — как в C++: старые вызовы с двумя и тремя аргументами не меняются.
-    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false, bool isCritical = false)
+    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition, bool unblockable = false, bool isCritical = false,
+        bool react = true)
     {
+        return TakeHitFrom(damage, new HitSource(sourcePosition), unblockable, isCritical, react);
+    }
+
+    /// <summary>
+    /// То же, что <see cref="TakeHitDetailed"/>, но с полным источником удара (<see cref="HitSource"/>): перехватчик
+    /// получает его через <see cref="IHitGuard.FilterHit"/> и знает, чей удар принял. Так бьёт зона атаки
+    /// (<see cref="HitboxComponent"/>); сигналы и итог те же.
+    /// </summary>
+    // in — передача по ссылке только для чтения, как const HitSource& в C++.
+    public HitResult TakeHitFrom(float damage, in HitSource source, bool unblockable = false, bool isCritical = false,
+        bool react = true)
+    {
+        Vector3 sourcePosition = source.Position;
         if (damage <= 0f || _health.IsDead)
             return default;
 
@@ -86,7 +104,7 @@ public partial class HurtboxComponent : Area3D
             else
             {
                 // Перехватчик не может ни добавить урон, ни вернуть отрицательный.
-                float passed = Mathf.Clamp(Guard.Filter(damage, sourcePosition), 0f, damage);
+                float passed = Mathf.Clamp(Guard.FilterHit(damage, source), 0f, damage);
                 absorbed = damage - passed;
                 if (absorbed > 0f)
                     EmitSignalHitBlocked(absorbed, sourcePosition);
@@ -101,7 +119,8 @@ public partial class HurtboxComponent : Area3D
 
         float healthBefore = _health.Current;
         _health.TakeDamage(damage);
-        EmitSignalHitTaken(damage, sourcePosition);
+        if (react)
+            EmitSignalHitTaken(damage, sourcePosition);
 
         // Здоровье могло удар не принять (неуязвимость, перехват смерти): отклику тогда показывать нечего.
         float applied = _health.Current < healthBefore ? damage : 0f;

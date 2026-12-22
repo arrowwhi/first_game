@@ -68,7 +68,7 @@ tags: [класс]
 | `void RelayHit(target, damage, isCritical)` | Переслать попадание своей зоны или снаряда в `HitLanded` оружия. На дочерние зоны — `+=`; на то, что может пережить оружие, — `Connect` (см. «Устройство»). |
 | `Node GetProjectileParent()` | `ProjectileParent`, иначе текущая сцена, иначе корень дерева. |
 | `Projectile SpawnProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed)` | Создаёт [[Projectile]] из сцены, кладёт в `GetProjectileParent()`, запускает с числами оружия (`Damage`, `Def.Type` — без `Def` тип остаётся из сцены снаряда, `Range` как дальность, `Wielder`, `TargetHurtboxMask`, `CritRandom`) и связывает его `Hit` с `RelayHit` через `Connect`. Возвращает снаряд: его можно донастроить до ближайшего физического кадра. |
-| `Projectile SpawnExtraProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed, float damageFactor)` | То же, что `SpawnProjectile`, но урон × `damageFactor` и без сигнала `ProjectileFired`: для дополнительных снарядов способностей ([[Раздвоение стрелы]]). `SpawnProjectile` вызывает его с множителем 1 и затем шлёт `ProjectileFired`. |
+| `Projectile SpawnExtraProjectile(PackedScene scene, Vector3 position, Vector3 direction, float speed, float damageFactor)` | То же, что `SpawnProjectile`, но урон × `damageFactor` и без сигнала `ProjectileFired`: для дополнительных снарядов способностей ([[Раздвоение стрелы]]). В конце шлёт `ProjectileSpawned`. `SpawnProjectile` вызывает его с множителем 1 и затем шлёт `ProjectileFired`. |
 | `EmitSignalAttackStarted()`, `EmitSignalAttackEnded()` | Сигналы атаки; генерируются Godot из `[Signal]`. |
 
 ## Сигналы
@@ -76,6 +76,7 @@ tags: [класс]
 - `AttackStarted()` — атака начата. Владелец по нему запускает клип атаки.
 - `AttackEnded()` — атака кончилась сама или прервана.
 - `HitLanded(HurtboxComponent target, float damage, bool isCritical)` — урон нанесён любой зоной атаки или снарядом этого оружия: приходит на каждый удар меча и на каждое попадание каждого снаряда, выпущенного через `SpawnProjectile`. Повторяет `HitLanded` зоны ([[HitboxComponent]]) и `Hit` снаряда с теми же аргументами. Если оружие удалили, пока снаряд летит, снаряд всё равно долетает и наносит урон, а сигнал оружия просто не приходит — без ошибок. [[Hero]] пересылает его дальше как `DamageDealt`.
+- `ProjectileSpawned(Projectile projectile)` — любой снаряд оружия запущен: и обычный выстрел, и дополнительный снаряд способности. Приходит раньше `ProjectileFired`. По нему [[HeroCombatRelay]] поднимает «снаряд выпущен» ([[События боя захода]]): так пробивание, рикошет, взрыв посоха и цепная молния цепляются к каждому снаряду, в том числе ко второй стреле раздвоения.
 - `ProjectileFired(Projectile projectile)` — обычный выстрел снарядом (`SpawnProjectile`): снаряд уже запущен. Дополнительные снаряды (`SpawnExtraProjectile`) его не шлют. [[Hero]] пересылает его как `ShotFired(weapon, projectile)` — событие «при выстреле» для способностей ([[События боя захода]]).
 
 ## Устройство
