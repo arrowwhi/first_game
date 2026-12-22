@@ -52,3 +52,4 @@ godot-mono --path . features/player/melee_test.tscn
 ## Связи
 
 - Проверяет [[Удар мечом]], [[Прицел по курсору]], [[Смерть героя]], [[Характеристики в сцене]].
+- Скрипт мишени `MeleeTestTarget` использует и [[DebugPanelTest]].
