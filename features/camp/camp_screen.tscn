@@ -10,7 +10,7 @@
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="8_panel"]
 [ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="9_settings"]
 
-[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_statsEffectsHint", "_shopHint", "_campHint")]
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_shopHint", "_campHint")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -40,7 +40,6 @@ _layout = NodePath("Layout")
 _hints = NodePath("Layout/Hints")
 _inventoryHint = NodePath("Layout/Hints/Box/InventoryHint")
 _statsHint = NodePath("Layout/Hints/Box/StatsHint")
-_statsEffectsHint = NodePath("Layout/Hints/Box/StatsEffectsHint")
 _shopHint = NodePath("Layout/Hints/Box/ShopHint")
 _campHint = NodePath("Layout/Hints/Box/CampHint")
 _tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}"
@@ -49,8 +48,6 @@ _classConfirmFormat = "Сменить класс на «{0}»? Оружие и �
 _classBackpackFullFormat = "Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: {0}."
 _classSameText = "Класс не сменён: герой уже этого класса."
 _classUnknownFormat = "Класс не сменён: класса «{0}» нет в данных игры."
-_primaryEffectFormat = "{0} — {1}"
-_primaryEffectSeparator = "; "
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -173,13 +170,6 @@ visible = false
 layout_mode = 2
 theme_type_variation = &"DimLabel"
 text = "Разложенные очки вступают в силу только после «Применить», до этого «Сбросить» их вернёт."
-autowrap_mode = 3
-
-[node name="StatsEffectsHint" type="Label" parent="Layout/Hints/Box"]
-visible = false
-layout_mode = 2
-theme_type_variation = &"DimLabel"
-text = "Что дают основные характеристики: {0}."
 autowrap_mode = 3
 
 [node name="ShopHint" type="Label" parent="Layout/Hints/Box"]

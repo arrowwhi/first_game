@@ -25,7 +25,7 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[node name="StatsScreen" type="Control" node_paths=PackedStringArray("_levelLabel", "_experienceBar", "_experienceLabel", "_pointsLabel", "_primaryBox", "_draftLabel", "_applyButton", "_resetButton", "_derivedBox")]
+[node name="StatsScreen" type="Control" node_paths=PackedStringArray("_levelLabel", "_experienceBar", "_experienceLabel", "_pointsLabel", "_primaryBox", "_draftLabel", "_applyButton", "_resetButton", "_derivedBox", "_effectsHint")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -46,6 +46,9 @@ _draftLabel = NodePath("Margin/Columns/HeroPanel/Box/Draft")
 _applyButton = NodePath("Margin/Columns/HeroPanel/Box/Buttons/Apply")
 _resetButton = NodePath("Margin/Columns/HeroPanel/Box/Buttons/Reset")
 _derivedBox = NodePath("Margin/Columns/DerivedPanel/Derived")
+_effectsHint = NodePath("Margin/Columns/EffectsHint")
+_primaryEffectFormat = "{0} — {1}"
+_primaryEffectSeparator = "\n"
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -138,3 +141,13 @@ Title = "Производные"
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
+
+[node name="EffectsHint" type="Label" parent="Margin/Columns"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_type_variation = &"DimLabel"
+text = "Что дают основные характеристики:
+{0}"
+autowrap_mode = 3

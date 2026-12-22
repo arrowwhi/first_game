@@ -4,7 +4,6 @@ using System.Globalization;
 using Game.App;
 using Game.Core.Items;
 using Game.Core.Progression;
-using Game.Core.Stats;
 using Game.Items;
 using Game.Menu;
 using Game.Run;
@@ -30,10 +29,11 @@ namespace Game.Camp;
 /// магазина, перенос предмета по сигналам экрана экипировки. Щелчки кнопок автозагрузка слушает сама.
 /// </para>
 /// <para>
-/// Подсказки новичку (DESIGN.md, 11): под вкладками одна-две строки о текущей вкладке и строка о классе и ступени.
-/// Тексты — в camp_screen.tscn; числа берутся из данных: доля цены продажи — из правил цен магазина, что даёт каждая
-/// основная характеристика — из правил характеристик профиля. Галочка «Подсказки управления»
-/// (<see cref="GameSettings.ControlHints"/>) прячет их; лагерь читает её сам при входе и после настроек.
+/// Подсказки новичку (DESIGN.md, 11): под вкладками одна строка о текущей вкладке и строка о классе и ступени.
+/// Тексты — в camp_screen.tscn; доля цены продажи берётся из правил цен магазина. Что даёт каждая основная
+/// характеристика, пишет сам экран характеристик в своём свободном столбце (<see cref="StatsScreen"/>): под вкладками
+/// для неё нет места на 1152×648. Галочка «Подсказки управления» (<see cref="GameSettings.ControlHints"/>) прячет
+/// всё это; лагерь читает её сам при входе и после настроек.
 /// </para>
 /// <para>
 /// Кнопка «Настройки» открывает тот же экран настроек (<see cref="SettingsScreen"/>), что в меню и в паузе, поверх
@@ -71,8 +71,6 @@ public partial class CampScreen : Control
     [Export] private Control _hints = null!;
     [Export] private Label _inventoryHint = null!;
     [Export] private Label _statsHint = null!;
-    /// <summary>Что дают основные характеристики: {0} — список по <see cref="_primaryEffectFormat"/>.</summary>
-    [Export] private Label _statsEffectsHint = null!;
     /// <summary>Продажа и обновление магазина: {0} — доля цены продажи в процентах.</summary>
     [Export] private Label _shopHint = null!;
     [Export] private Label _campHint = null!;
@@ -94,10 +92,6 @@ public partial class CampScreen : Control
     [Export] private string _classSameText = "";
     /// <summary>Отказ смены: класса нет в правилах профиля; {0} — что выбрано.</summary>
     [Export] private string _classUnknownFormat = "";
-    /// <summary>Одна основная в подсказке: {0} — её название, {1} — производные, которые от неё растут.</summary>
-    [Export] private string _primaryEffectFormat = "";
-    /// <summary>Разделитель основных в подсказке характеристик.</summary>
-    [Export] private string _primaryEffectSeparator = "";
 
     private Session _session = null!;
     private SceneRouter _router = null!;
@@ -388,38 +382,12 @@ public partial class CampScreen : Control
 
     // ---------- Подсказки ----------
 
-    // Числа подсказок из данных: доля цены продажи и связи основных характеристик с производными. Профиль за время
-    // лагеря не меняется (смена класса меняет только базы характеристик, а не правила), поэтому один раз при входе.
+    // Число подсказки из данных: доля цены продажи. Правила цен за время лагеря не меняются, поэтому один раз при входе.
     private void FillHints(HeroProfile profile)
     {
         if (profile.Shop is { } shop)
             _shopHint.Text = string.Format(_shopHint.Text, Mathf.RoundToInt(shop.Prices.SellFraction * 100f));
-
-        StatRules rules = profile.Stats.Rules;
-        var parts = new List<string>();
-        foreach (StatId primary in Enum.GetValues<StatId>())
-        {
-            if (!primary.IsPrimary())
-                continue;
-            IReadOnlyList<StatId> derived = rules.DerivedFrom(primary);
-            if (derived.Count == 0)
-                continue;
-            var names = new List<string>();
-            foreach (StatId id in derived)
-                names.Add(LowerFirst(ItemTextFormat.StatName(id)));
-            parts.Add(string.Format(_primaryEffectFormat, ItemTextFormat.StatName(primary), string.Join(", ", names)));
-        }
-        _statsEffectsHint.Text = string.Format(_statsEffectsHint.Text, string.Join(_primaryEffectSeparator, parts));
-        // Без связей (правила без основных) строке нечего сказать.
-        _hasStatsEffects = parts.Count > 0;
     }
-
-    // Есть ли что сказать строке «что дают основные характеристики».
-    private bool _hasStatsEffects;
-
-    // «Урон ближнего боя» → «урон ближнего боя»: название внутри фразы. ToLowerInvariant знает и кириллицу.
-    private static string LowerFirst(string text) =>
-        text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     // Видна строка текущей вкладки и общая строка о классе и ступени; галочка в настройках прячет все.
     private void UpdateHints()
@@ -428,12 +396,12 @@ public partial class CampScreen : Control
         Control current = _tabs.GetCurrentTabControl();
         _inventoryHint.Visible = current == _inventory;
         _statsHint.Visible = current == _stats;
-        _statsEffectsHint.Visible = current == _stats && _hasStatsEffects;
         _shopHint.Visible = current == _shop;
         _campHint.Visible = true;
+        _stats.SetEffectsHintVisible(GameSettings.ControlHints);
     }
 
-    private Label[] HintLabels() => new[] { _inventoryHint, _statsHint, _statsEffectsHint, _shopHint, _campHint };
+    private Label[] HintLabels() => new[] { _inventoryHint, _statsHint, _shopHint, _campHint };
 
     // ---------- Настройки ----------
 

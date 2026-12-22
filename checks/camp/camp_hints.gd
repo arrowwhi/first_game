@@ -1,7 +1,10 @@
 extends SceneTree
 # Подсказки вкладок лагеря и кнопка «Настройки» в лагере (DESIGN.md, 11).
-#   подсказки — под вкладками строка текущей вкладки и общая строка о классе и ступени; числа из данных (доля
-#               цены продажи из price_rules.tres, связи характеристик из правил профиля); лагерь влезает в холст;
+#   подсказки — под вкладками строка текущей вкладки и общая строка о классе и ступени, доля цены продажи из
+#               price_rules.tres; что даёт каждая основная — в столбце экрана характеристик, из правил профиля;
+#   вёрстка   — на холстах 1152×648 и 1152×864 содержимое каждой вкладки (минимальный размер её Margin) влезает
+#               в отведённую область, подсказки на вкладки не заходят; вдвое длиннее подсказка характеристик —
+#               вёрстка держится; подсказка лагеря в 12 раз длиннее — проверка это ловит;
 #   Esc       — пока настройки закрыты, лагерь на Esc не отвечает, как раньше;
 #   настройки — «Настройки» открывает экран поверх лагеря, лагерь скрыт, Tab и Shift+Tab не уводят фокус за экран;
 #               громкость доходит до шины AudioServer; галочка «Подсказки управления» прячет подсказки сразу;
@@ -92,6 +95,45 @@ func shot(name: String) -> void:
 	root.get_texture().get_image().save_png(shots_dir + "/" + name + ".png")
 	print("  снимок ", shots_dir + "/" + name + ".png")
 
+# Холст нужного размера: без окна — root.size, с окном — размер окна (растяжение expand даёт холст того же размера).
+func set_canvas(size: Vector2i) -> void:
+	if window:
+		DisplayServer.window_set_size(size)
+	else:
+		root.size = size
+	await frames(3)
+
+# Что не влезает. На каждой видимой вкладке: минимальный размер содержимого экрана (его Margin: у корня экрана,
+# простого Control, минимум 0) против отведённой вкладке области; вкладка не заходит под подсказки; подсказки
+# и строка состояния на холсте. Пустой список — всё влезает. Текущая вкладка возвращается.
+func layout_problems(camp: Control) -> Array:
+	var problems := []
+	var tabs: TabContainer = camp.get_node("Layout/Tabs")
+	var hints: Control = camp.get_node("Layout/Hints")
+	var status_bar: Control = camp.get_node("Layout/StatusBar")
+	var view: Rect2 = root.get_visible_rect()
+	var was := tabs.current_tab
+	for i in tabs.get_tab_count():
+		if tabs.is_tab_hidden(i):
+			continue
+		tabs.current_tab = i
+		await frames(2)
+		var page: Control = tabs.get_current_tab_control()
+		var need: Vector2 = page.get_node("Margin").get_combined_minimum_size()
+		var have: Rect2 = page.get_global_rect()
+		var line := "%s при %s: содержимому нужно %s, отведено %s, подсказки с y %.0f" % [tabs.get_tab_title(i),
+			view.size, need, have.size, hints.get_global_rect().position.y]
+		print("  ", line)
+		if need.x > have.size.x + 0.5 or need.y > have.size.y + 0.5:
+			problems.append("не влезает: " + line)
+		if hints.visible and have.end.y > hints.get_global_rect().position.y + 0.5:
+			problems.append("вкладка заходит под подсказки: " + line)
+		if not view.encloses(hints.get_global_rect()) or status_bar.get_global_rect().end.y > view.end.y + 0.5:
+			problems.append("подсказки или строка состояния за краем холста: " + line)
+	tabs.current_tab = was
+	await frames(2)
+	return problems
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -134,9 +176,14 @@ func run() -> void:
 	await frames(2)
 	t = camp.HintsText
 	print("  характеристики: ", t.replace("\n", " | "))
-	ok(t.contains("«Применить»") and t.contains("Сила — урон ближнего боя, прочность щита")
-		and t.contains("Выносливость — здоровье, восстановление здоровья") and t.contains(camp_line)
-		and t.split("\n").size() == 3, "характеристики: подтверждение очков и что даёт каждая основная (из правил)")
+	ok(t.contains("«Применить»") and t.contains(camp_line) and t.split("\n").size() == 2,
+		"характеристики: подтверждение очков и строка о классе и ступени")
+	var stats: Control = camp.get_node("Layout/Tabs/StatsScreen")
+	var effects: String = stats.EffectsHintText
+	print("  столбец характеристик: ", effects.replace("\n", " | "))
+	ok(effects.contains("Сила — урон ближнего боя, прочность щита")
+		and effects.contains("Выносливость — здоровье, восстановление здоровья") and effects.split("\n").size() == 5,
+		"в столбце экрана характеристик — что даёт каждая из четырёх основных (из правил)")
 	await shot("camp_hints_stats")
 	tabs.current_tab = 2
 	await frames(2)
@@ -157,6 +204,33 @@ func run() -> void:
 		% [view.size, row.get_combined_minimum_size(), layout.get_combined_minimum_size()])
 	var menu_rect: Rect2 = camp.get_node("Layout/TopBar/Row/Menu").get_global_rect()
 	ok(view.encloses(menu_rect), "кнопка «В меню» целиком на экране: %s" % menu_rect)
+
+	print("== Вёрстка вкладок с подсказками")
+	var problems := []
+	for size in [Vector2i(1152, 648), Vector2i(1152, 864)]:
+		await set_canvas(size)
+		problems = await layout_problems(camp)
+		ok(problems.is_empty(), "холст %s: содержимое каждой вкладки влезает, подсказки на вкладки не заходят %s"
+			% [size, problems])
+	await set_canvas(Vector2i(1152, 648))
+	# Подсказка о характеристиках собирается из данных и может вырасти: вдвое длиннее — вёрстка держится.
+	# Втрое уже не влезает: столбец выше панели «Производные» (её минимум и задаёт высоту вкладки).
+	var effects_label: Label = stats.get("_effectsHint")
+	var effects_text := effects_label.text
+	effects_label.text = effects_text + "\n" + effects_text
+	problems = await layout_problems(camp)
+	ok(problems.is_empty(), "подсказка характеристик вдвое длиннее — содержимое вкладок влезает %s" % [problems])
+	effects_label.text = effects_text
+	# Сама проверка ловит переполнение: подсказка лагеря в 12 раз длиннее сжимает вкладки.
+	var camp_hint: Label = camp.get_node("Layout/Hints/Box/CampHint")
+	var camp_hint_text := camp_hint.text
+	camp_hint.text = (camp_hint_text + " ").repeat(12)
+	problems = await layout_problems(camp)
+	ok(not problems.is_empty(), "подсказка лагеря в 12 раз длиннее — проверка вёрстки это ловит: %d замечаний" % problems.size())
+	camp_hint.text = camp_hint_text
+	await frames(3)
+	problems = await layout_problems(camp)
+	ok(problems.is_empty(), "тексты возвращены — снова всё влезает %s" % [problems])
 
 	print("== Esc, пока настройки закрыты")
 	var settings: Control = camp.Settings
@@ -181,7 +255,8 @@ func run() -> void:
 	ok(cb.button_pressed, "галочка «Подсказки управления» включена")
 	cb.button_pressed = false
 	await frames(1)
-	ok(not camp.AreHintsVisible and not probe.ControlHints(), "галочка выключена: подсказки лагеря скрыты сразу")
+	ok(not camp.AreHintsVisible and not probe.ControlHints() and stats.EffectsHintText == "",
+		"галочка выключена: подсказки лагеря и столбец характеристик скрыты сразу")
 	ok(not FileAccess.file_exists(cfg), "пока экран открыт, файл не пишется")
 	await shot("camp_settings")
 	await tap_key(KEY_ESCAPE)
@@ -200,8 +275,8 @@ func run() -> void:
 	await frames(1)
 	settings.get_node("Center/Panel/Box/Footer/Back").pressed.emit()
 	await frames(2)
-	ok(camp.AreHintsVisible and camp.HintsText.contains(camp_line) and root.gui_get_focus_owner() == button,
-		"«Назад»: подсказки снова видны, фокус на «Настройки»")
+	ok(camp.AreHintsVisible and camp.HintsText.contains(camp_line) and stats.EffectsHintText.contains("Сила — ")
+		and root.gui_get_focus_owner() == button, "«Назад»: подсказки и столбец характеристик снова видны, фокус на «Настройки»")
 	ok(file_text(cfg).contains("control_hints=true"), "в файле control_hints=true")
 	router.GoToCamp()
 	await frames(20)
