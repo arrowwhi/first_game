@@ -67,6 +67,7 @@ tags: [класс, сцена]
 1. `GameSettings.EnsureLoaded()` — настройки игры, если сцену запустили напрямую и меню их не читало ([[GameSettings]]).
 2. `_pauseMenu.Setup(CanPause, fromCamp)`: `fromCamp` — уровень выбран в [[Session]] (`SelectedLevelId` не пуст), тогда в паузе есть «В лагерь». `CanPause` не даёт открыть паузу на панели исхода (`Won`, `Lost`) и когда сцена уже уходит (`_restartQueued`, `SceneRouter.IsChanging`).
 3. Подписка: `CampRequested` → `OnCampRequested` (тот же, что у кнопки панели исхода), `MainMenuRequested` → `OnMainMenuRequested` → `SceneRouter.GoToMainMenu()` с тем же флагом `_restartQueued`. Меню паузы — дочерний узел и живёт столько же, отписки нет.
+4. `ApplyGameplaySettings`: галочки отклика на попадание из [[GameSettings]] — в `_hud.HitFeedback.DamageNumbersEnabled`, `HitEffectsEnabled` и `_camera.ShakeEnabled` (поле `_camera` — [[FollowCamera]]); повторяется по `PauseMenu.GameplaySettingsChanged` ([[Отклик на попадание]]).
 
 Добыча переносится в `_ExitTree`, как при уходе в лагерь. Паузу дерева на выходе снимает само меню паузы и [[SceneRouter]]. Подробно: [[Пауза]], [[PauseMenu]].
 
@@ -93,6 +94,7 @@ tags: [класс, сцена]
 | `_lootSeed` | 0 | зерно добычи; 0 — случайное |
 | `_profileBinder` | `HeroProfileBinder` | связка героя с профилем ([[HeroProfileBinder]]) |
 | `_pauseMenu` | `PauseMenu` | меню паузы ([[PauseMenu]]) |
+| `_camera` | `FollowCamera` | камера захода: ей передаётся галочка «Тряска камеры» ([[FollowCamera]]) |
 | `_defaultProfileRules` | `data/progression/profile_rules.tres` | правила профиля по умолчанию, когда автозагрузки [[Session]] нет ([[ProfileRulesDef]]) |
 
 Путь `Arena01/HeroStart` ведёт вниз, во вложенную сцену арены. Его пишет редактор в `main.tscn`, в коде путей нет. Точки появления (`Arena01/SpawnPoints`) получает не `Main`, а заход: поле `_spawnPoints` у экземпляра `run.tscn`.

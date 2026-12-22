@@ -33,6 +33,7 @@ PauseMenu (CanvasLayer, слой 5, process_mode = Always)
 | `Open()` | запомнить фокус, `GetTree().Paused = true`, показать меню, фокус на «Продолжить». `false` — уже открыто, уходим или `canOpen` отказал |
 | `Close()` | закрыть подэкраны (настройки запишутся, если менялись), скрыть меню, снять паузу, вернуть прежний фокус, если его узел жив и виден |
 | `CampRequested`, `MainMenuRequested` | сигналы ухода; слушает [[Main]] |
+| `GameplaySettingsChanged` | проброс одноимённого сигнала [[SettingsScreen]]: в настройках из паузы переключили галочку отклика на попадание; [[Main]] применяет значения к HUD и камере |
 | `IsOpen`, `IsCampAvailable`, `IsConfirmVisible` | для проверок |
 
 ## Ввод

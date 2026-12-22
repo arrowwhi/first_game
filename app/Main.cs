@@ -284,6 +284,8 @@ public partial class Main : Node3D
 
     // Полное имя типа вместо using Game.Menu: блок паузы целиком в этом разделе.
     [Export] private Game.Menu.PauseMenu _pauseMenu = null!;
+    // Камера захода: ей передаётся галочка «Тряска камеры».
+    [Export] private FollowCamera _camera = null!;
 
     // Меню паузы — дочерний узел и живёт столько же, сколько Main: отписка не нужна. Паузу дерева на выходе
     // со сцены снимает само меню (_ExitTree), а SceneRouter снимает её перед каждой сменой сцены.
@@ -298,6 +300,18 @@ public partial class Main : Node3D
         _pauseMenu.Setup(CanPause, fromCamp);
         _pauseMenu.CampRequested += OnCampRequested;
         _pauseMenu.MainMenuRequested += OnMainMenuRequested;
+
+        // Галочки отклика на попадание: HUD и камера — соседние фичи меню, поэтому значения из GameSettings
+        // им передаёт корень захода — при входе и после каждого переключения в настройках из паузы.
+        ApplyGameplaySettings();
+        _pauseMenu.GameplaySettingsChanged += ApplyGameplaySettings;
+    }
+
+    private void ApplyGameplaySettings()
+    {
+        _hud.HitFeedback.DamageNumbersEnabled = Game.Menu.GameSettings.DamageNumbers;
+        _hud.HitFeedback.HitEffectsEnabled = Game.Menu.GameSettings.HitEffects;
+        _camera.ShakeEnabled = Game.Menu.GameSettings.CameraShake;
     }
 
     // Пауза не открывается на панели исхода (победа, поражение) и когда сцена уже уходит (перезапуск, смена экрана).

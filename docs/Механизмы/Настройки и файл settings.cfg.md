@@ -4,7 +4,7 @@ tags: [механизм]
 
 # Настройки и файл settings.cfg
 
-Громкость, режим и размер окна, вертикальная синхронизация и клавиши действий. Значения держит и применяет статический класс [[GameSettings]], меняет игрок на экране [[SettingsScreen]] (из главного меню и из паузы), файл — `user://settings.cfg`. Порядок работ — `PLAN.md`, шаг 12.
+Громкость, режим и размер окна, вертикальная синхронизация, галочки отклика на попадание (цифры урона, вспышки, тряска камеры) и клавиши действий. Значения держит и применяет статический класс [[GameSettings]], меняет игрок на экране [[SettingsScreen]] (из главного меню и из паузы), файл — `user://settings.cfg`. Порядок работ — `PLAN.md`, шаг 12.
 
 ## Кто владеет настройками
 
@@ -35,6 +35,11 @@ width=1280
 height=720
 vsync=true
 
+[game]
+damage_numbers=true
+hit_effects=true
+camera_shake=false
+
 [input]
 move_up="key:73"
 attack="mouse:3"
@@ -55,6 +60,7 @@ attack="mouse:3"
 | громкость | `AudioServer.SetBusVolumeDb`, `SetBusMute` шин `Master`, `Music`, `Sfx` (`res://default_bus_layout.tres`) | при чтении и при каждом движении ползунка |
 | полный экран, размер окна, VSync | `DisplayServer.WindowSetMode`, `WindowSetSize` (по центру рабочей области экрана, не больше её), `WindowSetVsyncMode` | при изменении; при чтении — только если файл есть: без файла окно остаётся таким, каким его открыл движок. Без окна (`--headless`) не применяется |
 | клавиши | `InputMap.ActionEraseEvents` + `ActionAddEvent` | при чтении и при переназначении |
+| цифры урона, вспышки, тряска камеры (`[game]`) | `HitFeedback.DamageNumbersEnabled`, `HitEffectsEnabled`, `FollowCamera.ShakeEnabled` — выставляет [[Main]] ([[Отклик на попадание]]) | при входе в заход и по сигналу `GameplaySettingsChanged` из паузы; в меню — только запись в файл |
 
 ## Переназначение
 

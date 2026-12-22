@@ -7,7 +7,7 @@ namespace Game.Menu;
 
 /// <summary>
 /// Настройки игры (PLAN.md, шаг 12): громкость шин звука, режим окна и его размер, вертикальная синхронизация,
-/// клавиши действий. Хранит значения, применяет их к серверам движка (<see cref="AudioServer"/>,
+/// клавиши действий, галочки отклика на попадание (цифры урона, вспышки, тряска камеры). Хранит значения, применяет их к серверам движка (<see cref="AudioServer"/>,
 /// <see cref="DisplayServer"/>, <see cref="InputMap"/>) и читает и пишет файл <c>user://settings.cfg</c>.
 /// <para>
 /// Статический класс без узла: всё, к чему применяются настройки, и так глобальные серверы движка, а жизненный
@@ -103,6 +103,18 @@ public static class GameSettings
     /// <summary>Вертикальная синхронизация.</summary>
     public static bool VSync { get; private set; } = true;
 
+    // Отклик на попадание. Класс их только хранит: применяет корень захода Main (HUD и камера — узлы сцены захода,
+    // а фича menu соседние фичи hud и player не знает).
+
+    /// <summary>Показывать цифры урона и лечения.</summary>
+    public static bool DamageNumbers { get; private set; } = true;
+
+    /// <summary>Показывать вспышки частиц в точке удара.</summary>
+    public static bool HitEffects { get; private set; } = true;
+
+    /// <summary>Трясти камеру при сильных ударах.</summary>
+    public static bool CameraShake { get; private set; } = true;
+
     /// <summary>Читает файл, если в этом запуске он ещё не читался. Повторные вызовы ничего не делают.</summary>
     public static void EnsureLoaded()
     {
@@ -162,6 +174,9 @@ public static class GameSettings
         config.SetValue("display", "width", WindowSize.X);
         config.SetValue("display", "height", WindowSize.Y);
         config.SetValue("display", "vsync", VSync);
+        config.SetValue("game", "damage_numbers", DamageNumbers);
+        config.SetValue("game", "hit_effects", HitEffects);
+        config.SetValue("game", "camera_shake", CameraShake);
         foreach (StringName action in RebindableActions)
         {
             InputEvent? current = GetBinding(action);
@@ -242,6 +257,12 @@ public static class GameSettings
         VSync = enabled;
         ApplyDisplay();
     }
+
+    public static void SetDamageNumbers(bool enabled) => DamageNumbers = enabled;
+
+    public static void SetHitEffects(bool enabled) => HitEffects = enabled;
+
+    public static void SetCameraShake(bool enabled) => CameraShake = enabled;
 
     // ---------- Клавиши ----------
 
@@ -342,6 +363,9 @@ public static class GameSettings
         Fullscreen = false;
         WindowSize = DefaultWindowSize;
         VSync = true;
+        DamageNumbers = true;
+        HitEffects = true;
+        CameraShake = true;
     }
 
     // Привязки из project.godot: InputMap заполняется ими при запуске, но после переназначения их там уже нет.
@@ -391,6 +415,9 @@ public static class GameSettings
         SfxVolume = ReadVolume(config, "sfx");
         Fullscreen = ReadBool(config, "display", "fullscreen", false);
         VSync = ReadBool(config, "display", "vsync", true);
+        DamageNumbers = ReadBool(config, "game", "damage_numbers", true);
+        HitEffects = ReadBool(config, "game", "hit_effects", true);
+        CameraShake = ReadBool(config, "game", "camera_shake", true);
 
         if (config.HasSectionKey("display", "width") || config.HasSectionKey("display", "height"))
         {

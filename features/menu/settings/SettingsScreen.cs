@@ -24,6 +24,12 @@ public partial class SettingsScreen : Control
     /// <summary>Экран закрыт (настройки уже записаны, если менялись). Слушает тот, кто открыл.</summary>
     [Signal] public delegate void ClosedEventHandler();
 
+    /// <summary>
+    /// Игрок переключил галочку отклика на попадание (цифры урона, вспышки, тряска). Значения уже в
+    /// <see cref="GameSettings"/>; применить их к HUD и камере может только корень захода, поэтому экран о них сообщает.
+    /// </summary>
+    [Signal] public delegate void GameplaySettingsChangedEventHandler();
+
     [ExportGroup("Узлы")]
     [Export] private HSlider _masterSlider = null!;
     [Export] private HSlider _musicSlider = null!;
@@ -34,6 +40,9 @@ public partial class SettingsScreen : Control
     [Export] private OptionButton _windowMode = null!;
     [Export] private OptionButton _windowSize = null!;
     [Export] private CheckBox _vsync = null!;
+    [Export] private CheckBox _damageNumbers = null!;
+    [Export] private CheckBox _hitEffects = null!;
+    [Export] private CheckBox _cameraShake = null!;
     [Export] private Godot.Collections.Array<BindingRow> _rows = new();
     [Export] private Button _resetBindingsButton = null!;
     [Export] private Button _backButton = null!;
@@ -97,6 +106,9 @@ public partial class SettingsScreen : Control
         _windowMode.ItemSelected += OnWindowModeSelected;
         _windowSize.ItemSelected += OnWindowSizeSelected;
         _vsync.Toggled += OnVSyncToggled;
+        _damageNumbers.Toggled += on => OnGameplayToggled(GameSettings.SetDamageNumbers, on);
+        _hitEffects.Toggled += on => OnGameplayToggled(GameSettings.SetHitEffects, on);
+        _cameraShake.Toggled += on => OnGameplayToggled(GameSettings.SetCameraShake, on);
         foreach (BindingRow row in _rows)
             row.ChangeClicked += OnChangeClicked;
         _resetBindingsButton.Pressed += OnResetBindingsPressed;
@@ -199,6 +211,9 @@ public partial class SettingsScreen : Control
         _windowSize.Select(Array.IndexOf(GameSettings.WindowSizes, GameSettings.WindowSize));
         _windowSize.Disabled = GameSettings.Fullscreen;
         _vsync.SetPressedNoSignal(GameSettings.VSync);
+        _damageNumbers.SetPressedNoSignal(GameSettings.DamageNumbers);
+        _hitEffects.SetPressedNoSignal(GameSettings.HitEffects);
+        _cameraShake.SetPressedNoSignal(GameSettings.CameraShake);
 
         RefreshRows();
     }
@@ -241,6 +256,14 @@ public partial class SettingsScreen : Control
     {
         GameSettings.SetVSync(enabled);
         IsDirty = true;
+    }
+
+    // Action<bool> — ссылка на метод, как std::function<void(bool)> в C++: один обработчик на три галочки.
+    private void OnGameplayToggled(Action<bool> set, bool enabled)
+    {
+        set(enabled);
+        IsDirty = true;
+        EmitSignal(SignalName.GameplaySettingsChanged);
     }
 
     private void OnChangeClicked(StringName action)

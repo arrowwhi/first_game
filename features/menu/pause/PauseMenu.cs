@@ -28,6 +28,12 @@ public partial class PauseMenu : CanvasLayer
     /// <summary>Игрок подтвердил выход в главное меню. Слушает корень захода.</summary>
     [Signal] public delegate void MainMenuRequestedEventHandler();
 
+    /// <summary>
+    /// В настройках из паузы переключили галочку отклика на попадание. Пробрасывает сигнал экрана настроек наверх:
+    /// значения в <see cref="GameSettings"/>, применяет их корень захода (HUD и камера — его узлы).
+    /// </summary>
+    [Signal] public delegate void GameplaySettingsChangedEventHandler();
+
     [ExportGroup("Узлы")]
     [Export] private Control _root = null!;
     [Export] private Control _menuPanel = null!;
@@ -99,6 +105,7 @@ public partial class PauseMenu : CanvasLayer
         _confirmButton.Pressed += OnConfirmPressed;
         _cancelButton.Pressed += CloseConfirm;
         _settings.Closed += () => OnSubscreenClosed(_settingsButton);
+        _settings.GameplaySettingsChanged += () => EmitSignal(SignalName.GameplaySettingsChanged);
         _controls.Closed += () => OnSubscreenClosed(_controlsButton);
     }
 

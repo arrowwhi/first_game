@@ -21,6 +21,7 @@ tags: [класс]
 | `Fullscreen`, `SetFullscreen` | полный экран |
 | `WindowSize`, `SetWindowSize`, `WindowSizes`, `DefaultWindowSize` | размер окна в оконном режиме из списка |
 | `VSync`, `SetVSync` | вертикальная синхронизация |
+| `DamageNumbers`, `HitEffects`, `CameraShake`, `SetDamageNumbers`, `SetHitEffects`, `SetCameraShake` | галочки отклика на попадание, по умолчанию `true`. Класс их только хранит: к HUD и камере их применяет [[Main]] ([[Отклик на попадание]]) |
 | `MasterBus`, `MusicBus`, `SfxBus` | имена шин из `res://default_bus_layout.tres` |
 | `RebindableActions` | действия, которые можно переназначить, в порядке показа |
 | `GetBinding(action)` | первая привязка действия в `InputMap` |
