@@ -19,6 +19,11 @@ var deaths := 0
 # Выборы способностей: сколько сделано и сколько дали не ровно один ability_chosen (число выборов зависит от случая,
 # поэтому проверка одна на раздел).
 var choices := 0
+# Число проверок check_pause (ok() и one() без условий). Если босс не появился и пауза не проверена, столько же проверок
+# засчитываются проваленными: ИТОГ от случая не зависит.
+const PAUSE_CHECKS := 16
+# --no-boss: босса будто не нашли (проверка самого сценария: ИТОГ тот же, 16 проверок паузы провалены).
+var no_boss := false
 var bad_choices := 0
 
 func ok(cond: bool, msg: String) -> void:
@@ -133,6 +138,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	var dir := checks_tmp("sound")
+	no_boss = OS.get_cmdline_user_args().has("--no-boss")
 	root.size = Vector2i(1152, 648)
 	probe = load("res://app/probes/SoundProbe.cs").new()
 	node_added.connect(on_node_added)
@@ -491,7 +497,7 @@ func run() -> void:
 					dash_ok = req_since(mdash, "enemy_dash") == 1
 					print("  рывок врага %s: %s" % [e.name, all_since(mdash)])
 					dash_checked = true
-				if e.Def != null and e.Def.IsBoss and not pause_done:
+				if e.Def != null and e.Def.IsBoss and not pause_done and not no_boss:
 					boss_music_ok = String(snd.CurrentMusic) == "music_boss"
 					print("  босс появился, музыка: %s" % snd.CurrentMusic)
 					await check_pause(scene, hero)
@@ -510,6 +516,9 @@ func run() -> void:
 	ok(req_since(m_run, "wave_start") == 9 and wave_starts == 10, "начала волн 2–10: %d запросов" % req_since(m_run, "wave_start"))
 	ok(req_since(m_run, "wave_cleared") == 9, "зачистки волн 1–9: %d (последняя — победа)" % req_since(m_run, "wave_cleared"))
 	ok(req_since(m_run, "victory") == 1, "победа: один запрос victory")
+	if not pause_done:
+		for i in PAUSE_CHECKS:
+			ok(false, "пауза не проверена: босс не появился (%d)" % (i + 1))
 	check_choices("перерывы волн 1–10", true)
 	ok(dash_checked and dash_ok, "рывок врага: один запрос enemy_dash")
 	ok(boss_music_ok and pause_done, "босс появился — музыка босса; пауза проверена")
