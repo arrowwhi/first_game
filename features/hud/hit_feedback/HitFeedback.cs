@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Game.Enemies;
 using Game.Player;
 using Game.Shared;
@@ -14,7 +15,7 @@ namespace Game.Hud;
 /// Цели ему передаёт HudRoot: героя (SetupHero) и каждого врага волны (TrackEnemy). Сами цели, оружие и камера
 /// об отклике не знают. Камеру трясёт через FollowCamera.AddShake текущей камеры окна.
 /// Узлы надписей и частиц лежат внутри этого узла; их число ограничено (_maxNumbers, _maxEffects): сверх предела
-/// самая старая надпись переиспользуется, самая старая вспышка удаляется. Надписи и вспышки удаляются сами.
+/// самая старая надпись переиспользуется, а новая вспышка пропускается. Надписи и вспышки удаляются сами.
 /// </summary>
 public partial class HitFeedback : Node3D
 {
@@ -163,7 +164,7 @@ public partial class HitFeedback : Node3D
         get
         {
             PruneDead();
-            return _effects.Count;
+            return _effects.Count(e => !e.IsQueuedForDeletion());
         }
     }
 
@@ -429,12 +430,12 @@ public partial class HitFeedback : Node3D
         if (!_effectsEnabled || scene == null || _maxEffects <= 0)
             return;
 
+        // Предел: живые вспышки и те, что ждут удаления в конце кадра, вместе. Сверх предела новая вспышка
+        // пропускается, а не вытесняет старую: так узлов вспышек в одном кадре не больше _maxEffects, сколько бы
+        // ударов в нём ни пришло (вытеснение через QueueFree удаляет старую только в конце кадра).
         PruneDead();
         if (_effects.Count >= _maxEffects)
-        {
-            _effects[0].QueueFree();
-            _effects.RemoveAt(0);
-        }
+            return;
 
         // Вспышка удаляет себя сама: её сигнал finished подключён к queue_free в её же сцене.
         // Положение — до добавления в дерево: частицы вылетают при входе в дерево из того места, где узел стоит.
@@ -448,7 +449,8 @@ public partial class HitFeedback : Node3D
     {
         // RemoveAll с условием — как std::erase_if в C++20.
         _numbers.RemoveAll(n => !IsInstanceValid(n) || n.IsQueuedForDeletion());
-        _effects.RemoveAll(e => !IsInstanceValid(e) || e.IsQueuedForDeletion());
+        // Вспышки, ждущие удаления, остаются в списке до настоящего удаления: они ещё узлы дерева и идут в предел.
+        _effects.RemoveAll(e => !IsInstanceValid(e));
     }
 
     private void ClearNumbers()
