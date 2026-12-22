@@ -27,7 +27,7 @@ RunSandbox       Node3D, скрипт RunSandbox.cs
 └─ Run           экземпляр run.tscn: _hero = Hero, _enemiesRoot = Enemies, _spawnPoints = Arena01/SpawnPoints
 ```
 
-Так же `run.tscn` будет вставлен в главную сцену: переопределением трёх `[Export]` у экземпляра (см. [[RunController]]).
+Так же `run.tscn` вставлен в главную сцену: переопределением `[Export]` у экземпляра (см. [[Заход в главной сцене]]).
 
 ## Что делает скрипт
 
