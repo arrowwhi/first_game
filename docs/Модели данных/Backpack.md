@@ -23,6 +23,8 @@ public sealed class Backpack
     public bool TryAdd(ItemInstance item);
     public bool Remove(ItemInstance item);
     public ItemInstance RemoveAt(int index);
+    public bool Swap(int a, int b);
+    public bool Move(int from, int to);
 
     public event Action? Changed;
 }
@@ -35,11 +37,12 @@ public sealed class Backpack
 - `null` вместо предмета — `ArgumentNullException` во всех методах, даже в полном рюкзаке.
 - `Remove(item)` возвращает `false`, если предмета нет. `RemoveAt(index)` с номером вне `[0, Count)` бросает `ArgumentOutOfRangeException`.
 - `Items` — обёртка только для чтения над внутренним списком (`AsReadOnly()`): не копия, видит все изменения, но привести её обратно к `List` и поменять нельзя.
-- `Changed` приходит после каждого изменения.
+- `Swap(a, b)` меняет местами предметы двух ячеек, `Move(from, to)` переносит предмет в ячейку `to`, сдвигая предметы между ними (как удаление и вставка; `Move(i, Count - 1)` — в конец). Число предметов не меняется, поэтому оба работают и в полном рюкзаке. Одна и та же ячейка — `false`, ничего не меняется, события нет. Номер вне `[0, Count)` — `ArgumentOutOfRangeException`, тоже без изменений. Нужны экрану [[InventoryScreen]] для перестановки перетаскиванием.
+- `Changed` приходит после каждого изменения, один раз на вызов (у `Swap` и `Move` тоже один).
 
 Внутри сборки есть ещё `ReplaceAt(index, item)` с модификатором `internal` (виден только внутри `Game.Core`, примерно как `friend` для всей библиотеки): им пользуется [[ItemTransfer]], чтобы прежний надетый предмет встал в ячейку надетого.
 
-Перенос между рюкзаком и экипировкой: [[ItemTransfer]], [[Экипировка и бонусы предметов]].
+Перенос между рюкзаком и экипировкой: [[ItemTransfer]], [[Экипировка и бонусы предметов]]. Экран в лагере: [[Экран экипировки и рюкзака]].
 
 ## Что изменится
 
