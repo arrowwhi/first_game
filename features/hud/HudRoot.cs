@@ -93,6 +93,8 @@ public partial class HudRoot : CanvasLayer
 
     // Подсказка управления: сама считает свои секунды, HUD говорит ей, когда показаться и когда скрыться.
     private ControlsTip _controlsTip = null!;
+    // Заход, для которого подсказка управления уже считала показ; только сравнивается по ссылке.
+    private RunController? _tipRun;
 
     /// <summary>Подсказка управления: галочка «Подсказки управления» и обновление клавиш после настроек.</summary>
     public ControlsTip ControlsTip => _controlsTip;
@@ -430,6 +432,14 @@ public partial class HudRoot : CanvasLayer
     private void BindRun(RunController run)
     {
         UnbindRun();
+
+        // Подсказка управления показывает отсчёт волны 1 один раз за заход: сбрасывается только для другого захода,
+        // а не при повторном подключении того же (выход из дерева и возврат).
+        if (run != _tipRun)
+        {
+            _tipRun = run;
+            _controlsTip.ResetForNewRun();
+        }
 
         _boundRun = run;
         // WaveCleared не нужен: за ним всегда приходит IntermissionStarted или RunWon, они и рисуют.

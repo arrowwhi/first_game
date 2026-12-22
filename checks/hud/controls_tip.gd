@@ -4,7 +4,8 @@ extends SceneTree
 #   воин  — подсказка видна при выборе первой способности и в перерыве перед волной 1; строки и клавиши из InputMap;
 #           не налезает на HUD (прямоугольники Control) и на полосу стрелок за кадром при нескольких размерах
 #           холста; после переназначения клавиши в настройках из паузы показывает новую; с начала волны 1 видна
-#           ещё 8 с и гаснет, на паузе отсчёт стоит; с волны 2 скрыта;
+#           ещё 8 с и гаснет, на паузе отсчёт стоит; повторное подключение HUD к заходу отсчёт не перезапускает
+#           и после 8 с подсказку не возвращает; с волны 2 скрыта;
 #   лучник — строка «перекат»; волна 1 сразу зачищена: в перерыве перед волной 2 и в волне 2 подсказки нет,
 #           хотя отсчёт не кончился;
 #   маг   — строка «барьер»; у героя без приёма строки ПКМ нет; галочка из паузы прячет подсказку сразу, пишется
@@ -230,6 +231,12 @@ func run() -> void:
 	await frames(60)
 	var before_pause: float = tip.TimeLeft
 	ok(absf((total - before_pause) - 1.0) < 0.05, "за 60 кадров прошла 1 с: %.3f → %.3f" % [total, before_pause])
+	# HUD подключили к тому же заходу заново (ShowRunState → OnWaveStarted(1)): отсчёт не начинается сначала.
+	hud.SetupRun(rc)
+	await frames(1)
+	ok(tip.IsShown and tip.IsCountingDown and tip.TimeLeft <= before_pause,
+		"повторное подключение HUD посреди отсчёта его не перезапускает: %.3f → %.3f" % [before_pause, tip.TimeLeft])
+	before_pause = tip.TimeLeft
 	await tap_key(KEY_ESCAPE)
 	ok(paused and pm.IsOpen, "пауза открыта")
 	var on_pause: float = tip.TimeLeft
@@ -248,6 +255,11 @@ func run() -> void:
 		await process_frame
 		guard += 1
 	ok(not tip.IsShown and not tip.visible and not tip.IsCountingDown and rc.CurrentWave == 1, "через 8 с волны 1 подсказка скрыта")
+	# Отсчёт за заход один: повторное подключение HUD в той же волне 1 подсказку не возвращает.
+	hud.SetupRun(rc)
+	await frames(30)
+	ok(rc.CurrentWave == 1 and rc.State == 1 and not tip.IsShown and not tip.IsCountingDown,
+		"после 8 с повторное подключение HUD в волне 1 подсказку не показывает")
 	keep_hero = null
 
 	print("== Лучник: перекат; волна 2 без подсказки")

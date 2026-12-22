@@ -11,7 +11,8 @@ namespace Game.Hud;
 /// <para>
 /// Видна с начала захода до волны 1 (выбор первой способности и перерыв) без отсчёта: <see cref="ShowBeforeFirstWave"/>.
 /// С началом волны 1 — ещё <see cref="_waveShowTime"/> секунд, последние <see cref="_fadeTime"/> из них гаснет:
-/// <see cref="StartCountdown"/>. Дальше скрыта до конца захода. На паузе дерева отсчёт стоит (HUD работает и на
+/// <see cref="StartCountdown"/>. Отсчёт за заход один: дальше подсказка скрыта до конца захода, даже если HUD
+/// подключат к тому же заходу заново посреди волны 1; новый заход начинает <see cref="ResetForNewRun"/>. На паузе дерева отсчёт стоит (HUD работает и на
 /// паузе, поэтому кадры пропускаются по <c>GetTree().Paused</c>). Сохранение не меняется: подсказка в каждом заходе.
 /// </para>
 /// <para>
@@ -53,6 +54,8 @@ public partial class ControlsTip : PanelContainer
     private Phase _phase = Phase.Hidden;
     private double _timeLeft;
     private bool _enabled = true;
+    // Отсчёт волны 1 в этом заходе уже запускали: повторный StartCountdown ничего не делает.
+    private bool _countdownUsed;
 
     /// <summary>
     /// Галочка «Подсказки управления» в настройках. Выключена — подсказка не видна, но фазы и отсчёт идут как обычно:
@@ -124,19 +127,28 @@ public partial class ControlsTip : PanelContainer
     }
 
     /// <summary>
-    /// Началась волна 1: показать ещё <see cref="_waveShowTime"/> секунд. Повторный вызов посреди отсчёта
-    /// (HUD подключили к заходу заново) отсчёт не перезапускает.
+    /// Началась волна 1: показать ещё <see cref="_waveShowTime"/> секунд. Отсчёт за заход запускается один раз:
+    /// повторный вызов (HUD подключили к заходу заново посреди волны 1) ни идущий отсчёт не перезапускает,
+    /// ни скрытую после него подсказку не показывает.
     /// </summary>
     public void StartCountdown()
     {
-        if (_phase == Phase.Countdown)
+        if (_countdownUsed)
             return;
+        _countdownUsed = true;
         _timeLeft = _waveShowTime;
         SetPhase(Phase.Countdown);
     }
 
     /// <summary>Скрыть до следующего <see cref="ShowBeforeFirstWave"/>: волна 2 и дальше, исход захода.</summary>
     public void HideTip() => SetPhase(Phase.Hidden);
+
+    /// <summary>Другой заход: снова разрешить отсчёт волны 1 и скрыть подсказку. Зовёт HUD при подключении нового захода.</summary>
+    public void ResetForNewRun()
+    {
+        _countdownUsed = false;
+        SetPhase(Phase.Hidden);
+    }
 
     /// <summary>Перечитывает клавиши и приём героя. Зовут HUD при показе и корень захода после изменения настроек.</summary>
     public void RefreshKeys()
