@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1_def")
 Id = "skeleton_minion"
+DisplayName = "Мелкий скелет"
 Strength = 0.0
 Agility = 0.0
 Intelligence = 0.0

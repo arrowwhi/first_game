@@ -7,6 +7,13 @@
 [ext_resource type="Material" path="res://assets/own/materials/hit_flash.tres" id="5_flash"]
 [ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="6_stats"]
 [ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="7_rules"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/EnemyStateMachine.cs" id="8_machine"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/IdleState.cs" id="9_idle"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/ChaseState.cs" id="10_chase"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/MeleeAttackState.cs" id="11_melee"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/KeepDistanceState.cs" id="12_keep"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/HitStunState.cs" id="13_stun"]
+[ext_resource type="Script" path="res://features/enemies/state_machine/DeadState.cs" id="14_dead"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.5
@@ -19,7 +26,7 @@ height = 2.0
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(1, 1.2, 1.1)
 
-[node name="Enemy" type="CharacterBody3D" groups=["enemies"] node_paths=PackedStringArray("_health", "_stats", "_hurtbox", "_hitbox", "_agent", "_bodyShape")]
+[node name="Enemy" type="CharacterBody3D" groups=["enemies"] node_paths=PackedStringArray("_health", "_stats", "_hurtbox", "_hitbox", "_agent", "_bodyShape", "_stateMachine")]
 collision_layer = 4
 collision_mask = 7
 script = ExtResource("1_enemy")
@@ -29,6 +36,7 @@ _hurtbox = NodePath("HurtboxComponent")
 _hitbox = NodePath("HitboxComponent")
 _agent = NodePath("NavigationAgent3D")
 _bodyShape = NodePath("CollisionShape3D")
+_stateMachine = NodePath("StateMachine")
 _flashMaterial = ExtResource("5_flash")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
@@ -78,3 +86,34 @@ avoidance_enabled = true
 [node name="StatsComponent" type="Node" parent="." node_paths=PackedStringArray("_health")]
 script = ExtResource("6_stats")
 _health = NodePath("../HealthComponent")
+
+[node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("_initialState", "_idleState", "_hitStunState", "_deadState")]
+script = ExtResource("8_machine")
+_initialState = NodePath("Idle")
+_idleState = NodePath("Idle")
+_hitStunState = NodePath("HitStun")
+_deadState = NodePath("Dead")
+
+[node name="Idle" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next")]
+script = ExtResource("9_idle")
+_next = NodePath("../Chase")
+
+[node name="Chase" type="Node" parent="StateMachine" node_paths=PackedStringArray("_attack")]
+script = ExtResource("10_chase")
+_attack = NodePath("../MeleeAttack")
+
+[node name="MeleeAttack" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next")]
+script = ExtResource("11_melee")
+_next = NodePath("../Chase")
+
+[node name="KeepDistance" type="Node" parent="StateMachine" node_paths=PackedStringArray("_chase", "_attack")]
+script = ExtResource("12_keep")
+_chase = NodePath("../Chase")
+_attack = NodePath("../MeleeAttack")
+
+[node name="HitStun" type="Node" parent="StateMachine" node_paths=PackedStringArray("_next")]
+script = ExtResource("13_stun")
+_next = NodePath("../Chase")
+
+[node name="Dead" type="Node" parent="StateMachine"]
+script = ExtResource("14_dead")
