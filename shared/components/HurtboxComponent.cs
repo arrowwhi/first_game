@@ -42,16 +42,25 @@ public partial class HurtboxComponent : Area3D
 
     /// <summary>
     /// Передаёт урон в здоровье и шлёт HitTaken. Возвращает true, если урон нанесён;
-    /// false — если владелец уже мёртв или урон не положительный (тогда HitTaken не шлётся).
-    /// С перехватчиком (<see cref="Guard"/>) сначала зовётся он: поглощённое уходит в HitBlocked,
-    /// в здоровье и HitTaken — только прошедшее. Поглощён весь удар — здоровье не трогается,
-    /// HitTaken не шлётся и возвращается false.
+    /// false — если владелец уже мёртв, урон не положительный или его целиком поглотил перехватчик
+    /// (тогда HitTaken не шлётся). Подробный итог — <see cref="TakeHitDetailed"/>.
     /// </summary>
     public bool TakeHit(float damage, Vector3 sourcePosition)
     {
-        if (damage <= 0f || _health.IsDead)
-            return false;
+        return TakeHitDetailed(damage, sourcePosition).IsDealt;
+    }
 
+    /// <summary>
+    /// То же, что <see cref="TakeHit"/>, но возвращает, сколько урона дошло до здоровья и сколько поглотил
+    /// перехватчик (<see cref="Guard"/>). С перехватчиком сначала зовётся он: поглощённое уходит в HitBlocked,
+    /// в здоровье и HitTaken — только прошедшее. Поглощён весь удар — здоровье не трогается, HitTaken не шлётся.
+    /// </summary>
+    public HitResult TakeHitDetailed(float damage, Vector3 sourcePosition)
+    {
+        if (damage <= 0f || _health.IsDead)
+            return default;
+
+        float absorbed = 0f;
         if (Guard != null)
         {
             // Перехватчик — узел, который могли удалить раньше зоны: такой больше не перехватывает.
@@ -63,17 +72,17 @@ public partial class HurtboxComponent : Area3D
             {
                 // Перехватчик не может ни добавить урон, ни вернуть отрицательный.
                 float passed = Mathf.Clamp(Guard.Filter(damage, sourcePosition), 0f, damage);
-                float absorbed = damage - passed;
+                absorbed = damage - passed;
                 if (absorbed > 0f)
                     EmitSignalHitBlocked(absorbed, sourcePosition);
                 if (passed <= 0f)
-                    return false;
+                    return new HitResult(0f, absorbed);
                 damage = passed;
             }
         }
 
         _health.TakeDamage(damage);
         EmitSignalHitTaken(damage, sourcePosition);
-        return true;
+        return new HitResult(damage, absorbed);
     }
 }
