@@ -122,6 +122,12 @@ godot-mono --headless --path . --import       # переимпортироват
 - Дети проходят `_Ready` раньше родителя. Компоненту, которому нужен блок характеристик владельца, характеристики передаются через `Setup(...)` из `_Ready` владельца, а не через `[Export]` (так `ManaComponent` и `Shield`).
 - Клавиши способностей: `ability_1` — Q, `ability_2` — E. Ввод читает `RunAbilitiesController`, а не герой.
 
+Проверено на шаге 9:
+
+- Стартовые характеристики героя имеют один источник — `data/progression/level_rules.tres`: `HeroDef` на него ссылается, своих чисел у него нет. Новый профиль создаётся только через `HeroProfile.CreateNew(rules, catalog)`: он сразу надевает стартовые предметы из `profile_rules.tres`. Тестовая сцена без `Session` создаёт профиль тем же путём.
+- Прямой запуск `app/main.tscn` из проекта идёт на профиле автозагрузки `Session`: если есть `user://save.json`, герой берётся из него. Добыча и опыт такого захода остаются в памяти: сохраняет только лагерь.
+- Опыт за врага задан в его таблице добычи (`LootTableDef.Experience`), а не в `EnemyDef`.
+
 Проверено на шаге 10:
 
 - Без окна перетаскивание мышью работает через `Input.parse_input_event`, если у движений с зажатой кнопкой задан `relative`: Godot копит его и начинает перетаскивание после 10 px. Идёт ли оно, показывает `Viewport.gui_is_dragging()`.
@@ -151,7 +157,7 @@ game/
 │  ├─ Combat/       [4] формула урона, крит, броня
 │  ├─ Abilities/    [8] AbilitySpec, AbilityPool, RunAbilities, AbilityOffer: две применяемые, усиления, пределы взятия
 │  ├─ Items/        [9] ItemBaseSpec, AffixSpec, AffixRoll, ItemInstance, ItemGenerator, Rarity, ItemSlot, EquipSlot, Equipment, Backpack, ItemTransfer, BuffKind, LootTableSpec, LootDrop, LootRoller, ItemProperty, ItemComparison, BuffSpec, BuffTimers, CoinSplit, RunLoot (добыча захода)
-│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules; черновик раскладки очков AllocationDraft
+│  ├─ Progression/  [10–11] опыт, уровень, очки, цены предметов, магазин, ступени сложности; профиль героя HeroProfile, ProfileRules, стартовые предметы StartingItem; черновик раскладки очков AllocationDraft; HeroStatsMirror (характеристики и надетые предметы профиля → блок характеристик героя в заходе)
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
@@ -168,7 +174,7 @@ game/
 │  ├─ hud/          [2] hud_root.tscn, HudRoot.cs (полоска HP, панель смерти), hud_test.tscn, HudTest.cs; [3] счётчик, стрелки (OffscreenArrows.cs), перерыв, победа/поражение, run_hud_test.tscn, RunHudTest.cs; [5] строка слотов оружия (WeaponSlotsBar.cs, weapon_slots_bar.tscn); [6] полоска щита (ShieldBar.cs, shield_bar.tscn); [9] счётчик золота (GoldCounter.cs, gold_counter.tscn), сообщение о добыче (LootToast.cs, loot_toast.tscn), значки усилений (BuffIcons.cs, buff_icons.tscn); [8] выбор способности, мана
 │  ├─ dev_tools/    [4] debug_panel.tscn, DebugPanel.cs (панель характеристик, F3 или `), debug_panel_test.tscn; [5] ranged_weapon_test.tscn, RangedWeaponTest.cs, magic_weapon_test.tscn, MagicWeaponTest.cs; [6] test_turret.tscn, TestTurret.cs, shield_test.tscn, ShieldTest.cs; [9] отладочные команды; [7] mage_test.tscn, MageTest.cs, archer_test.tscn, ArcherTest.cs, boss_test.tscn, BossTest.cs; [8] ability_test.tscn, AbilityTest.cs; [10] ui_gallery_test.tscn, UiGalleryTest.cs (галерея общих виджетов), stats_screen_test.tscn, StatsScreenTest.cs, inventory_screen_test.tscn, InventoryScreenTest.cs, shop_screen_test.tscn, ShopScreenTest.cs
 │  ├─ abilities/    [8] AbilityDef.cs и наследники (FireballDef.cs, CritChanceDef.cs, SplitArrowDef.cs), AbilityPoolDef.cs, RunAbilitiesController.cs (взятые способности захода, ввод Q/E), RunCombatEvents.cs (события боя захода), FireballProjectile.cs + fireball_projectile.tscn; подпапок пока нет
-│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов)
+│  ├─ items/        [9] ItemBaseDef.cs, AffixDef.cs, ItemDatabaseDef.cs (список баз и наборы бонусов), LootTableDef.cs, item_data_check.tscn, ItemDataCheck.cs, LootTableMapDef.cs, LootTableEntryDef.cs (карта «враг → таблица добычи»), BuffDef.cs, BuffEffectDef.cs, PickupRulesDef.cs, LootController.cs + loot_controller.tscn (бросок добычи, эффекты подбора), pickups/ (Pickup.cs, PickupKind.cs, pickup.tscn и сцены монеты, зелий, усиления, предмета, pickup_sandbox.tscn, PickupSandbox.cs); [10] ItemDatabaseTexts.cs (названия баз и бонусов для виджетов); [9] HeroProfileBinder.cs (связывает профиль с героем захода: характеристики, оружие и щит из экипировки)
 │  ├─ camp/         [10] camp.tscn, inventory/ (inventory_screen.tscn, InventoryScreen.cs — экран экипировки и рюкзака), stats/ (stats_screen.tscn, StatsScreen.cs, primary_stat_row.tscn, PrimaryStatRow.cs — экран характеристик и уровня), shop/
 │  └─ menu/         [10] main_menu.tscn; [12] settings/
 ├─ data/            только .tres, экземпляры классов *Def
@@ -253,7 +259,7 @@ game/
 2. `Session` [10] — сцена `app/session.tscn`; правила профиля (`ProfileRulesDef`) и список предметов (`ItemDatabaseDef`) она получает через `[Export]`. Держит профиль (объект Core: герой, экипировка, рюкзак, золото, ступени сложности), выбор захода (уровень и ступень) и файл `user://save.json`. Сериализация находится в `core/Save/`. Запись идёт через временный файл с заменой; повреждённый файл не затирается, а откладывается рядом; файл более новой версии игры не трогается, и запись запрещена до новой игры. Запуск игры на диск ничего не пишет. При выходе `Session` удаляется последней и перед этим собирает мусор .NET (`FlushManagedGarbage`), пока серверы движка живы.
 3. `SceneRouter` [10] переключает экраны меню, лагеря и захода. Третье место зарезервировано под звук на шаге 12.
 4. Глобальной шины событий нет. События боя («при выстреле», «при убийстве», «при блоке») принадлежат объекту захода, который создаёт `RunController` и передаёт через `Setup()`.
-5. Состоянием захода владеет `RunController` в `run.tscn`; `Session` держит только постоянный профиль. Пока нет меню и лагеря (шаг 10), `Session` никто не читает.
+5. Состоянием захода владеет `RunController` в `run.tscn`; `Session` держит только постоянный профиль. Профиль читает корневой скрипт `Main` и передаёт дальше через `Setup`: герой живёт на нём через `HeroProfileBinder`, опыт за убийства и добыча пишутся в него сразу. Модификаторы захода (усиления, способности, отладка) висят только на герое и в профиль не попадают. Сохраняет профиль лагерь, заход на диск не пишет.
 
 ### Интерфейс
 
