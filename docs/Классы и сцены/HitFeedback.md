@@ -19,7 +19,7 @@ tags: [класс, сцена, интерфейс]
 | `_numberScene` | `damage_number.tscn` | сцена надписи |
 | `_hitEffect`, `_critEffect`, `_blockEffect` | `assets/own/vfx/hit_spark.tscn`, `crit_spark.tscn`, `block_spark.tscn` | вспышки; пустое поле — без вспышки |
 | `_maxNumbers` | 40 | надписей одновременно; сверх — переиспользуется самая старая |
-| `_maxEffects` | 24 | вспышек одновременно; сверх — самая старая удаляется |
+| `_maxEffects` | 24 | вспышек одновременно, вместе с ждущими удаления в конце кадра; сверх предела новая вспышка не создаётся |
 | `_enemyHitColor`, `_critColor`, `_heroHitColor`, `_healColor`, `_blockColor` | см. [[Отклик на попадание]] | цвета надписей |
 | `_fontSize`, `_critFontSize` | 40, 64 | размер шрифта |
 | `_blockText`, `_critSuffix` | «Блок», «!» | тексты |
