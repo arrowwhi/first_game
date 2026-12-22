@@ -144,6 +144,8 @@ func run() -> void:
 		await process_frame
 	scene = packed.instantiate()
 	scene.get_node("Run").set("_abilitySeed", 3)
+	# set() молча ничего не делает, если поля нет: переименование поля должно уронить проверку.
+	ok(scene.get_node("Run").get("_abilitySeed") == 3, "зерно способностей поставлено")
 	root.add_child(scene)
 	current_scene = scene
 	await frames(5)

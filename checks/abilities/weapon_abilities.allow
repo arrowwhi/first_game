@@ -1,4 +1,4 @@
 # Сценарий проверяет пределы взятия способностей оружия: взятие сверх предела отклоняется с предупреждением.
 # Ожидается 14 строк: по две на каждую из семи способностей (раздел «pool» и проверки отдельных способностей).
-^WARNING: Abilities: способность (wide_swing|knockback|shield_thorns|magic_area) взять нельзя \(взята 3 из 3 или нет слота\)\.$
-^WARNING: Abilities: способность (pierce|ricochet|chain_lightning) взять нельзя \(взята 1 из 1 или нет слота\)\.$
+^WARNING: Abilities: способность (wide_swing|shield_thorns|magic_area) взять нельзя \(взята 3 из 3 или нет слота\)\.$
+^WARNING: Abilities: способность (knockback|pierce|ricochet|chain_lightning) взять нельзя \(взята 1 из 1 или нет слота\)\.$

@@ -87,6 +87,8 @@ func load_main(ability_seed: int) -> void:
 	var inst := packed.instantiate()
 	inst.get_node("Run").set("_abilitySeed", ability_seed)
 	inst.set("_lootSeed", 7)
+	# set() молча ничего не делает, если поля нет: переименование поля должно уронить проверку.
+	ok(inst.get_node("Run").get("_abilitySeed") == ability_seed and inst.get("_lootSeed") == 7, "зёрна способностей и добычи поставлены")
 	root.add_child(inst)
 	current_scene = inst
 	await frames(5)

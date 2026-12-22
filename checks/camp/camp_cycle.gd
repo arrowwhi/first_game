@@ -571,6 +571,8 @@ func run() -> void:
 
 func finish(user_save: String, user_save_existed: bool, user_save_text: String) -> void:
 	print("== Итог")
+	ok(mains_added > 0 and loot_seeded == mains_added and ability_seeded == mains_added,
+		"зёрна поставлены в каждую главную сцену: сцен %d, добыча %d, способности %d" % [mains_added, loot_seeded, ability_seeded])
 	ok(FileAccess.file_exists(user_save) == user_save_existed and (not user_save_existed or read(user_save) == user_save_text), "настоящий user://save.json не тронут")
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -826,8 +828,18 @@ static func checks_tmp(sub: String) -> String:
 const LOOT_SEED := 11
 const ABILITY_SEED := 7
 
+# Счётчики: сколько главных сцен вошло в дерево и сколько раз зёрна поставлены. Если поле переименуют,
+# проверка «in» молча не сработает, и итог раздела покажет расхождение.
+var mains_added := 0
+var loot_seeded := 0
+var ability_seeded := 0
+
 func seed_main(n: Node) -> void:
+	if n.name == "Main":
+		mains_added += 1
 	if n.name == "Main" and "_lootSeed" in n:
 		n.set("_lootSeed", LOOT_SEED)
+		loot_seeded += 1
 	elif n.name == "Run" and "_abilitySeed" in n:
 		n.set("_abilitySeed", ABILITY_SEED)
+		ability_seeded += 1

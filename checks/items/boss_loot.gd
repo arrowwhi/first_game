@@ -28,7 +28,10 @@ func load_scene(path: String, props: Dictionary = {}) -> Node:
 		current_scene.queue_free()
 		await process_frame
 	var s: Node = load(path).instantiate()
-	for k in props: s.set(k, props[k])
+	for k in props:
+		s.set(k, props[k])
+		# set() молча ничего не делает, если поля нет: переименование поля должно уронить проверку.
+		ok(s.get(k) == props[k], "поле %s = %s поставлено" % [k, props[k]])
 	root.add_child(s)
 	current_scene = s
 	await frames(3)

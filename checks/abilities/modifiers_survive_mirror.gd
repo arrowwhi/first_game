@@ -90,6 +90,8 @@ func run() -> void:
 	main_packed = load(MAIN)
 	var scene: Node = main_packed.instantiate()
 	scene.set("_lootSeed", 9001)
+	# set() молча ничего не делает, если поля нет: переименование поля должно уронить проверку.
+	ok(scene.get("_lootSeed") == 9001, "зерно добычи поставлено")
 	root.add_child(scene)
 	current_scene = scene
 	await frames(3)
