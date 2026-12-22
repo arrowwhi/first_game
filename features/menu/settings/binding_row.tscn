@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/menu/settings/BindingRow.cs" id="1_row"]
+
+[node name="BindingRow" type="HBoxContainer" node_paths=PackedStringArray("_titleLabel", "_keyButton", "_keyLabel")]
+custom_minimum_size = Vector2(0, 34)
+theme_override_constants/separation = 12
+script = ExtResource("1_row")
+_titleLabel = NodePath("Title")
+_keyButton = NodePath("KeyButton")
+_keyLabel = NodePath("KeyLabel")
+_waitingText = "Нажмите…"
+_unboundText = "—"
+_mouseLeftText = "ЛКМ"
+_mouseRightText = "ПКМ"
+_mouseMiddleText = "Колёсико"
+_mouseOtherFormat = "Кнопка мыши {0}"
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Действие"
+vertical_alignment = 1
+
+[node name="KeyButton" type="Button" parent="."]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "W"
+
+[node name="KeyLabel" type="Label" parent="."]
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.55, 1)
+text = "W"
+horizontal_alignment = 1
+vertical_alignment = 1

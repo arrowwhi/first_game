@@ -25,6 +25,9 @@ public static class InputActions
     /// <summary>Применяемая способность в слоте E (клавиша E).</summary>
     public static readonly StringName Ability2 = "ability_2";
 
+    /// <summary>Открыть или закрыть меню паузы в заходе (Esc). Игрок может переназначить.</summary>
+    public static readonly StringName Pause = "pause";
+
     /// <summary>Показать или скрыть отладочную панель (F3).</summary>
     public static readonly StringName ToggleDebugPanel = "toggle_debug_panel";
 }

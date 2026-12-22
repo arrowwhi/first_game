@@ -8,6 +8,8 @@ namespace Game.Menu;
 
 /// <summary>
 /// Главное меню (PLAN.md, шаг 10): «Продолжить», «Новая игра», «Выход» и сообщение о файле сохранения.
+/// Шаг 12: «Настройки» (<see cref="SettingsScreen"/>) и «Управление» (<see cref="ControlsHint"/>) поверх меню;
+/// при первом показе меню читаются настройки игры (<see cref="GameSettings.EnsureLoaded"/>).
 /// Корневой скрипт экрана и его презентер (CLAUDE.md, «Интерфейс»): модель — автозагрузка <see cref="Session"/>,
 /// вид — кнопки и надписи сцены, переходы — через автозагрузку <see cref="SceneRouter"/>.
 /// <para>
@@ -37,6 +39,10 @@ public partial class MainMenu : Control
     [Export] private Control _confirmPanel = null!;
     [Export] private Button _confirmButton = null!;
     [Export] private Button _cancelButton = null!;
+    [Export] private Button _settingsButton = null!;
+    [Export] private Button _controlsButton = null!;
+    [Export] private SettingsScreen _settings = null!;
+    [Export] private ControlsHint _controls = null!;
 
     // Тексты сообщений. Значения записаны в main_menu.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -60,6 +66,9 @@ public partial class MainMenu : Control
 
     public override void _Ready()
     {
+        // Настройки читаются один раз за запуск: меню — стартовая сцена, обычно это первый вызов.
+        GameSettings.EnsureLoaded();
+
         // Автозагрузки — дети корня дерева, путь к ним абсолютный и не зависит от того, где стоит меню.
         _session = GetNode<Session>(Session.AutoloadPath);
         _router = GetNode<SceneRouter>(SceneRouter.AutoloadPath);
@@ -70,6 +79,11 @@ public partial class MainMenu : Control
         _quitButton.Pressed += OnQuitPressed;
         _confirmButton.Pressed += OnConfirmPressed;
         _cancelButton.Pressed += OnCancelPressed;
+        _settingsButton.Pressed += _settings.Open;
+        _controlsButton.Pressed += _controls.Open;
+        // Экраны закрываются сами (Esc, «Назад»): фокус возвращается на кнопку, которой их открыли.
+        _settings.Closed += _settingsButton.GrabFocus;
+        _controls.Closed += _controlsButton.GrabFocus;
 
         _confirmPanel.Visible = false;
         Refresh();

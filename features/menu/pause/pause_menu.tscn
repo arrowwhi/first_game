@@ -1,0 +1,140 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/menu/pause/PauseMenu.cs" id="1_pause"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="3_panel"]
+[ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="4_settings"]
+[ext_resource type="PackedScene" path="res://features/menu/settings/controls_hint.tscn" id="5_controls"]
+
+[node name="PauseMenu" type="CanvasLayer" node_paths=PackedStringArray("_root", "_menuPanel", "_resumeButton", "_settingsButton", "_controlsButton", "_campButton", "_mainMenuButton", "_confirmPanel", "_confirmText", "_confirmButton", "_cancelButton", "_settings", "_controls")]
+process_mode = 3
+layer = 5
+script = ExtResource("1_pause")
+_root = NodePath("Root")
+_menuPanel = NodePath("Root/Center/Panel")
+_resumeButton = NodePath("Root/Center/Panel/Buttons/Resume")
+_settingsButton = NodePath("Root/Center/Panel/Buttons/Settings")
+_controlsButton = NodePath("Root/Center/Panel/Buttons/Controls")
+_campButton = NodePath("Root/Center/Panel/Buttons/Camp")
+_mainMenuButton = NodePath("Root/Center/Panel/Buttons/MainMenu")
+_confirmPanel = NodePath("Root/Confirm")
+_confirmText = NodePath("Root/Confirm/Panel/Box/Question")
+_confirmButton = NodePath("Root/Confirm/Panel/Box/Buttons/Confirm")
+_cancelButton = NodePath("Root/Confirm/Panel/Box/Buttons/Cancel")
+_settings = NodePath("SettingsScreen")
+_controls = NodePath("ControlsHint")
+_confirmFromCampText = "Выйти в главное меню? Добыча и опыт этого захода не сохранятся: игру сохраняет лагерь. Чтобы их сохранить, выберите «В лагерь»."
+_confirmDirectText = "Выйти в главное меню? Заход будет прерван."
+
+[node name="Root" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="Root/Center" instance=ExtResource("3_panel")]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+Title = "Пауза"
+
+[node name="Buttons" type="VBoxContainer" parent="Root/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Resume" type="Button" parent="Root/Center/Panel/Buttons"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Продолжить"
+
+[node name="Settings" type="Button" parent="Root/Center/Panel/Buttons"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Настройки"
+
+[node name="Controls" type="Button" parent="Root/Center/Panel/Buttons"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Управление"
+
+[node name="Camp" type="Button" parent="Root/Center/Panel/Buttons"]
+visible = false
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "В лагерь"
+
+[node name="MainMenu" type="Button" parent="Root/Center/Panel/Buttons"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "В главное меню"
+
+[node name="Confirm" type="CenterContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="Root/Confirm" instance=ExtResource("3_panel")]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+Title = "В главное меню"
+
+[node name="Box" type="VBoxContainer" parent="Root/Confirm/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Question" type="Label" parent="Root/Confirm/Panel/Box"]
+layout_mode = 2
+text = "Выйти в главное меню?"
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Root/Confirm/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Confirm" type="Button" parent="Root/Confirm/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Да, выйти"
+
+[node name="Cancel" type="Button" parent="Root/Confirm/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Отмена"
+
+[node name="SettingsScreen" parent="." instance=ExtResource("4_settings")]
+visible = false
+
+[node name="ControlsHint" parent="." instance=ExtResource("5_controls")]
+visible = false
