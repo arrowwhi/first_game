@@ -515,6 +515,14 @@ func distinct(a: Array) -> bool:
 		seen[x] = true
 	return true
 
+# Имя владельца зоны урона из последнего пути в строке пробы "путь;путь;": предпоследний сегмент пути.
+func last_hit_owner(paths: String) -> String:
+	var list := paths.split(";", false)
+	if list.is_empty():
+		return ""
+	var parts := list[list.size() - 1].split("/", false)
+	return parts[parts.size() - 2] if parts.size() >= 2 else ""
+
 func sec_adjacent() -> void:
 	print("== Две цели вплотную на пути стрелы")
 	await load_scene()
@@ -741,7 +749,7 @@ func sec_combo() -> void:
 	await fire_and_wait(Vector3(0.27, 1, -30))
 	ok(helper.ProjHits.size() == 1 and helper.ProjHits[0] == 4, "одна стрела: A, B, C насквозь, потом рикошет в D: %s" % [helper.ProjTargets])
 	ok(tdmg("A") > 0 and near(tdmg("B"), tdmg("A")) and near(tdmg("C"), tdmg("A")) and near(tdmg("D"), tdmg("A")), "у всех по %.2f" % tdmg("A"))
-	ok(helper.ProjTargets.size() == 1 and String(helper.ProjTargets[0]).ends_with("TargetD;"), "рикошет последним: %s" % [helper.ProjTargets])
+	ok(helper.ProjTargets.size() == 1 and last_hit_owner(helper.ProjTargets[0]) == "TargetD", "рикошет последним: %s" % [helper.ProjTargets])
 
 	print("== Раздвоение + пробивание + рикошет (обе стрелы)")
 	await load_scene()

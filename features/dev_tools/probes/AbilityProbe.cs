@@ -200,7 +200,7 @@ public partial class AbilityProbe : Node
 
     /// <summary>
     /// Снаряды, выпущенные после <see cref="TrackProjectiles"/>: пробивание и рикошет сразу после запуска,
-    /// число попаданий, имена задетых и кадры попаданий. Индекс в массивах — порядковый номер снаряда.
+    /// число попаданий, пути задетых зон урона (`GetPath()`, через `;`) и кадры попаданий. Индекс в массивах — порядковый номер снаряда.
     /// </summary>
     public Godot.Collections.Array<int> ProjPierce = new();
     public Godot.Collections.Array<int> ProjRicochet = new();
@@ -237,7 +237,7 @@ public partial class AbilityProbe : Node
             projectile.Hit += (target, _, _) =>
             {
                 ProjHits[index] = ProjHits[index] + 1;
-                ProjTargets[index] = ProjTargets[index] + target.GetParent().Name + ";";
+                ProjTargets[index] = ProjTargets[index] + target.GetPath() + ";";
                 ProjHitFrames[index] = ProjHitFrames[index] + Engine.GetPhysicsFrames() + ";";
             };
         };
