@@ -724,7 +724,11 @@ public partial class ItemDataCheck : Node
                 .Select(slot => $"{slot}={profile.Equipment.Get(slot)!.Base.Id}"));
             Expect(profile.Equipment.Get(EquipSlot.Weapon1) != null, $"класс {def.Id}: новая игра без оружия.");
             Expect(def.HasShieldSlot || profile.Equipment.Get(EquipSlot.Shield) == null, $"класс {def.Id}: щит без слота щита.");
-            GD.Print($"класс {def.Id} ({def.DisplayName}): щит {(def.HasShieldSlot ? "есть" : "нет")}, набор: {kit}");
+            // Шаг 13: приём на ПКМ есть у каждого класса; блок щитом — только у класса со слотом щита, и наоборот.
+            Expect(def.SecondaryMove != null, $"класс {def.Id}: нет приёма на ПКМ SecondaryMove.");
+            Expect((def.SecondaryMove is ShieldBlockMoveDef) == def.HasShieldSlot,
+                $"класс {def.Id}: блок щитом ({def.SecondaryMove?.Id}) и слот щита ({def.HasShieldSlot}) не совпадают.");
+            GD.Print($"класс {def.Id} ({def.DisplayName}): щит {(def.HasShieldSlot ? "есть" : "нет")}, приём {def.SecondaryMove?.Id ?? "нет"}, набор: {kit}");
 
             // «Чаще своё»: среди классовых баз доля своего класса около шанса из правил.
             var rng = new Random(_seed);

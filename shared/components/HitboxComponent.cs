@@ -45,6 +45,7 @@ public partial class HitboxComponent : Area3D
     /// <summary>
     /// Неблокируемый удар: зона получения урона не зовёт перехватчик цели (щит), урон идёт как без щита,
     /// HitBlocked и HitAbsorbed не приходят. Ставит удар по площади (AreaStrike): от него уходят ногами.
+    /// Исключение — барьер мага (IHitGuard.CatchesUnblockable): он принимает и неблокируемый удар.
     /// </summary>
     [Export] public bool Unblockable { get; set; }
 

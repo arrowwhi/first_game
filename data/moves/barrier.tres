@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BarrierMoveDef" format=3]
+
+[ext_resource type="Script" path="res://shared/moves/BarrierMoveDef.cs" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+Duration = 2.0
+ManaCost = 15.0
+Cooldown = 6.0
+Id = "barrier"
+DisplayName = "Барьер"

@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="HeroClassDef" format=3]
 
 [ext_resource type="Script" path="res://shared/HeroClassDef.cs" id="1_def"]
+[ext_resource type="Resource" path="res://data/moves/dodge_roll.tres" id="2_move"]
 
 [resource]
 script = ExtResource("1_def")
@@ -11,3 +12,4 @@ HasShieldSlot = false
 StartingWeapon1 = "bow"
 StartingWeapon2 = ""
 StartingShield = ""
+SecondaryMove = ExtResource("2_move")

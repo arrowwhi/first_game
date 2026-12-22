@@ -34,8 +34,8 @@ public partial class HurtboxComponent : Area3D
     [Export] public StatsComponent? Stats { get; set; }
 
     /// <summary>
-    /// Перехватчик удара: щит героя. null — урон идёт в здоровье целиком. Задаёт владелец из кода
-    /// (интерфейс в редакторе не экспортируется).
+    /// Перехватчик удара: щит героя или барьер мага — тот, что стоит у героя на ПКМ. null — урон идёт в здоровье
+    /// целиком. Задаёт владелец из кода (интерфейс в редакторе не экспортируется).
     /// </summary>
     public IHitGuard? Guard { get; set; }
 
@@ -65,6 +65,7 @@ public partial class HurtboxComponent : Area3D
     /// </summary>
     /// <param name="unblockable">
     /// Неблокируемый удар (<see cref="HitboxComponent.Unblockable"/>): перехватчик не зовётся, урон идёт как без него.
+    /// Исключение — перехватчик с <see cref="IHitGuard.CatchesUnblockable"/> (барьер мага): он принимает и такой удар.
     /// </param>
     /// <param name="isCritical">
     /// Удар критический (его посчитала зона атаки): только передаётся в HitResolved, на урон не влияет.
@@ -94,7 +95,7 @@ public partial class HurtboxComponent : Area3D
             return default;
 
         float absorbed = 0f;
-        if (Guard != null && !unblockable)
+        if (Guard != null && (!unblockable || Guard.CatchesUnblockable))
         {
             // Перехватчик — узел, который могли удалить раньше зоны: такой больше не перехватывает.
             if (Guard is GodotObject guardObject && !IsInstanceValid(guardObject))

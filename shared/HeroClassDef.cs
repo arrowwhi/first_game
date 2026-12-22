@@ -6,7 +6,7 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита и стартовое оружие. Экземпляры лежат
+/// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита, стартовое оружие и приём на ПКМ. Экземпляры лежат
 /// в data/classes/, список классов — в <see cref="ProfileRulesDef.Classes"/>. В Core уходит через <see cref="ToSpec"/>
 /// как <see cref="HeroClassSpec"/>. Во время игры только читается.
 /// <para>
@@ -42,6 +42,13 @@ public partial class HeroClassDef : Resource
 
     /// <summary>Id базы стартового щита; пусто — без щита. Щит бывает только у класса со слотом щита.</summary>
     [Export] public string StartingShield { get; set; } = "";
+
+    /// <summary>
+    /// Приём на ПКМ (data/moves/): блок щитом, перекат, барьер. Пусто — ПКМ ничего не делает. Какой узел героя
+    /// работает, решает тип ресурса (<see cref="HeroMoveDef"/>), а не номер класса.
+    /// </summary>
+    [ExportGroup("Приём на ПКМ")]
+    [Export] public HeroMoveDef? SecondaryMove { get; set; }
 
     /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;

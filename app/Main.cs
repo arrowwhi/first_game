@@ -28,6 +28,7 @@ namespace Game.App;
 /// пройденную ступень выбранного уровня.
 /// Шаг 11: передаёт заходу ступень (Session.SelectedTier, без Session — 1) и её множители врагов, опыт за убийство
 /// умножает на множитель опыта ступени. Добыче передаёт параметры той же ступени: пол редкости и множитель золота.
+/// Шаг 13: ставит герою приём на ПКМ его класса (HeroClassDef.SecondaryMove) и подключает к HUD перекат и барьер.
 /// Шаг 12: подключает слушатель звука боя (RunSounds) к автозагрузке Sound и меняет музыку: бой при входе, трек босса
 /// при его появлении, после победы или поражения — спокойный фон меню и лагеря.
 /// </summary>
@@ -87,12 +88,16 @@ public partial class Main : Node3D
         // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
         _profile = ResolveProfile();
         _profileBinder.Setup(_hero, _profile, _itemDatabase);
+        // Шаг 13: приём на ПКМ — из данных класса героя (блок щитом, перекат, барьер).
+        _hero.SetupMove(FindHeroClass()?.SecondaryMove);
         // Ступень — до HUD: он показывает её номер при подключении к заходу.
         SetupTier();
 
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.
         _hud.Setup(_hero.Health);
         _hud.SetupShield(_hero.Shield);
+        _hud.SetupDodgeRoll(_hero.DodgeRoll);
+        _hud.SetupBarrier(_hero.Barrier);
         _hud.SetupWeapons(_hero);
         _hud.SetupRun(_run);
         // Шаг 8: мана героя и значки способностей Q/E. Экран выбора способности HUD подключает вместе с заходом.
@@ -300,6 +305,17 @@ public partial class Main : Node3D
             return session.Profile;
         ProfileRules rules = _defaultProfileRules.ToSpec();
         return HeroProfile.CreateNew(rules, _itemDatabase.BuildCatalog(), rules.DefaultClass);
+    }
+
+    // Данные класса героя профиля: из правил Session, а без неё — из правил по умолчанию (как сам профиль).
+    private HeroClassDef? FindHeroClass()
+    {
+        HeroClassDef? def = GetNodeOrNull<Session>(Session.AutoloadPath) is { } session
+            ? session.FindClass(_profile.Class)
+            : _defaultProfileRules.FindClass(_profile.Class);
+        if (def == null)
+            GD.PushError($"{Name}: класса {_profile.Class} нет в правилах профиля, приёма на ПКМ нет.");
+        return def;
     }
 
     // Опыт за убийство — сразу в профиль, без накопления за заход: при поражении он не теряется (DESIGN.md, 6.2).
