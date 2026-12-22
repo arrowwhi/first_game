@@ -24,15 +24,16 @@ public partial class RangedAttackState : EnemyAttackState
     private const float TimeEpsilon = 1e-4f;
 
     /// <summary>
-    /// Дуло арбалета. Его высота в момент выстрела — высота полёта стрелы. Узел на кости руки, поэтому
-    /// двигается вместе с клипом: стрела вылетает оттуда, где арбалет на экране.
+    /// Дуло арбалета: откуда по горизонтали вылетает стрела. Узел на кости руки и двигается вместе с клипом,
+    /// поэтому берётся только его положение в плоскости пола, а высота полёта — постоянная <see cref="_aimHeight"/>.
     /// </summary>
     [Export] private Node3D _muzzle = null!;
 
     /// <summary>
-    /// Высота линии огня над ногами стрелка, м: примерно высота дула в позе прицеливания. Дуло на кости руки
-    /// в беге и стойке опускается почти до пола (а то и ниже), поэтому линия огня до выстрела проверяется
-    /// на этой постоянной высоте, а не на высоте дула.
+    /// Высота линии огня и полёта стрелы над ногами стрелка, м: примерно высота дула в позе прицеливания.
+    /// Дуло на кости руки в беге и стойке опускается почти до пола (а то и ниже), а короткий замах (высокая
+    /// скорость атаки, другой клип) может не успеть поднять руку. Поэтому и проверка линии огня, и полёт стрелы
+    /// идут на этой постоянной высоте: что проверено, туда стрела и летит.
     /// </summary>
     [Export] private float _aimHeight = 1.2f;
 
@@ -75,7 +76,7 @@ public partial class RangedAttackState : EnemyAttackState
         if (!Enemy.HasLiveTarget)
             return false;
 
-        float height = Enemy.GlobalPosition.Y + _aimHeight;
+        float height = AimHeightY;
         Vector3 from = new(Enemy.GlobalPosition.X, height, Enemy.GlobalPosition.Z);
         Vector3 target = Enemy.Target!.GlobalPosition;
         Vector3 to = new(target.X, height, target.Z);
@@ -102,7 +103,7 @@ public partial class RangedAttackState : EnemyAttackState
         Vector3 from = LaunchPosition();
 
         // Линия огня проверяется от оси стрелка, а дуло смещено вбок: у самого края колонны ось видит цель,
-        // а дуло нет. Тогда стрела вылетает с оси на высоте дула — сдвиг меньше полуметра глазом не заметен,
+        // а дуло нет. Тогда стрела вылетает с оси — сдвиг меньше полуметра глазом не заметен,
         // а в край колонны стрелок не стреляет. Если цель закрыта и от оси (успела спрятаться за время
         // замаха), стрела летит из дула и гаснет о укрытие: так укрытие и работает.
         Vector3 axis = new(Enemy.GlobalPosition.X, from.Y, Enemy.GlobalPosition.Z);
@@ -145,13 +146,17 @@ public partial class RangedAttackState : EnemyAttackState
         });
     }
 
-    // Дуло вынесено вперёд и вбок от стрелка: у стены оно может оказаться по ту сторону. Поэтому луч от оси
-    // стрелка на высоте дула до дула: если по пути стена, стрела стартует на её грани и гаснет о неё сразу
-    // (как RangedWeapon.LaunchPosition у героя).
+    // Высота линии огня и полёта стрелы в мире.
+    private float AimHeightY => Enemy.GlobalPosition.Y + _aimHeight;
+
+    // Точка вылета: дуло по горизонтали, на высоте линии огня. Дуло вынесено вперёд и вбок от стрелка:
+    // у стены оно может оказаться по ту сторону. Поэтому луч от оси стрелка до дула на той же высоте:
+    // если по пути стена, стрела стартует на её грани и гаснет о неё сразу (как RangedWeapon.LaunchPosition).
     private Vector3 LaunchPosition()
     {
-        Vector3 muzzle = _muzzle.GlobalPosition;
-        Vector3 axis = new(Enemy.GlobalPosition.X, muzzle.Y, Enemy.GlobalPosition.Z);
+        float height = AimHeightY;
+        Vector3 muzzle = new(_muzzle.GlobalPosition.X, height, _muzzle.GlobalPosition.Z);
+        Vector3 axis = new(Enemy.GlobalPosition.X, height, Enemy.GlobalPosition.Z);
         if (axis.IsEqualApprox(muzzle))
             return muzzle;
         return CastWorld(axis, muzzle) ?? muzzle;
