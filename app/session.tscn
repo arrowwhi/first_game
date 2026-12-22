@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://app/Session.cs" id="1_session"]
+[ext_resource type="Resource" path="res://data/progression/profile_rules.tres" id="2_rules"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="3_items"]
+
+[node name="Session" type="Node"]
+script = ExtResource("1_session")
+_profileRules = ExtResource("2_rules")
+_itemDatabase = ExtResource("3_items")
