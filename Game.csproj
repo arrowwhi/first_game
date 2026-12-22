@@ -6,6 +6,9 @@
     <Nullable>enable</Nullable>
     <!-- Godot компилирует все *.cs под корнем; вложенные проекты собираются отдельно. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);core/**;tests/**</DefaultItemExcludes>
+    <!-- Экспорт (dotnet publish -r osx-arm64 со средой внутри) не тянет среды ASP.NET Core и других
+         фреймворков, которыми игра не пользуется: только Microsoft.NETCore.App. -->
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="core/Game.Core.csproj" />
