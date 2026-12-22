@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/abilities/FireballProjectile.cs" id="1_fireball"]
+[ext_resource type="Script" path="res://shared/components/HitboxComponent.cs" id="2_hitbox"]
+[ext_resource type="Resource" path="res://data/stats/combat_rules.tres" id="3_rules"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
+radius = 0.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_core"]
+shading_mode = 0
+albedo_color = Color(1, 0.85, 0.4, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_core"]
+material = SubResource("StandardMaterial3D_core")
+radius = 0.22
+height = 0.44
+radial_segments = 24
+rings = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1, 0.4, 0.1, 0.6)
+disable_receive_shadows = true
+
+[sub_resource type="SphereMesh" id="SphereMesh_glow"]
+material = SubResource("StandardMaterial3D_glow")
+radius = 0.4
+height = 0.8
+radial_segments = 24
+rings = 12
+
+[node name="FireballProjectile" type="Node3D" node_paths=PackedStringArray("_hitbox")]
+script = ExtResource("1_fireball")
+_hitbox = NodePath("HitboxComponent")
+
+[node name="HitboxComponent" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 16
+monitoring = false
+monitorable = false
+script = ExtResource("2_hitbox")
+Damage = 0.0
+WeaponType = 3
+CombatRules = ExtResource("3_rules")
+MaxTargets = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxComponent"]
+shape = SubResource("SphereShape3D_hit")
+
+[node name="Core" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_core")
+
+[node name="Glow" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_glow")
+
+[node name="Light" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.55, 0.2, 1)
+light_energy = 2.0
+omni_range = 4.0

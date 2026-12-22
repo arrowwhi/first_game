@@ -17,6 +17,7 @@ namespace Game.App;
 /// Снаряды и удары по площади оружия героя кладутся в узел Projectiles.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
 /// Подключает к характеристикам героя отладочную панель (F3 или `).
+/// Шаг 8: подключает к HUD ману героя и способности захода (значки Q/E, выбор способности в перерыве), зелье маны из добычи — к мане героя.
 /// Шаг 9: подключает добычу захода (LootController) к смертям врагов и к HUD, а накопленное за заход переносит
 /// в профиль автозагрузки Session.
 /// Шаг 9: герой живёт на профиле — связка HeroProfileBinder берёт из него характеристики, оружие и щит; опыт за
@@ -83,6 +84,10 @@ public partial class Main : Node3D
         _hud.SetupShield(_hero.Shield);
         _hud.SetupWeapons(_hero);
         _hud.SetupRun(_run);
+        // Шаг 8: мана героя и значки способностей Q/E. Экран выбора способности HUD подключает вместе с заходом.
+        _hud.SetupMana(_hero.Mana);
+        if (_run.Abilities != null)
+            _hud.SetupAbilities(_run.Abilities);
         // Строка «Последний удар» панели — по Hero.DamageDealt: удары любого оружия героя, меча и снарядов.
         // Панель не зависит ни от паузы, ни от выключения Enemies после поражения: у неё process_mode = Always.
         _debugPanel.Setup(_hero.Stats, _hero);
@@ -94,6 +99,8 @@ public partial class Main : Node3D
         _run.RunLost += OnRunLost;
 
         SetupLoot();
+        // Шаг 8: зелье маны из добычи пополняет ману героя (группа метода, сигнатура совпадает: float).
+        _loot.ManaPotionPicked += _hero.Mana.RestoreFraction;
 
         _run.StartRun();
     }
@@ -109,6 +116,7 @@ public partial class Main : Node3D
         _run.EnemyDied -= AddExperience;
         _run.RunWon -= TransferLoot;
         _run.RunLost -= TransferLoot;
+        _loot.ManaPotionPicked -= _hero.Mana.RestoreFraction;
     }
 
     private void OnRunLost()

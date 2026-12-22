@@ -18,11 +18,11 @@ tags: [класс, сцена]
 1. Ставит героя в точку старта арены: `_hero.GlobalPosition = _heroStart.GlobalPosition`, и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
    Берёт профиль (`ResolveProfile`: `Session.Profile`, без автозагрузки — `HeroProfile.CreateNew` по `_defaultProfileRules`) и подключает героя к нему: `_profileBinder.Setup(_hero, profile, _itemDatabase)` ([[HeroProfileBinder]], [[Герой на профиле]]). До HUD и панели: связка меняет оружие и щит героя.
 2. Подключает HUD к здоровью героя: `_hud.Setup(_hero.Health)`, к его щиту: `_hud.SetupShield(_hero.Shield)` (полоска прочности [[ShieldBar]]) и к слотам оружия: `_hud.SetupWeapons(_hero)` ([[WeaponSlotsBar]]).
-3. Подключает HUD к заходу: `_hud.SetupRun(_run)`.
+3. Подключает HUD к заходу: `_hud.SetupRun(_run)` (вместе с ним — экран выбора способности [[AbilityChoiceScreen]]), к мане героя: `_hud.SetupMana(_hero.Mana)` ([[ManaBar]]) и к способностям захода: `_hud.SetupAbilities(_run.Abilities)` ([[AbilitySlotsBar]]), если они есть.
    Подключает отладочную панель к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя. Затем `_debugPanel.SetupProfile(profile, _itemDatabase)` (окно «Предметы профиля») и `_hud.SetupProgress(profile.HeroLevel)` (сообщение о новом уровне).
 4. Подписывается на `HudRoot.RestartRequested` и `RunController.RunLost`.
 5. Подключает добычу (`SetupLoot`, шаг 9), см. ниже.
-6. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы волны 1 приходят прямо внутри этого вызова.
+6. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы приходят прямо внутри этого вызова: перерыв перед волной 1 с выбором применяемой способности ([[Выбор способности]]).
 
 В `_ExitTree` отписывается от `RestartRequested` и `RunLost`, переносит в профиль не перенесённую добычу захода и отписывает добычу и опыт от захода. Связка героя с профилем отписывается сама в своём `_ExitTree`.
 
@@ -43,7 +43,8 @@ tags: [класс, сцена]
 - `_hud.SetupLoot(_loot)` — HUD показывает золото, подбор и усиления ([[HudRoot]]);
 - `_run.EnemyDied += _loot.DropFor` — смерть врага ведёт к броску и раскладке добычи (метод подписан на сигнал напрямую: сигнатуры совпадают);
 - `_run.EnemyDied += AddExperience` — опыт за убийство сразу идёт в `profile.HeroLevel.AddExperience(_loot.ExperienceFor(enemyId))`: без накопления за заход, при поражении не теряется ([[Герой на профиле]]);
-- `RunWon` и `RunLost` → `TransferLoot`.
+- `RunWon` и `RunLost` → `TransferLoot`;
+- `_loot.ManaPotionPicked += _hero.Mana.RestoreFraction` (шаг 8) — зелье маны возвращает долю максимума маны героя ([[Мана]]). Отписка в `_ExitTree`.
 
 `TransferLoot` забирает накопленное (`TakeRunLoot`, [[RunLoot]]) и кладёт золото в `Wallet` профиля, предметы в его `Backpack` (тот же профиль, что у связки: `Session.Profile` или профиль по умолчанию). Вызывается при победе, при поражении, перед перезапуском (`OnRestartRequested`, для добычи, подобранной после победы) и в `_ExitTree`. Повторный вызов переносит только новое, поэтому ничего не теряется и не удваивается. `Session.Save()` не вызывается: на диск сохраняет лагерь (`DESIGN.md`, раздел 10). Подробно: [[Добыча с монстров]].
 

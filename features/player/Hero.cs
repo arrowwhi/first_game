@@ -21,6 +21,8 @@ namespace Game.Player;
 /// Без связки с профилем герой стоит на HeroDef: стартовые основные, пара оружия, щит из сцены. В заходе характеристики,
 /// оружие и щит задаёт связка HeroProfileBinder (фича items) через SetWeaponInSlot, Stats и Shield.SetDef.
 /// Оба слота пусты — атака ничего не делает (TryAttack возвращает false), ошибок нет.
+/// Мана в дочернем ManaComponent (максимум и восстановление из характеристик); тратят её способности захода.
+/// Выстрел снарядом любого оружия герой пересылает сигналом ShotFired — для способностей «при выстреле».
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
@@ -39,6 +41,14 @@ public partial class Hero : CharacterBody3D
     /// Что именно, подписчик читает сам: ActiveSlot, Weapon, GetWeapon(slot).
     /// </summary>
     [Signal] public delegate void WeaponsChangedEventHandler();
+
+    /// <summary>
+    /// Оружие героя выпустило снаряд обычной атакой: пересылает Weapon.ProjectileFired любого оружия героя
+    /// (как DamageDealt). weapon — чьё это оружие (по нему видно тип), projectile — снаряд сразу после запуска:
+    /// его позиция — точка вылета, Direction — направление. Дополнительные снаряды способностей сюда не приходят.
+    /// Источник события «при выстреле» для способностей (шаг 8).
+    /// </summary>
+    [Signal] public delegate void ShotFiredEventHandler(Weapon weapon, Projectile projectile);
 
     /// <summary>Сколько слотов оружия у героя.</summary>
     public const int SlotCount = 2;
@@ -69,6 +79,9 @@ public partial class Hero : CharacterBody3D
     [Export] private StatsComponent _stats = null!;
     [Export] private HurtboxComponent _hurtbox = null!;
     [Export] private Shield _shield = null!;
+
+    /// <summary>Мана: тратят применяемые способности (шаг 8).</summary>
+    [Export] private ManaComponent _mana = null!;
 
     private static readonly StringName BlendPositionParam = "parameters/Move/blend_position";
     private static readonly StringName AttackRequestParam = "parameters/Attack/request";
@@ -136,6 +149,21 @@ public partial class Hero : CharacterBody3D
     public bool HasAim => _aim.HasAim;
 
     /// <summary>
+    /// Точка прицела на плоскости прицела (AimPlaneHeight над ногами). Имеет смысл, только если HasAim:
+    /// без прицела — нулевой вектор. Нужна способностям, которые летят в точку курсора (огненный шар).
+    /// </summary>
+    public Vector3 AimPoint => _aim.AimPoint;
+
+    /// <summary>Точка пола под курсором. Как и AimPoint, имеет смысл, только если HasAim.</summary>
+    public Vector3 AimFloorPoint => _aim.FloorPoint;
+
+    /// <summary>Высота плоскости прицела над ногами героя, м.</summary>
+    public float AimPlaneHeight => _aimPlaneHeight;
+
+    /// <summary>Мана героя: для применяемых способностей и полоски маны.</summary>
+    public ManaComponent Mana => _mana;
+
+    /// <summary>
     /// Куда оружие героя кладёт снаряды и удары по площади: узел мира, который переживает смену оружия.
     /// Раздаётся обоим слотам и каждому новому оружию. null — текущая сцена дерева (запасной вариант Weapon).
     /// </summary>
@@ -174,6 +202,8 @@ public partial class Hero : CharacterBody3D
         // Щит читает максимум прочности из характеристик, поэтому после их Setup; доступность выставит BindWeapon.
         _shield.Setup(_stats);
         _hurtbox.Guard = _shield;
+        // Мана тоже читает максимум из характеристик: после их Setup.
+        _mana.Setup(_stats, _health);
 
         // Оружие после характеристик: оно сразу получает владельца и скорость атаки.
         _slots[0] = _def?.Weapon1 != null ? CreateWeapon(_def.Weapon1, 0) : null;
@@ -567,12 +597,21 @@ public partial class Hero : CharacterBody3D
         _hitSubscribed.RemoveWhere(w => !IsInstanceValid(w));
         // Add вернёт false, если оружие уже было: второй подписки (и двойного DamageDealt) не будет.
         if (_hitSubscribed.Add(weapon))
+        {
             weapon.HitLanded += OnWeaponHitLanded;
+            // Выстрелы — по тому же правилу, что попадания: подписка у каждого оружия героя, уходит вместе с ним.
+            weapon.ProjectileFired += projectile => OnWeaponProjectileFired(weapon, projectile);
+        }
     }
 
     private void OnWeaponHitLanded(HurtboxComponent target, float damage, bool isCritical)
     {
         EmitSignalDamageDealt(target, damage, isCritical);
+    }
+
+    private void OnWeaponProjectileFired(Weapon weapon, Projectile projectile)
+    {
+        EmitSignalShotFired(weapon, projectile);
     }
 
     // Клип атаки — WeaponDef.AttackAnimation текущего оружия. Ресурс узла AttackClip в hero.tscn помечен

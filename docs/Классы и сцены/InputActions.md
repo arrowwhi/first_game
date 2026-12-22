@@ -17,6 +17,8 @@ tags: [класс]
 | `Attack` | `attack` |
 | `Block` | `block` |
 | `SwapWeapon` | `swap_weapon` (X) |
+| `Ability1` | `ability_1` (Q) |
+| `Ability2` | `ability_2` (E) |
 | `ToggleDebugPanel` | `toggle_debug_panel` (F3 или `` ` ``; на Mac F3 перехватывает система, если не включены стандартные F-клавиши) |
 
 ## Почему `static readonly`, а не `const`
@@ -28,8 +30,8 @@ tags: [класс]
 ## Связи
 
 - Сами действия и клавиши описаны в заметке [[Ввод]].
-- Используют [[Hero]] и [[DebugPanel]].
+- Используют [[Hero]], [[DebugPanel]] и [[RunAbilitiesController]] (Q/E).
 
 ## Что добавится
 
-Действия `ability_1`, `ability_2`, `pause` появятся вместе с механиками, которым они нужны.
+Действие `pause` появится вместе с механикой, которой оно нужно.

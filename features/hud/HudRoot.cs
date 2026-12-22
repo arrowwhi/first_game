@@ -1,3 +1,4 @@
+using Game.Abilities;
 using Game.Core.Progression;
 using Game.Items;
 using Game.Player;
@@ -12,6 +13,9 @@ namespace Game.Hud;
 /// панель перерыва с кнопкой «дальше» и панель исхода (смерть, поражение, победа) с кнопкой перезапуска.
 /// Модели (HealthComponent и RunController) только читает; заход меняет единственным вызовом StartNextWave()
 /// по кнопке, сцену сам не перезагружает: просит об этом сигналом RestartRequested.
+/// Шаг 8: полоска маны (ManaBar), значки Q/E (AbilitySlotsBar) и экран выбора способности (AbilityChoiceScreen,
+/// свой презентер). Пока в перерыве идёт выбор способности, панель «Дальше» скрыта: она появляется
+/// по RunController.AbilityChoicesFinished.
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -42,6 +46,13 @@ public partial class HudRoot : CanvasLayer
 
     // Строка слотов оружия сама слушает героя и сама отписывается, как полоска щита.
     private WeaponSlotsBar _weaponSlotsBar = null!;
+
+    // Шаг 8: мана, значки Q/E и экран выбора. Виджеты сами слушают свои модели, HUD только передаёт их.
+    private ManaBar _manaBar = null!;
+    private AbilitySlotsBar _abilitySlotsBar = null!;
+    private AbilityChoiceScreen _abilityChoiceScreen = null!;
+    private ManaComponent? _mana;
+    private RunAbilitiesController? _abilities;
 
     private Control _intermissionPanel = null!;
     private Label _intermissionLabel = null!;
@@ -122,6 +133,25 @@ public partial class HudRoot : CanvasLayer
             _weaponSlotsBar.Setup(hero);
     }
 
+    /// <summary>Подключает ману героя к полоске маны. Можно вызывать и до добавления в дерево, и после.</summary>
+    public void SetupMana(ManaComponent mana)
+    {
+        _mana = mana;
+        if (IsNodeReady())
+            _manaBar.Setup(mana);
+    }
+
+    /// <summary>
+    /// Подключает способности захода к значкам Q/E. Можно вызывать и до добавления в дерево, и после.
+    /// Экран выбора подключается вместе с заходом (SetupRun): его модель — RunController.
+    /// </summary>
+    public void SetupAbilities(RunAbilitiesController abilities)
+    {
+        _abilities = abilities;
+        if (IsNodeReady())
+            _abilitySlotsBar.Setup(abilities);
+    }
+
     public override void _Ready()
     {
         // % — поиск по уникальному имени внутри этой сцены, не зависит от того, где узел лежит в дереве.
@@ -139,6 +169,14 @@ public partial class HudRoot : CanvasLayer
         _weaponSlotsBar = GetNode<WeaponSlotsBar>("%WeaponSlotsBar");
         if (_weaponsOwner != null)
             _weaponSlotsBar.Setup(_weaponsOwner);
+
+        _manaBar = GetNode<ManaBar>("%ManaBar");
+        if (_mana != null)
+            _manaBar.Setup(_mana);
+        _abilitySlotsBar = GetNode<AbilitySlotsBar>("%AbilitySlotsBar");
+        if (_abilities != null)
+            _abilitySlotsBar.Setup(_abilities);
+        _abilityChoiceScreen = GetNode<AbilityChoiceScreen>("%AbilityChoiceScreen");
 
         _intermissionPanel = GetNode<Control>("%IntermissionPanel");
         _intermissionLabel = GetNode<Label>("%IntermissionLabel");
@@ -296,6 +334,8 @@ public partial class HudRoot : CanvasLayer
         _boundRun.IntermissionStarted += OnIntermissionStarted;
         _boundRun.RunWon += OnRunWon;
         _boundRun.RunLost += OnRunLost;
+        _boundRun.AbilityChoicesFinished += OnAbilityChoicesFinished;
+        _abilityChoiceScreen.Setup(run);
 
         // Прежний исход больше не действует: панель «Вы погибли» принадлежит режиму без захода,
         // а исход этого захода (если он уже есть) ShowRunState покажет заново.
@@ -318,6 +358,7 @@ public partial class HudRoot : CanvasLayer
             _boundRun.IntermissionStarted -= OnIntermissionStarted;
             _boundRun.RunWon -= OnRunWon;
             _boundRun.RunLost -= OnRunLost;
+            _boundRun.AbilityChoicesFinished -= OnAbilityChoicesFinished;
         }
 
         _boundRun = null;
@@ -376,10 +417,22 @@ public partial class HudRoot : CanvasLayer
         _enemiesLabel.Visible = false;
 
         _intermissionLabel.Text = string.Format(_intermissionFormat, nextWave, totalWaves);
+        // Пока идёт выбор способности, «Дальше» не показываем: панель откроет AbilityChoicesFinished.
+        if (_boundRun != null && _boundRun.IsChoosingAbility)
+        {
+            _intermissionPanel.Visible = false;
+            return;
+        }
         _intermissionPanel.Visible = true;
 
         // Кнопка в фокусе сама нажимается на ui_accept (Enter, Space): своего действия ввода не нужно.
         Focus(_nextWaveButton);
+    }
+
+    private void OnAbilityChoicesFinished()
+    {
+        if (_boundRun != null && _boundRun.State == RunState.Intermission)
+            OnIntermissionStarted(_boundRun.CurrentWave + 1, _boundRun.TotalWaves);
     }
 
     private void OnRunWon()

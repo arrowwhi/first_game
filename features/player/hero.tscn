@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://data/heroes/hero.tres" id="7_def"]
 [ext_resource type="Script" path="res://features/player/shield/Shield.cs" id="9_shield"]
 [ext_resource type="Resource" path="res://data/shields/hero_shield.tres" id="10_shield_def"]
+[ext_resource type="Script" path="res://features/player/ManaComponent.cs" id="11_mana"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 height = 2.4
@@ -114,7 +115,7 @@ node_connections = [&"output", 0, &"Life", &"Block", 0, &"Move", &"Block", 1, &"
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
 height = 2.4
 
-[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weaponHold", "_health", "_stats", "_hurtbox", "_shield")]
+[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weaponHold", "_health", "_stats", "_hurtbox", "_shield", "_mana")]
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("1_hero")
@@ -125,6 +126,7 @@ _health = NodePath("HealthComponent")
 _stats = NodePath("StatsComponent")
 _hurtbox = NodePath("HurtboxComponent")
 _shield = NodePath("Shield")
+_mana = NodePath("ManaComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -167,6 +169,9 @@ script = ExtResource("4_health")
 [node name="StatsComponent" type="Node" parent="." node_paths=PackedStringArray("_health")]
 script = ExtResource("6_stats")
 _health = NodePath("../HealthComponent")
+
+[node name="ManaComponent" type="Node" parent="."]
+script = ExtResource("11_mana")
 
 [node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("_health", "Stats")]
 collision_layer = 8
