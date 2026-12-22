@@ -48,6 +48,8 @@ public partial class Projectile : Node3D
     // Попадание забрало отскок, поворот ждёт ближайшего физического кадра: сигнал попадания приходит из рассылки
     // физики, а поиск новой цели и поворот проще и надёжнее делать в своём _PhysicsProcess.
     private bool _ricochetPending;
+    // Зона выключилась на цели, а снаряд летит дальше (пробивание, рикошет): включить её в следующем кадре.
+    private bool _resumeHitbox;
 
     /// <summary>Направление полёта, длина 1. Наследник может поворачивать его в ComputeVelocity.</summary>
     public Vector3 Direction { get; protected set; } = Vector3.Forward;
@@ -89,7 +91,6 @@ public partial class Projectile : Node3D
     public void SetPierce(int count)
     {
         PierceLeft = Mathf.Max(count, 0);
-        UpdateMaxTargets();
     }
 
     /// <summary>
@@ -101,13 +102,6 @@ public partial class Projectile : Node3D
     {
         RicochetLeft = Mathf.Max(bounces, 0);
         RicochetRadius = Mathf.Max(radius, 0f);
-        UpdateMaxTargets();
-    }
-
-    // Снаряд, который живёт после попадания, не должен выключать зону на первой цели: о конце решает OnHitLanded.
-    private void UpdateMaxTargets()
-    {
-        _hitbox.MaxTargets = PierceLeft > 0 || RicochetLeft > 0 ? 0 : 1;
     }
 
     public override void _Ready()
@@ -197,6 +191,16 @@ public partial class Projectile : Node3D
                 Finish(hit: true);
                 return;
             }
+            _resumeHitbox = true;
+        }
+
+        // Пробивание или рикошет после попадания: зона выключилась на цели (MaxTargets = 1), включаем её снова
+        // в следующем кадре, не забывая задетых. Так в одном кадре засчитывается одна цель, даже если зона
+        // стрелы пересекает двух врагов сразу.
+        if (_resumeHitbox)
+        {
+            _resumeHitbox = false;
+            _hitbox.Resume();
         }
 
         Vector3 velocity = ComputeVelocity(dt);
@@ -305,6 +309,7 @@ public partial class Projectile : Node3D
         {
             PierceLeft--;
             PassThrough(target);
+            _resumeHitbox = true;
             return;
         }
 

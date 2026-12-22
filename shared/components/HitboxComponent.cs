@@ -106,6 +106,20 @@ public partial class HitboxComponent : Area3D
         SetPhysicsProcess(true);
     }
 
+    /// <summary>
+    /// Продолжает удар: включает зону снова, но помнит, кого уже била с последнего Activate (их не ударит), а счёт
+    /// MaxTargets начинает заново. Для снаряда, который летит дальше после попадания (пробивание, рикошет): с
+    /// MaxTargets = 1 зона выключается на каждой цели, и в один кадр засчитывается одна цель.
+    /// Срабатывание — на ближайшем физическом кадре.
+    /// </summary>
+    public void Resume()
+    {
+        _landedCount = 0;
+        _active = true;
+        SetDeferred(Area3D.PropertyName.Monitoring, true);
+        SetPhysicsProcess(true);
+    }
+
     /// <summary>Перезапускает генератор крита с этим зерном: дальше последовательность критов повторяема.</summary>
     public void SetCritSeed(int seed)
     {
