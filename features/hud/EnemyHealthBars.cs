@@ -149,14 +149,6 @@ public partial class EnemyHealthBars : Control
         _entries.Add(new Entry(enemy, enemy.Health, enemy.BodyTopHeight + _headOffset, isElite));
     }
 
-    /// <summary>Перестаёт следить за всеми врагами и убирает полоски.</summary>
-    public void Clear()
-    {
-        _entries.Clear();
-        _bars.Clear();
-        QueueRedraw();
-    }
-
     public override void _Process(double delta)
     {
         Camera3D? camera = _enabled ? GetViewport().GetCamera3D() : null;
