@@ -45,7 +45,10 @@ public partial class Shield : Node3D, IHitGuard
     /// </summary>
     [Export] private ShieldDef? _def;
 
-    /// <summary>Модель щита в руке героя. Видна, пока щит доступен. Можно не задавать.</summary>
+    /// <summary>
+    /// Модель щита в руке героя. Видна, пока щит доступен. Можно не задавать. У героя её задаёт сам герой из своей
+    /// модели (<see cref="SetModel"/>, меш <c>HeroModel.ShieldModel</c>).
+    /// </summary>
     [Export] private Node3D? _model;
 
     private ShieldState? _state;
@@ -267,6 +270,18 @@ public partial class Shield : Node3D, IHitGuard
         if (wasBroken)
             EmitSignalBrokenChanged(false);
         EmitSignalDurabilityChanged(0f, 0f);
+    }
+
+    /// <summary>
+    /// Меняет меш щита в руке (у героя — при смене модели, Hero.SetupModel): прежний скрывается, новый виден, пока
+    /// щит доступен. null — щит в руке не показывается. Состояние щита (прочность, поднят, пробит) не меняется.
+    /// </summary>
+    public void SetModel(Node3D? model)
+    {
+        if (_model != null && _model != model && IsInstanceValid(_model))
+            _model.Visible = false;
+        _model = model;
+        UpdateModel();
     }
 
     private void OnStateDurabilityChanged(float current, float max) => EmitSignalDurabilityChanged(current, max);

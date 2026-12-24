@@ -14,7 +14,7 @@ tags: [сцена]
 |---|---|---|
 | `_def` | `data/enemies/skeleton_warrior.tres` | |
 | `Model` | `Skeleton_Warrior.glb`, повёрнут на 180° вокруг Y ([[Модели KayKit]]) | |
-| оружие | `Model/Rig/Skeleton3D/WeaponSlot` — `BoneAttachment3D` на кости `handslot.r`, в нём `Skeleton_Axe.gltf` из `kaykit_skeletons/props/` без смещения | в `Skeleton_Warrior.glb` оружия нет. Чтобы добавить узел внутрь модели, у `Model` включены Editable Children (`[editable path="Model"]`), как у героя |
+| оружие | `Model/Rig/Skeleton3D/WeaponSlot` — `BoneAttachment3D` на кости `handslot.r`, в нём `Skeleton_Axe.gltf` из `kaykit_skeletons/props/` без смещения | в `Skeleton_Warrior.glb` оружия нет. Чтобы добавить узел внутрь модели, у `Model` включены Editable Children (`[editable path="Model"]`); у героя вместо этого сцена-обёртка модели ([[HeroModel]]) |
 | `_idleAnimation` | `2H_Melee_Idle` | стойка с оружием в руках |
 | `_moveAnimation` | `Running_B` | шаг ноги в клипе ≈ 3 м/с: совпадает со скоростью воина, ноги не скользят |
 | `_attackAnimation` | `2H_Melee_Attack_Chop` | удар сверху двумя руками: топор опускается на 0,73–0,8 с клипа, это и есть замах 0,75 с |

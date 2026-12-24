@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/player/Hero.cs" id="1_hero"]
-[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/characters/Knight.glb" id="2_knight"]
+[ext_resource type="PackedScene" path="res://features/player/models/knight_model.tscn" id="2_model"]
 [ext_resource type="Script" path="res://shared/components/HealthComponent.cs" id="4_health"]
 [ext_resource type="Script" path="res://shared/components/HurtboxComponent.cs" id="5_hurtbox"]
 [ext_resource type="Script" path="res://shared/components/StatsComponent.cs" id="6_stats"]
@@ -140,13 +140,12 @@ height = 2.6
 radial_segments = 32
 rings = 16
 
-[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_weaponHold", "_health", "_stats", "_hurtbox", "_shield", "_mana", "_model", "_dodgeRoll", "_barrier")]
+[node name="Hero" type="CharacterBody3D" node_paths=PackedStringArray("_animationTree", "_health", "_stats", "_hurtbox", "_shield", "_mana", "_model", "_dodgeRoll", "_barrier")]
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("1_hero")
 _def = ExtResource("7_def")
 _animationTree = NodePath("AnimationTree")
-_weaponHold = NodePath("Model/Rig/Skeleton3D/handslot_r/WeaponHold")
 _health = NodePath("HealthComponent")
 _stats = NodePath("StatsComponent")
 _hurtbox = NodePath("HurtboxComponent")
@@ -161,29 +160,8 @@ _move = ExtResource("15_move")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CapsuleShape3D_body")
 
-[node name="Model" parent="." instance=ExtResource("2_knight")]
+[node name="Model" parent="." instance=ExtResource("2_model")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
-
-[node name="1H_Sword_Offhand" parent="Model/Rig/Skeleton3D/handslot_l" index="0"]
-visible = false
-
-[node name="Badge_Shield" parent="Model/Rig/Skeleton3D/handslot_l" index="1"]
-visible = false
-
-[node name="Rectangle_Shield" parent="Model/Rig/Skeleton3D/handslot_l" index="2"]
-visible = false
-
-[node name="Spike_Shield" parent="Model/Rig/Skeleton3D/handslot_l" index="4"]
-visible = false
-
-[node name="1H_Sword" parent="Model/Rig/Skeleton3D/handslot_r" index="0"]
-visible = false
-
-[node name="2H_Sword" parent="Model/Rig/Skeleton3D/handslot_r" index="1"]
-visible = false
-
-[node name="WeaponHold" type="Node3D" parent="Model/Rig/Skeleton3D/handslot_r"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.033309, 0)
 
 [node name="AnimationTree" type="AnimationTree" parent="."]
 root_node = NodePath("../Model")
@@ -214,10 +192,9 @@ Stats = NodePath("../StatsComponent")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CapsuleShape3D_hurtbox")
 
-[node name="Shield" type="Node3D" parent="." node_paths=PackedStringArray("_model")]
+[node name="Shield" type="Node3D" parent="."]
 script = ExtResource("9_shield")
 _def = ExtResource("10_shield_def")
-_model = NodePath("../Model/Rig/Skeleton3D/handslot_l/Round_Shield")
 
 [node name="DodgeRoll" type="Node" parent="."]
 script = ExtResource("12_dodge")
@@ -233,4 +210,3 @@ cast_shadow = 0
 mesh = SubResource("SphereMesh_barrier")
 surface_material_override/0 = ExtResource("14_barrier_mat")
 
-[editable path="Model"]

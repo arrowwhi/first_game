@@ -17,7 +17,7 @@ tags: [сцена]
 |---|---|
 | `_def` | `data/enemies/skeleton_mage.tres` |
 | `Model` | экземпляр `Skeleton_Mage.glb`, повёрнут на 180° вокруг Y ([[Модели KayKit]]); `_model` → `Model`, `_animationPlayer` → `Model/AnimationPlayer` |
-| посох | `Model/Rig/Skeleton3D/StaffSlot` — `BoneAttachment3D` на кости `handslot.r`, в нём `Skeleton_Staff.gltf` из `kaykit_skeletons/props/`. В `Skeleton_Mage.glb` оружия нет, поэтому у `Model` включены Editable Children (`[editable path="Model"]`), как у героя |
+| посох | `Model/Rig/Skeleton3D/StaffSlot` — `BoneAttachment3D` на кости `handslot.r`, в нём `Skeleton_Staff.gltf` из `kaykit_skeletons/props/`. В `Skeleton_Mage.glb` оружия нет, поэтому у `Model` включены Editable Children (`[editable path="Model"]`); у героя вместо этого сцена-обёртка модели ([[HeroModel]]) |
 | `_attackAnimation` | `Spellcast_Raise` (2,1 с): маг поднимает посох над головой, к концу замаха (0,8 с) посох наверху |
 | капсулы тела и зоны урона | радиус 0,45 / 0,5 м, высота 2,2 м, центр на 1,1 м (как у мелкого скелета) |
 | `NavigationAgent3D` | радиус 0,45, высота 2,2 |

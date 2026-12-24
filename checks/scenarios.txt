@@ -75,6 +75,7 @@ weapons/axe_crossbow                  weapons/axe_crossbow.gd                   
 player/dodge_roll                     player/dodge_roll.gd                       20      -
 player/barrier                        player/barrier.gd                          20      -
 player/moves_in_run                   player/moves_in_run.gd                     20      -
+player/hero_models                    player/hero_models.gd                      10      -
 
 hud/hit_feedback                      hud/hit_feedback.gd                        20      -
 hud/run_hit_feedback                  hud/run_hit_feedback.gd                    152     long
@@ -100,6 +101,7 @@ menu/stretch:2560x1440                menu/stretch.gd                           
 hud/controls_tip:window               hud/controls_tip.gd                        60      window window
 camp/camp_hints:window                camp/camp_hints.gd                         20      window window
 camp/class_stats:window               camp/class_stats.gd                        20      window window
+player/hero_models:window             player/hero_models.gd                      30      window window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
