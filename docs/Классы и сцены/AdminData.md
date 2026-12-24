@@ -14,8 +14,8 @@ tags: [класс, интерфейс, отладка, данные]
 | `CanWrite`, `WriteBlockedReason` | запись только при запуске из проекта |
 | `SetValue(entry, field, value)` | правка копии через [[AdminFields]], `Dirty = true` |
 | `Revert(entry)` | значения с диска (`CacheMode.Ignore`) переносятся в копию, связи копий не рвутся |
-| `Save(entries)` | [[AdminValidator]] по всему графу → `ResourceSaver` → [[TresText]] → кеш врагов и способностей (`CacheMode.Replace`, `RefreshesCache`) → снимок [[BalanceSnapshot]] |
-| `CopyBlocker`, `CopyProblem`, `CreateCopy(source, id)` | копия рядом с исходным, регистрация в списке, проверка, откат при ошибке |
+| `Save(entries)` | [[AdminValidator]] по всему графу → тексты всех файлов (`Prepare`: `ResourceSaver` → [[TresText]] → чтение с диска, файл сразу возвращается к прежнему тексту); не готов хоть один — не пишется ни один → запись готовых текстов → кеш врагов и способностей (`CacheMode.Replace`, `RefreshesCache`) → снимок [[BalanceSnapshot]]. Сорвалась запись на середине — ошибка перечисляет записанные и незаписанные файлы |
+| `CopyBlocker`, `CopyProblem`, `CreateCopy(source, id)` | копия рядом с исходным, регистрация в списке, проверка, откат при ошибке. Пока есть несохранённые правки (`HasUnsaved`), копия не делается: `UnsavedCopyHint` |
 | `FreshDatabase()`, `FreshPool()`, `FreshLootMap()` | `Duplicate(false)` списков: те же копии-элементы, пустые кеши записей Core — для проверок и превью |
 | `PreviewItem(entry, level)` | экземпляр предмета для [[AdminItemPreview]] |
 | `TableOf(enemy)`, `HasLootRow`, `EnemyScene(entry)` | таблица добычи врага и сцена для модели |
