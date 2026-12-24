@@ -278,7 +278,7 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 
 - SVG Godot растеризует при импорте в обычную текстуру (`importer="texture"`, `CompressedTexture2D`); размер в пикселях — `viewBox` × `svg/scale` (512 × 0.5 = 256). По умолчанию у нового SVG `svg/scale=1.0`, `mipmaps/generate=false`, `compress/mode=0` (Lossless). Значки предметов импортируются с `svg/scale=0.5` и `mipmaps/generate=true`, у их `TextureRect` `texture_filter = 4` (Linear Mipmap): без фильтра 2D-узел мипмапы не берёт. Так значок чёткий и в окне 1152 × 648 (уменьшение в 5 раз), и на Retina в полный экран (окно 3456 × 1950, масштаб 3).
 - Правка параметров в `.import` руками подхватывается `--import`, но не запуском `-s`: сценарий видит прежнюю текстуру из `.godot/imported/`, пока не прошёл `--import`.
-- Папка с `.gdignore` (исходники значков в `assets/third_party/game_icons/`) не импортируется и в pck не попадает.
+- Папка с `.gdignore` (исходники значков в `assets/third_party/game_icons/`) не импортируется и в pck не попадает. Проверено экспортом: в pck 17 значков из `assets/own/ui/item_icons/`, путей `game_icons` нет.
 - `ItemCell.ShowItem(ItemInstance?, Texture2D?)` из GDScript не вызвать: метод с параметром типа Core движку не виден. Пустую ячейку сценарий делает через пробу.
 - Образ перетаскивания (`SetDragPreview`) Godot добавляет к самому верхнему `Control`-предку ячейки-источника (у лагеря — к корню `CampScreen`), а не к корню окна.
 
