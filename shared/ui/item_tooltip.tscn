@@ -4,7 +4,10 @@
 [ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://shared/ui/stat_row.tscn" id="3_row"]
 
-[node name="ItemTooltip" type="PanelContainer" node_paths=PackedStringArray("_name", "_info", "_named", "_heroClass", "_properties", "_affixesTitle", "_affixes", "_price", "_compare", "_compareTitle", "_compareRows", "_compareStatsTitle", "_compareStats")]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_beside_icon"]
+content_margin_right = 56.0
+
+[node name="ItemTooltip" type="PanelContainer" node_paths=PackedStringArray("_icon", "_name", "_info", "_named", "_heroClass", "_properties", "_affixesTitle", "_affixes", "_price", "_compare", "_compareTitle", "_compareRows", "_compareStatsTitle", "_compareStats")]
 visible = false
 top_level = true
 custom_minimum_size = Vector2(260, 0)
@@ -12,6 +15,7 @@ mouse_filter = 2
 theme = ExtResource("2_theme")
 theme_type_variation = &"TooltipPanel"
 script = ExtResource("1_tooltip")
+_icon = NodePath("Icon")
 _name = NodePath("Box/Name")
 _info = NodePath("Box/Info")
 _named = NodePath("Box/Named")
@@ -36,10 +40,12 @@ theme_override_constants/separation = 4
 [node name="Name" type="Label" parent="Box"]
 layout_mode = 2
 theme_type_variation = &"TooltipTitle"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_beside_icon")
 
 [node name="Info" type="Label" parent="Box"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_beside_icon")
 
 [node name="Named" type="Label" parent="Box"]
 visible = false
@@ -102,3 +108,14 @@ text = "Бонусы"
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
+
+[node name="Icon" type="TextureRect" parent="."]
+visible = false
+texture_filter = 4
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5

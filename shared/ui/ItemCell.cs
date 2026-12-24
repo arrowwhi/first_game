@@ -8,8 +8,9 @@ namespace Game.Shared;
 /// Ячейка предмета: рюкзак, снаряжение, магазин. Виджет (CLAUDE.md, «Интерфейс», правила 3 и 5): показывает предмет
 /// и сообщает о действиях игрока сигналами, модель не меняет и предметы у себя не переставляет.
 /// <para>
-/// Показывает: значок (пока у баз значков нет — букву по типу, <see cref="ItemTextFormat.SlotLetter"/>), рамку цвета
-/// редкости (<see cref="UiColors"/>; у именного предмета — цвет «именной»), уровень. Пустая ячейка — серая рамка и подпись <see cref="EmptyHint"/>
+/// Показывает: значок, подкрашенный цветом предмета (<see cref="UiColors.IconTint"/>; без значка — букву по типу,
+/// <see cref="ItemTextFormat.SlotLetter"/>), рамку цвета редкости (<see cref="UiColors"/>; у именного предмета — цвет
+/// «именной»), уровень в правом нижнем углу поверх значка (белый с чёрной обводкой). Пустая ячейка — серая рамка и подпись <see cref="EmptyHint"/>
 /// («Шлем» у места снаряжения). Ещё два состояния задаёт экран: выделение (<see cref="Selected"/>) и недоступность
 /// (<see cref="Disabled"/>: затемнена, не нажимается, не отдаёт и не принимает перетаскивание; наведение работает).
 /// </para>
@@ -115,7 +116,10 @@ public partial class ItemCell : PanelContainer
     public Func<ItemDragData, bool>? DropFilter { get; set; }
 
     /// <summary>Показывает предмет (или пустую ячейку при <c>null</c>). Можно звать до добавления в дерево.</summary>
-    /// <param name="icon">Значок; без него — буква по типу предмета.</param>
+    /// <param name="icon">
+    /// Значок (обычно <c>IItemTextSource.Icon</c>): белый рисунок на прозрачном фоне, ячейка подкрашивает его сама.
+    /// Без него — буква по типу предмета.
+    /// </param>
     public void ShowItem(ItemInstance? item, Texture2D? icon = null)
     {
         _item = item;
@@ -211,6 +215,7 @@ public partial class ItemCell : PanelContainer
         bool hasItem = _item != null;
         _icon.Texture = _iconTexture;
         _icon.Visible = hasItem && _iconTexture != null;
+        _icon.SelfModulate = hasItem ? UiColors.IconTint(this, _item!) : Colors.White;
         _letter.Visible = hasItem && _iconTexture == null;
         _letter.Text = hasItem ? ItemTextFormat.SlotLetter(_item!) : "";
         _level.Visible = hasItem;

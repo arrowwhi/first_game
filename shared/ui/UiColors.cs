@@ -25,6 +25,19 @@ public static class UiColors
     public static Color OfItem(Control context, ItemInstance item) =>
         item.IsNamed ? Named(context) : OfRarity(context, item.Rarity);
 
+    /// <summary>
+    /// Насколько значок предмета светлее цвета предмета: 0 — ровно цвет редкости, 1 — белый. Оформление.
+    /// </summary>
+    public const float IconWhiteness = 0.35f;
+
+    /// <summary>
+    /// Подкраска белого значка предмета (<c>SelfModulate</c>): цвет предмета (<see cref="OfItem"/>), высветленный
+    /// к белому на <see cref="IconWhiteness"/>. Редкость видна по самому рисунку, а тёмные цвета («редкий» синий)
+    /// не тонут в тёмном фоне ячейки. Один цвет у ячейки и у подсказки.
+    /// </summary>
+    public static Color IconTint(Control context, ItemInstance item) =>
+        OfItem(context, item).Lerp(Colors.White, IconWhiteness);
+
     /// <summary>Цвет разницы в сравнении по знаку: больше нуля — лучше, меньше — хуже, ноль — без изменений.</summary>
     public static Color Delta(Control context, int sign) =>
         context.GetThemeColor(sign > 0 ? "better" : sign < 0 ? "worse" : "same", ThemeType);

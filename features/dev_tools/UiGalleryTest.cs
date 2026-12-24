@@ -332,7 +332,7 @@ public partial class UiGalleryTest : Control
         _demoItems[_demoDisabled] = RandomItem(Rarity.Rare);
         _demoItems[_demoDisabledEmpty] = null;
         foreach ((ItemCell cell, ItemInstance? item) in _demoItems)
-            cell.ShowItem(item);
+            cell.ShowItem(item, IconOf(item));
 
         _demoSelected.Selected = true;
         _demoDisabled.Disabled = true;
@@ -413,13 +413,19 @@ public partial class UiGalleryTest : Control
         return $"Снят в рюкзак {Describe(item)}.";
     }
 
+    // Значок, как у экранов лагеря: от поставщика названий (свой у именного, иначе значок базы).
+    private Texture2D? IconOf(ItemInstance? item) => item is null ? null : _texts.Icon(item);
+
     private void RefreshCells()
     {
         foreach ((EquipSlot slot, ItemCell cell) in _equipmentCells)
-            cell.ShowItem(_equipment.Get(slot));
+            cell.ShowItem(_equipment.Get(slot), IconOf(_equipment.Get(slot)));
 
         for (int i = 0; i < _backpackCells.Count; i++)
-            _backpackCells[i].ShowItem(i < _backpack.Count ? _backpack.Items[i] : null);
+        {
+            ItemInstance? item = i < _backpack.Count ? _backpack.Items[i] : null;
+            _backpackCells[i].ShowItem(item, IconOf(item));
+        }
 
         // Номера ячеек рюкзака после удаления сдвигаются: выделение по старому номеру указало бы на другой предмет.
         if (_selected is { } selected && ModelItem(selected) is null)

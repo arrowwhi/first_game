@@ -40,9 +40,10 @@ public partial class LootController : Node
     /// <summary>
     /// Подобран предмет. <paramref name="name"/> — название для интерфейса: у обычного — базы
     /// (<see cref="ItemBaseDef.DisplayName"/>), у именного — его (<see cref="NamedItemDef.DisplayName"/>), без названия — Id;
-    /// <paramref name="rarity"/> — число <see cref="Rarity"/>; <paramref name="named"/> — предмет именной.
+    /// <paramref name="rarity"/> — число <see cref="Rarity"/>; <paramref name="named"/> — предмет именной;
+    /// <paramref name="icon"/> — значок предмета (<see cref="ItemDatabaseDef.IconFor"/>), <c>null</c> — значка нет.
     /// </summary>
-    [Signal] public delegate void ItemPickedEventHandler(string name, int rarity, bool named);
+    [Signal] public delegate void ItemPickedEventHandler(string name, int rarity, bool named, Texture2D? icon);
 
     /// <summary>Герой коснулся предмета, а места в рюкзаке захода нет: предмет остался лежать.</summary>
     [Signal] public delegate void BackpackFullEventHandler();
@@ -575,7 +576,7 @@ public partial class LootController : Node
                 }
 
                 Take(pickup);
-                EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity, pickup.Item.IsNamed);
+                EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity, pickup.Item.IsNamed, _database?.IconFor(pickup.Item));
                 break;
         }
     }

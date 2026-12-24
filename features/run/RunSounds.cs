@@ -317,7 +317,7 @@ public partial class RunSounds : Node
 
     private void OnBuffStarted(int kind, float duration) => PlayAt(SoundIds.Buff, HeroPosition());
 
-    private void OnItemPicked(string name, int rarity, bool named) => PlayAt(SoundIds.ItemPickup, HeroPosition());
+    private void OnItemPicked(string name, int rarity, bool named, Texture2D? icon) => PlayAt(SoundIds.ItemPickup, HeroPosition());
 
     // ---------- Помощники ----------
 

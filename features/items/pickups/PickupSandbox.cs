@@ -51,7 +51,7 @@ public partial class PickupSandbox : Node3D
 
         // Контроллер — дочерний узел песочницы и живёт столько же: отписка не нужна.
         _loot.GoldChanged += total => _lastEvent = $"золото захода: {total}";
-        _loot.ItemPicked += (name, rarity, named) =>
+        _loot.ItemPicked += (name, rarity, named, _) =>
             _lastEvent = $"подобран предмет {name} ({(named ? "именной, " : "")}{(Rarity)rarity})";
         _loot.BackpackFull += () => _lastEvent = "рюкзак полон";
         _loot.BuffStarted += (kind, duration) => _lastEvent = $"усиление {(BuffKind)kind} на {duration:0.#} с";
