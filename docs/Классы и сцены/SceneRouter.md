@@ -17,8 +17,11 @@ tags: [класс, автозагрузка]
 | `MainMenuScene` | `res://features/menu/main_menu.tscn` | `GoToMainMenu()` |
 | `CampScene` | `res://features/camp/camp_screen.tscn` | `GoToCamp()` |
 | `RunScene` | `res://app/main.tscn` | `GoToRun()` |
+| `DataAdminScene` | `res://features/dev_tools/admin/data_admin_screen.tscn` | `GoToDataAdmin()` |
 
 Сцены загружаются один раз, в `_Ready` автозагрузки, и лежат в словаре путь → `PackedScene`, пока работает игра; переход идёт через `ChangeSceneToPacked`, а не `ChangeSceneToFile`. Причина — гонка движка «Handle is not initialized» в `SwapGCHandleForType` (`CLAUDE.md`, «Проверено на шаге 7»): если сцену при каждом переходе загружать заново, ресурсы со скриптом C# (`*Def`) уходят из кеша и возвращаются в него. Сцену по другому пути `GoTo` загрузит при первом переходе и тоже оставит в словаре.
+
+Админка данных ([[DataAdminScreen]], [[Админка данных]]) — исключение: она есть только в отладочной сборке, где лежит её сцена (`HasDataAdmin` = `OS.IsDebugBuild() && ResourceLoader.Exists(DataAdminScene)`), заранее не загружается, а `GoToDataAdmin()` без неё возвращает `false` и ничего не делает. Экспорт — и выпускной, и отладочный (`--export-debug`) — сцены не содержит: пресет исключает `features/dev_tools/admin/*`. Экран админки роутер создаёт сам (`Instantiate`), до входа в дерево подписывается на его сигнал `MenuRequested` («Назад», Esc) и открывает через `ChangeSceneToNode`: сам экран автозагрузку не читает, а путь к сцене знает только `app`.
 
 Есть и общий `GoTo(string scenePath)`, все три метода зовут его. Путь узла в дереве — константа `SceneRouter.AutoloadPath` (`/root/SceneRouter`); экраны берут узел через `GetNode<SceneRouter>(SceneRouter.AutoloadPath)`.
 
@@ -39,11 +42,11 @@ tags: [класс, автозагрузка]
 
 ## Черновые решения
 
-- Пути сцен — константы, а не `[Export]` в сцене автозагрузки: сцен три, меняются они вместе с кодом.
+- Пути сцен — константы, а не `[Export]` в сцене автозагрузки: сцен четыре, меняются они вместе с кодом.
 - Перезапуск захода («Начать заново») идёт не через `SceneRouter`, а как раньше: [[Main]] перезагружает текущую сцену ([[Смерть и перезапуск]]).
 
 ## Связи
 
-- Кто зовёт: [[MainMenu]], [[CampScreen]], [[Main]] (кнопка исхода и меню паузы [[PauseMenu]]).
+- Кто зовёт: [[MainMenu]], [[CampScreen]], [[Main]] (кнопка исхода и меню паузы [[PauseMenu]]), сигнал [[DataAdminScreen]].
 - Соседние автозагрузки: [[Session]], [[Sound]].
 - [[Цикл игры]], [[Дерево главной сцены]].
