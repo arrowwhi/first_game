@@ -224,6 +224,15 @@ func phase_edit() -> void:
 	a.RevertButton.pressed.emit()
 	ok(not a.IsDirty(ENEMIES, "skeleton_minion") and not a.IsDirty(ENEMIES, "skeleton_archer"), "невалидные правки врагов отменены")
 
+	# Флаг элиты (bool) правится и проходит правила врага без ложных отказов; запись — одна строка.
+	a.Select(ENEMIES, "skeleton_minion")
+	ok(a.EditField("IsElite", true) and a.SaveAll(), "флаг элиты у скелета записан: " + a.StatusText.left(160))
+	var elite_text := text_of(minion_path)
+	ok(elite_text.contains("IsElite = true") and elite_text.split("\n").size() == minion_text.split("\n").size() + 1
+		and elite_text.replace("IsElite = true\n", "") == minion_text, "в файле врага добавлена только строка IsElite")
+	ok(a.EditField("IsElite", false) and a.SaveAll(), "флаг элиты снят: " + a.StatusText.left(160))
+	minion_text = text_of(minion_path)
+
 	# Копия при несохранённых правках: кнопка выключена, запрос отклонён с подсказкой.
 	a.Select(ENEMIES, "skeleton_minion")
 	ok(not a.CopyButton.disabled, "без правок «Создать копию» включена")

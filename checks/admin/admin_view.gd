@@ -191,6 +191,12 @@ func run() -> void:
 	ok(en_rows.any(func(r): return r.begins_with("Experience|")), "у врага видны опыт и таблица добычи")
 	ok(en_rows.any(func(r): return r.begins_with("StatRules|") and r.split("|")[2] == "7"),
 		"правила характеристик врага — одна строка ссылки")
+	var elite_rows := en_rows.filter(func(r): return r.begins_with("IsElite|"))
+	ok(elite_rows.size() == 1 and elite_rows[0].split("|")[1].begins_with("Элита") and elite_rows[0].split("|")[2] == "1"
+		and elite_rows[0].split("|")[3] == "True", "флаг элиты виден с подписью и правится как флаг: %s" % [elite_rows])
+	a.Select(ENEMIES, "elite_warrior")
+	await frames(2)
+	ok(a.ResourceOf(ENEMIES, "elite_warrior").IsElite, "у elite_warrior флаг элиты включён")
 
 	# ---------- Поиск и фильтр ----------
 	a.Select(ITEMS, "sword")

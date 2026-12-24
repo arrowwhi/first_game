@@ -115,6 +115,7 @@ public static class AdminLabels
         ["Abilities"] = "Способности",
         // Враги
         ["IsBoss"] = "Босс",
+        ["IsElite"] = "Элита (крупная полоска здоровья)",
         ["Strength"] = "Сила",
         ["Agility"] = "Ловкость",
         ["Intelligence"] = "Интеллект",
