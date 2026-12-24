@@ -513,10 +513,6 @@ holder_alive() { # pid время_запуска → жив ли тот же п�
 	[ -n "$1" ] && [ -n "$2" ] && [ "$(proc_start "$1")" = "$2" ]
 }
 
-mtime_of() {
-	stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1" 2>/dev/null
-}
-
 # Пытается взять замок (правило 1). Код 0 — замок наш и подписан нашим pid.
 try_acquire() {
 	local new="$LOCK.new.$$" nested
@@ -575,7 +571,9 @@ clean_leftovers() {
 }
 
 take_lock() {
-	local waited_for="" pid start where since reaper fake
+	local waited_for="" pid start where since reaper fake unmarked_since="" left
+	# Сколько ждать каталог без отметки, прежде чем снять его, в секундах.
+	local unmarked_limit=10
 	if [ -z "$MY_START" ]; then
 		echo "Не удалось узнать время запуска раннера (LC_ALL=C ps -o lstart= -p $$ ничего не дал): без него замок прогона не взять." >&2
 		exit 2
@@ -588,6 +586,7 @@ take_lock() {
 			return 0
 		fi
 		if [ -f "$LOCK/pid" ]; then
+			unmarked_since=""
 			pid=$(sed -n 1p "$LOCK/pid" 2>/dev/null)
 			start=$(sed -n 2p "$LOCK/pid" 2>/dev/null)
 			where=$(sed -n 3p "$LOCK/pid" 2>/dev/null)
@@ -618,20 +617,33 @@ take_lock() {
 			sleep 2
 			continue
 		fi
-		[ -d "$LOCK" ] || continue
+		if [ ! -d "$LOCK" ]; then
+			unmarked_since=""
+			continue
+		fi
 		reaper=$(ls "$LOCK" 2>/dev/null | sed -n 's/^reap\.\([0-9][0-9]*\)$/\1/p' | head -1)
 		if [ -n "$reaper" ]; then
+			unmarked_since=""
 			# Другой ждущий снимает замок. Умер на середине — забрать его отметку и проверить, что в ней.
 			kill -0 "$reaper" 2>/dev/null || reap_lock "reap.$reaper" "" ""
 			sleep 0.2
 			continue
 		fi
-		# Каталог без отметки (его оставил не этот раннер: создать такой правило 1 не даёт). Старше 10 с — подписать
-		# его мёртвым номером 0 жёсткой ссылкой (ln не перезаписывает файл): дальше он снимается как обычный мёртвый.
-		if [ "$(( $(date +%s) - $(mtime_of "$LOCK" || date +%s) ))" -gt 10 ]; then
+		# Каталог без отметки (его оставил не этот раннер: создать такой правило 1 не даёт). Возраст считается
+		# от того, когда этот ждущий впервые увидел каталог без отметки, а не по mtime: try_acquire на каждом
+		# проходе кладёт свой каталог внутрь и тут же убирает, и mtime замка всё время свежий. Без отметки дольше
+		# unmarked_limit — подписать каталог мёртвым номером 0 жёсткой ссылкой (ln не перезаписывает файл):
+		# дальше он снимается как обычный мёртвый.
+		if [ -z "$unmarked_since" ]; then
+			unmarked_since=$(date +%s)
+			echo "Жду: замок без отметки, сниму через $unmarked_limit с, если отметка не появится ($LOCK)."
+		fi
+		left=$(( unmarked_since + unmarked_limit - $(date +%s) ))
+		if [ "$left" -lt 0 ]; then
 			fake="$LOCK.dead.$$"
 			printf '0\n-\n-\n-\n' > "$fake" && ln "$fake" "$LOCK/pid" 2>/dev/null
 			rm -f "$fake"
+			unmarked_since=""
 		else
 			sleep 1
 		fi
