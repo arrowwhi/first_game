@@ -6,8 +6,9 @@ extends SceneTree
 #               которой нет в данных, — букву; уровень виден поверх значка; рамка — цвет редкости;
 #   лагерь    — в экипировке, рюкзаке и магазине у каждого предмета значок, тот же, что даёт ItemDatabaseDef.IconFor;
 #               подсказка показывает значок предмета; образ при перетаскивании несёт значок предмета;
-#   снимки    — с ключом window: экипировка с рюкзаком (все редкости и именные) и магазин в окне 1152×648 и в крупном
-#               окне (около 3456×2168 или сколько даёт экран), в CHECKS_TMP/item_icons/shots.
+#   HUD       — в заходе строка слотов оружия показывает значок базы оружия, сообщение о подборе — значок предмета;
+#   снимки    — с ключом window: экипировка с рюкзаком (все редкости и именные), магазин и HUD захода в окне 1152×648
+#               и в крупном окне (около 3456×2168 или сколько даёт экран), в CHECKS_TMP/item_icons/shots.
 # Проба: app/probes/ItemIconProbe.cs. Сохранение — в CHECKS_TMP (путь Session подменён).
 # Запуск: godot-mono [--headless] --path . --fixed-fps 60 -s checks/items/item_icons.gd -- [window]
 const Mouse := preload("res://checks/common/mouse.gd")
@@ -219,6 +220,34 @@ func check_tooltip(screen: Node, c: Control, tag: String) -> void:
 	mouse_move(Vector2(5, 5), false)
 	await frames(2)
 
+# HUD захода: значок оружия в строке слотов (значок базы по WeaponDef) и значок в сообщении о подборе.
+func check_run_hud() -> void:
+	print("== HUD захода")
+	var router: Node = root.get_node("SceneRouter")
+	router.GoToRun()
+	await frames(30)
+	var main: Node = current_scene
+	var hud: Node = main.get_node("HudRoot")
+	var bar: Control = hud.get_node("%WeaponSlotsBar")
+	var sword_icon: Texture2D = load("res://data/items/bases/sword.tres").Icon
+	ok(bar.visible and bar.GetSlotIcon(0) == sword_icon and bar.GetSlotIcon(1) == null,
+		"строка слотов: у меча значок базы sword, пустой слот 2 без значка")
+	var toast: Control = hud.get_node("%LootToast")
+	var named_icon: Texture2D = load("res://data/items/named/north_wind_bow.tres").Icon
+	toast.ShowItem("Лук северного ветра", 4, true, named_icon)
+	await frames(2)
+	ok(toast.IsShown and toast.ShownIcon == named_icon, "сообщение о подборе со значком именного")
+	await shot("hud_1152x648")
+	if window:
+		var screen := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size
+		await set_canvas(Vector2i(mini(BIG.x, screen.x), mini(BIG.y, screen.y)))
+		await frames(6)
+		toast.ShowItem("Лук северного ветра", 4, true, named_icon)
+		await frames(2)
+		var real := DisplayServer.window_get_size()
+		await shot("hud_%dx%d" % [real.x, real.y])
+		await set_canvas(Vector2i(1152, 648))
+
 func run() -> void:
 	window = OS.get_cmdline_user_args().has("window")
 	var dir := checks_tmp("item_icons")
@@ -291,6 +320,8 @@ func run() -> void:
 		await shot("inventory_" + tag)
 		await check_tooltip(inv, inv.CellAt(Vector2i(1, 12)), tag)
 		await set_canvas(Vector2i(1152, 648))
+
+	await check_run_hud()
 
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)

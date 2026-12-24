@@ -30,6 +30,7 @@ tags: [модель, ресурс]
 | `TryGetBaseDef(string id, out ItemBaseDef def)` | ресурс базы по Id (`item.Base.Id`): путь от предмета к его [[WeaponDef]] или [[ShieldDef]]. Нужен, потому что по записи [[ItemBaseSpec]] `staff` и `meteor_staff` не различить: у обоих тип `Magic` |
 | `NamedSpecs()` | записи [[NamedItemSpec]] всех именных; база — та же запись [[ItemBaseSpec]], что в `BaseSpecs()` (поиск по ссылке на ресурс). База не из `Bases` — `InvalidOperationException` |
 | `TryGetNamedDef(string id, out NamedItemDef def)` | ресурс именного по `item.NamedId`: откуда взять `DisplayName` |
+| `IconForWeapon(WeaponDef weapon)` | значок оружия для строки слотов HUD ([[WeaponSlotsBar]]): `Icon` первой базы, у которой `Weapon` с тем же Id; нет такой — `null` |
 | `IconFor(ItemInstance item)` | значок предмета для интерфейса: `Icon` именного, если задан, иначе `Icon` базы по `item.Base.Id`; ничего не нашлось — `null`. Его зовёт `ItemDatabaseTexts.Icon` ([[IItemTextSource]], [[Иконки предметов]]) и [[LootController]] для сигнала `ItemPicked` |
 | `NamedAffixDefs()` | ресурсы бонусов всех именных; для текстов и проверки |
 | `AllPools()` | все восемь наборов с подписью (`Weapon/Melee`, `Boots`…), даже те, у которых пока нет базы; для проверочной сцены |

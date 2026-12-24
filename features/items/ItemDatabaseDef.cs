@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using Game.Core.Combat;
 using Game.Core.Items;
 using Game.Core.Save;
+using Game.Weapons;
 using Godot;
 
 namespace Game.Items;
@@ -183,6 +184,24 @@ public partial class ItemDatabaseDef : Resource
         if (item.NamedId is { } namedId && TryGetNamedDef(namedId, out NamedItemDef? named) && named.Icon != null)
             return named.Icon;
         return TryGetBaseDef(item.Base.Id, out ItemBaseDef? itemBase) ? itemBase.Icon : null;
+    }
+
+    /// <summary>
+    /// Значок оружия по его ресурсу: <see cref="ItemBaseDef.Icon"/> первой базы из <see cref="Bases"/>, у которой
+    /// <see cref="ItemBaseDef.Weapon"/> с тем же Id. Для строки слотов HUD: герой знает только <see cref="WeaponDef"/>
+    /// своих слотов, а не предмет, поэтому у именного оружия здесь значок его базы.
+    /// </summary>
+    /// <returns><c>null</c>, если ни одна база не ссылается на это оружие или у неё нет значка.</returns>
+    public Texture2D? IconForWeapon(WeaponDef weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        foreach (ItemBaseDef? def in Bases)
+        {
+            if (def?.Weapon != null && (def.Weapon == weapon || def.Weapon.Id == weapon.Id))
+                return def.Icon;
+        }
+
+        return null;
     }
 
     /// <summary>Наборы по слотам с подписью для журнала: так проверочная сцена обходит все наборы, даже без баз.</summary>

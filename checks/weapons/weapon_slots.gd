@@ -338,10 +338,14 @@ func main_part() -> void:
 	# 6. HUD
 	var bar = hud.get_node("%WeaponSlotsBar")
 	check("6: строка слотов видна, «1. Меч» выделен, «2. Лук»", bar.visible and bar.GetSlotText(0) == "1. Меч" and bar.GetSlotText(1) == "2. Лук" and bar.HighlightedSlot == 0, "%s | %s | %d" % [bar.GetSlotText(0), bar.GetSlotText(1), bar.HighlightedSlot])
+	var sword_icon: Texture2D = load("res://data/items/bases/sword.tres").Icon
+	var bow_icon: Texture2D = load("res://data/items/bases/bow.tres").Icon
+	check("6: значки слотов — значки баз меча и лука", sword_icon != null and bar.GetSlotIcon(0) == sword_icon and bar.GetSlotIcon(1) == bow_icon)
 	hero.SwapWeapon()
 	check("6: после смены выделен слот 2", bar.HighlightedSlot == 1)
 	hero.SetWeaponInSlot(0, load("res://data/weapons/meteor_staff.tres"))
 	check("6: замена в слоте 1 — «1. Метеоритный посох»", bar.GetSlotText(0) == "1. Метеоритный посох" and bar.HighlightedSlot == 1, bar.GetSlotText(0))
+	check("6: значок слота 1 — значок базы метеоритного посоха", bar.GetSlotIcon(0) == load("res://data/items/bases/meteor_staff.tres").Icon)
 	check("6: строка не ловит мышь", bar.mouse_filter == Control.MOUSE_FILTER_IGNORE and bar.get_node("Slots").mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	var r: Rect2 = bar.get_global_rect()
 	check("6: строка внутри окна", root.get_visible_rect().encloses(r), str(r))
@@ -360,6 +364,7 @@ func main_part() -> void:
 	c1.emit_signal("item_selected", 0)
 	await frames(1)
 	check("7: «пусто» в слоте 1 — слот пуст, HUD «1. —»", hero.GetWeapon(0) == null and c1.selected == 0 and bar.GetSlotText(0) == "1. —")
+	check("7: пустой слот без значка", bar.GetSlotIcon(0) == null)
 	hero.SetWeaponInSlot(0, load("res://data/weapons/sword.tres"))
 	hero.SwapWeapon()
 	await frames(1)

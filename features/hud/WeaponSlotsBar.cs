@@ -1,12 +1,16 @@
+using Game.Items;
 using Game.Player;
+using Game.Weapons;
 using Godot;
 
 namespace Game.Hud;
 
 /// <summary>
-/// Строка слотов оружия в HUD: названия оружия в слотах 1 и 2 (WeaponDef.DisplayName), оружие в руках выделено.
+/// Строка слотов оружия в HUD: значок и название оружия в слотах 1 и 2 (WeaponDef.DisplayName), оружие в руках выделено.
 /// Один скрипт без отдельного презентера (CLAUDE.md, «Интерфейс», п. 6): слушает Hero.WeaponsChanged и пишет
 /// названия в подписи. Героя только читает. Без героя строка скрыта.
+/// Значок — значок базы предмета с этим оружием (<see cref="ItemDatabaseDef.IconForWeapon"/>): герой знает только
+/// WeaponDef, поэтому у именного оружия значок его базы. Без базы данных или без значка значка нет.
 /// </summary>
 public partial class WeaponSlotsBar : PanelContainer
 {
@@ -15,6 +19,12 @@ public partial class WeaponSlotsBar : PanelContainer
 
     /// <summary>Подписи слотов по порядку: слот 1, слот 2.</summary>
     [Export] private Godot.Collections.Array<Label> _slotLabels = new();
+
+    /// <summary>Значки слотов по порядку, как подписи. Подкрашиваются цветом подписи.</summary>
+    [Export] private Godot.Collections.Array<TextureRect> _slotIcons = new();
+
+    /// <summary>База данных предметов: откуда брать значок оружия. Пусто — строка без значков.</summary>
+    [Export] private ItemDatabaseDef? _itemDatabase;
 
     [Export] private Color _activeColor = new(1f, 0.85f, 0.4f);
     [Export] private Color _inactiveColor = new(0.65f, 0.65f, 0.65f);
@@ -31,6 +41,10 @@ public partial class WeaponSlotsBar : PanelContainer
 
     /// <summary>Подпись слота (0 или 1) сейчас. Для проверок скриптом.</summary>
     public string GetSlotText(int slot) => slot >= 0 && slot < _slotLabels.Count ? _slotLabels[slot].Text : "";
+
+    /// <summary>Значок слота (0 или 1) сейчас; <c>null</c> — значка нет. Для проверок скриптом.</summary>
+    public Texture2D? GetSlotIcon(int slot) =>
+        slot >= 0 && slot < _slotIcons.Count && _slotIcons[slot].Visible ? _slotIcons[slot].Texture : null;
 
     /// <summary>Какой слот выделен как оружие в руках; −1 — никакой. Для проверок скриптом.</summary>
     public int HighlightedSlot { get; private set; } = -1;
@@ -103,9 +117,19 @@ public partial class WeaponSlotsBar : PanelContainer
             if (string.IsNullOrEmpty(name))
                 name = _emptyName;
 
+            Color color = i == HighlightedSlot ? _activeColor : _inactiveColor;
             Label label = _slotLabels[i];
             label.Text = string.Format(_formats[i], i + 1, name);
-            label.AddThemeColorOverride("font_color", i == HighlightedSlot ? _activeColor : _inactiveColor);
+            label.AddThemeColorOverride("font_color", color);
+
+            if (i < _slotIcons.Count)
+            {
+                WeaponDef? def = _bound.GetWeapon(i)?.Def;
+                TextureRect icon = _slotIcons[i];
+                icon.Texture = def != null ? _itemDatabase?.IconForWeapon(def) : null;
+                icon.Visible = icon.Texture != null;
+                icon.SelfModulate = color;
+            }
         }
     }
 }
