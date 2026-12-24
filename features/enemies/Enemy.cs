@@ -164,6 +164,29 @@ public partial class Enemy : CharacterBody3D
         }
     }
 
+    /// <summary>
+    /// Высота верха тела над корнем врага, м: верх формы столкновения тела (капсулы, коробки или цилиндра) с её сдвигом.
+    /// Для интерфейса над головой (полоска здоровья, цифры урона): у каждого вида своя капсула, отдельного маркера
+    /// в сценах врагов нет. Форма другого типа — только сдвиг формы по высоте.
+    /// </summary>
+    public float BodyTopHeight
+    {
+        get
+        {
+            if (_bodyShape == null)
+                return 0f;
+            // switch по типу с образцами — как цепочка dynamic_cast в C++, только короче.
+            float halfHeight = _bodyShape.Shape switch
+            {
+                CapsuleShape3D capsule => capsule.Height / 2f,
+                CylinderShape3D cylinder => cylinder.Height / 2f,
+                BoxShape3D box => box.Size.Y / 2f,
+                _ => 0f,
+            };
+            return _bodyShape.Position.Y + halfHeight;
+        }
+    }
+
     /// <summary>Множитель здоровья ступени сложности (<see cref="SetDifficulty"/>); по умолчанию 1.</summary>
     public float HealthMultiplier => _healthMultiplier;
 

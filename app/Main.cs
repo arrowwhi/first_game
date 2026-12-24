@@ -353,7 +353,7 @@ public partial class Main : Node3D
         _pauseMenu.CampRequested += OnCampRequested;
         _pauseMenu.MainMenuRequested += OnMainMenuRequested;
 
-        // Галочки отклика на попадание и подсказок управления: HUD и камера — соседние фичи меню, поэтому значения
+        // Галочки отклика на попадание, полосок здоровья врагов и подсказок управления: HUD и камера — соседние фичи меню, поэтому значения
         // из GameSettings им передаёт корень захода — при входе и после каждого изменения в настройках из паузы
         // (галочка или клавиша: подсказка управления показывает клавиши).
         ApplyGameplaySettings();
@@ -364,6 +364,7 @@ public partial class Main : Node3D
     {
         _hud.HitFeedback.DamageNumbersEnabled = Game.Menu.GameSettings.DamageNumbers;
         _hud.HitFeedback.HitEffectsEnabled = Game.Menu.GameSettings.HitEffects;
+        _hud.EnemyHealthBars.Enabled = Game.Menu.GameSettings.EnemyHealthBars;
         _camera.ShakeEnabled = Game.Menu.GameSettings.CameraShake;
         _hud.ControlsTip.Enabled = Game.Menu.GameSettings.ControlHints;
         _hud.ControlsTip.RefreshKeys();

@@ -60,8 +60,14 @@ public partial class HitFeedback : Node3D
     /// <summary>Хвост критической надписи: «25!».</summary>
     [Export] private string _critSuffix = "!";
 
-    /// <summary>Высота появления надписи над ногами цели, м.</summary>
+    /// <summary>Высота появления надписи над ногами цели, м. У врага — не ниже, чем <see cref="_numberAboveEnemyTop"/> над его телом.</summary>
     [Export] private float _numberHeight = 2.5f;
+
+    /// <summary>
+    /// На сколько выше верха тела врага (Enemy.BodyTopHeight) появляется надпись над ним, м: над полоской здоровья
+    /// (EnemyHealthBars), а не на ней. У высоких врагов (элита, босс) надпись поэтому выше <see cref="_numberHeight"/>.
+    /// </summary>
+    [Export] private float _numberAboveEnemyTop = 0.9f;
 
     /// <summary>Разброс точки появления по горизонтали, м: надписи от частых ударов не ложатся друг на друга.</summary>
     [Export] private float _numberSpread = 0.35f;
@@ -98,6 +104,11 @@ public partial class HitFeedback : Node3D
 
         public Node3D Owner { get; }
         public bool IsHero { get; }
+        // Высота надписи над ногами цели, м: у врага — над его головой и полоской здоровья.
+        public float NumberHeight;
+        // Разброс надписи по глубине только от камеры (−Z: камера смотрит вдоль −Z и не поворачивается): ближе к камере
+        // надпись сползала бы на экране вниз, на полоску здоровья врага.
+        public bool SpreadAwayOnly;
         public HurtboxComponent? Hurtbox;
         public HealthComponent? Health;
         public HurtboxComponent.HitResolvedEventHandler? OnHit;
@@ -198,7 +209,11 @@ public partial class HitFeedback : Node3D
     public void TrackEnemy(Enemy enemy)
     {
         Target? target = Track(enemy, enemy.Health, isHero: false);
-        if (target == null || enemy.Def is not { IsBoss: true })
+        if (target == null)
+            return;
+        target.NumberHeight = Mathf.Max(_numberHeight, enemy.BodyTopHeight + _numberAboveEnemyTop);
+        target.SpreadAwayOnly = true;
+        if (enemy.Def is not { IsBoss: true })
             return;
 
         target.Boss = enemy;
@@ -260,6 +275,7 @@ public partial class HitFeedback : Node3D
         {
             Hurtbox = FirstChildOfType<HurtboxComponent>(owner),
             Health = health,
+            NumberHeight = _numberHeight,
         };
 
         // Лямбды захватывают target: обработчик знает, чья это цель (в C++ — лямбда с захватом по значению).
@@ -342,7 +358,7 @@ public partial class HitFeedback : Node3D
             // Блок чуть выше цифры урона: при частичном блоке обе надписи видны. Кто принял удар, говорит перехватчик
             // зоны цели: барьер мага или щит (у героя он один, его ставит приём класса — Hero.SetupMove).
             string absorbedText = target.Hurtbox?.Guard is Barrier ? _barrierText : _blockText;
-            ShowNumber(absorbedText, _blockColor, _fontSize, feet + Vector3.Up * 0.35f);
+            ShowNumber(absorbedText, _blockColor, _fontSize, feet + Vector3.Up * 0.35f, target);
             SpawnEffect(_blockEffect, EffectPoint(feet, source));
         }
 
@@ -355,7 +371,7 @@ public partial class HitFeedback : Node3D
         if (isCritical)
             text += _critSuffix;
         Color color = target.IsHero ? _heroHitColor : isCritical ? _critColor : _enemyHitColor;
-        ShowNumber(text, color, isCritical ? _critFontSize : _fontSize, feet);
+        ShowNumber(text, color, isCritical ? _critFontSize : _fontSize, feet, target);
         SpawnEffect(isCritical ? _critEffect : _hitEffect, EffectPoint(feet, source));
 
         if (target.IsHero)
@@ -365,7 +381,7 @@ public partial class HitFeedback : Node3D
     private void OnHealed(Target target, float amount)
     {
         if (IsInstanceValid(target.Owner))
-            ShowNumber("+" + FormatAmount(amount), _healColor, _fontSize, target.Owner.GlobalPosition);
+            ShowNumber("+" + FormatAmount(amount), _healColor, _fontSize, target.Owner.GlobalPosition, target);
     }
 
     private void OnShieldBrokenChanged(bool broken)
@@ -405,7 +421,7 @@ public partial class HitFeedback : Node3D
 
     // ---------- Надписи и вспышки ----------
 
-    private void ShowNumber(string text, Color color, int fontSize, Vector3 feet)
+    private void ShowNumber(string text, Color color, int fontSize, Vector3 feet, Target target)
     {
         if (!_numbersEnabled || _maxNumbers <= 0)
             return;
@@ -426,7 +442,9 @@ public partial class HitFeedback : Node3D
 
         float dx = ((float)_rng.NextDouble() * 2f - 1f) * _numberSpread;
         float dz = ((float)_rng.NextDouble() * 2f - 1f) * _numberSpread;
-        number.Play(text, color, fontSize, feet + new Vector3(dx, _numberHeight, dz));
+        if (target.SpreadAwayOnly)
+            dz = -Mathf.Abs(dz);
+        number.Play(text, color, fontSize, feet + new Vector3(dx, target.NumberHeight, dz));
         _numbers.Add(number);
     }
 

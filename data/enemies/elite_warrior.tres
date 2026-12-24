@@ -8,6 +8,7 @@ script = ExtResource("1_def")
 Id = "elite_warrior"
 DisplayName = "Усиленный воин"
 IsBoss = false
+IsElite = true
 Strength = 0.0
 Agility = 0.0
 Intelligence = 0.0

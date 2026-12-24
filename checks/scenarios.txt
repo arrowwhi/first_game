@@ -82,6 +82,7 @@ hud/run_hit_feedback                  hud/run_hit_feedback.gd                   
 hud/ability_hit_feedback              hud/ability_hit_feedback.gd                74      -
 hud/run_hud_spawner                   hud/run_hud_spawner.gd                     52      -
 hud/controls_tip                      hud/controls_tip.gd                        60      -
+hud/enemy_health_bars                 hud/enemy_health_bars.gd                   40      -
 
 menu/pause:camp                       menu/pause.gd                              90      -      camp
 menu/pause:direct                     menu/pause.gd                              30      -      direct
@@ -99,6 +100,7 @@ menu/stretch:1280x960                 menu/stretch.gd                           
 menu/stretch:1920x1080                menu/stretch.gd                            60      window 1920 1080
 menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440
 hud/controls_tip:window               hud/controls_tip.gd                        60      window window
+hud/enemy_health_bars:window          hud/enemy_health_bars.gd                   60      window window
 camp/camp_hints:window                camp/camp_hints.gd                         20      window window
 camp/class_stats:window               camp/class_stats.gd                        20      window window
 player/hero_models:window             player/hero_models.gd                      30      window window

@@ -14,6 +14,7 @@ tags: [модель, ресурс]
 |---|---|---|---|
 | `Id` | строка | имя файла без `.tres`; после появления сохранений не меняется | пока никуда |
 | `DisplayName` | строка | имя для интерфейса | подпись полоски босса: [[BossHealthBar]] в HUD захода, [[BossTest]] |
+| `IsElite` | да/нет | элита: полоска здоровья над головой крупнее и в золотистой рамке | у `elite_warrior`; [[EnemyHealthBars]] |
 | `IsBoss` | да/нет | HUD показывает для врага большую полоску здоровья | у `skeleton_boss`; [[HudRoot]] по `EnemySpawned` захода |
 | `Strength`, `Agility`, `Intelligence`, `Endurance` | очки | базы основных характеристик | `StatsComponent.Setup` |
 | `StatRules` | ресурс | [[StatRulesDef]]: как производные считаются из основных; у всех врагов общий `data/stats/enemy_stat_rules.tres` | `BuildStatRules()` → `StatsComponent.Setup` |

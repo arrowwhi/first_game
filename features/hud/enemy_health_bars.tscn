@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/EnemyHealthBars.cs" id="1_bars"]
+
+[node name="EnemyHealthBars" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_bars")
+_headOffset = 0.08
+_size = Vector2(38, 5)
+_border = 1.0
+_eliteSize = Vector2(56, 7)
+_eliteBorder = 2.0
+_fillColor = Color(0.86, 0.17, 0.13, 1)
+_backgroundColor = Color(0.08, 0.06, 0.06, 0.75)
+_borderColor = Color(0, 0, 0, 0.85)
+_eliteBorderColor = Color(1, 0.78, 0.25, 1)
+_opacity = 0.9
