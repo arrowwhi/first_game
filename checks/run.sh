@@ -502,8 +502,10 @@ lock_path() {
 LOCK=$(lock_path)
 LOCK_OWNED=0
 
-proc_start() { # pid → время запуска процесса (пусто — процесса нет)
-	ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//'
+# pid → время запуска процесса (пусто — процесса нет). LC_ALL=C: формат lstart на macOS зависит от локали,
+# а раннеры двух рабочих копий могут идти с разными LC_ALL и LC_TIME.
+proc_start() {
+	LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//'
 }
 MY_START=$(proc_start $$)
 
@@ -574,6 +576,10 @@ clean_leftovers() {
 
 take_lock() {
 	local waited_for="" pid start where since reaper fake
+	if [ -z "$MY_START" ]; then
+		echo "Не удалось узнать время запуска раннера (LC_ALL=C ps -o lstart= -p $$ ничего не дал): без него замок прогона не взять." >&2
+		exit 2
+	fi
 	mkdir -p "$(dirname "$LOCK")"
 	clean_leftovers
 	while :; do
