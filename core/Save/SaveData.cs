@@ -54,6 +54,13 @@ public sealed class SaveData
     public List<ItemSave>? ShopStock { get; set; }
 
     /// <summary>
+    /// Рекорд бесконечного режима (<c>HeroProfile.EndlessBest</c>, PLAN.md, шаг 14): наибольшее число пройденных комнат.
+    /// Поле добавочное, версию формата не меняет, как <see cref="ShopStock"/>: файл без него читается с рекордом 0,
+    /// а старая сборка лишнее поле пропускает.
+    /// </summary>
+    public int? EndlessBest { get; set; }
+
+    /// <summary>
     /// Путь первого отсутствующего обязательного поля в именах JSON (<c>"hero.level"</c>); <c>null</c> — все на месте.
     /// Обязательны: <c>version</c>, <c>hero</c> с <c>level</c>, <c>experience</c>, <c>unspentPoints</c>, <c>gold</c>.
     /// Значения не проверяются: это работа <see cref="SaveMapper.Restore"/>.

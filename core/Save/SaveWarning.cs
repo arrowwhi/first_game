@@ -81,6 +81,9 @@ public enum SaveWarningKind
 
     /// <summary>В списке классов, получивших стартовый набор, число вне правил: запись пропущена.</summary>
     StartingKitUnknown = 19,
+
+    /// <summary>Рекорд бесконечного режима отрицательный: взят 0.</summary>
+    EndlessBestInvalid = 20,
 }
 
 /// <summary>Одно предупреждение загрузки: вид и текст для журнала (что и где лежало).</summary>
