@@ -2,7 +2,7 @@ namespace Game.Core.Progression;
 
 /// <summary>
 /// Числа бесконечного режима из ресурса <c>EndlessRulesDef</c> (PLAN.md, шаг 14): враги с ценой, глубиной и ролью,
-/// бюджет комнаты и его рост, период босса, глубина элиты, длина ступени, рост за последней ступенью, темп появления
+/// бюджет комнаты и его рост, период босса, глубина элиты, длина ступени, рост на последней ступени, темп появления
 /// и веса числа выходов. Чистые данные: конструктор только копирует списки и ничего не проверяет,
 /// проверка — <see cref="EndlessRules.Validate"/>.
 /// </summary>
@@ -16,8 +16,14 @@ public sealed class EndlessRulesSpec
     /// <param name="bossPeriod">Каждая N-я комната с боссом; 0 — боссов нет.</param>
     /// <param name="eliteFromDepth">С какой глубины может появиться элита.</param>
     /// <param name="roomsPerTier">Сколько комнат на одну ступень сложности.</param>
-    /// <param name="healthGrowthPastLastTier">Множитель здоровья за каждую комнату после последней ступени (например 1.05).</param>
-    /// <param name="damageGrowthPastLastTier">Множитель урона за каждую комнату после последней ступени.</param>
+    /// <param name="healthGrowthPastLastTier">
+    /// Множитель здоровья за каждую комнату, начиная с первой комнаты последней ступени
+    /// (глубина <c>(MaxTier − 1) × RoomsPerTier + 1</c>), например 1.05.
+    /// </param>
+    /// <param name="damageGrowthPastLastTier">
+    /// Множитель урона за каждую комнату, начиная с первой комнаты последней ступени
+    /// (глубина <c>(MaxTier − 1) × RoomsPerTier + 1</c>).
+    /// </param>
     /// <param name="groupDelay">Задержка между стартами соседних групп, с.</param>
     /// <param name="spawnInterval">Шаг появления врагов внутри группы, с.</param>
     /// <param name="exitCountWeights">Веса 1, 2 и 3 выходов (для <c>Game.Core.Rooms.RoomPlanner</c>). Копируется.</param>
@@ -75,10 +81,16 @@ public sealed class EndlessRulesSpec
     /// <summary>Сколько комнат на одну ступень сложности.</summary>
     public int RoomsPerTier { get; }
 
-    /// <summary>Множитель здоровья врагов за каждую комнату после последней ступени (например 1.05, не меньше 1).</summary>
+    /// <summary>
+    /// Множитель здоровья врагов за каждую комнату, начиная с первой комнаты последней ступени
+    /// (глубина <c>(MaxTier − 1) × RoomsPerTier + 1</c>): например 1.05, не меньше 1.
+    /// </summary>
     public float HealthGrowthPastLastTier { get; }
 
-    /// <summary>Множитель урона врагов за каждую комнату после последней ступени (например 1.05, не меньше 1).</summary>
+    /// <summary>
+    /// Множитель урона врагов за каждую комнату, начиная с первой комнаты последней ступени
+    /// (глубина <c>(MaxTier − 1) × RoomsPerTier + 1</c>): например 1.05, не меньше 1.
+    /// </summary>
     public float DamageGrowthPastLastTier { get; }
 
     /// <summary>Задержка между стартами соседних групп, с.</summary>

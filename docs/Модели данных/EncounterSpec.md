@@ -13,8 +13,8 @@ public sealed record EncounterSpec(IReadOnlyList<EncounterGroup> Groups, float H
 
 | Поле | Смысл |
 |---|---|
-| `Groups` | группы врагов по порядку появления, [[EncounterGroup]] |
-| `HealthMultiplier`, `DamageMultiplier` | множители здоровья и урона врагов на этой глубине; по ступени ([[TierSpec]]), за последней ступенью — с ростом из [[EndlessRulesSpec]] (в 14.A2) |
+| `Groups` | группы врагов по порядку появления, [[EncounterGroup]]: по одной на Id, в порядке первого появления в наборе; в комнате босса босс — первая группа. Всего врагов от 1 до `MaxEnemiesPerRoom` |
+| `HealthMultiplier`, `DamageMultiplier` | множители здоровья и урона врагов на этой глубине, из [[EndlessRules]]`.TierAt`: плавно между ступенями ([[TierSpec]]), с первой комнаты последней ступени — с ростом из [[EndlessRulesSpec]] |
 | `IsBoss` | комната с боссом ([[EndlessRules]]`.IsBossRoom`) |
 
 Сравнение по значению сравнивает список `Groups` по ссылке.
