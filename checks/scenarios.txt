@@ -91,7 +91,7 @@ menu/gameplay_settings                menu/gameplay_settings.gd                 
 audio/sound                           audio/sound.gd                             30      -
 
 admin/admin_view                      admin/admin_view.gd                        40      -
-admin/admin_edit                      admin/admin_edit.gd                        150     long
+admin/admin_edit                      admin/admin_edit.gd                        240     long
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
