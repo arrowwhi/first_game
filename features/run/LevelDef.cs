@@ -13,6 +13,13 @@ public partial class LevelDef : Resource
     /// <summary>Имя файла .tres без расширения (level_01). После появления сохранений не меняется.</summary>
     [Export] public string Id { get; set; } = "";
 
+    /// <summary>
+    /// Сцена арены уровня (шаг 14): её корень — скрипт <c>Game.Arenas.Arena</c> с точкой старта героя и точками
+    /// появления врагов. Её ставит под узел Stage корень захода Main. Тип поля — PackedScene: в инспекторе
+    /// нельзя потребовать корень определённого класса, проверяет его Main при постановке.
+    /// </summary>
+    [Export] public PackedScene? Arena { get; set; }
+
     /// <summary>Волны по порядку. Явный список, а не сканирование папки: порядок и состав видны в одном файле.</summary>
     [Export] public Array<WaveDef> Waves { get; set; } = new();
 
