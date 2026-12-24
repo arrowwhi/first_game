@@ -7,6 +7,14 @@ First Game собрана на движке Godot и работает на ср�
 Character Pack 1.0 и Dungeon Remastered 1.0, автор Kay Lousberg,
 www.kaylousberg.com, https://github.com/KayKit-Game-Assets
 
+Значки предметов — набор game-icons.net (https://game-icons.net), лицензия
+Creative Commons Attribution 3.0 (CC BY 3.0,
+https://creativecommons.org/licenses/by/3.0/). Icons made by Lorc
+(http://lorcblog.blogspot.com), Delapouite (http://delapouite.com),
+Carl Olsen (https://twitter.com/unstoppableCarl) и Willdabeast
+(http://wjbstories.blogspot.com). Изменено: у значков убран чёрный фон,
+рисунок перекрашивается в цвет редкости предмета.
+
 
 ========================================================================
 Godot Engine — https://godotengine.org

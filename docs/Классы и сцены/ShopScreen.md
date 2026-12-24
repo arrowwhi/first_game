@@ -55,7 +55,7 @@ public void Setup(HeroProfile profile, IItemTextSource? texts = null);
 
 - Модель приходит только отсюда (правило 5 зависимостей). Магазин, кошелёк, рюкзак и экипировка берутся из профиля, цены — из его магазина (`profile.Shop.Prices`); отдельного параметра цен нет.
 - У профиля должен быть магазин (`profile.Shop != null`), иначе `ArgumentException`. Профиль из [[Session]] магазин имеет всегда: он есть в `profile_rules.tres`.
-- `texts` — названия баз и бонусов для подсказки; лагерь передаёт `new ItemDatabaseTexts(itemDatabase, Session.Classes)` ([[IItemTextSource]]: с шага 13 и имена классов). Без него в подсказке Id.
+- `texts` — названия баз и бонусов для подсказки и значки ячеек (`texts.Icon(item)`, [[Иконки предметов]]); лагерь передаёт `new ItemDatabaseTexts(itemDatabase, Session.Classes)` ([[IItemTextSource]]: с шага 13 и имена классов). Без него в подсказке Id.
 - Можно вызвать до добавления экрана в дерево и после. Повторный вызов с другим профилем (после `Session.ProfileReplaced`) отписывается от старого профиля и пересобирает ячейки по новым `StockSize` и `Capacity`.
 - `Session` экран не читает и `Save()` не зовёт (правило 6 зависимостей). Ассортимент экран не обновляет.
 

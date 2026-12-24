@@ -36,7 +36,7 @@ tags: [класс, звук]
 | `RunAbilitiesController.ActiveUsed` | `ability_cast` | мир, у героя |
 | `LootController.GoldChanged` (золото выросло) | `coin` | мир, у героя |
 | `LootController.HealthPotionPicked`, `ManaPotionPicked` | `potion` | мир |
-| `LootController.BuffStarted`, `ItemPicked` | `buff`, `item_pickup` | мир |
+| `LootController.BuffStarted`, `ItemPicked` (значок в сигнале звук не использует) | `buff`, `item_pickup` | мир |
 
 Урон, поглощённый щитом, звучит блоком, а не уроном героя. `GoldChanged` приходит и при подключении добычи (с нулём): монета звучит только когда сумма выросла.
 

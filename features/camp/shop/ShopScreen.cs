@@ -114,7 +114,7 @@ public partial class ShopScreen : Control
     /// отписывается от старого и пересобирает ячейки.
     /// </summary>
     /// <param name="profile">Профиль героя. У него должен быть магазин (<see cref="HeroProfile.Shop"/>).</param>
-    /// <param name="texts">Названия баз и бонусов для подсказки; <c>null</c> — вместо названий Id.</param>
+    /// <param name="texts">Названия баз и бонусов для подсказки и значки предметов; <c>null</c> — вместо названий Id, вместо значков буквы.</param>
     /// <exception cref="ArgumentNullException">Профиль равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">У профиля нет магазина.</exception>
     public void Setup(HeroProfile profile, IItemTextSource? texts = null)
@@ -396,6 +396,9 @@ public partial class ShopScreen : Control
         _gold.Short = false;
     }
 
+    // Значок предмета от поставщика: свой у именного, иначе значок базы. Без поставщика или значка ячейка покажет букву.
+    private Texture2D? IconOf(ItemInstance? item) => item is null ? null : _texts?.Icon(item);
+
     // Перерисовка целиком: ячеек меньше тридцати, а одно место для всех случаев проще держать верным.
     private void Refresh()
     {
@@ -403,14 +406,20 @@ public partial class ShopScreen : Control
             return;
 
         for (int i = 0; i < _stockCells.Count; i++)
-            _stockCells[i].ShowItem(i < _shop.Stock.Count ? _shop.Stock[i] : null);
+        {
+            ItemInstance? item = i < _shop.Stock.Count ? _shop.Stock[i] : null;
+            _stockCells[i].ShowItem(item, IconOf(item));
+        }
 
         Backpack backpack = _profile.Backpack;
         // Рюкзак после загрузки старого сохранения может быть переполнен: лишние предметы видны, их можно продать.
         while (_backpackCells.Count < backpack.Count)
             AddBackpackCell();
         for (int i = 0; i < _backpackCells.Count; i++)
-            _backpackCells[i].ShowItem(i < backpack.Count ? backpack.Items[i] : null);
+        {
+            ItemInstance? item = i < backpack.Count ? backpack.Items[i] : null;
+            _backpackCells[i].ShowItem(item, IconOf(item));
+        }
         _tooltip.HeroClass = _profile.Class;
 
         _gold.Amount = _profile.Wallet.Amount;

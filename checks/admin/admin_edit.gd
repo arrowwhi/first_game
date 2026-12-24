@@ -285,6 +285,7 @@ func phase_edit() -> void:
 
 	# Правка базы предмета при открытом профиле: в нём меч этой базы.
 	a.Select(ITEMS, "sword")
+	var sword_before := text_of("res://data/items/bases/sword.tres")
 	var new_growth := snappedf(old_growth + 0.05, 0.001)
 	a.EditField("LevelGrowth", new_growth)
 	var expected := FileAccess.open(checks_tmp() + "/expected.json", FileAccess.WRITE)
@@ -303,6 +304,15 @@ func phase_edit() -> void:
 	ok(a.ApplyNoticeText == notice and notice.contains("со следующего захода"),
 		"обе строки остаются при переходе по вкладкам")
 	ok(is_equal_approx(cached_sword.LevelGrowth, old_growth), "закешированная база меча до перезапуска прежняя")
+	# Значок — ссылка на файл текстуры: запись базы и копии её не теряет.
+	var sword_text := text_of("res://data/items/bases/sword.tres")
+	ok(sword_text.contains("path=\"res://assets/own/ui/item_icons/broadsword.svg\"") and sword_text.contains("Icon = ExtResource("),
+		"после записи меча ссылка на значок в файле осталась")
+	ok(diff_lines(sword_before, sword_text) == 1, "дифф файла меча со значком — одна строка (%d)" % diff_lines(sword_before, sword_text))
+	var sword_copy_text := text_of("res://data/items/bases/sword_admin.tres")
+	ok(sword_copy_text.contains("item_icons/broadsword.svg") and sword_copy_text.contains("Icon = ExtResource("),
+		"у копии базы ссылка на тот же значок")
+	ok(named_text.contains("item_icons/") and named_text.contains("Icon = ExtResource("), "у копии именного ссылка на его значок")
 
 	# Новый заход после возврата в меню.
 	a.BackButton.pressed.emit()
@@ -383,6 +393,10 @@ func phase_verify() -> void:
 	ok(is_equal_approx(load("res://data/items/bases/sword.tres").LevelGrowth, expected["growth"]),
 		"после перезапуска у меча новый рост за уровень")
 	ok(is_equal_approx(minion.MoveSpeed, expected["speed"]), "после перезапуска у скелета новая скорость")
+	var sword_def: Resource = load("res://data/items/bases/sword.tres")
+	var sword_admin_def: Resource = load("res://data/items/bases/sword_admin.tres")
+	ok(sword_def.Icon != null and sword_def.Icon.resource_path.ends_with("item_icons/broadsword.svg"), "после перезапуска у меча прежний значок")
+	ok(sword_admin_def != null and sword_admin_def.Icon == sword_def.Icon, "у копии базы тот же значок, что у меча")
 	a.BackButton.pressed.emit()
 	await frames(10)
 	root.get_node("SceneRouter").GoToCamp()

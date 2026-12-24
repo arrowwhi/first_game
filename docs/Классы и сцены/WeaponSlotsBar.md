@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # WeaponSlotsBar
 
-Строка HUD с двумя слотами оружия героя: «1. Меч   2. Лук   X — сменить». Класс `Game.Hud.WeaponSlotsBar` наследует `PanelContainer`.
+Строка HUD с двумя слотами оружия героя: значок и «1. Меч   2. Лук   X — сменить». Класс `Game.Hud.WeaponSlotsBar` наследует `PanelContainer`.
 
 - Скрипт: `features/hud/WeaponSlotsBar.cs`
 - Сцена: `features/hud/weapon_slots_bar.tscn`
@@ -13,7 +13,7 @@ tags: [класс, сцена, интерфейс]
 
 ## Что делает
 
-Для каждого слота пишет в метку «номер. имя» (`WeaponDef.DisplayName`, у пустого слота `_emptyName` «—»). Слот в руках (`Hero.ActiveSlot`) окрашен `_activeColor`, второй — `_inactiveColor`. Обновляется по `Hero.WeaponsChanged`. Без героя строка скрыта.
+Для каждого слота пишет в метку «номер. имя» (`WeaponDef.DisplayName`, у пустого слота `_emptyName` «—») и ставит значок слева от неё. Значок — значок базы предмета с этим оружием: `ItemDatabaseDef.IconForWeapon(def)` ([[ItemDatabaseDef]], [[Иконки предметов]]). Герой знает только [[WeaponDef]] своих слотов, а не предмет, поэтому у именного оружия здесь значок его базы. У пустого слота и без базы данных значка нет. Слот в руках (`Hero.ActiveSlot`) окрашен `_activeColor`, второй — `_inactiveColor`; значок подкрашен тем же цветом, что подпись. Обновляется по `Hero.WeaponsChanged`. Без героя строка скрыта.
 
 Мышь не ловит (`mouse_filter = Ignore` у панели и всех детей): щелчок сквозь неё доходит до героя.
 
@@ -22,8 +22,8 @@ tags: [класс, сцена, интерфейс]
 | Узел | Тип | Зачем |
 |---|---|---|
 | `WeaponSlotsBar` | `PanelContainer` | корень, тёмная подложка; в `hud_root.tscn` прижат к левому нижнему углу (отступы 20 px) |
-| `Slots` | `HBoxContainer` | ряд меток |
-| `Slot1Label`, `Slot2Label` | `Label` | слоты 1 и 2 |
+| `Slots` | `HBoxContainer` | ряд слотов |
+| `Slot1`, `Slot2` | `HBoxContainer` | слоты 1 и 2: `Icon` (`TextureRect` 22 × 22, фильтр Linear Mipmap) и `Label` |
 | `HintLabel` | `Label` | подсказка «X — сменить» |
 
 ## Настройки (`[Export]`)
@@ -31,7 +31,9 @@ tags: [класс, сцена, интерфейс]
 | Поле | По умолчанию | Смысл |
 |---|---|---|
 | `_hero` | пусто | герой; можно задать вызовом `Setup` |
-| `_slotLabels` | `Slot1Label`, `Slot2Label` | метки слотов по порядку |
+| `_slotLabels` | `Slot1/Label`, `Slot2/Label` | метки слотов по порядку |
+| `_slotIcons` | `Slot1/Icon`, `Slot2/Icon` | значки слотов по порядку |
+| `_itemDatabase` | `data/items/item_database.tres` | откуда брать значок оружия; пусто — без значков |
 | `_activeColor` | (1; 0,85; 0,4) | цвет слота в руках |
 | `_inactiveColor` | (0,65; 0,65; 0,65) | цвет второго слота |
 | `_emptyName` | «—» | имя пустого слота |
@@ -42,6 +44,7 @@ tags: [класс, сцена, интерфейс]
 |---|---|
 | `void Setup(Hero hero)` | Подключить героя: подписка на `WeaponsChanged`, показ строки. |
 | `string GetSlotText(int slot)` | Текст метки слота — для проверок. |
+| `Texture2D? GetSlotIcon(int slot)` | Видный значок слота или `null` — для проверок. |
 | `int HighlightedSlot` | Какой слот выделен (−1 — героя нет) — для проверок. |
 
 ## Подписки
@@ -50,5 +53,5 @@ HUD может жить меньше героя, а подписка `+=` хра
 
 ## Связи
 
-- Героя передаёт [[HudRoot]] (`SetupWeapons`), которому его даёт [[Main]].
+- Героя передаёт [[HudRoot]] (`SetupWeapons`), которому его даёт [[Main]]. Базу данных предметов строка получает своим `[Export]` в сцене: [[HudRoot]] и [[Main]] для значков не менялись, автозагрузки строка не читает.
 - Слушает [[Hero]] (`WeaponsChanged`). Механизм: [[Слоты оружия]].

@@ -8,6 +8,8 @@ tags: [класс, сцена, интерфейс]
 
 ## Что показывает
 
+В правом верхнем углу — значок предмета от поставщика (`IItemTextSource.Icon`), подкрашенный так же, как в ячейке (`UiColors.IconTint`, [[Иконки предметов]]). Без значка угол пуст.
+
 Сверху вниз:
 
 1. Название цветом редкости: название базы от поставщика ([[IItemTextSource]]), без него — Id базы. У именного предмета — его название (`NamedName`) и цвет темы `named` (`UiColors.OfItem`).
@@ -23,7 +25,7 @@ tags: [класс, сцена, интерфейс]
 
 | Метод | Смысл |
 |---|---|
-| `Setup(IItemTextSource?)` | поставщик названий баз и бонусов; без него видны Id |
+| `Setup(IItemTextSource?)` | поставщик названий баз и бонусов и значков; без него видны Id и нет значка |
 | `ShowFor(item, comparison = null, price = null, priceCaption = "Цена")` | заполнить и показать; размер панели пересчитывается сразу |
 | `PlaceNear(Rect2 anchor)` | поставить рядом с прямоугольником в координатах окна: справа, а если не влезает — слева; вровень с верхом и внутри окна |
 | `Hide()` | спрятать (метод `CanvasItem`) |
@@ -37,7 +39,7 @@ tags: [класс, сцена, интерфейс]
 
 ## Сцена
 
-Корень: тема `ui_theme.tres`, вариант `TooltipPanel`, `top_level = true` (стоит поверх, координаты окна), `mouse_filter = Ignore` у всех узлов, ширина не меньше 260 px. Внутри `Box` (`VBoxContainer`): `Name`, `Info`, `Named` (скрыта у обычных; поле `_named`), `HeroClass` (скрыта у предметов без класса; поле `_heroClass`, шаблон `_heroClassFormat` «Класс: {0}»), разделитель, `Properties`, `AffixesTitle`, `Affixes`, `Price` ([[StatRow]]), `Compare` (разделитель, `CompareTitle`, `CompareRows` — свойства, `CompareStatsTitle`, `CompareStats` — бонусы). Подзаголовки и пустые списки скрываются. Строки создаются из `stat_row.tscn` (`_rowScene`); старые убираются из дерева сразу, чтобы не входить в размер.
+Корень: тема `ui_theme.tres`, вариант `TooltipPanel`, `top_level = true` (стоит поверх, координаты окна), `mouse_filter = Ignore` у всех узлов, ширина не меньше 260 px. Поверх `Box` в правом верхнем углу — `Icon` (`TextureRect` 48 × 48, поле `_icon`, фильтр Linear Mipmap). У `Name` и `Info` справа отступ 56 px (пустой `StyleBox` с `content_margin_right`), чтобы текст не заходил под значок. Внутри `Box` (`VBoxContainer`): `Name`, `Info`, `Named` (скрыта у обычных; поле `_named`), `HeroClass` (скрыта у предметов без класса; поле `_heroClass`, шаблон `_heroClassFormat` «Класс: {0}»), разделитель, `Properties`, `AffixesTitle`, `Affixes`, `Price` ([[StatRow]]), `Compare` (разделитель, `CompareTitle`, `CompareRows` — свойства, `CompareStatsTitle`, `CompareStats` — бонусы). Подзаголовки и пустые списки скрываются. Строки создаются из `stat_row.tscn` (`_rowScene`); старые убираются из дерева сразу, чтобы не входить в размер.
 
 ## Связи
 

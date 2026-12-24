@@ -130,7 +130,7 @@ public partial class InventoryScreen : Control
     /// и после, в том числе повторно с другим профилем (новая игра, загрузка): от прежнего экран отпишется.
     /// </summary>
     /// <param name="profile">Профиль героя. Экран меняет его экипировку и рюкзак только через Core.</param>
-    /// <param name="texts">Названия баз и бонусов; <c>null</c> — вместо названий Id.</param>
+    /// <param name="texts">Названия баз и бонусов и значки предметов; <c>null</c> — вместо названий Id, вместо значков буквы.</param>
     public void Setup(HeroProfile profile, IItemTextSource? texts)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -606,11 +606,17 @@ public partial class InventoryScreen : Control
 
     // --- Перерисовка ---
 
+    // Значок предмета от поставщика: свой у именного, иначе значок базы. Без поставщика или значка ячейка покажет букву.
+    private Texture2D? IconOf(ItemInstance? item) => item is null ? null : _texts?.Icon(item);
+
     private void RefreshAll()
     {
         HeroProfile? profile = _bound;
         foreach ((EquipSlot slot, ItemCell cell) in _equipmentCells)
-            cell.ShowItem(profile?.Equipment.Get(slot));
+        {
+            ItemInstance? item = profile?.Equipment.Get(slot);
+            cell.ShowItem(item, IconOf(item));
+        }
         // Слот щита у класса без щита виден, но выключен: тень и курсор запрета, предметы в него не бросаются.
         _shieldCell.Disabled = profile is not null && !profile.Equipment.HasShieldSlot;
         _tooltip.HeroClass = profile?.Class ?? HeroClass.None;
@@ -619,7 +625,10 @@ public partial class InventoryScreen : Control
         if (backpack is not null)
             EnsureBackpackCells(Math.Max(backpack.Capacity, backpack.Count));
         for (int i = 0; i < _backpackCells.Count; i++)
-            _backpackCells[i].ShowItem(backpack is not null && i < backpack.Count ? backpack.Items[i] : null);
+        {
+            ItemInstance? item = backpack is not null && i < backpack.Count ? backpack.Items[i] : null;
+            _backpackCells[i].ShowItem(item, IconOf(item));
+        }
         _backpackCount.Text = Format(_backpackCountFormat, backpack?.Count ?? 0, backpack?.Capacity ?? 0);
 
         // Отметка «в руках» — прозрачностью, а не Visible: так раскладка не прыгает при смене активного места.

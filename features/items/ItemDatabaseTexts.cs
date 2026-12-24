@@ -1,20 +1,22 @@
 using System.Collections.Generic;
 using Game.Core.Items;
 using Game.Shared;
+using Godot;
 
 namespace Game.Items;
 
 /// <summary>
 /// Названия баз, бонусов и именных предметов для виджетов из ресурсов предметов: <see cref="ItemBaseDef.DisplayName"/>,
 /// <see cref="AffixDef.DisplayName"/> и <see cref="NamedItemDef.DisplayName"/> по Id, названия классов героя —
-/// <see cref="HeroClassDef.DisplayName"/> по номеру класса. Бонусы — из всех наборов и
+/// <see cref="HeroClassDef.DisplayName"/> по номеру класса, значки предметов — <see cref="ItemDatabaseDef.IconFor"/>. Бонусы — из всех наборов и
 /// у именных предметов (у них бывают бонусы вне наборов). Реализует <see cref="IItemTextSource"/> из общего слоя: виджеты
 /// в shared/ui ресурсов предметов не видят, а экран создаёт этот объект и передаёт его в подсказку через Setup.
-/// Таблицы собираются один раз в конструкторе; ресурс только читается.
+/// Таблицы названий собираются один раз в конструкторе, значки ищет сама база данных; ресурс только читается.
 /// </summary>
 // sealed class без базового класса движка: обычный объект C#, его не нужно добавлять в дерево сцены.
 public sealed class ItemDatabaseTexts : IItemTextSource
 {
+    private readonly ItemDatabaseDef _database;
     private readonly Dictionary<string, string> _baseNames = new();
     private readonly Dictionary<string, string> _affixNames = new();
     private readonly Dictionary<string, string> _namedNames = new();
@@ -26,6 +28,7 @@ public sealed class ItemDatabaseTexts : IItemTextSource
     /// </param>
     public ItemDatabaseTexts(ItemDatabaseDef database, IEnumerable<HeroClassDef>? classes = null)
     {
+        _database = database;
         foreach (HeroClassDef? def in classes ?? [])
         {
             if (def != null)
@@ -70,4 +73,6 @@ public sealed class ItemDatabaseTexts : IItemTextSource
     public string? NamedName(string namedId) => _namedNames.GetValueOrDefault(namedId);
 
     public string? ClassName(HeroClass heroClass) => _classNames.GetValueOrDefault(heroClass);
+
+    public Texture2D? Icon(ItemInstance item) => _database.IconFor(item);
 }

@@ -157,12 +157,16 @@ func run() -> void:
 	ok(a.Card.FieldCount == rows.size(), "карточка показывает все строки (%d)" % rows.size())
 	ok(a.ItemPreview.visible and a.ItemPreview.ItemName != "", "превью предмета: " + a.ItemPreview.ItemName)
 	ok(a.ItemPreview.Cell.HasItem, "ячейка превью показывает предмет")
+	var sword_icon: Texture2D = load("res://data/items/bases/sword.tres").Icon
+	ok(by_prop.has("Icon") and by_prop["Icon"][3] == "False", "значок базы в карточке — строка только для чтения: " + str(by_prop.get("Icon", [])))
+	ok(sword_icon != null and a.ItemPreview.Cell.get_node("IconBox/Icon").texture == sword_icon, "ячейка превью показывает значок базы меча")
 	ok(not a.EditField("Id", "x"), "правка Id отклонена")
 	ok(not a.IsDirty(ITEMS, "sword"), "меч не изменён")
 
 	a.Select(ITEMS, "dawn_blade")
 	await frames(2)
 	ok(a.ItemPreview.ItemName != "", "превью именного: " + a.ItemPreview.ItemName)
+	ok(a.ItemPreview.Cell.get_node("IconBox/Icon").texture == load("res://data/items/named/dawn_blade.tres").Icon, "ячейка превью именного — его собственный значок")
 	a.Select(ITEMS, "mana_regen")
 	await frames(2)
 	ok(a.NotesOf(ITEMS, "mana_regen").contains("только у именных"), "бонус только у именных помечен: " + a.NotesOf(ITEMS, "mana_regen"))

@@ -360,7 +360,7 @@ func sandbox_checks() -> void:
 
 	print("== Песочница: предмет")
 	var picked := []
-	loot.ItemPicked.connect(func(nm, r, _named): picked.append([nm, r]))
+	loot.ItemPicked.connect(func(nm, r, _named, icon): picked.append([nm, r, icon]))
 	var item: Node = of_kind(loot, ITEM)[0]
 	var item_id: String = item.ItemBaseId
 	var item_rarity: int = item.ItemRarity
@@ -368,6 +368,7 @@ func sandbox_checks() -> void:
 	await frames(4)
 	ok(loot.RunItemCount == 1 and loot.GetRunItemIds()[0] == item_id, "предмет %s в рюкзаке захода" % item_id)
 	ok(picked.size() == 1 and picked[0][0] == display_name(item_id) and picked[0][1] == item_rarity, "ItemPicked(%s, %d): название %s" % [item_id, item_rarity, picked[0][0] if picked.size() > 0 else "?"])
+	ok(picked.size() == 1 and picked[0][2] != null and picked[0][2] == base_icon(item_id), "ItemPicked(%s): значок базы" % item_id)
 	ok(loot.FreeItemSlots == 19, "свободно 19 мест")
 
 	print("== Песочница: новый заход (R)")
@@ -449,7 +450,7 @@ func main_checks() -> void:
 	rc.EnemyDied.connect(func(id, pos): died.append([id, pos]))
 
 	var picked := []
-	loot.ItemPicked.connect(func(nm, r, _named): picked.append([nm, r]))
+	loot.ItemPicked.connect(func(nm, r, _named, icon): picked.append([nm, r, icon]))
 	loot.DropFor("elite_warrior", hero.global_position)
 	await frames(1)
 	await pick_all_near(loot, hero, 3.0)
@@ -460,6 +461,7 @@ func main_checks() -> void:
 	var toast: Node = hud.get_node("%LootToast")
 	var names := ["Обычный", "Необычный", "Редкий", "Эпический"]
 	ok(toast.IsShown and toast.Message == "Подобран: %s (%s)" % [item1, names[rarity1 - 1]], "HUD: «%s»" % toast.Message)
+	ok(picked.size() > 0 and toast.ShownIcon != null and toast.ShownIcon == picked[-1][2], "HUD: значок подобранного предмета")
 	ok(hud.get_node("%GoldCounter").Text == "Золото: %d" % loot.GoldCollected, "HUD: «%s»" % hud.get_node("%GoldCounter").Text)
 
 	# Волны: убиваем всех, как в check_main_run5.
@@ -542,7 +544,7 @@ func main_checks() -> void:
 	setup_loot(scene, 4243, 20 - bp0 - 2)
 	var before_death := session_profile()
 	var picked3 := []
-	loot.ItemPicked.connect(func(nm, r, _named): picked3.append(nm))
+	loot.ItemPicked.connect(func(nm, r, _named, _icon): picked3.append(nm))
 	loot.DropFor("elite_warrior", hero.global_position)
 	await frames(1)
 	await pick_all_near(loot, hero, 3.0)
@@ -599,6 +601,14 @@ func main_checks() -> void:
 	scene = current_scene
 	ok(scene.get_node("Pickups").get_child_count() == 0 and is_equal_approx(scene.get_node("Hero").Stats.GetStat(MOVE_SPEED), base_speed), "новый заход: арена пуста, скорость базовая")
 
+
+# Значок базы из данных: его шлёт LootController.ItemPicked для обычного предмета.
+func base_icon(base_id: String) -> Texture2D:
+	var db = load("res://data/items/item_database.tres")
+	for b in db.Bases:
+		if b.Id == base_id:
+			return b.Icon
+	return null
 
 # Название базы для интерфейса (как шлёт LootController.ItemPicked): DisplayName, а без него — Id.
 func display_name(base_id: String) -> String:

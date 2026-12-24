@@ -8,18 +8,27 @@ custom_minimum_size = Vector2(64, 64)
 theme = ExtResource("2_theme")
 theme_type_variation = &"ItemCell"
 script = ExtResource("1_cell")
-_icon = NodePath("Icon")
+_icon = NodePath("IconBox/Icon")
 _letter = NodePath("Letter")
 _level = NodePath("Level")
 _emptyHint = NodePath("EmptyHint")
 _selection = NodePath("Selection")
 _shade = NodePath("Shade")
 
-[node name="Icon" type="TextureRect" parent="."]
-visible = false
+[node name="IconBox" type="MarginContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/margin_left = 3
+theme_override_constants/margin_top = 3
+theme_override_constants/margin_right = 3
+theme_override_constants/margin_bottom = 3
+
+[node name="Icon" type="TextureRect" parent="IconBox"]
+visible = false
+texture_filter = 4
+layout_mode = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5

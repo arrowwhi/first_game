@@ -2,11 +2,13 @@
 
 [ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="1_def"]
 [ext_resource type="Resource" path="res://data/weapons/bow.tres" id="2_weapon"]
+[ext_resource type="Texture2D" path="res://assets/own/ui/item_icons/pocket_bow.svg" id="icon_pocket_bow"]
 
 [resource]
 script = ExtResource("1_def")
 Id = "bow"
 DisplayName = "Лук"
+Icon = ExtResource("icon_pocket_bow")
 Slot = 1
 HeroClass = 2
 LevelGrowth = 0.15

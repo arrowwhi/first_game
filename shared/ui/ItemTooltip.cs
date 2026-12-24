@@ -4,7 +4,7 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Подсказка предмета: название цветом редкости (у именного — цветом «именной» и строкой «Именной» под редкостью),
+/// Подсказка предмета: значок в углу, название цветом редкости (у именного — цветом «именной» и строкой «Именной» под редкостью),
 /// тип, редкость и уровень, главные свойства, бонусы, цена
 /// и сравнение с надетым. Бонусы и в описании, и в сравнении идут под подзаголовком «Бонусы», отдельно от главных свойств. Виджет: только показывает то, что ему передали, и ничего не считает сам —
 /// цену считает экран (<c>PriceRules</c>), сравнение — Core (<see cref="ItemComparison"/>).
@@ -17,6 +17,9 @@ namespace Game.Shared;
 /// </summary>
 public partial class ItemTooltip : PanelContainer
 {
+    /// <summary>Значок предмета в правом верхнем углу: от поставщика (<see cref="IItemTextSource.Icon"/>). Нет значка — скрыт.</summary>
+    [Export] private TextureRect _icon = null!;
+
     [Export] private Label _name = null!;
     [Export] private Label _info = null!;
 
@@ -75,6 +78,9 @@ public partial class ItemTooltip : PanelContainer
         _name.Text = ItemTextFormat.ItemName(item, _texts);
         _name.AddThemeColorOverride("font_color", UiColors.OfItem(this, item));
         _info.Text = ItemTextFormat.ItemInfo(item);
+        _icon.Texture = _texts?.Icon(item);
+        _icon.Visible = _icon.Texture != null;
+        _icon.SelfModulate = UiColors.IconTint(this, item);
         _named.Visible = item.IsNamed;
         _named.Text = ItemTextFormat.NamedCaption;
         _named.AddThemeColorOverride("font_color", UiColors.Named(this));

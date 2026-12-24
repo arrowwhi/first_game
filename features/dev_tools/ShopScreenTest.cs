@@ -160,7 +160,8 @@ public partial class ShopScreenTest : Control
         cell.Address = new Vector2I(0, slot);
         AddChild(cell);
         cell.Position = new Vector2(GetViewportRect().Size.X - 140, 60);
-        cell.ShowItem(_profile.Equipment.Get((EquipSlot)slot));
+        ItemInstance? item = _profile.Equipment.Get((EquipSlot)slot);
+        cell.ShowItem(item, item is null ? null : _database.IconFor(item));
         return cell;
     }
 

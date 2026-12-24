@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using Game.Core.Combat;
 using Game.Core.Items;
 using Game.Core.Save;
+using Game.Weapons;
 using Godot;
 
 namespace Game.Items;
@@ -169,6 +170,38 @@ public partial class ItemDatabaseDef : Resource
         ArgumentNullException.ThrowIfNull(id);
         _baseDefsById ??= BuildBaseDefsById();
         return _baseDefsById.TryGetValue(id, out def);
+    }
+
+    /// <summary>
+    /// Значок предмета для интерфейса: у именного — его <see cref="NamedItemDef.Icon"/>, а если он не задан или
+    /// именного нет в <see cref="NamedItems"/>, — <see cref="ItemBaseDef.Icon"/> базы по <c>item.Base.Id</c>.
+    /// </summary>
+    /// <returns><c>null</c>, если значка нет ни у именного, ни у базы или базы нет в <see cref="Bases"/>.</returns>
+    /// <exception cref="InvalidOperationException">В <see cref="Bases"/> или <see cref="NamedItems"/> пустой элемент или Id повторяется.</exception>
+    public Texture2D? IconFor(ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.NamedId is { } namedId && TryGetNamedDef(namedId, out NamedItemDef? named) && named.Icon != null)
+            return named.Icon;
+        return TryGetBaseDef(item.Base.Id, out ItemBaseDef? itemBase) ? itemBase.Icon : null;
+    }
+
+    /// <summary>
+    /// Значок оружия по его ресурсу: <see cref="ItemBaseDef.Icon"/> первой базы из <see cref="Bases"/>, у которой
+    /// <see cref="ItemBaseDef.Weapon"/> с тем же Id. Для строки слотов HUD: герой знает только <see cref="WeaponDef"/>
+    /// своих слотов, а не предмет, поэтому у именного оружия здесь значок его базы.
+    /// </summary>
+    /// <returns><c>null</c>, если ни одна база не ссылается на это оружие или у неё нет значка.</returns>
+    public Texture2D? IconForWeapon(WeaponDef weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        foreach (ItemBaseDef? def in Bases)
+        {
+            if (def?.Weapon != null && (def.Weapon == weapon || def.Weapon.Id == weapon.Id))
+                return def.Icon;
+        }
+
+        return null;
     }
 
     /// <summary>Наборы по слотам с подписью для журнала: так проверочная сцена обходит все наборы, даже без баз.</summary>

@@ -3,7 +3,7 @@ using Godot;
 namespace Game.Hud;
 
 /// <summary>
-/// Короткое сообщение о добыче: «Подобран: название (редкость)» (у именного — «(Именной)»), «Рюкзак полон»
+/// Короткое сообщение о добыче: значок и «Подобран: название (редкость)» (у именного — «(Именной)»), «Рюкзак полон»
 /// или «Новый уровень N: +K очков». Висит <c>_showTime</c> секунд,
 /// новое сообщение заменяет прежнее и заново заводит время. Виджет только показывает: что и когда показать,
 /// решает презентер <see cref="HudRoot"/>.
@@ -11,6 +11,15 @@ namespace Game.Hud;
 public partial class LootToast : PanelContainer
 {
     [Export] private Label _label = null!;
+
+    /// <summary>Значок подобранного предмета слева от текста; у остальных сообщений скрыт.</summary>
+    [Export] private TextureRect _icon = null!;
+
+    /// <summary>
+    /// Насколько значок светлее цвета надписи: 0 — ровно цвет редкости, 1 — белый. Как у ячейки предмета
+    /// (<c>UiColors.IconWhiteness</c>), но здесь своё поле: HUD не берёт цвета из темы лагеря.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,1,0.05")] private float _iconWhiteness = 0.35f;
 
     /// <summary>Шаблон подбора предмета: {0} — название, {1} — редкость.</summary>
     [Export] private string _itemFormat = "Подобран: {0} ({1})";
@@ -50,6 +59,9 @@ public partial class LootToast : PanelContainer
     /// <summary>Видно ли сообщение. Для проверок скриптом.</summary>
     public bool IsShown => Visible;
 
+    /// <summary>Значок, видный сейчас; <c>null</c> — без значка. Для проверок скриптом.</summary>
+    public Texture2D? ShownIcon => _icon.Visible ? _icon.Texture : null;
+
     public override void _Ready()
     {
         Visible = false;
@@ -68,21 +80,22 @@ public partial class LootToast : PanelContainer
 
     /// <summary>
     /// Подобран предмет. <paramref name="rarity"/> — число Rarity (1–4); <paramref name="named"/> — именной предмет:
-    /// вместо редкости подпись «Именной» и свой цвет. Сигнатура совпадает с сигналом <c>LootController.ItemPicked</c>,
-    /// поэтому метод подписывается на него напрямую.
+    /// вместо редкости подпись «Именной» и свой цвет; <paramref name="icon"/> — значок предмета слева от текста,
+    /// подкрашенный цветом надписи (<c>null</c> — без значка). Сигнатура совпадает с сигналом
+    /// <c>LootController.ItemPicked</c>, поэтому метод подписывается на него напрямую.
     /// </summary>
-    public void ShowItem(string name, int rarity, bool named = false)
+    public void ShowItem(string name, int rarity, bool named = false, Texture2D? icon = null)
     {
         if (named)
         {
-            Display(string.Format(_itemFormat, name, _namedName), _namedColor);
+            Display(string.Format(_itemFormat, name, _namedName), _namedColor, icon);
             return;
         }
 
         int index = rarity - 1;
         bool known = index >= 0 && index < _rarityNames.Length;
         Display(string.Format(_itemFormat, name, known ? _rarityNames[index] : rarity.ToString()),
-            index >= 0 && index < _rarityColors.Length ? _rarityColors[index] : Colors.White);
+            index >= 0 && index < _rarityColors.Length ? _rarityColors[index] : Colors.White, icon);
     }
 
     /// <summary>Предмет не подобран: рюкзак полон.</summary>
@@ -97,10 +110,13 @@ public partial class LootToast : PanelContainer
         Display(string.Format(_levelUpFormat, level, points), _levelUpColor);
     }
 
-    private void Display(string text, Color color)
+    private void Display(string text, Color color, Texture2D? icon = null)
     {
         _label.Text = text;
         _label.AddThemeColorOverride("font_color", color);
+        _icon.Texture = icon;
+        _icon.Visible = icon != null;
+        _icon.SelfModulate = color.Lerp(Colors.White, _iconWhiteness);
         _timeLeft = _showTime;
         Visible = true;
         SetProcess(true);

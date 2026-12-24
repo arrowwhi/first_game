@@ -6,8 +6,8 @@ namespace Game.DevTools;
 
 /// <summary>
 /// Превью предмета в админке: ячейка (<see cref="ItemCell"/>) и подсказка (<see cref="ItemTooltip"/>) на экземпляре,
-/// который собрал экран, — так предмет увидит игрок. Значки ячейка рисует, когда они есть у базы; без них — букву
-/// типа. Виджет: показывает и сообщает сигналом <see cref="LevelChanged"/>, что выбран другой уровень предмета.
+/// который собрал экран, — так предмет увидит игрок. Значок берётся у поставщика текстов
+/// (<see cref="IItemTextSource.Icon"/>, то есть у копии базы данных админки); без значка ячейка рисует букву типа. Виджет: показывает и сообщает сигналом <see cref="LevelChanged"/>, что выбран другой уровень предмета.
 /// </summary>
 public partial class AdminItemPreview : VBoxContainer
 {
@@ -36,7 +36,7 @@ public partial class AdminItemPreview : VBoxContainer
     /// <summary>Показывает предмет или текст, почему его нет.</summary>
     public void ShowItem(ItemInstance? item, IItemTextSource texts, string message)
     {
-        _cell.ShowItem(item);
+        _cell.ShowItem(item, item is null ? null : texts.Icon(item));
         _message.Text = message;
         _message.Visible = message != "";
         _tooltip.Setup(texts);

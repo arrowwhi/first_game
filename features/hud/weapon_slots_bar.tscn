@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/hud/WeaponSlotsBar.cs" id="1_bar"]
+[ext_resource type="Resource" path="res://data/items/item_database.tres" id="2_items"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 content_margin_left = 10.0
@@ -18,28 +19,60 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[node name="WeaponSlotsBar" type="PanelContainer" node_paths=PackedStringArray("_slotLabels")]
+[node name="WeaponSlotsBar" type="PanelContainer" node_paths=PackedStringArray("_slotLabels", "_slotIcons")]
 visible = false
 offset_right = 300.0
 offset_bottom = 30.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
 script = ExtResource("1_bar")
-_slotLabels = [NodePath("Slots/Slot1Label"), NodePath("Slots/Slot2Label")]
+_slotLabels = [NodePath("Slots/Slot1/Label"), NodePath("Slots/Slot2/Label")]
+_slotIcons = [NodePath("Slots/Slot1/Icon"), NodePath("Slots/Slot2/Icon")]
+_itemDatabase = ExtResource("2_items")
 
 [node name="Slots" type="HBoxContainer" parent="."]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 16
 
-[node name="Slot1Label" type="Label" parent="Slots"]
+[node name="Slot1" type="HBoxContainer" parent="Slots"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Slots/Slot1"]
+visible = false
+texture_filter = 4
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="Slots/Slot1"]
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 16
 text = "{0}. {1}"
 
-[node name="Slot2Label" type="Label" parent="Slots"]
+[node name="Slot2" type="HBoxContainer" parent="Slots"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Slots/Slot2"]
+visible = false
+texture_filter = 4
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="Slots/Slot2"]
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
