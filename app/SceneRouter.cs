@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.DevTools;
 using Godot;
 
 namespace Game.App;
@@ -17,6 +18,10 @@ namespace Game.App;
 /// «Handle is not initialized» (CLAUDE.md, «Проверено на шаге 7»).
 /// </para>
 /// <para>Шаг 12: перед сменой сцены снимает паузу дерева (уход из захода через меню паузы).</para>
+/// <para>
+/// Админка данных (<see cref="DataAdminScreen"/>) открывается только в отладочной сборке (<c>OS.IsDebugBuild()</c>)
+/// и заранее не загружается: в собранном приложении её сцена не нужна. Переход назад в меню она просит сигналом.
+/// </para>
 /// </summary>
 public partial class SceneRouter : Node
 {
@@ -28,6 +33,9 @@ public partial class SceneRouter : Node
 
     /// <summary>Заход — главная сцена захода в <c>app/</c>.</summary>
     public const string RunScene = "res://app/main.tscn";
+
+    /// <summary>Админка данных: только в отладочной сборке, путь знает только роутер.</summary>
+    public const string DataAdminScene = "res://features/dev_tools/admin/data_admin_screen.tscn";
 
     // Загруженные сцены по пути. Словарь держит ссылки на PackedScene, поэтому они и их ресурсы не выгружаются.
     private readonly Dictionary<string, PackedScene> _scenes = new();
@@ -52,6 +60,16 @@ public partial class SceneRouter : Node
     public void GoToCamp() => GoTo(CampScene);
 
     public void GoToRun() => GoTo(RunScene);
+
+    /// <summary>
+    /// Есть ли в этой сборке админка данных: только в отладочной сборке и только если сцена в ней есть. Запуск
+    /// из проекта — да. Экспорт (и выпускной, и отладочный, <c>--export-debug</c>) — нет: пресет исключает
+    /// <c>features/dev_tools/admin/*</c>, сцены в pck нет, и кнопка без этой проверки давала бы ERROR.
+    /// </summary>
+    public static bool HasDataAdmin => OS.IsDebugBuild() && ResourceLoader.Exists(DataAdminScene);
+
+    /// <summary>Открывает админку данных. В выпускной сборке её нет: запрос не принимается.</summary>
+    public bool GoToDataAdmin() => HasDataAdmin && GoTo(DataAdminScene);
 
     /// <summary>
     /// Ставит смену текущей сцены в очередь до конца кадра. Повторный запрос, пока первый не выполнен
@@ -84,7 +102,9 @@ public partial class SceneRouter : Node
         // Новый экран не начинается на паузе: меню паузы захода снимает её и само, уходя из дерева, но экраны
         // меню и лагеря на паузе не работали бы вовсе, поэтому здесь ещё раз, перед каждой сменой.
         GetTree().Paused = false;
-        Error error = scene is null ? Error.FileNotFound : GetTree().ChangeSceneToPacked(scene);
+        Error error = scene is null ? Error.FileNotFound
+            : path == DataAdminScene ? OpenDataAdmin(scene)
+            : GetTree().ChangeSceneToPacked(scene);
         // Очередь освобождается сразу: старой сцены уже нет в дереве, новая войдёт в него в конце кадра,
         // и просить следующий переход она будет уже из своих обработчиков.
         _pending = null;
@@ -95,6 +115,16 @@ public partial class SceneRouter : Node
         }
 
         ChangeCount++;
+    }
+
+    // Админка создаётся здесь, чтобы до входа в дерево подписаться на её сигнал «назад в меню»: сам экран
+    // автозагрузку не читает. Подписка живёт вместе с экраном, отписка не нужна.
+    private Error OpenDataAdmin(PackedScene scene)
+    {
+        if (scene.Instantiate() is not DataAdminScreen admin)
+            return Error.InvalidData;
+        admin.MenuRequested += GoToMainMenu;
+        return GetTree().ChangeSceneToNode(admin);
     }
 
     // Сцена из словаря; при первом обращении загружается и остаётся в нём. null — загрузить не удалось.

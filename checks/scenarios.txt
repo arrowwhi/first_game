@@ -92,6 +92,9 @@ menu/gameplay_settings                menu/gameplay_settings.gd                 
 
 audio/sound                           audio/sound.gd                             30      -
 
+admin/admin_view                      admin/admin_view.gd                        40      -
+admin/admin_edit                      admin/admin_edit.gd                        240     long
+
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
 menu/settings:window                  menu/settings.gd                           40      window window
@@ -106,6 +109,8 @@ camp/camp_hints:window                camp/camp_hints.gd                        
 camp/class_stats:window               camp/class_stats.gd                        20      window window
 player/hero_models:window             player/hero_models.gd                      30      window window
 items/item_icons:window               items/item_icons.gd                        45      window window
+admin/admin_window:1152x648           admin/admin_window.gd                      30      window 1152 648
+admin/admin_window:1280x960           admin/admin_window.gd                      30      window 1280 960
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1

@@ -16,6 +16,9 @@ obj/
 # Готовые сборки игры
 build/
 
+# Временный файл записи админки данных (features/dev_tools/admin): остаётся только при сбое
+*.admin-tmp
+
 # macOS
 .DS_Store
 

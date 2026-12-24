@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/admin/widgets/AdminItemPreview.cs" id="1_preview"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_cell.tscn" id="2_cell"]
+[ext_resource type="PackedScene" path="res://shared/ui/item_tooltip.tscn" id="3_tooltip"]
+
+[node name="AdminItemPreview" type="VBoxContainer" node_paths=PackedStringArray("_cell", "_tooltip", "_level", "_message")]
+theme_override_constants/separation = 10
+script = ExtResource("1_preview")
+_cell = NodePath("Top/ItemCell")
+_tooltip = NodePath("ItemTooltip")
+_level = NodePath("Top/Level")
+_message = NodePath("Message")
+
+[node name="Top" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ItemCell" parent="Top" instance=ExtResource("2_cell")]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LevelCaption" type="Label" parent="Top"]
+layout_mode = 2
+text = "Уровень предмета"
+
+[node name="Level" type="SpinBox" parent="Top"]
+layout_mode = 2
+size_flags_vertical = 4
+min_value = 1.0
+max_value = 10.0
+value = 1.0
+rounded = true
+
+[node name="ItemTooltip" parent="." instance=ExtResource("3_tooltip")]
+top_level = false
+layout_mode = 2
+
+[node name="Message" type="Label" parent="."]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.62, 0.45, 1)
+autowrap_mode = 3

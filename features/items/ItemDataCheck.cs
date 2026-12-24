@@ -75,7 +75,39 @@ public partial class ItemDataCheck : Node
     private int _failures;
     private int _warnings;
 
+    // Не null — проверка запущена кодом (RunChecks): провалы копятся сюда, а не в журнал движка.
+    private List<string>? _collected;
+
     public override void _Ready()
+    {
+        RunSteps();
+        if (_warnings > 0)
+            GD.Print($"предупреждений: {_warnings}");
+        GD.Print(_failures == 0 ? "ItemDataCheck: OK" : $"ItemDataCheck: провалов {_failures}");
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    /// <summary>
+    /// Те же проверки без выхода из игры: для админки данных перед записью <c>.tres</c>. Список предметов и карта
+    /// добычи берутся из аргументов (копии админки), остальное — из полей сцены. Узел в дерево не добавляется:
+    /// сцену создают <c>Instantiate()</c> и зовут этот метод. Провалы не пишутся в журнал движка (это обычный
+    /// отказ записи, а не сбой), предупреждения не считаются провалами.
+    /// </summary>
+    /// <returns>Тексты провалов; пусто — данные прошли.</returns>
+    public IReadOnlyList<string> RunChecks(ItemDatabaseDef database, LootTableMapDef lootMap)
+    {
+        _database = database;
+        _lootMap = lootMap;
+        _failures = 0;
+        _warnings = 0;
+        _collected = new List<string>();
+        RunSteps();
+        List<string> result = _collected;
+        _collected = null;
+        return result;
+    }
+
+    private void RunSteps()
     {
         // Каждый шаг ловит свои исключения: провал одного не скрывает остальные.
         Step("Id и имена файлов", CheckIds);
@@ -88,16 +120,11 @@ public partial class ItemDataCheck : Node
         Step("Ступени в добыче", CheckTierLoot);
         Step("Классы героя", CheckClasses);
         Step("Значки", CheckIcons);
-
-        if (_warnings > 0)
-            GD.Print($"предупреждений: {_warnings}");
-        GD.Print(_failures == 0 ? "ItemDataCheck: OK" : $"ItemDataCheck: провалов {_failures}");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
     private void Step(string name, Action check)
     {
-        GD.Print($"--- {name}");
+        Log($"--- {name}");
         try
         {
             check();
@@ -112,15 +139,26 @@ public partial class ItemDataCheck : Node
     private void Fail(string message)
     {
         _failures++;
-        GD.PushError($"ItemDataCheck: {message}");
+        if (_collected != null)
+            _collected.Add(message);
+        else
+            GD.PushError($"ItemDataCheck: {message}");
     }
 
     // Предупреждение: в сводку и в журнал движка, но провалом не считается.
     private void Warn(string message)
     {
         _warnings++;
-        GD.Print($"предупреждение: {message}");
-        GD.PushWarning($"ItemDataCheck: {message}");
+        Log($"предупреждение: {message}");
+        if (_collected == null)
+            GD.PushWarning($"ItemDataCheck: {message}");
+    }
+
+    // Ход проверки — в журнал только при запуске сцены; из RunChecks (админка) он не нужен.
+    private void Log(string message)
+    {
+        if (_collected == null)
+            GD.Print(message);
     }
 
     private void Expect(bool condition, string message)
@@ -159,7 +197,7 @@ public partial class ItemDataCheck : Node
         }
 
         Expect(!_database.TryGetBaseDef("no_such_base", out _), "TryGetBaseDef нашёл несуществующую базу.");
-        GD.Print($"TryGetBaseDef: найдены все {_database.BaseSpecs().Count} баз");
+        Log($"TryGetBaseDef: найдены все {_database.BaseSpecs().Count} баз");
     }
 
     // Id уникален внутри своего вида и равен имени файла без расширения.
@@ -182,7 +220,7 @@ public partial class ItemDataCheck : Node
             Expect(seen.Add(id(def)), $"{kind}: Id «{id(def)}» повторяется.");
         }
 
-        GD.Print($"{kind}: {count}, Id = имя файла");
+        Log($"{kind}: {count}, Id = имя файла");
     }
 
     // Все ресурсы бонусов из всех наборов и у именных предметов, каждый один раз (сравнение по ссылке).
@@ -216,7 +254,7 @@ public partial class ItemDataCheck : Node
         {
             Expect(pool.Count > 0, $"набор {name} пуст.");
             Expect(pool.Select(a => a.Id).Distinct().Count() == pool.Count, $"в наборе {name} Id повторяется.");
-            GD.Print($"набор {name}: {string.Join(", ", pool.Select(a => a.Id))}");
+            Log($"набор {name}: {string.Join(", ", pool.Select(a => a.Id))}");
         }
 
         var rng = new Random(_seed);
@@ -238,11 +276,11 @@ public partial class ItemDataCheck : Node
             }
 
             // Пример для сводки: эпический предмет уровня 1 и уровня _maxLevel.
-            GD.Print($"{Describe(ItemGenerator.Generate(itemBase, 1, Rarity.Epic, pool, rng))}");
-            GD.Print($"{Describe(ItemGenerator.Generate(itemBase, _maxLevel, Rarity.Epic, pool, rng))}");
+            Log($"{Describe(ItemGenerator.Generate(itemBase, 1, Rarity.Epic, pool, rng))}");
+            Log($"{Describe(ItemGenerator.Generate(itemBase, _maxLevel, Rarity.Epic, pool, rng))}");
         }
 
-        GD.Print($"сгенерировано {generated} предметов: {bases.Count} баз × {Enum.GetValues<Rarity>().Length} редкости × {_maxLevel} уровней");
+        Log($"сгенерировано {generated} предметов: {bases.Count} баз × {Enum.GetValues<Rarity>().Length} редкости × {_maxLevel} уровней");
     }
 
     private void CheckSaveRoundTrip()
@@ -299,7 +337,7 @@ public partial class ItemDataCheck : Node
             Expect(same, $"предмет {i} ({a.Base.Id}) после загрузки другой: {Describe(a)} → {Describe(b)}.");
         }
 
-        GD.Print($"сохранено и загружено {items.Count} предметов, JSON {json.Length} символов, предупреждений {restored.Warnings.Count}");
+        Log($"сохранено и загружено {items.Count} предметов, JSON {json.Length} символов, предупреждений {restored.Warnings.Count}");
     }
 
     private void CheckLoot()
@@ -343,7 +381,7 @@ public partial class ItemDataCheck : Node
 
             string rarities = string.Join(", ", Enum.GetValues<Rarity>()
                 .Select(r => $"{r} {Percent(withItem.Count(d => d.ItemRarity == r), withItem.Count)}"));
-            GD.Print($"{def.Id}: {_lootRolls} бросков; золото в среднем {averageGold[def]:0.##}; " +
+            Log($"{def.Id}: {_lootRolls} бросков; золото в среднем {averageGold[def]:0.##}; " +
                      $"зелье здоровья {Percent(drops.Count(d => d.HealthPotion), drops.Count)}, " +
                      $"маны {Percent(drops.Count(d => d.ManaPotion), drops.Count)}, " +
                      $"усиление {Percent(drops.Count(d => d.Buff is not null), drops.Count)}, " +
@@ -478,7 +516,7 @@ public partial class ItemDataCheck : Node
             }
 
             lines.Add($"магазин {string.Join("/", rarities.Select(r => $"{100.0 * shopCounts.GetValueOrDefault(r) / _lootRolls:0.#}"))}");
-            GD.Print($"ступень {tier} (Обычный/Необычный/Редкий/Эпический, %; золото ×{spec.GoldMultiplier:0.##}): {string.Join("; ", lines)}");
+            Log($"ступень {tier} (Обычный/Необычный/Редкий/Эпический, %; золото ×{spec.GoldMultiplier:0.##}): {string.Join("; ", lines)}");
         }
     }
 
@@ -497,8 +535,8 @@ public partial class ItemDataCheck : Node
         foreach (string error in _lootMap.Validate())
             Fail($"карта добычи: {error}");
         foreach (LootTableEntryDef entry in _lootMap.Entries)
-            GD.Print($"враг {entry.EnemyId} → {entry.Table?.Id}");
-        GD.Print($"по умолчанию → {_lootMap.DefaultTable?.Id}");
+            Log($"враг {entry.EnemyId} → {entry.Table?.Id}");
+        Log($"по умолчанию → {_lootMap.DefaultTable?.Id}");
         CheckLootMapCoversEnemies();
         // Одна запись на один ресурс таблицы: elite_warrior ведёт к той же записи, что и в кеше карты.
         Expect(ReferenceEquals(_lootMap.TableFor("no_such_enemy"), _lootMap.TableFor("")),
@@ -525,7 +563,7 @@ public partial class ItemDataCheck : Node
         foreach (BuffDef buff in buffs)
         {
             BuffSpec spec = buff.ToSpec();
-            GD.Print($"усиление {buff.Id}: {spec.Kind}, {spec.Duration} с, " +
+            Log($"усиление {buff.Id}: {spec.Kind}, {spec.Duration} с, " +
                      string.Join(", ", spec.Effects.Select(e => $"{e.Stat} {e.Kind} {e.Value:+0.##;-0.##}")));
         }
     }
@@ -573,7 +611,7 @@ public partial class ItemDataCheck : Node
         foreach (string id in mapped.Concat(onDefault).Where(id => !enemyIds.Contains(id)).Distinct())
             Fail($"карта добычи: враг {id} есть в карте или в списке по умолчанию, но его нет в {_enemiesDir}.");
 
-        GD.Print($"враги в {_enemiesDir}: {enemyIds.Count}, в карте {enemyIds.Count(mapped.Contains)}, " +
+        Log($"враги в {_enemiesDir}: {enemyIds.Count}, в карте {enemyIds.Count(mapped.Contains)}, " +
                  $"по умолчанию сознательно {enemyIds.Count(onDefault.Contains)}, без записи {unmapped}");
     }
 
@@ -600,11 +638,11 @@ public partial class ItemDataCheck : Node
                 Expect(catalog.TryGetAffix(affix.AffixId, out AffixSpec? known) && known.Stat == affix.Stat && known.Kind == affix.Kind,
                     $"именной {spec.Id}: бонуса {affix.AffixId} нет в справочнике сохранений или он другой.");
                 if (!pool.Contains(affix.AffixId))
-                    GD.Print($"именной {spec.Id}: бонус {affix.AffixId} не из набора слота {spec.Base.Slot} (так можно)");
+                    Log($"именной {spec.Id}: бонус {affix.AffixId} не из набора слота {spec.Base.Slot} (так можно)");
             }
 
             if (spec.Affixes.Count != spec.Rarity.AffixCount())
-                GD.Print($"именной {spec.Id}: бонусов {spec.Affixes.Count}, у редкости {spec.Rarity} обычно {spec.Rarity.AffixCount()} (так можно)");
+                Log($"именной {spec.Id}: бонусов {spec.Affixes.Count}, у редкости {spec.Rarity} обычно {spec.Rarity.AffixCount()} (так можно)");
 
             for (int level = 1; level <= _maxLevel; level++)
             {
@@ -614,11 +652,11 @@ public partial class ItemDataCheck : Node
                 Expect(item.Modifiers().All(m => float.IsFinite(m.Value)), $"именной {spec.Id} ур. {level}: не конечное значение.");
             }
 
-            GD.Print($"{def?.DisplayName}:{Describe(spec.Create(1))}");
-            GD.Print($"{def?.DisplayName}:{Describe(spec.Create(_maxLevel))}");
+            Log($"{def?.DisplayName}:{Describe(spec.Create(1))}");
+            Log($"{def?.DisplayName}:{Describe(spec.Create(_maxLevel))}");
         }
 
-        GD.Print($"именных: {named.Count}, созданы на уровнях 1..{_maxLevel}");
+        Log($"именных: {named.Count}, созданы на уровнях 1..{_maxLevel}");
     }
 
     // Значок обязателен у каждой базы: без него ячейка покажет букву. У именного он необязателен (тогда берётся
@@ -667,7 +705,7 @@ public partial class ItemDataCheck : Node
             Expect(_database.IconFor(item) == def?.Icon, $"база {spec.Id}: IconFor вернул не значок базы.");
         }
 
-        GD.Print($"значки: у баз {bases} из {_database.Bases.Count}, свои у именных {named} из {_database.NamedItems.Count}");
+        Log($"значки: у баз {bases} из {_database.Bases.Count}, свои у именных {named} из {_database.NamedItems.Count}");
     }
 
     private void CheckIconTexture(string who, Texture2D icon)
@@ -733,7 +771,7 @@ public partial class ItemDataCheck : Node
             Expect(got != null && SameItem(item, got), $"именной {item.NamedId} в месте {slot} после загрузки другой.");
         }
 
-        GD.Print($"сохранено и загружено {items.Count} именных в рюкзаке и {equipped.Count} надетых, JSON {json.Length} символов");
+        Log($"сохранено и загружено {items.Count} именных в рюкзаке и {equipped.Count} надетых, JSON {json.Length} символов");
     }
 
     // Шаг 13 (DESIGN.md, 6.6). У оружия и щита есть класс, у брони и амулета нет; именной — класса своей базы.
@@ -784,7 +822,7 @@ public partial class ItemDataCheck : Node
             Expect(def.SecondaryMove != null, $"класс {def.Id}: нет приёма на ПКМ SecondaryMove.");
             Expect((def.SecondaryMove is ShieldBlockMoveDef) == def.HasShieldSlot,
                 $"класс {def.Id}: блок щитом ({def.SecondaryMove?.Id}) и слот щита ({def.HasShieldSlot}) не совпадают.");
-            GD.Print($"класс {def.Id} ({def.DisplayName}): щит {(def.HasShieldSlot ? "есть" : "нет")}, приём {def.SecondaryMove?.Id ?? "нет"}, набор: {kit}");
+            Log($"класс {def.Id} ({def.DisplayName}): щит {(def.HasShieldSlot ? "есть" : "нет")}, приём {def.SecondaryMove?.Id ?? "нет"}, набор: {kit}");
 
             // Стартовая база основных (шаг 13): новая игра даёт ровно числа из данных класса.
             (StatId Stat, float Value)[] primaries =
@@ -795,7 +833,7 @@ public partial class ItemDataCheck : Node
             foreach ((StatId stat, float value) in primaries)
                 Expect(profile.Stats.GetBase(stat) == value, $"класс {def.Id}: база {stat} новой игры {profile.Stats.GetBase(stat)}, в данных {value}.");
             string weapons = string.Join(", ", bases.Where(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Class).Select(b => b.Id));
-            GD.Print($"класс {def.Id}: стартовые {string.Join(", ", primaries.Select(p => $"{p.Stat} {p.Value}"))}; оружие класса: {weapons}");
+            Log($"класс {def.Id}: стартовые {string.Join(", ", primaries.Select(p => $"{p.Stat} {p.Value}"))}; оружие класса: {weapons}");
 
             // «Чаще своё»: среди классовых баз доля своего класса около шанса из правил.
             var rng = new Random(_seed);
@@ -816,7 +854,7 @@ public partial class ItemDataCheck : Node
             double share = classed == 0 ? 0 : (double)own / classed;
             Expect(Math.Abs(share - rules.OwnClassItemChance) <= 0.05,
                 $"класс {def.Id}: своих среди классовых {share:P1}, ожидалось {rules.OwnClassItemChance:P0} ± 5%.");
-            GD.Print($"класс {def.Id}: из {total} баз классовых {Percent(classed, total)}, своих среди классовых {Percent(own, classed)}");
+            Log($"класс {def.Id}: из {total} баз классовых {Percent(classed, total)}, своих среди классовых {Percent(own, classed)}");
         }
     }
 
