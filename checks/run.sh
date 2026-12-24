@@ -474,10 +474,22 @@ done
 # ---------- Замок прогона ----------
 
 # Один прогон на все рабочие копии репозитория: прогон держит до --jobs Godot одновременно, и два прогона сразу
-# уводят долгие заходы в таймаут. Замок — каталог: mkdir атомарен, из двух одновременных удаётся ровно один.
-# Лежит в общем каталоге git (git rev-parse --git-common-dir), он один у всех рабочих копий (git worktree).
-# Внутри файл pid: номер процесса раннера, время его запуска (по нему номер, доставшийся другому процессу,
-# не сойдёт за живой прогон), рабочая копия и время взятия замка.
+# уводят долгие заходы в таймаут. Замок — каталог checks-run.lock в общем каталоге git (git rev-parse
+# --git-common-dir), он один у всех рабочих копий (git worktree).
+#
+# В каталоге замка всегда ровно одна отметка:
+#   pid       — держатель: номер процесса раннера, время его запуска (по нему номер, доставшийся другому
+#               процессу, не сойдёт за живой прогон), рабочая копия и время взятия замка;
+#   reap.<N>  — тот же файл, который ждущий N забрал себе, чтобы снять замок мёртвого держателя.
+# Правила, на которых держится замок:
+#   1. Каталог замка появляется сразу с файлом pid: раннер готовит рядом свой каталог и переименовывает его
+#      в checks-run.lock (rename(2) атомарен; занятое имя не перезаписывается — непустой каталог не заменить).
+#      Замка без отметки, который создатель ещё не успел подписать, не бывает.
+#   2. Снять мёртвый замок можно, только забрав его отметку переименованием (pid → reap.$$): из нескольких
+#      ждущих это удаётся одному. Забравший сверяет содержимое с тем, что видел мёртвым; не совпало — отметка
+#      чужая (замок успел смениться), её возвращают на место, каталог не трогают.
+#   3. Каталог замка переименовывают в сторону и удаляют только держатель и ждущий, забравший отметку
+#      мёртвого держателя. Живой замок никто, кроме держателя, не удаляет.
 lock_path() {
 	local common
 	common=$(cd "$ROOT" && git rev-parse --git-common-dir 2>/dev/null)
@@ -503,67 +515,137 @@ mtime_of() {
 	stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1" 2>/dev/null
 }
 
-# Снимает замок мёртвого держателя $1 (пусто — замок без файла pid). Каталог сначала переименовывается:
-# из двух ждущих, которые одновременно увидели мёртвый замок, переименовать его удаётся одному.
-remove_stale_lock() {
-	local trash="$LOCK.stale.$$" moved
-	rm -rf "$trash"
-	mv "$LOCK" "$trash" 2>/dev/null || return 0
-	moved=$(sed -n 1p "$trash/pid" 2>/dev/null)
-	if [ "$moved" != "$1" ] && [ ! -e "$LOCK" ]; then
-		# Пока шла проверка, замок успел смениться на новый: вернуть его на место.
-		mv "$trash" "$LOCK" 2>/dev/null && return 0
+# Пытается взять замок (правило 1). Код 0 — замок наш и подписан нашим pid.
+try_acquire() {
+	local new="$LOCK.new.$$" nested
+	nested="$LOCK/$(basename "$new")"
+	rm -rf "$new"
+	mkdir "$new" 2>/dev/null || return 1
+	if ! printf '%s\n%s\n%s\n%s\n' "$$" "$MY_START" "$ROOT" "$(date '+%Y-%m-%d %H:%M:%S')" > "$new/pid"; then
+		rm -rf "$new"
+		return 1
 	fi
-	rm -rf "$trash"
-	echo "Снят замок прогона, чей процесс уже не жив (pid ${1:-не записан}): $LOCK"
+	# Имя свободно — mv делает rename(2). Занято — rename не проходит (каталог непустой), и mv кладёт наш
+	# каталог внутрь чужого замка: тогда забрать его оттуда.
+	if ! mv "$new" "$LOCK" 2>/dev/null; then
+		rm -rf "$new"
+		return 1
+	fi
+	if [ -d "$nested" ]; then
+		rm -rf "$nested"
+		return 1
+	fi
+	# Запись проверяется, а не принимается на веру: замок наш, только если в нём наша подпись.
+	[ "$(sed -n 1p "$LOCK/pid" 2>/dev/null)" = "$$" ] && [ "$(sed -n 2p "$LOCK/pid" 2>/dev/null)" = "$MY_START" ]
 }
 
-take_lock() {
-	local waited_for="" pid start where since age
-	mkdir -p "$(dirname "$LOCK")"
-	while :; do
-		if mkdir "$LOCK" 2>/dev/null; then
-			printf '%s\n%s\n%s\n%s\n' "$$" "$MY_START" "$ROOT" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LOCK/pid.tmp"
-			mv "$LOCK/pid.tmp" "$LOCK/pid"
-			LOCK_OWNED=1
-			return 0
-		fi
-		if [ ! -f "$LOCK/pid" ]; then
-			# Другой раннер только что создал каталог и ещё не записал pid — или умер между mkdir и записью.
-			# Каталог без pid старше 10 с считается мёртвым.
-			age=$(( $(date +%s) - $(mtime_of "$LOCK" || date +%s) ))
-			if [ "$age" -gt 10 ]; then
-				remove_stale_lock ""
-			else
-				sleep 1
-			fi
-			continue
-		fi
-		pid=$(sed -n 1p "$LOCK/pid" 2>/dev/null)
-		start=$(sed -n 2p "$LOCK/pid" 2>/dev/null)
-		where=$(sed -n 3p "$LOCK/pid" 2>/dev/null)
-		since=$(sed -n 4p "$LOCK/pid" 2>/dev/null)
-		if ! holder_alive "$pid" "$start"; then
-			remove_stale_lock "$pid"
-			continue
-		fi
-		if [ "$NO_WAIT" -eq 1 ]; then
-			echo "Прогон уже идёт: pid $pid, рабочая копия $where, с $since (замок $LOCK). С --no-wait раннер не ждёт." >&2
-			exit 3
-		fi
-		if [ "$pid" != "$waited_for" ]; then
-			echo "Жду прогон pid $pid: рабочая копия $where, идёт с $since (замок $LOCK)."
-			waited_for="$pid"
-		fi
-		sleep 2
+# Снимает замок мёртвого держателя (правила 2 и 3). $1 — имя отметки (pid или reap.<N>), $2 и $3 — номер
+# и время запуска держателя, каким его видел ждущий; для reap.<N> пусто: сверяется то, что внутри.
+reap_lock() {
+	local mark="$LOCK/reap.$$" trash="$LOCK.stale.$$" pid start
+	mv "$LOCK/$1" "$mark" 2>/dev/null || return 0
+	pid=$(sed -n 1p "$mark" 2>/dev/null)
+	start=$(sed -n 2p "$mark" 2>/dev/null)
+	if { [ -n "$2" ] && { [ "$pid" != "$2" ] || [ "$start" != "$3" ]; }; } || holder_alive "$pid" "$start"; then
+		# Отметка чужая или держатель жив: вернуть её на место и ничего не удалять.
+		mv "$mark" "$LOCK/pid" 2>/dev/null
+		return 0
+	fi
+	# Отметка в каталоге наша, держатель мёртв: каталог больше никто не тронет (правило 3).
+	rm -rf "$trash"
+	mv "$LOCK" "$trash" && rm -rf "$trash"
+	echo "Снят замок прогона, чей процесс уже не жив (pid ${pid:-не записан}): $LOCK"
+}
+
+# Каталоги и файлы рядом с замком, которые оставил раннер, убитый посреди взятия, снятия или освобождения
+# (checks-run.lock.new.<N>, .stale.<N>, .released.<N>, .dead.<N>). Удаляются, только если процесса N уже нет.
+clean_leftovers() {
+	local d n
+	for d in "$LOCK".new.* "$LOCK".stale.* "$LOCK".released.* "$LOCK".dead.*; do
+		[ -e "$d" ] || continue
+		n="${d##*.}"
+		case "$n" in
+			""|*[!0-9]*) continue ;;
+		esac
+		[ "$n" = "$$" ] && continue
+		kill -0 "$n" 2>/dev/null || rm -rf "$d"
 	done
 }
 
-# Снимает только свой замок: чужой (взятый после того, как наш сочли мёртвым) не трогает.
+take_lock() {
+	local waited_for="" pid start where since reaper fake
+	mkdir -p "$(dirname "$LOCK")"
+	clean_leftovers
+	while :; do
+		if try_acquire; then
+			LOCK_OWNED=1
+			return 0
+		fi
+		if [ -f "$LOCK/pid" ]; then
+			pid=$(sed -n 1p "$LOCK/pid" 2>/dev/null)
+			start=$(sed -n 2p "$LOCK/pid" 2>/dev/null)
+			where=$(sed -n 3p "$LOCK/pid" 2>/dev/null)
+			since=$(sed -n 4p "$LOCK/pid" 2>/dev/null)
+			if [ -z "$pid" ]; then
+				# Файл уже унесён: посмотреть ещё раз.
+				sleep 0.2
+				continue
+			fi
+			if [ "$pid" = "$$" ] && [ "$start" = "$MY_START" ]; then
+				# Замок подписан нами, а проверка в try_acquire не прошла: ждущий на миг забирал подпись, приняв
+				# замок за мёртвый, и уже вернул её. Замок наш.
+				LOCK_OWNED=1
+				return 0
+			fi
+			if ! holder_alive "$pid" "$start"; then
+				reap_lock pid "$pid" "$start"
+				continue
+			fi
+			if [ "$NO_WAIT" -eq 1 ]; then
+				echo "Прогон уже идёт: pid $pid, рабочая копия $where, с $since (замок $LOCK). С --no-wait раннер не ждёт." >&2
+				exit 3
+			fi
+			if [ "$pid" != "$waited_for" ]; then
+				echo "Жду прогон pid $pid: рабочая копия $where, идёт с $since (замок $LOCK)."
+				waited_for="$pid"
+			fi
+			sleep 2
+			continue
+		fi
+		[ -d "$LOCK" ] || continue
+		reaper=$(ls "$LOCK" 2>/dev/null | sed -n 's/^reap\.\([0-9][0-9]*\)$/\1/p' | head -1)
+		if [ -n "$reaper" ]; then
+			# Другой ждущий снимает замок. Умер на середине — забрать его отметку и проверить, что в ней.
+			kill -0 "$reaper" 2>/dev/null || reap_lock "reap.$reaper" "" ""
+			sleep 0.2
+			continue
+		fi
+		# Каталог без отметки (его оставил не этот раннер: создать такой правило 1 не даёт). Старше 10 с — подписать
+		# его мёртвым номером 0 жёсткой ссылкой (ln не перезаписывает файл): дальше он снимается как обычный мёртвый.
+		if [ "$(( $(date +%s) - $(mtime_of "$LOCK" || date +%s) ))" -gt 10 ]; then
+			fake="$LOCK.dead.$$"
+			printf '0\n-\n-\n-\n' > "$fake" && ln "$fake" "$LOCK/pid" 2>/dev/null
+			rm -f "$fake"
+		else
+			sleep 1
+		fi
+	done
+}
+
+# Снимает только свой замок (правило 3). Ждущий мог на миг забрать подпись, приняв замок за мёртвый, — он вернёт
+# её, поэтому при отметке reap.<N> раннер немного подождёт.
 release_lock() {
 	[ "$LOCK_OWNED" -eq 1 ] || return 0
-	[ "$(sed -n 1p "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"
 	LOCK_OWNED=0
+	local i
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		if [ "$(sed -n 1p "$LOCK/pid" 2>/dev/null)" = "$$" ]; then
+			mv "$LOCK" "$LOCK.released.$$" 2>/dev/null && rm -rf "$LOCK.released.$$"
+			return 0
+		fi
+		ls "$LOCK" 2>/dev/null | grep -q '^reap\.' || return 0
+		sleep 0.2
+	done
 }
 
 # Все потомки процесса $1 (xargs, задания, Godot), сверху вниз.
