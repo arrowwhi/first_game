@@ -39,6 +39,7 @@ vsync=true
 damage_numbers=true
 hit_effects=true
 camera_shake=false
+enemy_health_bars=true
 control_hints=true
 
 [input]
@@ -62,6 +63,7 @@ attack="mouse:3"
 | полный экран, размер окна, VSync | `DisplayServer.WindowSetMode`, `WindowSetSize` (по центру рабочей области экрана, не больше её), `WindowSetVsyncMode` | при изменении; при чтении — только если файл есть: без файла окно остаётся таким, каким его открыл движок. Без окна (`--headless`) не применяется |
 | клавиши | `InputMap.ActionEraseEvents` + `ActionAddEvent` | при чтении и при переназначении |
 | цифры урона, вспышки, тряска камеры (`[game]`) | `HitFeedback.DamageNumbersEnabled`, `HitEffectsEnabled`, `FollowCamera.ShakeEnabled` — выставляет [[Main]] ([[Отклик на попадание]]) | при входе в заход и по сигналу `GameplaySettingsChanged` из паузы; в меню — только запись в файл |
+| полоски здоровья врагов (`[game] enemy_health_bars`) | `EnemyHealthBars.Enabled` в HUD — выставляет [[Main]] ([[EnemyHealthBars]]) | как галочки отклика |
 | подсказки управления (`[game] control_hints`) | `ControlsTip.Enabled` в HUD — выставляет [[Main]]; подсказки вкладок лагеря — [[CampScreen]] ([[Подсказки новичку]]) | в заходе — как галочки отклика; в лагере — при входе и по `GameplaySettingsChanged` экрана настроек лагеря |
 
 ## Переназначение

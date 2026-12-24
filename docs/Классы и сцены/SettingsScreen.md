@@ -15,8 +15,10 @@ SettingsScreen (Control, тема ui_theme.tres, скрыт)
    ├─ Columns
    │  ├─ Left: «Звук» — Sound (Grid: Общая, Музыка, Звуки — ползунок 0–100 и «N %»)
    │  │        «Экран» — Screen (Grid: Режим «В окне / Полный экран», Размер окна), VSync (CheckBox)
-   │  │        «Игра» — DamageNumbers «Цифры урона», HitEffects «Вспышки попаданий», CameraShake «Тряска камеры»,
-   │  │                 ControlHints «Подсказки управления» (CheckBox)
+   │  │        «Игра» — DamageNumbers «Цифры урона», HitEffects «Вспышки попаданий»,
+   │  │                 EnemyHealthBars «Полоски здоровья врагов», CameraShake «Тряска камеры»,
+   │  │                 ControlHints «Подсказки управления» (CheckBox); промежуток строк левого столбца 5 px —
+   │  │                 с пятой галочкой панель 636 px по высоте и помещается в холст 1152 × 648
    │  └─ Right: «Клавиши» — Rows (10 × BindingRow), ResetBindings «Клавиши по умолчанию»
    └─ Footer: Message (Label, сообщения), Back «Назад»
 ```

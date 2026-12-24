@@ -22,6 +22,7 @@ tags: [класс]
 | `WindowSize`, `SetWindowSize`, `WindowSizes`, `DefaultWindowSize` | размер окна в оконном режиме из списка |
 | `VSync`, `SetVSync` | вертикальная синхронизация |
 | `DamageNumbers`, `HitEffects`, `CameraShake`, `SetDamageNumbers`, `SetHitEffects`, `SetCameraShake` | галочки отклика на попадание, по умолчанию `true`. Класс их только хранит: к HUD и камере их применяет [[Main]] ([[Отклик на попадание]]) |
+| `EnemyHealthBars`, `SetEnemyHealthBars` | галочка «Полоски здоровья врагов», по умолчанию `true`, ключ `[game] enemy_health_bars`. Класс её только хранит: к HUD ([[EnemyHealthBars]]) её применяет [[Main]], как галочки отклика |
 | `ControlHints`, `SetControlHints` | галочка «Подсказки управления», по умолчанию `true`. Класс её только хранит: подсказку в бою ([[ControlsTip]]) включает [[Main]], подсказки вкладок — сам [[CampScreen]] ([[Подсказки новичку]]) |
 | `MasterBus`, `MusicBus`, `SfxBus` | имена шин из `res://default_bus_layout.tres` |
 | `RebindableActions` | действия, которые можно переназначить, в порядке показа |

@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://features/menu/settings/binding_row.tscn" id="3_row"]
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="4_panel"]
 
-[node name="SettingsScreen" type="Control" node_paths=PackedStringArray("_masterSlider", "_musicSlider", "_sfxSlider", "_masterValue", "_musicValue", "_sfxValue", "_windowMode", "_windowSize", "_vsync", "_damageNumbers", "_hitEffects", "_cameraShake", "_controlHints", "_rows", "_resetBindingsButton", "_backButton", "_message")]
+[node name="SettingsScreen" type="Control" node_paths=PackedStringArray("_masterSlider", "_musicSlider", "_sfxSlider", "_masterValue", "_musicValue", "_sfxValue", "_windowMode", "_windowSize", "_vsync", "_damageNumbers", "_hitEffects", "_enemyHealthBars", "_cameraShake", "_controlHints", "_rows", "_resetBindingsButton", "_backButton", "_message")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -25,6 +25,7 @@ _windowSize = NodePath("Center/Panel/Box/Columns/Left/Screen/WindowSize")
 _vsync = NodePath("Center/Panel/Box/Columns/Left/VSync")
 _damageNumbers = NodePath("Center/Panel/Box/Columns/Left/DamageNumbers")
 _hitEffects = NodePath("Center/Panel/Box/Columns/Left/HitEffects")
+_enemyHealthBars = NodePath("Center/Panel/Box/Columns/Left/EnemyHealthBars")
 _cameraShake = NodePath("Center/Panel/Box/Columns/Left/CameraShake")
 _controlHints = NodePath("Center/Panel/Box/Columns/Left/ControlHints")
 _rows = [NodePath("Center/Panel/Box/Columns/Right/Rows/MoveUp"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveLeft"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveDown"), NodePath("Center/Panel/Box/Columns/Right/Rows/MoveRight"), NodePath("Center/Panel/Box/Columns/Right/Rows/Attack"), NodePath("Center/Panel/Box/Columns/Right/Rows/Block"), NodePath("Center/Panel/Box/Columns/Right/Rows/SwapWeapon"), NodePath("Center/Panel/Box/Columns/Right/Rows/Ability1"), NodePath("Center/Panel/Box/Columns/Right/Rows/Ability2"), NodePath("Center/Panel/Box/Columns/Right/Rows/Pause")]
@@ -76,7 +77,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(400, 0)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 5
 
 [node name="SoundTitle" type="Label" parent="Center/Panel/Box/Columns/Left"]
 layout_mode = 2
@@ -193,6 +194,10 @@ text = "Цифры урона"
 [node name="HitEffects" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
 layout_mode = 2
 text = "Вспышки попаданий"
+
+[node name="EnemyHealthBars" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
+layout_mode = 2
+text = "Полоски здоровья врагов"
 
 [node name="CameraShake" type="CheckBox" parent="Center/Panel/Box/Columns/Left"]
 layout_mode = 2

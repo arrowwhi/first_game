@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/dodge_roll_bar.tscn" id="10_dodge_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/barrier_bar.tscn" id="11_barrier_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/controls_tip.tscn" id="12_controls_tip"]
+[ext_resource type="PackedScene" path="res://features/hud/enemy_health_bars.tscn" id="13_enemy_bars"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -55,6 +56,9 @@ corner_radius_bottom_left = 6
 [node name="HudRoot" type="CanvasLayer"]
 process_mode = 3
 script = ExtResource("1_hud")
+
+[node name="EnemyHealthBars" parent="." instance=ExtResource("13_enemy_bars")]
+unique_name_in_owner = true
 
 [node name="HealthBar" type="ProgressBar" parent="."]
 unique_name_in_owner = true
