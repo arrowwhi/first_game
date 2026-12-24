@@ -4,8 +4,12 @@ namespace Game.Core.Rooms;
 /// Выбор комнат цепочки (PLAN.md, шаг 14, «Правила комнат»): первая комната, затем следующая через выбранный выход.
 /// За каждым выходом заранее выбрана комната, вход следующей — напротив выхода. Число выходов от 1 до 3 по весам.
 /// <para>
-/// ЗАГЛУШКА до 14.A2: у каждой комнаты ровно один выход на север, комната — первая подходящая из набора
-/// по виду и глубине (иначе первая боевая). Случайность пока не используется, но генератор хранится.
+/// Комната выбирается по весу среди комнат нужного вида, открытых на этой глубине (<see cref="RoomSpec.MinDepth"/>).
+/// Вида нет в наборе или ни одна его комната ещё не открыта — берётся <see cref="RoomKind.Combat"/>. Комната,
+/// которая была прямо перед этой, не повторяется, если есть из чего выбрать.
+/// </para>
+/// <para>
+/// Вся случайность — из переданного генератора: при одном зерне и одной последовательности вызовов цепочка та же.
 /// </para>
 /// </summary>
 public sealed class RoomPlanner
@@ -13,7 +17,7 @@ public sealed class RoomPlanner
     private readonly RoomSpec[] _pool;
     private readonly float[] _exitCountWeights;
 
-    // Генератор захода; заглушка его ещё не читает, настоящий выбор (14.A2) — через него.
+    // Генератор захода: из него и только из него берётся вся случайность планировщика.
     private readonly Random _random;
 
     /// <param name="pool">Набор комнат. Копируется.</param>
@@ -126,23 +130,28 @@ public sealed class RoomPlanner
     }
 
     /// <summary>
-    /// Первая комната захода: глубина 1, вид <see cref="RoomKind.Combat"/>, вход с юга.
+    /// Первая комната захода: глубина 1, вид <see cref="RoomKind.Combat"/>, вход с юга, выходов от 1 до 3.
     /// </summary>
     /// <param name="nextKind">Вид комнат, которые заранее выбираются за её выходами (глубина 2).</param>
     public RoomPlan First(RoomKind nextKind = RoomKind.Combat)
     {
-        RoomSpec room = Pick(RoomKind.Combat, 1);
-        return new RoomPlan(room.Id, room.Kind, DoorSide.South, PlanExits(nextKind, 2));
+        RoomSpec room = Pick(RoomKind.Combat, 1, previousId: null);
+        return new RoomPlan(room.Id, room.Kind, DoorSide.South, PlanExits(DoorSide.South, nextKind, 2, room.Id));
     }
 
     /// <summary>
     /// Следующая комната через выход <paramref name="exitSide"/> текущей. Вход следующей — напротив выхода.
-    /// Комната — заранее выбранная за этим выходом, если она подходит (вид и глубина появления), иначе выбирается заново.
+    /// Комната — заранее выбранная за этим выходом, если она подходит: того же вида (после отката к
+    /// <see cref="RoomKind.Combat"/>), открыта на этой глубине и не повторяет текущую, когда есть из чего выбрать.
+    /// Иначе комната выбирается заново без повтора текущей.
     /// </summary>
     /// <param name="current">Текущая комната.</param>
     /// <param name="exitSide">Выход, через который ушёл герой; один из <c>current.Exits</c>.</param>
     /// <param name="depth">Глубина следующей комнаты, не меньше 2.</param>
-    /// <param name="kind">Нужный вид следующей комнаты; такого вида нет в наборе — <see cref="RoomKind.Combat"/>.</param>
+    /// <param name="kind">
+    /// Нужный вид следующей комнаты; такого вида нет в наборе или он ещё не открыт на этой глубине —
+    /// <see cref="RoomKind.Combat"/>.
+    /// </param>
     /// <param name="nextKind">Вид комнат за выходами новой (глубина <paramref name="depth"/> + 1).</param>
     /// <exception cref="ArgumentNullException">Текущая комната равна <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Глубина меньше 2.</exception>
@@ -154,28 +163,100 @@ public sealed class RoomPlanner
         RoomExit exit = current.Exits.FirstOrDefault(e => e.Side == exitSide)
             ?? throw new ArgumentException($"У комнаты «{current.RoomId}» нет выхода на стороне {exitSide}.", nameof(exitSide));
 
-        RoomKind wanted = HasKind(kind) ? kind : RoomKind.Combat;
-        RoomSpec? planned = _pool.FirstOrDefault(r => r.Id == exit.RoomId);
-        RoomSpec room = planned is not null && planned.Kind == wanted && planned.MinDepth <= depth
-            ? planned
-            : Pick(wanted, depth);
+        RoomKind wanted = ResolveKind(kind, depth);
+        RoomSpec? planned = Array.Find(_pool, r => r.Id == exit.RoomId);
+        bool plannedFits = planned is not null
+            && planned.Kind == wanted
+            && planned.MinDepth <= depth
+            && (planned.Id != current.RoomId || Candidates(wanted, depth).Count == 1);
+        RoomSpec room = plannedFits ? planned! : Pick(wanted, depth, current.RoomId);
 
         DoorSide entry = exitSide.Opposite();
-        return new RoomPlan(room.Id, room.Kind, entry, PlanExits(nextKind, depth + 1));
+        return new RoomPlan(room.Id, room.Kind, entry, PlanExits(entry, nextKind, depth + 1, room.Id));
     }
 
-    // Заглушка: один выход на север, поэтому вход в цепочке пока всегда с юга.
-    private IReadOnlyList<RoomExit> PlanExits(RoomKind kind, int depth)
+    // Выходы комнаты со входом entry: число по весам, обрезанное числом свободных сторон; стороны случайные
+    // среди выходных сторон без входа; за каждым — комната глубины depth без повтора текущей (roomId).
+    // Порядок выходов — порядок DoorSides.ExitSides (север, восток, запад), а не порядок тяги.
+    private IReadOnlyList<RoomExit> PlanExits(DoorSide entry, RoomKind kind, int depth, string roomId)
     {
-        RoomSpec room = Pick(kind, depth);
-        return Array.AsReadOnly([new RoomExit(DoorSide.North, room.Id, room.Kind)]);
+        List<DoorSide> free = DoorSides.ExitSides.Where(side => side != entry).ToList();
+        int count = Math.Min(PickIndex(_exitCountWeights) + 1, free.Count);
+
+        // Частичное перемешивание Фишера — Йетса: первые count элементов — случайная выборка без повторов.
+        for (int i = 0; i < count; i++)
+        {
+            int j = _random.Next(i, free.Count);
+            (free[i], free[j]) = (free[j], free[i]);
+        }
+
+        // Take — первые count элементов; OrderBy устойчив и упорядочивает по месту стороны в ExitSides.
+        IEnumerable<DoorSide> sides = free.Take(count).OrderBy(side => IndexOfExitSide(side));
+        var exits = new List<RoomExit>(count);
+        foreach (DoorSide side in sides)
+        {
+            RoomSpec next = Pick(kind, depth, roomId);
+            exits.Add(new RoomExit(side, next.Id, next.Kind));
+        }
+
+        return exits.AsReadOnly();
     }
 
-    private bool HasKind(RoomKind kind) => _pool.Any(room => room.Kind == kind);
+    private static int IndexOfExitSide(DoorSide side)
+    {
+        IReadOnlyList<DoorSide> order = DoorSides.ExitSides;
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (order[i] == side)
+                return i;
+        }
 
-    // Первая комната нужного вида, открытая на этой глубине, иначе первая боевая. Боевая с глубины 1 есть всегда:
-    // это проверяет Validate.
-    private RoomSpec Pick(RoomKind kind, int depth) =>
-        _pool.FirstOrDefault(room => room.Kind == kind && room.MinDepth <= depth)
-        ?? _pool.First(room => room.Kind == RoomKind.Combat && room.MinDepth <= depth);
+        return order.Count;
+    }
+
+    // Вид, который реально выбирается: нужный, если в наборе есть его комната, открытая на этой глубине,
+    // иначе боевой. Боевая комната с глубины 1 есть всегда: это проверяет Validate.
+    private RoomKind ResolveKind(RoomKind kind, int depth) =>
+        _pool.Any(room => room.Kind == kind && room.MinDepth <= depth) ? kind : RoomKind.Combat;
+
+    // Комнаты вида kind, открытые на глубине depth (вид уже после отката).
+    private List<RoomSpec> Candidates(RoomKind kind, int depth) =>
+        _pool.Where(room => room.Kind == kind && room.MinDepth <= depth).ToList();
+
+    // Комната по весу среди открытых комнат нужного вида (после отката). Комната previousId исключается,
+    // если кандидатов больше одного: двух одинаковых комнат подряд не бывает, пока есть из чего выбрать.
+    private RoomSpec Pick(RoomKind kind, int depth, string? previousId)
+    {
+        List<RoomSpec> candidates = Candidates(ResolveKind(kind, depth), depth);
+        if (candidates.Count > 1 && previousId is not null)
+            candidates.RemoveAll(room => room.Id == previousId);
+
+        float[] weights = candidates.Select(room => room.Weight).ToArray();
+        return candidates[PickIndex(weights)];
+    }
+
+    // Индекс по весам: вероятность элемента пропорциональна его весу, нулевой вес не выпадает никогда.
+    // Веса конечные, не меньше нуля, хотя бы один больше нуля: это проверяет Validate.
+    private int PickIndex(IReadOnlyList<float> weights)
+    {
+        // Сумма в double: так у float-весов не теряются младшие разряды.
+        double total = 0;
+        foreach (float weight in weights)
+            total += weight;
+
+        double roll = _random.NextDouble() * total;
+        int last = -1;
+        for (int i = 0; i < weights.Count; i++)
+        {
+            if (weights[i] <= 0f)
+                continue;
+            last = i;
+            roll -= weights[i];
+            if (roll < 0)
+                return i;
+        }
+
+        // Сюда доходят только из-за округления на самом краю: тогда выпадает последний ненулевой.
+        return last;
+    }
 }
