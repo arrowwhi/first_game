@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/dev_tools/admin/widgets/AdminCopyDialog.cs" id="1_dialog"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="2_panel"]
+
+[node name="AdminCopyDialog" type="Control" node_paths=PackedStringArray("_prompt", "_id", "_error", "_create", "_cancel")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_dialog")
+_prompt = NodePath("Center/Panel/Box/Prompt")
+_id = NodePath("Center/Panel/Box/Id")
+_error = NodePath("Center/Panel/Box/Error")
+_create = NodePath("Center/Panel/Box/Buttons/Create")
+_cancel = NodePath("Center/Panel/Box/Buttons/Cancel")
+_promptFormat = "Копия «{0}» ляжет в {1}. Новый Id — имя файла: snake_case, ещё не занят ни одним ресурсом данных. После создания Id не меняется."
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" parent="Center" instance=ExtResource("2_panel")]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+Title = "Создать копию"
+
+[node name="Box" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Prompt" type="Label" parent="Center/Panel/Box"]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Id" type="LineEdit" parent="Center/Panel/Box"]
+layout_mode = 2
+placeholder_text = "новый_id"
+
+[node name="Error" type="Label" parent="Center/Panel/Box"]
+visible = false
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.5, 0.45, 1)
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Create" type="Button" parent="Center/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+text = "Создать"
+
+[node name="Cancel" type="Button" parent="Center/Panel/Box/Buttons"]
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+text = "Отмена"

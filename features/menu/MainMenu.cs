@@ -49,6 +49,8 @@ public partial class MainMenu : Control
     [Export] private Button _cancelButton = null!;
     [Export] private Button _settingsButton = null!;
     [Export] private Button _controlsButton = null!;
+    /// <summary>Админка данных: кнопка видна только в отладочной сборке (<see cref="SceneRouter.HasDataAdmin"/>).</summary>
+    [Export] private Button _adminButton = null!;
     [Export] private SettingsScreen _settings = null!;
     [Export] private ControlsHint _controls = null!;
     /// <summary>Заголовок, сообщение и кнопки меню: скрываются, пока открыт подэкран, чтобы Tab не уводил на них фокус.</summary>
@@ -117,6 +119,8 @@ public partial class MainMenu : Control
         _cancelButton.Pressed += OnCancelPressed;
         _settingsButton.Pressed += OnSettingsPressed;
         _controlsButton.Pressed += OnControlsPressed;
+        _adminButton.Pressed += OnAdminPressed;
+        _adminButton.Visible = SceneRouter.HasDataAdmin;
         // Экраны закрываются сами (Esc, «Назад»): меню снова видно, фокус на кнопке, которой их открыли.
         // Лямбда с захватом кнопки — как [btn]{…} в C++.
         _settings.Closed += () => OnSubscreenClosed(_settingsButton);
@@ -252,6 +256,13 @@ public partial class MainMenu : Control
     {
         _center.Visible = false;
         _controls.Open();
+    }
+
+    private void OnAdminPressed()
+    {
+        if (_router.IsChanging)
+            return;
+        _router.GoToDataAdmin();
     }
 
     private void OnSubscreenClosed(Button opener)
