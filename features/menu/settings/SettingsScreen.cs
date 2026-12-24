@@ -7,7 +7,7 @@ namespace Game.Menu;
 /// <summary>
 /// Экран настроек (PLAN.md, шаг 12) и его презентер (CLAUDE.md, «Интерфейс»). Модель — <see cref="GameSettings"/>,
 /// вид — ползунки громкости, режим и размер окна, вертикальная синхронизация, галочки раздела «Игра» (отклик на
-/// попадание, подсказки управления), строки клавиш (<see cref="BindingRow"/>).
+/// попадание, полоски здоровья врагов, подсказки управления), строки клавиш (<see cref="BindingRow"/>).
 /// Открывается поверх главного меню, меню паузы и лагеря.
 /// <para>
 /// Изменение применяется сразу (громкость слышна, окно меняется, клавиша действует), а в файл всё пишется одним
@@ -27,7 +27,7 @@ public partial class SettingsScreen : Control
 
     /// <summary>
     /// Игрок изменил то, что экран сам применить не может: галочку раздела «Игра» (цифры урона, вспышки, тряска,
-    /// подсказки управления) или клавишу действия (её показывают подсказки управления). Значения уже в
+    /// полоски здоровья врагов, подсказки управления) или клавишу действия (её показывают подсказки управления). Значения уже в
     /// <see cref="GameSettings"/> и <see cref="InputMap"/>; применить их к HUD, камере и лагерю могут только корни
     /// захода и лагеря, поэтому экран о них сообщает.
     /// </summary>
@@ -45,6 +45,7 @@ public partial class SettingsScreen : Control
     [Export] private CheckBox _vsync = null!;
     [Export] private CheckBox _damageNumbers = null!;
     [Export] private CheckBox _hitEffects = null!;
+    [Export] private CheckBox _enemyHealthBars = null!;
     [Export] private CheckBox _cameraShake = null!;
     [Export] private CheckBox _controlHints = null!;
     [Export] private Godot.Collections.Array<BindingRow> _rows = new();
@@ -112,6 +113,7 @@ public partial class SettingsScreen : Control
         _vsync.Toggled += OnVSyncToggled;
         _damageNumbers.Toggled += on => OnGameplayToggled(GameSettings.SetDamageNumbers, on);
         _hitEffects.Toggled += on => OnGameplayToggled(GameSettings.SetHitEffects, on);
+        _enemyHealthBars.Toggled += on => OnGameplayToggled(GameSettings.SetEnemyHealthBars, on);
         _cameraShake.Toggled += on => OnGameplayToggled(GameSettings.SetCameraShake, on);
         _controlHints.Toggled += on => OnGameplayToggled(GameSettings.SetControlHints, on);
         foreach (BindingRow row in _rows)
@@ -219,6 +221,7 @@ public partial class SettingsScreen : Control
         _vsync.SetPressedNoSignal(GameSettings.VSync);
         _damageNumbers.SetPressedNoSignal(GameSettings.DamageNumbers);
         _hitEffects.SetPressedNoSignal(GameSettings.HitEffects);
+        _enemyHealthBars.SetPressedNoSignal(GameSettings.EnemyHealthBars);
         _cameraShake.SetPressedNoSignal(GameSettings.CameraShake);
         _controlHints.SetPressedNoSignal(GameSettings.ControlHints);
 
@@ -265,7 +268,7 @@ public partial class SettingsScreen : Control
         IsDirty = true;
     }
 
-    // Action<bool> — ссылка на метод, как std::function<void(bool)> в C++: один обработчик на четыре галочки.
+    // Action<bool> — ссылка на метод, как std::function<void(bool)> в C++: один обработчик на пять галочек.
     private void OnGameplayToggled(Action<bool> set, bool enabled)
     {
         set(enabled);

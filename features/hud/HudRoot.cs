@@ -28,6 +28,9 @@ namespace Game.Hud;
 /// панели исхода скрыта. Когда её показывать, HUD решает по тем же сигналам захода, что счётчик волны; приём героя
 /// для её строки ПКМ берёт у того же героя, что строка слотов оружия (SetupWeapons). Галочку «Подсказки управления»
 /// ставит корень захода (ControlsTip.Enabled).
+/// Полоски здоровья над ранеными врагами (EnemyHealthBars, один рисовальщик на весь экран) получают каждого врага
+/// по тому же EnemySpawned, что отклик на попадание; ссылок на врагов дольше кадра не держат. Галочку «Полоски здоровья
+/// врагов» ставит корень захода (EnemyHealthBars.Enabled).
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -90,6 +93,12 @@ public partial class HudRoot : CanvasLayer
 
     /// <summary>Отклик на попадание: переключатели цифр урона и вспышек (шаг 12).</summary>
     public HitFeedback HitFeedback => _hitFeedback;
+
+    // Полоски здоровья над ранеными врагами: виджет сам опрашивает здоровье врагов, HUD только передаёт их.
+    private EnemyHealthBars _enemyHealthBars = null!;
+
+    /// <summary>Полоски здоровья над ранеными врагами: галочка настроек и проверки.</summary>
+    public EnemyHealthBars EnemyHealthBars => _enemyHealthBars;
 
     // Подсказка управления: сама считает свои секунды, HUD говорит ей, когда показаться и когда скрыться.
     private ControlsTip _controlsTip = null!;
@@ -262,6 +271,7 @@ public partial class HudRoot : CanvasLayer
         // Шаг 8: счётчик жизней сам слушает героя и сам отписывается, как строка слотов.
         _extraLives = GetNode<ExtraLivesCounter>("%ExtraLivesCounter");
         _hitFeedback = GetNode<HitFeedback>("%HitFeedback");
+        _enemyHealthBars = GetNode<EnemyHealthBars>("%EnemyHealthBars");
         _controlsTip = GetNode<ControlsTip>("%ControlsTip");
         if (_weaponsOwner != null)
         {
@@ -538,6 +548,7 @@ public partial class HudRoot : CanvasLayer
     private void OnEnemySpawned(Enemy enemy)
     {
         _hitFeedback.TrackEnemy(enemy);
+        _enemyHealthBars.TrackEnemy(enemy);
         if (enemy.Def is { IsBoss: true } def)
             _bossHealthBar.Setup(enemy.Health, def.DisplayName);
     }

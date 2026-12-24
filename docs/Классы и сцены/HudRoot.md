@@ -12,6 +12,7 @@ tags: [класс, сцена, интерфейс]
 
 ```
 HudRoot (CanvasLayer, process_mode = Always)
+├─ %EnemyHealthBars (EnemyHealthBars)  весь экран, полоски над ранеными врагами; первым — под всем остальным HUD
 ├─ %HealthBar (ProgressBar)            левый верхний угол, отступ 20 px, 300 × 32 px
 │  └─ %HealthLabel (Label)             «75 / 100» по центру полоски
 ├─ %ShieldBar (ShieldBar)              под полоской здоровья, 300 × 22 px, скрыта без щита
@@ -101,6 +102,10 @@ HudRoot (CanvasLayer, process_mode = Always)
 
 Цифры урона, вспышки частиц и тряску камеры ведёт свой презентер [[HitFeedback]] (ребёнок `%HitFeedback`). HUD только передаёт ему героя (`SetupWeapons`) и каждого врага (`EnemySpawned`); подписки он держит и снимает сам. Свойство `HudRoot.HitFeedback` отдаёт его наружу — для переключателей `DamageNumbersEnabled` и `HitEffectsEnabled` (будущий экран настроек) и тестовой сцены [[HitFeedbackTest]]. Подробно — [[Отклик на попадание]].
 
+## Полоски здоровья врагов
+
+Виджет [[EnemyHealthBars]] (`%EnemyHealthBars`) рисует полоски над ранеными врагами сам: HUD только передаёт ему каждого врага по `EnemySpawned` (вместе с [[HitFeedback]]), а здоровье виджет опрашивает каждый кадр, подписок не держит. Босса виджет не берёт: у него [[BossHealthBar]]. Свойство `HudRoot.EnemyHealthBars` отдаёт виджет наружу: галочку «Полоски здоровья врагов» (`Enabled`) ставит [[Main]], проверки читают список и доли.
+
 ## Подсказка управления
 
 Виджет [[ControlsTip]] (`%ControlsTip`) сам считает свои секунды и сам читает клавиши; HUD по сигналам захода говорит ему, когда показаться: `IntermissionStarted(1, …)` (выбор первой способности и перерыв перед волной 1) — `ShowBeforeFirstWave()`; `WaveStarted(1, …)` — `StartCountdown()`; перерыв перед волной 2 и дальше, `WaveStarted` волны 2 и дальше, `NotStarted` и панель исхода — `HideTip()`. Отсчёт волны 1 виджет запускает один раз за заход, поэтому повторное подключение того же захода (`ShowRunState` в волне 1) подсказку не возвращает; `BindRun` с другим заходом зовёт `ControlsTip.ResetForNewRun()`. Свойство `HudRoot.ControlsTip` отдаёт виджет наружу: галочку «Подсказки управления» (`Enabled`) и перечитывание клавиш (`RefreshKeys()`) после настроек из паузы ставит [[Main]]. Подробно — [[Подсказки новичку]].
@@ -119,7 +124,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | `AbilityChoicesFinished()` | то же, что `IntermissionStarted`: показывает перерыв с «Дальше» |
 | `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели) |
 | `RunWon()` | панель исхода с «Победа» и «Волна M из M» |
-| `EnemySpawned(enemy)` захода | шаг 12: `HitFeedback.TrackEnemy(enemy)` — цифры и вспышки на этом враге ([[Отклик на попадание]]); если `enemy.Def.IsBoss` — `BossHealthBar.Setup(enemy.Health, def.DisplayName)`: полоска босса появляется (шаг 7). При `SetupRun` посреди волны то же делается для уже живых `AliveEnemies` |
+| `EnemySpawned(enemy)` захода | шаг 12: `HitFeedback.TrackEnemy(enemy)` — цифры и вспышки на этом враге ([[Отклик на попадание]]); `EnemyHealthBars.TrackEnemy(enemy)` — полоска над ним после первого урона ([[EnemyHealthBars]]); если `enemy.Def.IsBoss` — `BossHealthBar.Setup(enemy.Health, def.DisplayName)`: полоска босса появляется (шаг 7). При `SetupRun` посреди волны то же делается для уже живых `AliveEnemies` |
 
 Стрелки: в `_Process`, пока `State == WaveInProgress`, HUD отдаёт виджету [[OffscreenArrows]] список `AliveEnemies` и текущую камеру (`GetViewport().GetCamera3D()`); в остальных состояниях и без захода стрелки убираются. Подробно — [[Стрелки на врагов за кадром]].
 
@@ -155,6 +160,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 - Модели — [[HealthComponent]], [[RunController]] (и босс через [[BossHealthBar]]), [[Shield]] (через [[ShieldBar]]), [[DodgeRoll]] и [[Barrier]] (через [[DodgeRollBar]] и [[BarrierBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
 - Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]].
+- Полоски над ранеными врагами — [[EnemyHealthBars]].
 - Подсказка управления — [[ControlsTip]], [[Подсказки новичку]].
 - Тестовые сцены — [[HudTest]] (без захода), [[RunHudTest]] (с заходом).
 - [[Интерфейс захода]], [[Стрелки на врагов за кадром]], [[Смерть и перезапуск]], [[Цикл игры]].
