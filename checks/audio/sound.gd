@@ -436,7 +436,7 @@ func run() -> void:
 	one(m, "buff", "усиление")
 	await frames(8)
 	m = mark()
-	loot.ItemPicked.emit("Меч", 1, false)
+	loot.ItemPicked.emit("Меч", 1, false, null)
 	one(m, "item_pickup", "предмет")
 
 	print("== Предел: 60 ударов в одном кадре и частые удары")

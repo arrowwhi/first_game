@@ -155,11 +155,12 @@ func check_cells():
 			seen[d["rarity"]] = true
 			ok(c.BorderColor == rarity_color(d["rarity_key"]), "ячейка %d: рамка цвета %s" % [i, d["rarity_key"]])
 			ok(c.get_node("Level").text == str(d["level"]) and c.get_node("Level").visible, "ячейка %d: уровень %s" % [i, d["level"]])
-			ok(c.get_node("Letter").visible and c.get_node("Letter").text != "", "ячейка %d: буква-заглушка" % i)
+			var icon: TextureRect = c.get_node("IconBox/Icon")
+			ok(icon.visible and icon.texture != null and not c.get_node("Letter").visible, "ячейка %d: значок вместо буквы" % i)
 		else:
 			ok(not c.HasItem, "ячейка %d пуста" % i)
 			ok(c.BorderColor == theme.get_color("empty_border", "ItemColors"), "ячейка %d: рамка пустой" % i)
-			ok(not c.get_node("Level").visible and not c.get_node("Letter").visible, "ячейка %d: без уровня и буквы" % i)
+			ok(not c.get_node("Level").visible and not c.get_node("Letter").visible and not c.get_node("IconBox/Icon").visible, "ячейка %d: без уровня, буквы и значка" % i)
 	ok(seen.size() == 4, "в рюкзаке все четыре редкости: %s" % [seen.keys()])
 	# пустое место снаряжения с подписью
 	var chest = cell(EQ, 5)

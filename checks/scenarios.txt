@@ -41,6 +41,7 @@ items/named_items:one                 items/named_items.gd                      
 items/named_items:zero                items/named_items.gd                       23      -      --mode=zero
 items/named_items:data                items/named_items.gd                       58      -      --mode=data
 items/tier_loot                       items/tier_loot.gd                         122     long
+items/item_icons                      items/item_icons.gd                        20      -
 
 tiers/tier_multipliers:1              tiers/tier_multipliers.gd                  93      long   --tier=1
 tiers/tier_multipliers:2              tiers/tier_multipliers.gd                  85      long   --tier=2
@@ -102,6 +103,7 @@ hud/controls_tip:window               hud/controls_tip.gd                       
 camp/camp_hints:window                camp/camp_hints.gd                         20      window window
 camp/class_stats:window               camp/class_stats.gd                        20      window window
 player/hero_models:window             player/hero_models.gd                      30      window window
+items/item_icons:window               items/item_icons.gd                        30      window window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
