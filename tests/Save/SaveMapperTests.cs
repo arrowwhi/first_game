@@ -44,6 +44,7 @@ public class SaveMapperTests
         // Ассортимент на высшей ступени (3 на level_01), затем один товар куплен: в сохранении два из трёх.
         profile.RestockShop(StockSource(), new Random(777));
         Assert.Equal(PurchaseResult.Bought, profile.Shop!.TryBuy(profile.Shop.Stock[1], profile.Wallet, profile.Backpack));
+        Assert.True(profile.RecordEndlessDepth(17));
         return profile;
     }
 
@@ -58,6 +59,7 @@ public class SaveMapperTests
         Assert.Equal(expected.HeroLevel.Allocated, actual.HeroLevel.Allocated);
         Assert.Equal(expected.Wallet.Amount, actual.Wallet.Amount);
         Assert.Equal(expected.Tiers.HighestByLevel, actual.Tiers.HighestByLevel);
+        Assert.Equal(expected.EndlessBest, actual.EndlessBest);
 
         foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
             AssertSameItem(expected.Equipment.Get(slot), actual.Equipment.Get(slot));
@@ -686,5 +688,60 @@ public class SaveMapperTests
         Assert.True(result.IsSuccess, result.ErrorMessage);
         Assert.Empty(result.Warnings);
         Assert.Null(Assert.Single(result.Value.Backpack.Items).NamedId);
+    }
+
+    // ---------- Рекорд бесконечного режима ----------
+
+    [Fact]
+    public void RoundTrip_EndlessBest_Kept()
+    {
+        var original = new HeroProfile(Rules);
+        original.RecordEndlessDepth(12);
+
+        SaveResult<HeroProfile> result = RoundTrip(original, out string json);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(12, result.Value.EndlessBest);
+        Assert.Contains("\"endlessBest\": 12", json);
+    }
+
+    [Fact]
+    public void Restore_OldFileWithoutEndlessBest_Zero_NoWarnings()
+    {
+        // Файл, записанный до бесконечного режима: поля endlessBest нет вовсе.
+        const string oldJson = """
+            {
+              "version": 2,
+              "hero": { "level": 1, "experience": 0, "unspentPoints": 0 },
+              "gold": 5
+            }
+            """;
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(oldJson);
+        Assert.True(read.IsSuccess, read.ErrorMessage);
+        Assert.Null(read.Value.EndlessBest);
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(read.Value);
+
+        Assert.Equal(0, profile.EndlessBest);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void Restore_NegativeEndlessBest_ZeroWithWarning()
+    {
+        SaveData data = Minimal();
+        data.EndlessBest = -3;
+
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data);
+
+        Assert.Equal(0, profile.EndlessBest);
+        Assert.Equal([SaveWarningKind.EndlessBestInvalid], Kinds(warnings));
+    }
+
+    [Fact]
+    public void Capture_NewProfile_EndlessBestZero()
+    {
+        Assert.Equal(0, SaveMapper.Capture(new HeroProfile(Rules)).EndlessBest);
     }
 }
