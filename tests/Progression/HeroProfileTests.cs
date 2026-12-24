@@ -60,6 +60,35 @@ public class HeroProfileTests
     }
 
     [Fact]
+    public void EndlessBest_NewProfileZero_RecordOnlyGrows()
+    {
+        var profile = new HeroProfile(Rules);
+        Assert.Equal(0, profile.EndlessBest);
+
+        Assert.True(profile.RecordEndlessDepth(5));
+        Assert.Equal(5, profile.EndlessBest);
+        Assert.False(profile.RecordEndlessDepth(5));
+        Assert.False(profile.RecordEndlessDepth(3));
+        Assert.Equal(5, profile.EndlessBest);
+        Assert.False(profile.RecordEndlessDepth(0));
+        Assert.True(profile.RecordEndlessDepth(6));
+        Assert.Equal(6, profile.EndlessBest);
+        Assert.Throws<ArgumentOutOfRangeException>(() => profile.RecordEndlessDepth(-1));
+        Assert.Equal(6, profile.EndlessBest);
+    }
+
+    [Fact]
+    public void EndlessBest_FromParts()
+    {
+        var profile = new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), new DifficultyTiers(Difficulty), endlessBest: 9);
+
+        Assert.Equal(9, profile.EndlessBest);
+        Assert.False(profile.RecordEndlessDepth(9));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new HeroProfile(Rules, new HeroLevel(Levels), new Wallet(), new DifficultyTiers(Difficulty), endlessBest: -1));
+    }
+
+    [Fact]
     public void Allocate_UpdatesStats()
     {
         var profile = new HeroProfile(Rules);

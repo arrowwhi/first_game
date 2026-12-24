@@ -25,6 +25,10 @@ namespace Game.Core.Progression;
 /// кому он уже выдан, записано в <see cref="StartingKitsGiven"/>. У правил без классов (<see cref="ProfileRules.HasClasses"/>)
 /// класс <see cref="HeroClass.None"/> и смены класса нет.
 /// </para>
+/// <para>
+/// Рекорд бесконечного режима (<see cref="EndlessBest"/>, PLAN.md, шаг 14) — наибольшее число пройденных комнат
+/// за один заход. Он только растёт: <see cref="RecordEndlessDepth"/> записывает его на каждой зачистке.
+/// </para>
 /// </summary>
 public sealed class HeroProfile
 {
@@ -60,7 +64,9 @@ public sealed class HeroProfile
     /// у правил без классов только <see cref="HeroClass.None"/>.
     /// </param>
     /// <param name="startingKitsGiven">Классы, которым стартовый набор уже выдан; <c>null</c> — никому. Все есть в правилах.</param>
+    /// <param name="endlessBest">Рекорд бесконечного режима (<see cref="EndlessBest"/>), не меньше нуля.</param>
     /// <exception cref="ArgumentNullException">Один из обязательных аргументов или товар равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Рекорд отрицательный.</exception>
     /// <exception cref="ArgumentException">
     /// Уровень или ступени построены на других правилах, ассортимент неверен, у правил нет магазина
     /// или класса нет в правилах.
@@ -72,12 +78,14 @@ public sealed class HeroProfile
         DifficultyTiers tiers,
         IEnumerable<ItemInstance>? shopStock = null,
         HeroClass? heroClass = null,
-        IEnumerable<HeroClass>? startingKitsGiven = null)
+        IEnumerable<HeroClass>? startingKitsGiven = null,
+        int endlessBest = 0)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(heroLevel);
         ArgumentNullException.ThrowIfNull(wallet);
         ArgumentNullException.ThrowIfNull(tiers);
+        ArgumentOutOfRangeException.ThrowIfNegative(endlessBest);
         // Сравнение по ссылке: правила — классы без своего Equals, нужен именно тот же объект.
         if (!ReferenceEquals(heroLevel.Rules, rules.Levels))
             throw new ArgumentException("Уровень героя построен на других правилах уровней.", nameof(heroLevel));
@@ -111,6 +119,7 @@ public sealed class HeroProfile
         Backpack = new Backpack(rules.BackpackCapacity);
         Wallet = wallet;
         Tiers = tiers;
+        EndlessBest = endlessBest;
 
         // Класс уже в экипировке: база основных — его (из сохранения тоже, класс восстановлен до этой строки).
         ApplyLevel();
@@ -198,6 +207,29 @@ public sealed class HeroProfile
     /// и <see cref="Backpack"/> этого профиля.
     /// </summary>
     public Shop? Shop { get; }
+
+    /// <summary>
+    /// Рекорд бесконечного режима: наибольшее число комнат, пройденных за один заход. 0 у нового профиля.
+    /// Меняется только через <see cref="RecordEndlessDepth"/>.
+    /// </summary>
+    // private set — снаружи только чтение, как публичный геттер при приватном поле в C++.
+    public int EndlessBest { get; private set; }
+
+    /// <summary>
+    /// Записывает рекорд, если <paramref name="roomsCleared"/> больше текущего. Зовётся на каждой зачистке комнаты,
+    /// поэтому рекорд не теряется при выходе из захода через паузу.
+    /// </summary>
+    /// <param name="roomsCleared">Сколько комнат пройдено в текущем заходе.</param>
+    /// <returns><c>true</c>, если рекорд стал новым; меньшее или равное число ничего не меняет.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Число отрицательное.</exception>
+    public bool RecordEndlessDepth(int roomsCleared)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(roomsCleared);
+        if (roomsCleared <= EndlessBest)
+            return false;
+        EndlessBest = roomsCleared;
+        return true;
+    }
 
     /// <summary>
     /// Пересоздаёт ассортимент магазина
