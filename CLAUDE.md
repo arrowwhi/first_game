@@ -290,6 +290,7 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - Папка с `.gdignore` (исходники значков в `assets/third_party/game_icons/`) не импортируется и в pck не попадает. Проверено экспортом: в pck 17 значков из `assets/own/ui/item_icons/`, путей `game_icons` нет.
 - `ItemCell.ShowItem(ItemInstance?, Texture2D?)` из GDScript не вызвать: метод с параметром типа Core движку не виден. Пустую ячейку сценарий делает через пробу.
 - Образ перетаскивания (`SetDragPreview`) Godot добавляет к самому верхнему `Control`-предку ячейки-источника (у лагеря — к корню `CampScreen`), а не к корню окна.
+- `ResourceSaver` пишет ссылку на `.svg` в `.tres` без `uid`, даже когда `uid` есть в `.import` и в кеше. Поэтому ссылки на значки в `data/` записаны без `uid`: иначе склейка админки (`TresText`) видит другой заголовок файла и пишет текст движка целиком.
 
 Проверено на полосках здоровья врагов:
 
