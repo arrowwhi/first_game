@@ -78,6 +78,9 @@ public sealed class AdminData
 
     public bool HasUnsaved => _entries.Any(e => e.Dirty);
 
+    /// <summary>Почему нельзя создать копию, пока есть несохранённые правки.</summary>
+    public const string UnsavedCopyHint = "Есть несохранённые правки: сначала сохраните или отмените правки.";
+
     /// <summary>Грузит копии данных с диска и строит списки вкладок. Прежние копии и правки отбрасываются.</summary>
     public void Load()
     {
@@ -154,6 +157,12 @@ public sealed class AdminData
     /// <summary>
     /// Проверяет и записывает ресурсы (обычно — все изменённые). Проверка идёт по всему графу с правками:
     /// это и есть данные после записи. Невалидное не пишется. Пустой список ошибок — записано.
+    /// <para>
+    /// Запись в два шага, чтобы не оставить на диске половину правки. Сначала готовятся тексты всех файлов
+    /// (<see cref="Prepare"/>: запись движка, склейка с прежним текстом, чтение с диска); если хоть один не готов,
+    /// не пишется ни один. Потом готовые тексты пишутся подряд. Если запись всё же сорвалась на середине
+    /// (диск, права), ошибка называет, что записано, а что нет, а снимок баланса строится по тому, что на диске.
+    /// </para>
     /// </summary>
     public List<string> Save(IReadOnlyCollection<AdminEntry> entries)
     {
@@ -162,39 +171,106 @@ public sealed class AdminData
         if (entries.Count == 0)
             return [];
 
+        ulong started = Time.GetTicksMsec();
         List<string> errors = _validator.Validate(this, entries.Select(e => e.Resource),
             itemsChanged: entries.Any(e => e.Tab == AdminTab.Items),
             abilitiesChanged: entries.Any(e => e.Tab == AdminTab.Abilities));
+        GD.Print($"Админка: проверка {entries.Count} ресурсов — {Time.GetTicksMsec() - started} мс.");
         if (errors.Count > 0)
             return errors;
 
+        var texts = new List<(AdminEntry Entry, string Text)>();
         foreach (AdminEntry entry in entries)
         {
-            if (Write(entry.Resource, entry.Path, RefreshesCache(entry.Resource)) is { } error)
+            if (Prepare(entry.Resource, entry.Path, out string text) is { } error)
                 errors.Add(error);
             else
-                entry.Dirty = false;
+                texts.Add((entry, text));
         }
 
-        WriteSnapshot();
-        foreach (AdminEntry entry in entries)
+        if (errors.Count > 0)
+        {
+            errors.Add("Ни один файл не записан.");
+            return errors;
+        }
+
+        var written = new List<AdminEntry>();
+        var failed = new List<string>();
+        foreach ((AdminEntry entry, string text) in texts)
+        {
+            try
+            {
+                File.WriteAllText(ProjectSettings.GlobalizePath(entry.Path), text);
+            }
+            // Любая ошибка ввода-вывода (IOException, UnauthorizedAccessException): файл не записан, идём дальше.
+            catch (Exception e)
+            {
+                errors.Add($"{entry.Path}: не записан ({e.Message}).");
+                failed.Add(entry.Path);
+                continue;
+            }
+
+            entry.Dirty = false;
+            written.Add(entry);
+            if (RefreshesCache(entry.Resource))
+                RefreshCache(entry.Path);
+        }
+
+        if (failed.Count > 0)
+        {
+            string done = written.Count == 0 ? "ничего" : string.Join(", ", written.Select(e => e.Path));
+            errors.Add($"Записаны: {done}. Не записаны: {string.Join(", ", failed)}.");
+        }
+
+        if (written.Count > 0)
+            WriteSnapshot();
+        GD.Print($"Админка: запись {written.Count} файлов вместе с проверкой и снимком — {Time.GetTicksMsec() - started} мс.");
+        foreach (AdminEntry entry in written)
             Changed?.Invoke(entry);
         return errors;
     }
 
-    // Пишет ресурс в файл и, если можно, обновляет закешированный экземпляр. null — записано.
+    // Пишет один ресурс сразу (копия и её список): готовит текст и записывает его. null — записано.
     private static string? Write(Resource resource, string path, bool refreshCache)
     {
-        string file = ProjectSettings.GlobalizePath(path);
-        string? oldText = File.Exists(file) ? File.ReadAllText(file) : null;
-        Error error = ResourceSaver.Save(resource, path);
-        if (error != Error.Ok)
-            return $"{path}: не записан ({error}).";
-        if (oldText != null)
-            KeepReadableDiff(resource, path, file, oldText);
+        if (Prepare(resource, path, out string text) is { } error)
+            return error;
+        File.WriteAllText(ProjectSettings.GlobalizePath(path), text);
         if (refreshCache)
             RefreshCache(path);
         return null;
+    }
+
+    // Готовит текст файла ресурса и возвращает файл к прежнему состоянию. null — текст готов.
+    // ResourceSaver пишет только в файл, поэтому текст получается записью в свой же путь: только там движок
+    // сохраняет id подресурсов и внешних ссылок (запись в другой файл даёт новые id и uid, склейки бы не было).
+    // Сразу после этого прежний текст возвращается на место, а нового файла (копии) не остаётся.
+    private static string? Prepare(Resource resource, string path, out string text)
+    {
+        text = "";
+        string file = ProjectSettings.GlobalizePath(path);
+        string? oldText = File.Exists(file) ? File.ReadAllText(file) : null;
+        try
+        {
+            Error error = ResourceSaver.Save(resource, path);
+            if (error != Error.Ok)
+                return $"{path}: текст не подготовлен ({error}).";
+            if (oldText != null)
+                KeepReadableDiff(resource, path, file, oldText);
+            text = File.ReadAllText(file);
+            return null;
+        }
+        catch (Exception e)
+        {
+            return $"{path}: текст не подготовлен ({e.Message}).";
+        }
+        finally
+        {
+            if (oldText != null)
+                File.WriteAllText(file, oldText);
+            else if (File.Exists(file))
+                File.Delete(file);
+        }
     }
 
     // Текст движка склеивается с прежним текстом файла (TresText): в диффе только изменённые значения. Склеенный
@@ -297,8 +373,10 @@ public sealed class AdminData
     {
         if (!CanWrite)
             return WriteBlockedReason;
-        if (source.Dirty)
-            return "У ресурса есть несохранённые правки: сначала сохраните или отмените их.";
+        // Копия проверяется по графу админки целиком: с чужими несохранёнными правками ошибка пришла бы про
+        // другой ресурс, а запись копии и списка унесла бы в файл половину правок списка.
+        if (HasUnsaved)
+            return UnsavedCopyHint;
         if (source.Resource is AffixDef affix && PoolsWith(affix).Count == 0)
             return "Бонус не стоит ни в одном наборе слотов (только у именных): копию некуда записать.";
         return null;
@@ -325,6 +403,7 @@ public sealed class AdminData
     {
         if (CopyProblem(source, newId) is { } problem)
             return (null, [problem]);
+        ulong started = Time.GetTicksMsec();
 
         string path = source.Path.GetBaseDir().PathJoin(newId + ".tres");
         // Duplicate(true) копирует подресурсы без файла, а ресурсы с файлом (ссылки) оставляет общими.
@@ -368,6 +447,7 @@ public sealed class AdminData
         };
         RefreshNotes(entry);
         WriteSnapshot();
+        GD.Print($"Админка: копия {path} с проверкой и снимком — {Time.GetTicksMsec() - started} мс.");
         Changed?.Invoke(entry);
         return (entry, []);
 

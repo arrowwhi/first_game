@@ -45,6 +45,7 @@ _leaveWarning = "Есть несохранённые правки. «Назад�
 _savedText = "Записано, снимок баланса tests/Balance/balance_data.json перезаписан."
 _restartNotice = "Изменения предметов и добычи вступят в силу после перезапуска игры."
 _nextRunNotice = "Изменения врагов и способностей действуют со следующего захода."
+_checkingText = "Проверка данных…"
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1

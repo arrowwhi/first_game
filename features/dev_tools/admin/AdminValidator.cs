@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Game.Abilities;
+using Game.Enemies;
 using Game.Items;
 using Godot;
 
@@ -19,6 +20,8 @@ namespace Game.DevTools;
 /// <item>проверочная сцена предметов <see cref="ItemDataCheck"/> целиком (<see cref="ItemDataCheck.RunChecks"/>):
 /// Id и имена файлов, генератор, круг сохранения, таблицы и карта добычи, именные, ступени, классы;</item>
 /// <item>карта добычи <see cref="LootTableMapDef.Validate"/>;</item>
+/// <item>числа врага <see cref="AdminEnemyRules"/>: у <see cref="EnemyDef"/> нет <c>ToSpec()</c>, правила
+/// написаны в админке;</item>
 /// <item>числа с плавающей точкой — конечные.</item>
 /// </list>
 /// Проверяется граф админки целиком, с её несохранёнными правками: запись идёт сразу для всех изменённых ресурсов,
@@ -73,6 +76,8 @@ public sealed class AdminValidator
 
         if (resource is AbilityDef ability && ability.DataError is { } dataError)
             errors.Add($"{label}: {dataError}");
+        if (resource is EnemyDef enemy)
+            errors.AddRange(AdminEnemyRules.Check(enemy, label));
 
         foreach (Godot.Collections.Dictionary property in resource.GetPropertyList())
         {

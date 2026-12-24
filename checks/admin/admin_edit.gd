@@ -204,6 +204,40 @@ func phase_edit() -> void:
 	a.RevertButton.pressed.emit()
 	ok(not a.IsDirty(ABILITIES, "fireball") and not a.IsDirty(ITEMS, "crit_chance"), "невалидные правки отменены")
 
+	# Числа врага: у EnemyDef нет ToSpec(), правила — в админке (AdminEnemyRules).
+	var minion_text := text_of(minion_path)
+	a.Select(ENEMIES, "skeleton_minion")
+	a.EditField("AttackCooldown", 0.0)
+	ok(not a.SaveAll() and text_of(minion_path) == minion_text, "враг с перезарядкой 0 не записан: " + a.StatusText.left(160))
+	ok(a.StatusText.contains("больше нуля"), "причина видна: перезарядка должна быть больше нуля")
+	a.RevertButton.pressed.emit()
+	a.EditField("MoveSpeed", -5.0)
+	ok(not a.SaveAll() and text_of(minion_path) == minion_text, "враг с отрицательной скоростью не записан: " + a.StatusText.left(160))
+	a.RevertButton.pressed.emit()
+	ok(is_equal_approx(cached_minion.MoveSpeed, new_speed), "закешированный враг не получил невалидных чисел")
+	var archer_path := "res://data/enemies/skeleton_archer.tres"
+	var archer_text := text_of(archer_path)
+	a.Select(ENEMIES, "skeleton_archer")
+	var preferred: float = a.ResourceOf(ENEMIES, "skeleton_archer").PreferredRange
+	a.EditField("MinRange", preferred + 1.0)
+	ok(not a.SaveAll() and text_of(archer_path) == archer_text, "стрелок с MinRange больше PreferredRange не записан: " + a.StatusText.left(160))
+	a.RevertButton.pressed.emit()
+	ok(not a.IsDirty(ENEMIES, "skeleton_minion") and not a.IsDirty(ENEMIES, "skeleton_archer"), "невалидные правки врагов отменены")
+
+	# Копия при несохранённых правках: кнопка выключена, запрос отклонён с подсказкой.
+	a.Select(ENEMIES, "skeleton_minion")
+	ok(not a.CopyButton.disabled, "без правок «Создать копию» включена")
+	a.EditField("Armor", a.ResourceOf(ENEMIES, "skeleton_minion").Armor + 1.0)
+	a.Select(ITEMS, "sword")
+	ok(a.CopyButton.disabled and a.CopyButton.tooltip_text.contains("сначала сохраните или отмените правки"),
+		"с несохранёнными правками другого ресурса «Создать копию» выключена: " + a.CopyButton.tooltip_text)
+	ok(a.RequestCopy("sword_unsaved") != "" and not FileAccess.file_exists("res://data/items/bases/sword_unsaved.tres"),
+		"копия при несохранённых правках не создана")
+	a.CopyDialog.Close()
+	a.Select(ENEMIES, "skeleton_minion")
+	a.RevertButton.pressed.emit()
+	ok(not a.CopyButton.disabled and text_of(minion_path) == minion_text, "после «Отменить» копия снова доступна, файл врага не изменён")
+
 	# Копии.
 	a.Select(ENEMIES, "skeleton_minion")
 	ok(a.RequestCopy("Bad-Id") != "", "Id не в snake_case отклонён")
@@ -247,7 +281,13 @@ func phase_edit() -> void:
 	var expected := FileAccess.open(checks_tmp() + "/expected.json", FileAccess.WRITE)
 	expected.store_string(JSON.stringify({"growth": new_growth, "speed": new_speed}))
 	expected.close()
-	ok(a.SaveAll(), "правка роста меча записана: " + a.StatusText.left(120))
+	# Кнопка «Сохранить»: сначала кадр с «Проверка данных…», запись — через два кадра.
+	a.SaveButton.pressed.emit()
+	ok(a.StatusText == "Проверка данных…" and a.IsDirty(ITEMS, "sword"), "после нажатия «Сохранить» видно «Проверка данных…»: " + a.StatusText.left(60))
+	var save_start := Time.get_ticks_msec()
+	await frames(4)
+	print("ADMIN: запись меча кнопкой — %d мс" % (Time.get_ticks_msec() - save_start))
+	ok(not a.IsDirty(ITEMS, "sword") and a.StatusText.begins_with("Записано"), "правка роста меча записана: " + a.StatusText.left(120))
 	notice = a.ApplyNoticeText
 	ok(notice.contains("Изменения предметов и добычи вступят в силу после перезапуска игры"),
 		"после записи предмета видно: предметы — после перезапуска (%s)" % notice)
