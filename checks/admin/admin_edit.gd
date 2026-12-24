@@ -285,6 +285,7 @@ func phase_edit() -> void:
 
 	# Правка базы предмета при открытом профиле: в нём меч этой базы.
 	a.Select(ITEMS, "sword")
+	var sword_before := text_of("res://data/items/bases/sword.tres")
 	var new_growth := snappedf(old_growth + 0.05, 0.001)
 	a.EditField("LevelGrowth", new_growth)
 	var expected := FileAccess.open(checks_tmp() + "/expected.json", FileAccess.WRITE)
@@ -307,6 +308,7 @@ func phase_edit() -> void:
 	var sword_text := text_of("res://data/items/bases/sword.tres")
 	ok(sword_text.contains("path=\"res://assets/own/ui/item_icons/broadsword.svg\"") and sword_text.contains("Icon = ExtResource("),
 		"после записи меча ссылка на значок в файле осталась")
+	ok(diff_lines(sword_before, sword_text) == 1, "дифф файла меча со значком — одна строка (%d)" % diff_lines(sword_before, sword_text))
 	var sword_copy_text := text_of("res://data/items/bases/sword_admin.tres")
 	ok(sword_copy_text.contains("item_icons/broadsword.svg") and sword_copy_text.contains("Icon = ExtResource("),
 		"у копии базы ссылка на тот же значок")

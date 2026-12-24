@@ -6,7 +6,7 @@
 [ext_resource type="Resource" path="res://data/items/affixes/ranged_power.tres" id="4_affix_ranged_power"]
 [ext_resource type="Resource" path="res://data/items/affixes/move_speed.tres" id="5_affix_move_speed"]
 [ext_resource type="Resource" path="res://data/items/affixes/agility.tres" id="6_affix_agility"]
-[ext_resource type="Texture2D" uid="uid://belf0va7vlfi1" path="res://assets/own/ui/item_icons/lightning_bow.svg" id="icon_lightning_bow"]
+[ext_resource type="Texture2D" path="res://assets/own/ui/item_icons/lightning_bow.svg" id="icon_lightning_bow"]
 
 [sub_resource type="Resource" id="Resource_ranged_power"]
 script = ExtResource("2_affix_def")

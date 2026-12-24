@@ -7,7 +7,7 @@
 [ext_resource type="Resource" path="res://data/items/affixes/mana_regen.tres" id="5_affix_mana_regen"]
 [ext_resource type="Resource" path="res://data/items/affixes/intelligence.tres" id="6_affix_intelligence"]
 [ext_resource type="Resource" path="res://data/items/affixes/endurance.tres" id="7_affix_endurance"]
-[ext_resource type="Texture2D" uid="uid://bv05ddmpxpwdb" path="res://assets/own/ui/item_icons/emerald_necklace.svg" id="icon_emerald_necklace"]
+[ext_resource type="Texture2D" path="res://assets/own/ui/item_icons/emerald_necklace.svg" id="icon_emerald_necklace"]
 
 [sub_resource type="Resource" id="Resource_max_mana"]
 script = ExtResource("2_affix_def")

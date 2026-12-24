@@ -6,7 +6,7 @@
 [ext_resource type="Resource" path="res://data/items/affixes/armor.tres" id="4_affix_armor"]
 [ext_resource type="Resource" path="res://data/items/affixes/max_health.tres" id="5_affix_max_health"]
 [ext_resource type="Resource" path="res://data/items/affixes/endurance.tres" id="6_affix_endurance"]
-[ext_resource type="Texture2D" uid="uid://pdaibj77co4y" path="res://assets/own/ui/item_icons/bordered_shield.svg" id="icon_bordered_shield"]
+[ext_resource type="Texture2D" path="res://assets/own/ui/item_icons/bordered_shield.svg" id="icon_bordered_shield"]
 
 [sub_resource type="Resource" id="Resource_armor"]
 script = ExtResource("2_affix_def")
