@@ -213,6 +213,7 @@
 
 - **Подсказки новичку и «Настройки» в лагере.** Готово (PR №95): подсказка управления в бою (`ControlsTip` в HUD, клавиши из `InputMap` через `shared/ui/InputHints.cs`), строки подсказок под вкладками лагеря, галочка «Подсказки управления», кнопка «Настройки» в лагере. Сценарии `checks/hud/controls_tip.gd`, `checks/camp/camp_hints.gd`. Не проверено: глазами в живой игре.
 - **Характеристики в лагере по классу.** Готово (PR №97): правило `core/Progression/ClassStatRelevance.cs` прячет «Прочность щита» и «Прочность барьера» у классов, которым они не нужны; сценарий `checks/camp/class_stats.gd`.
+- **Своя модель героя каждому классу.** Готово (PR №99): `Mage.glb` и `Rogue.glb` из пака KayKit Adventurers, сцены-обёртки `features/player/models/`, ссылка `HeroClassDef.Model`, `Hero.SetupModel`; сценарий `checks/player/hero_models.gd`.
 
 **Параллельно:** этап 1 идёт первым, этапы 2 и 3 после него — две независимые ветки.
 
