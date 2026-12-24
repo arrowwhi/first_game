@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://features/dev_tools/admin/widgets/admin_enemy_preview.tscn" id="7_enemy"]
 [ext_resource type="PackedScene" path="res://features/dev_tools/admin/widgets/admin_copy_dialog.tscn" id="8_copy"]
 
-[node name="DataAdminScreen" type="Control" node_paths=PackedStringArray("_tabs", "_itemsList", "_abilitiesList", "_enemiesList", "_card", "_entryTitle", "_entryInfo", "_notes", "_status", "_writeHint", "_saveButton", "_revertButton", "_copyButton", "_backButton", "_previewTitle", "_itemPreview", "_abilityCard", "_enemyPreview", "_copyDialog")]
+[node name="DataAdminScreen" type="Control" node_paths=PackedStringArray("_tabs", "_itemsList", "_abilitiesList", "_enemiesList", "_card", "_entryTitle", "_entryInfo", "_notes", "_status", "_writeHint", "_applyNotice", "_saveButton", "_revertButton", "_copyButton", "_backButton", "_previewTitle", "_itemPreview", "_abilityCard", "_enemyPreview", "_copyDialog")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -28,6 +28,7 @@ _entryInfo = NodePath("Margin/Box/Split/Right/EntryInfo")
 _notes = NodePath("Margin/Box/Split/Right/Notes")
 _status = NodePath("Margin/Box/StatusScroll/Status")
 _writeHint = NodePath("Margin/Box/Header/WriteHint")
+_applyNotice = NodePath("Margin/Box/ApplyNotice")
 _saveButton = NodePath("Margin/Box/Split/Right/Actions/Save")
 _revertButton = NodePath("Margin/Box/Split/Right/Actions/Revert")
 _copyButton = NodePath("Margin/Box/Split/Right/Actions/Copy")
@@ -42,7 +43,8 @@ _saveFormat = "Сохранить ({0})"
 _dirtyMark = "● изменено · "
 _leaveWarning = "Есть несохранённые правки. «Назад» или Esc ещё раз — выйти без записи: правки пропадут, файлы не изменятся."
 _savedText = "Записано, снимок баланса tests/Balance/balance_data.json перезаписан."
-_itemsRestartNote = "Справочник предметов игра собирает при запуске: в лагере и заходе новые предметы и их числа будут после перезапуска игры. Враги и способности меняются со следующего захода."
+_restartNotice = "Изменения предметов и добычи вступят в силу после перезапуска игры."
+_nextRunNotice = "Изменения врагов и способностей действуют со следующего захода."
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -97,6 +99,13 @@ mouse_filter = 2
 custom_minimum_size = Vector2(140, 40)
 layout_mode = 2
 text = "Назад"
+
+[node name="ApplyNotice" type="Label" parent="Margin/Box"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.35, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
 
 [node name="Split" type="HSplitContainer" parent="Margin/Box"]
 layout_mode = 2

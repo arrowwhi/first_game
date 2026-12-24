@@ -140,6 +140,7 @@ func phase_edit() -> void:
 
 	var a: Control = await open_admin()
 	ok(a.name == "DataAdminScreen" and a.CanWrite, "админка открыта, запись разрешена")
+	ok(a.ApplyNoticeText == "", "до первой записи строки «когда подействует» нет")
 
 	# Правка числа и запись.
 	var before := text_of(minion_path)
@@ -159,6 +160,9 @@ func phase_edit() -> void:
 	for e in snap["enemies"]:
 		if e["id"] == "skeleton_minion": snap_speed = e["moveSpeed"]
 	ok(is_equal_approx(snap_speed, new_speed), "снимок баланса перезаписан: moveSpeed %s" % snap_speed)
+	var notice: String = a.ApplyNoticeText
+	ok(notice.contains("со следующего захода") and not notice.contains("перезапуска"),
+		"после записи врага видно: действует со следующего захода (%s)" % notice)
 
 	# Повторная запись без правок — без диффа: все файлы всех вкладок разом и ещё раз изменённый враг.
 	var sums := data_sums()
@@ -244,7 +248,13 @@ func phase_edit() -> void:
 	expected.store_string(JSON.stringify({"growth": new_growth, "speed": new_speed}))
 	expected.close()
 	ok(a.SaveAll(), "правка роста меча записана: " + a.StatusText.left(120))
-	ok(a.StatusText.contains("перезапуска"), "админка пишет, что предметы — после перезапуска")
+	notice = a.ApplyNoticeText
+	ok(notice.contains("Изменения предметов и добычи вступят в силу после перезапуска игры"),
+		"после записи предмета видно: предметы — после перезапуска (%s)" % notice)
+	a.Select(ENEMIES, "skeleton_warrior")
+	a.Select(ABILITIES, "heal")
+	ok(a.ApplyNoticeText == notice and notice.contains("со следующего захода"),
+		"обе строки остаются при переходе по вкладкам")
 	ok(is_equal_approx(cached_sword.LevelGrowth, old_growth), "закешированная база меча до перезапуска прежняя")
 
 	# Новый заход после возврата в меню.

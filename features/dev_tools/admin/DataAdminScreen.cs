@@ -38,6 +38,8 @@ public partial class DataAdminScreen : Control
     [Export] private Label _notes = null!;
     [Export] private Label _status = null!;
     [Export] private Label _writeHint = null!;
+    /// <summary>Когда записанное подействует в игре: видна с первой записи до выхода из админки.</summary>
+    [Export] private Label _applyNotice = null!;
     [Export] private Button _saveButton = null!;
     [Export] private Button _revertButton = null!;
     [Export] private Button _copyButton = null!;
@@ -54,7 +56,8 @@ public partial class DataAdminScreen : Control
     [Export] private string _dirtyMark = "";
     [Export] private string _leaveWarning = "";
     [Export] private string _savedText = "";
-    [Export] private string _itemsRestartNote = "";
+    [Export] private string _restartNotice = "";
+    [Export] private string _nextRunNotice = "";
 
     private static readonly Color ErrorColor = new(1f, 0.5f, 0.45f);
     private static readonly Color OkColor = new(0.6f, 0.9f, 0.6f);
@@ -65,6 +68,10 @@ public partial class DataAdminScreen : Control
     // Ресурс, чьи строки сейчас в карточке: правка из карточки идёт к нему, даже если вкладка уже сменилась.
     private AdminEntry? _cardEntry;
     private bool _leaveArmed;
+    // Что уже записано за этот вход в админку: ресурсы, которые игра подхватит только после перезапуска
+    // (предметы, карта добычи), и те, что действуют со следующего захода (враги, способности).
+    private bool _restartPending;
+    private bool _nextRunPending;
 
     private AdminTab CurrentTab => (AdminTab)_tabs.CurrentTab;
 
@@ -97,6 +104,9 @@ public partial class DataAdminScreen : Control
     public string StatusText => _status.Text;
 
     public string EntryTitleText => _entryTitle.Text;
+
+    /// <summary>Строка «когда подействует»; пусто — ещё ничего не записано.</summary>
+    public string ApplyNoticeText => _applyNotice.Visible ? _applyNotice.Text : "";
 
     public AdminCard Card => _card;
 
@@ -276,8 +286,10 @@ public partial class DataAdminScreen : Control
         _selected[copy.Tab] = copy;
         RefreshLists();
         ShowSelected();
-        string restart = copy.Tab == AdminTab.Items ? " " + _itemsRestartNote : "";
-        SetStatus($"Создана копия {copy.Path}, она записана в свой список.{restart}{SnapshotSuffix()}", OkColor);
+        // Копия предмета пишет item_database, копия врага — loot_map (кеш не обновляется), копия способности —
+        // ability_pool (обновляется).
+        MarkApplied(restart: copy.Tab != AdminTab.Abilities, nextRun: copy.Tab == AdminTab.Abilities);
+        SetStatus($"Создана копия {copy.Path}, она записана в свой список.{SnapshotSuffix()}", OkColor);
         ListFor(CurrentTab).FocusSearch();
     }
 
@@ -326,11 +338,26 @@ public partial class DataAdminScreen : Control
 
         _leaveArmed = false;
         // Записи Core предметов игра строит при запуске (справочник Session, списки базы): новые числа предметов
-        // в заходе — после перезапуска. Враги и способности читаются из ресурсов и меняются сразу.
-        string note = entries.Any(e => e.Tab == AdminTab.Items) ? " " + _itemsRestartNote : "";
-        SetStatus(_savedText + note + SnapshotSuffix(), _data.SnapshotProblem == "" ? OkColor : ErrorColor);
+        // в заходе — после перезапуска. Враги и способности читаются из ресурсов и меняются со следующего захода.
+        MarkApplied(restart: entries.Any(e => !AdminData.RefreshesCache(e.Resource)),
+            nextRun: entries.Any(e => AdminData.RefreshesCache(e.Resource)));
+        SetStatus(_savedText + SnapshotSuffix(), _data.SnapshotProblem == "" ? OkColor : ErrorColor);
         UpdateButtons();
         return true;
+    }
+
+    // Строка «когда подействует» только копит: однажды показанная часть не пропадает до выхода из админки.
+    private void MarkApplied(bool restart, bool nextRun)
+    {
+        _restartPending |= restart;
+        _nextRunPending |= nextRun;
+        var lines = new List<string>();
+        if (_restartPending)
+            lines.Add(_restartNotice);
+        if (_nextRunPending)
+            lines.Add(_nextRunNotice);
+        _applyNotice.Text = string.Join("\n", lines);
+        _applyNotice.Visible = lines.Count > 0;
     }
 
     private string SnapshotSuffix() => _data.SnapshotProblem == "" ? "" : "\n" + _data.SnapshotProblem;

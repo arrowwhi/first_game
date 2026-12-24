@@ -17,6 +17,8 @@ DataAdminScreen (Control, тема ui_theme.tres)
 ├─ Background (ColorRect)
 ├─ Margin → Box (VBoxContainer)
 │  ├─ Header: Title «Админка данных», WriteHint (почему запись выключена), Back «Назад»
+│  ├─ ApplyNotice (Label): когда подействует записанное — после перезапуска (предметы, добыча)
+│  │  и/или со следующего захода (враги, способности); копится до выхода из админки
 │  ├─ Split (HSplitContainer)
 │  │  ├─ Tabs (TabContainer): Items, Abilities, Enemies — три AdminList
 │  │  └─ Right: EntryTitle, EntryInfo (вид · путь · «изменено»), Notes (пометки),
@@ -35,7 +37,7 @@ DataAdminScreen (Control, тема ui_theme.tres)
 
 ## Для проверок скриптом
 
-`EntryIds(tab)`, `Select(tab, id)`, `FieldDescriptions()`, `EditField(property, value)`, `IsDirty`, `NotesOf`, `ResourceOf`, `SaveAll()`, `Resave(tab, id)`, `ResaveAll()`, `RequestCopy(id)`, `StatusText`, `CanWrite`, кнопки и виджеты. Номер вкладки: 0 — предметы, 1 — способности, 2 — враги (`AdminTab`).
+`ApplyNoticeText`, `EntryIds(tab)`, `Select(tab, id)`, `FieldDescriptions()`, `EditField(property, value)`, `IsDirty`, `NotesOf`, `ResourceOf`, `SaveAll()`, `Resave(tab, id)`, `ResaveAll()`, `RequestCopy(id)`, `StatusText`, `CanWrite`, кнопки и виджеты. Номер вкладки: 0 — предметы, 1 — способности, 2 — враги (`AdminTab`).
 
 ## Связи
 
