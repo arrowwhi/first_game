@@ -584,6 +584,7 @@ public partial class Hero : CharacterBody3D
     /// заменяется новым на том же месте и с тем же поворотом, прежний удаляется — анимируемый скелет у героя один.
     /// Модели оружия переезжают в руку новой модели, щит берёт её меш, дерево анимаций перечитывает клипы и кости
     /// новой модели (скелет и имена клипов у моделей KayKit общие). null или та же сцена — ничего не меняет.
+    /// Корень сцены не HeroModel или в нём не задан WeaponHold — ошибка в журнале, модель прежняя.
     /// Зовёт корень захода по классу героя (HeroClassDef.Model) после _Ready героя; без него герой — модель из hero.tscn.
     /// </summary>
     public void SetupModel(PackedScene? scene)
@@ -591,11 +592,21 @@ public partial class Hero : CharacterBody3D
         if (scene == null || scene.ResourcePath == _model.SceneFilePath)
             return;
 
+        // Всё, без чего замену не довести до конца, проверяется до снятия прежней модели: при ошибке герой остаётся
+        // с прежней моделью целиком, а не наполовину заменённым.
         Node node = scene.Instantiate();
         if (node is not HeroModel model)
         {
             GD.PushError($"{Name}: корень сцены модели {scene.ResourcePath} — не HeroModel ({node.GetType().Name}), модель прежняя.");
             node.Free();
+            return;
+        }
+        // _weaponHold объявлен null!, но в сцене его могут не задать: проверка на месте, до изменений. Меш щита
+        // необязателен (ShieldModel null — щита в руке нет).
+        if (model.WeaponHold == null)
+        {
+            GD.PushError($"{Name}: в сцене модели {scene.ResourcePath} не задан WeaponHold (_weaponHold), модель прежняя.");
+            model.Free();
             return;
         }
 

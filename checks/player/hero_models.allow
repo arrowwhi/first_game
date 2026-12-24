@@ -1,0 +1,3 @@
+# Сценарий нарочно даёт Hero.SetupModel негодные сцены: корень не HeroModel и HeroModel без WeaponHold.
+^ERROR: Hero: корень сцены модели  — не HeroModel \(Node3D\), модель прежняя\.$
+^ERROR: Hero: в сцене модели  не задан WeaponHold \(_weaponHold\), модель прежняя\.$

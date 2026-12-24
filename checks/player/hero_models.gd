@@ -338,6 +338,24 @@ func classless_hero() -> void:
 			hero.SetupModel(null)
 			hero.SetupModel(load(KNIGHT))
 			ok(model_of(hero) == same, "без класса: SetupModel(null) и та же сцена модель не меняют")
+			# Негодные сцены (ошибки ожидаемы, допуск в hero_models.allow): корень не HeroModel и HeroModel без
+			# WeaponHold. Герой остаётся с прежней моделью целиком.
+			var plain := Node3D.new()
+			var not_model := PackedScene.new()
+			not_model.pack(plain)
+			plain.free()
+			var broken: Node3D = load(ROGUE).instantiate()
+			broken.set("_weaponHold", null)
+			var no_hold := PackedScene.new()
+			no_hold.pack(broken)
+			broken.free()
+			var hold_before: Node = same.WeaponHold
+			var sword_before: Node = hold_before.get_child(0)
+			hero.SetupModel(not_model)
+			hero.SetupModel(no_hold)
+			await frames(1)
+			ok(model_of(hero) == same and same.is_inside_tree() and sword_before.get_parent() == hold_before and count_type(hero, "Skeleton3D") == 1,
+				"без класса: сцена без HeroModel и HeroModel без WeaponHold модель не меняют (меч на месте, скелет один)")
 		else:
 			var old: Node = model_of(hero)
 			var sword_model: Node3D = old.WeaponHold.get_child(0)
