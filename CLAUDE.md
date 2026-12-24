@@ -28,6 +28,8 @@ checks/run.sh --window                        # плюс сценарии в н�
 HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --fixed-fps 60 -s "$PWD/checks/camp/router_cycle.gd" -- cycle   # один сценарий руками: только с HOME=…
 ```
 
+Те же команды короче — через `make` из корня (`Makefile`, список целей: `make help`): `make run` и `make level` сначала собирают C#, потом запускают игру; `make update` — `git pull`, сборка и импорт; `make check`, `make check-quick`, `make check-one NAME=папка/имя`; `make scene SCENE=res://….tscn`; `make export`. Новая общая команда добавляется и сюда, и в `Makefile`.
+
 **Проверки живут в `checks/`.** Любой сценарий `-s`, который проверяет поведение игры, кладётся в `checks/<папка>/` и записывается в `checks/scenarios.txt`; временных копий сценариев и проб вне репозитория нет. Раннер `checks/run.sh` запускает каждый Godot со своим `HOME` (см. «Проверено на шаге 12»), останавливает Godot на первой `SCRIPT ERROR`, сверяет настоящие `save.json` и `settings.cfg`, новые файлы вне служебных папок Godot и `git status` до и после. Руками сценарий запускается только с `HOME=…`: не все сценарии подменяют `Session.SavePath`. Сценарии с настоящим окном (метка `window`) идут только с `--window`. Подробности — [docs/Архитектура/Проверочные сценарии.md](docs/Архитектура/Проверочные%20сценарии.md).
 
 **Godot из терминала C# не собирает.** `godot-mono --path .` запускает последнюю собранную сборку из `.godot/mono/temp/bin/Debug/` (проверено с `--headless`, с путём к сцене и без него). `--import` и открытие редактора (`--editor`) её тоже не пересобирают. Поэтому после `git pull`, переключения ветки или правки `.cs` вне редактора сначала `dotnet build Game.csproj`, потом запуск. Признаки устаревшей сборки:
@@ -282,6 +284,7 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 game/
 ├─ project.godot  Game.csproj  Game.sln         [0] проект Godot, сборка Game (Godot.NET.Sdk)
 ├─ export_presets.cfg                           [12] пресет экспорта «macOS»
+├─ Makefile                                     короткие команды: сборка, запуск, проверки, экспорт (make help)
 ├─ default_bus_layout.tres                      [12] шины звука Master, Music, Sfx
 ├─ .editorconfig  .gitattributes  .gitignore    [0]
 ├─ CLAUDE.md  DESIGN.md  PLAN.md
