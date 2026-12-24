@@ -58,7 +58,7 @@ public partial class Main : Node3D
     /// <summary>
     /// Уровень сцены по умолчанию: когда Session нет, уровень в ней не выбран или выбранного Id нет в списке _levels.
     /// </summary>
-    [Export] private LevelDef _defaultLevel = null!;
+    [Export] private LevelDef? _defaultLevel;
 
     /// <summary>Куда оружие героя кладёт снаряды и удары по площади: живёт столько же, сколько сцена, переживает смену оружия.</summary>
     [Export] private Node3D _projectilesRoot = null!;
@@ -217,18 +217,29 @@ public partial class Main : Node3D
     // о несовпадении с выбором лагеря сообщают SetupTier («заход идёт на ступени 1») и OnRunWon («ступень не отмечена»).
     private void SetupLevel()
     {
-        LevelDef level = ResolveLevel();
+        LevelDef? level = ResolveLevel();
+        if (level == null)
+        {
+            // Пустое поле сцены: заход не начнётся — без арены у него нет точек появления, StartRun сообщит об этом.
+            GD.PushError($"{Name}: уровень не выбран и уровень сцены по умолчанию (_defaultLevel) не задан, арены нет.");
+            return;
+        }
         _run.SetupLevel(level);
 
-        Node? instance = level.Arena?.Instantiate();
-        // «is not Arena arena» — проверка типа с объявлением переменной, как dynamic_cast<Arena*> с проверкой на nullptr;
-        // null (сцены нет) тоже не Arena.
+        if (level.Arena == null)
+        {
+            GD.PushError($"{Name}: у уровня {level.Id} не задана сцена арены (LevelDef.Arena), арены нет.");
+            return;
+        }
+
+        Node instance = level.Arena.Instantiate();
+        // «is not Arena arena» — проверка типа с объявлением переменной, как dynamic_cast<Arena*> с проверкой на nullptr.
         if (instance is not Arena arena)
         {
             // Корень не того класса: узел вне дерева удаляется сразу (Free, а не QueueFree — в дереве его нет).
-            instance?.Free();
+            instance.Free();
             // Без арены заход не начнётся: StartRun сообщит, что у него нет точек появления.
-            GD.PushError($"{Name}: у уровня {level.Id} нет сцены арены с корнем Arena (LevelDef.Arena).");
+            GD.PushError($"{Name}: корень сцены арены {level.Arena.ResourcePath} уровня {level.Id} — не Arena, арены нет.");
             return;
         }
 
@@ -237,7 +248,8 @@ public partial class Main : Node3D
         _hero.GlobalPosition = arena.HeroStart.GlobalPosition;
     }
 
-    private LevelDef ResolveLevel()
+    // null — только если _defaultLevel в сцене не задан.
+    private LevelDef? ResolveLevel()
     {
         string selectedId = GetNodeOrNull<Session>(Session.AutoloadPath)?.SelectedLevelId ?? "";
         if (selectedId.Length > 0)
