@@ -33,6 +33,10 @@ userdir_of_home() {
 # Строки журнала Godot, которые считаются сбоем, если допуск сценария их не разрешает.
 PROBLEM_RE='^(ERROR|WARNING|SCRIPT ERROR|SCRIPT WARNING|USER ERROR|USER WARNING)|leaked at exit|Leaked unsafe|ObjectDB instances|Handle is not initialized|recursive_mutex|libc\+\+'
 
+# Главные сцены захода: каждая запускается без окна, как сцены *_test.tscn, и гоняется --gc раз
+# с DOTNET_GCgen0size=0x4000. Список через пробел; новая главная сцена — одно слово здесь.
+MAIN_SCENES="res://app/main.tscn"
+
 usage() {
 	cat <<'EOF'
 Использование: checks/run.sh [ключи] [имя ...]
@@ -41,9 +45,10 @@ usage() {
   1. dotnet build Game.csproj --no-incremental (0 ошибок и 0 предупреждений обязательно);
   2. dotnet test tests/Game.Core.Tests.csproj;
   3. godot-mono --headless --path . --import;
-  4. параллельно: стартовая сцена проекта (меню), res://app/main.tscn и все *_test.tscn, *_sandbox.tscn,
-     *_check.tscn с --quit-after 300; res://app/main.tscn N раз с DOTNET_GCgen0size=0x4000 (нет «leak»,
+  4. параллельно: стартовая сцена проекта (меню), главные сцены и все *_test.tscn, *_sandbox.tscn,
+     *_check.tscn с --quit-after 300; каждая главная сцена N раз с DOTNET_GCgen0size=0x4000 (нет «leak»,
      «ERROR», «libc++»); все сценарии из checks/scenarios.txt через -s с --fixed-fps 60.
+Главные сцены перечислены одним списком MAIN_SCENES в начале раннера (сейчас res://app/main.tscn).
 Каждый Godot запускается с HOME=<папка прогона>/home/<запуск>: user:// (сохранение, настройки, журналы)
 уезжает туда, настоящий каталог пользователя игра не читает и не пишет. dotnet build и test идут с настоящим
 HOME. Запуск, записавший user://save.json или user://settings.cfg в своём HOME, — провал.
@@ -55,6 +60,12 @@ HOME. Запуск, записавший user://save.json или user://settings
 Имя — как в --list (camp/camp_cycle, items/named_items:one), без папки (named_items:one), без режима
 (items/named_items, named_items — все режимы).
 
+Один прогон на все рабочие копии репозитория. Прогон (полный и по именам) берёт замок — каталог
+checks-run.lock в общем каталоге git (git rev-parse --git-common-dir), внутри файл pid с номером процесса
+и временем его запуска. Занят — раннер пишет «жду прогон pid N» и ждёт; замок, чей процесс уже не жив,
+снимает сам. Свой замок снимает при выходе, в том числе по Ctrl+C и kill (INT, TERM): тогда же
+останавливает свои запуски Godot. --help, --list и --check-out замок не берут.
+
 Ключи:
   --group <имя>   сценарии одной папки checks/<имя>/ (можно повторять)
   --quick         без долгих заходов (метка long в scenarios.txt) и без прогонов GC
@@ -62,7 +73,8 @@ HOME. Запуск, записавший user://save.json или user://settings
                   растяжение интерфейса) и мешают работать, поэтому по умолчанию не запускаются
   --list          показать сценарии: имя, примерное время, метки, аргументы
   --jobs <N>      сколько Godot запускать одновременно (по умолчанию 7)
-  --gc <N>        сколько раз гонять main.tscn с DOTNET_GCgen0size=0x4000 (по умолчанию 5)
+  --gc <N>        сколько раз гонять каждую главную сцену с DOTNET_GCgen0size=0x4000 (по умолчанию 5)
+  --no-wait       не ждать чужой прогон: если замок занят живым процессом, выйти с кодом 3
   --check-out     только проверить папку прогона и сказать, что с ней будет (clean, empty, new), без запуска
   --out <папка>   папка прогона: логи, итоги, временные файлы сценариев, подменённые HOME. По умолчанию
                   $CHECKS_OUT или ${TMPDIR:-/tmp}/game_checks/<имя папки репозитория>. Чистится перед
@@ -76,6 +88,13 @@ await ошибка скрипта не завершает процесс, и б�
 
 Сценарий получает CHECKS_TMP — свою временную папку внутри папки прогона. Ожидаемые строки ERROR/WARNING
 сценария разрешаются файлом <сценарий>.allow рядом с .gd: по шаблону grep -E на строку, «#» — комментарий.
+
+Метки сценария в checks/scenarios.txt — через запятую без пробелов, «-» — меток нет:
+  long            долгий заход: пропускается с --quick
+  window          настоящее окно: только с --window
+  env:ИМЯ=ЗНАЧЕНИЕ  переменная окружения для Godot этого сценария, например env:DOTNET_GCgen0size=0x4000;
+                  меток env может быть несколько. Неизвестная метка — провал прогона.
+Пример: long,env:DOTNET_GCgen0size=0x4000.
 EOF
 }
 
@@ -88,6 +107,31 @@ manifest_lines() {
 
 manifest_get() { # $1 имя → строка манифеста
 	manifest_lines | awk -v n="$1" '$1 == n { print; exit }'
+}
+
+# Метки сценария — четвёртая колонка манифеста, через запятую. has_tag <метки> <метка>: есть ли метка в списке.
+has_tag() {
+	case ",$1," in
+		*",$2,"*) return 0 ;;
+	esac
+	return 1
+}
+
+# Переменные окружения из меток env:ИМЯ=ЗНАЧЕНИЕ, по одной на строку («ИМЯ=ЗНАЧЕНИЕ»).
+tag_envs() {
+	echo "$1" | tr ',' '\n' | sed -n 's/^env://p'
+}
+
+# Неверные метки списка $1 по одной на строку; пусто — все верны. «-» — меток нет.
+bad_tags() {
+	[ "$1" = "-" ] && return 0
+	echo "$1" | tr ',' '\n' | while read -r t; do
+		case "$t" in
+			long|window) ;;
+			env:*) echo "${t#env:}" | grep -qE '^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+$' || echo "«$t»" ;;
+			*) echo "«$t»" ;;
+		esac
+	done
 }
 
 safe_name() { # имя сценария → имя файла журнала
@@ -194,13 +238,15 @@ job_scene() { # $1 — res://путь или «menu» (стартовая сце
 	result scene "$name" "$status" - - "$n" $((SECONDS - start)) "$log" "$note"
 }
 
-job_gc() { # $1 — номер прогона
-	local name="gc:main#$1" log start code n status note
+job_gc() { # $1 — «res://главная_сцена.tscn#номер прогона»
+	local scene="${1%#*}" k="${1##*#}" name log start code n status note
+	# Имя запуска по файлу сцены: gc:main#1 для res://app/main.tscn.
+	name="gc:$(basename "$scene" .tscn)#$k"
 	log="$OUT/logs/$(safe_name "$name").log"
 	start=$SECONDS
 	# Каждый запуск — отдельный процесс xargs, поэтому export не задевает другие запуски.
 	export DOTNET_GCgen0size=0x4000
-	run_godot "$name" "$SCENE_TIMEOUT" "$log" "" --headless --path . res://app/main.tscn --quit-after 300
+	run_godot "$name" "$SCENE_TIMEOUT" "$log" "" --headless --path . "$scene" --quit-after 300
 	code=$GODOT_CODE
 	n=$(grep -ciE 'leak|ERROR|libc\+\+' "$log")
 	status=ok
@@ -211,7 +257,7 @@ job_gc() { # $1 — номер прогона
 }
 
 job_scenario() { # $1 — имя из манифеста
-	local line file secs tags head limit args log tmp allow start code total fails failed_lines n status note
+	local line file secs tags head limit args log tmp allow start code total fails failed_lines n status note envs kv
 	line=$(manifest_get "$1")
 	file=$(echo "$line" | awk '{ print $2 }')
 	secs=$(echo "$line" | awk '{ print $3 }')
@@ -220,7 +266,7 @@ job_scenario() { # $1 — имя из манифеста
 	# Звука нет и в окне: --headless даёт драйвер Dummy, окну он задаётся явно (игра с шага 12 звучит, а раннер
 	# идёт, пока пользователь за машиной).
 	head="--headless"
-	[ "$tags" = "window" ] && head="--audio-driver Dummy"
+	has_tag "$tags" window && head="--audio-driver Dummy"
 	limit="$SCENARIO_TIMEOUT"
 	if [ -z "$limit" ]; then
 		limit=$((secs * 3))
@@ -232,6 +278,13 @@ job_scenario() { # $1 — имя из манифеста
 	allow="$CHECKS/${file%.gd}.allow"
 	mkdir -p "$tmp"
 	export CHECKS_TMP="$tmp"
+	# Метки env:ИМЯ=ЗНАЧЕНИЕ — окружение Godot этого сценария. Задание — свой процесс xargs, export других не задевает.
+	envs=$(tag_envs "$tags")
+	while IFS= read -r kv; do
+		[ -n "$kv" ] && export "$kv"
+	done <<EOF_ENVS
+$envs
+EOF_ENVS
 	start=$SECONDS
 	if [ -n "$args" ]; then
 		# Аргументы манифеста не содержат пробелов внутри, поэтому разбиение по словам здесь намеренное.
@@ -259,6 +312,7 @@ job_scenario() { # $1 — имя из манифеста
 	[ "$code" -eq 0 ] || status=fail
 	[ "$n" -eq 0 ] || status=fail
 	[ "$failed_lines" -eq 0 ] || note="$note, строк FAIL: $failed_lines"
+	[ -z "$envs" ] || note="$note, env $(echo $envs)"
 	godot_verdict
 	result scenario "$1" "$status" "$total" "$fails" "$n" $((SECONDS - start)) "$log" "$note"
 }
@@ -283,6 +337,7 @@ QUICK=0
 LIST=0
 CHECK_OUT_ONLY=0
 WINDOW=0
+NO_WAIT=0
 SEL_GROUPS=""
 SEL_NAMES=""
 TMP_ROOT="${TMPDIR:-/tmp}"
@@ -298,6 +353,7 @@ while [ $# -gt 0 ]; do
 		--gc) GC_RUNS="$2"; shift ;;
 		--out) OUT="$2"; shift ;;
 		--check-out) CHECK_OUT_ONLY=1 ;;
+		--no-wait) NO_WAIT=1 ;;
 		-*) echo "Неизвестный ключ: $1" >&2; usage >&2; exit 2 ;;
 		*) SEL_NAMES="$SEL_NAMES $1" ;;
 	esac
@@ -364,8 +420,8 @@ check_out() {
 	fi
 }
 if [ "$LIST" -eq 1 ]; then
-	printf '%-40s %6s  %-5s %s\n' "name" "sec" "tags" "args"
-	manifest_lines | awk '{ a = ""; for (i = 5; i <= NF; i++) a = a $i " "; printf "%-40s %6s  %-5s %s\n", $1, $3, $4, a }'
+	printf '%-40s %6s  %-8s %s\n' "name" "sec" "tags" "args"
+	manifest_lines | awk '{ a = ""; for (i = 5; i <= NF; i++) a = a $i " "; printf "%-40s %6s  %-8s %s\n", $1, $3, $4, a }'
 	exit 0
 fi
 
@@ -390,11 +446,11 @@ selected() {
 				fi
 			done
 		fi
-		if [ "$QUICK" -eq 1 ] && [ "$tags" = "long" ]; then
+		if [ "$QUICK" -eq 1 ] && has_tag "$tags" long; then
 			take=0
 		fi
 		# Оконные сценарии открывают окно поверх работы пользователя: только по ключу --window.
-		if [ "$tags" = "window" ] && [ "$WINDOW" -eq 0 ]; then
+		if has_tag "$tags" window && [ "$WINDOW" -eq 0 ]; then
 			take=0
 		fi
 		[ "$take" -eq 1 ] && echo "$secs $name"
@@ -414,6 +470,144 @@ for g in $SEL_NAMES; do
 		exit 2
 	fi
 done
+
+# ---------- Замок прогона ----------
+
+# Один прогон на все рабочие копии репозитория: прогон держит до --jobs Godot одновременно, и два прогона сразу
+# уводят долгие заходы в таймаут. Замок — каталог: mkdir атомарен, из двух одновременных удаётся ровно один.
+# Лежит в общем каталоге git (git rev-parse --git-common-dir), он один у всех рабочих копий (git worktree).
+# Внутри файл pid: номер процесса раннера, время его запуска (по нему номер, доставшийся другому процессу,
+# не сойдёт за живой прогон), рабочая копия и время взятия замка.
+lock_path() {
+	local common
+	common=$(cd "$ROOT" && git rev-parse --git-common-dir 2>/dev/null)
+	if [ -n "$common" ] && common=$(cd "$ROOT" && cd "$common" 2>/dev/null && pwd -P); then
+		echo "$common/checks-run.lock"
+	else
+		echo "${TMP_ROOT%/}/game_checks/checks-run.lock"
+	fi
+}
+LOCK=$(lock_path)
+LOCK_OWNED=0
+
+proc_start() { # pid → время запуска процесса (пусто — процесса нет)
+	ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//'
+}
+MY_START=$(proc_start $$)
+
+holder_alive() { # pid время_запуска → жив ли тот же процесс
+	[ -n "$1" ] && [ -n "$2" ] && [ "$(proc_start "$1")" = "$2" ]
+}
+
+mtime_of() {
+	stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1" 2>/dev/null
+}
+
+# Снимает замок мёртвого держателя $1 (пусто — замок без файла pid). Каталог сначала переименовывается:
+# из двух ждущих, которые одновременно увидели мёртвый замок, переименовать его удаётся одному.
+remove_stale_lock() {
+	local trash="$LOCK.stale.$$" moved
+	rm -rf "$trash"
+	mv "$LOCK" "$trash" 2>/dev/null || return 0
+	moved=$(sed -n 1p "$trash/pid" 2>/dev/null)
+	if [ "$moved" != "$1" ] && [ ! -e "$LOCK" ]; then
+		# Пока шла проверка, замок успел смениться на новый: вернуть его на место.
+		mv "$trash" "$LOCK" 2>/dev/null && return 0
+	fi
+	rm -rf "$trash"
+	echo "Снят замок прогона, чей процесс уже не жив (pid ${1:-не записан}): $LOCK"
+}
+
+take_lock() {
+	local waited_for="" pid start where since age
+	mkdir -p "$(dirname "$LOCK")"
+	while :; do
+		if mkdir "$LOCK" 2>/dev/null; then
+			printf '%s\n%s\n%s\n%s\n' "$$" "$MY_START" "$ROOT" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LOCK/pid.tmp"
+			mv "$LOCK/pid.tmp" "$LOCK/pid"
+			LOCK_OWNED=1
+			return 0
+		fi
+		if [ ! -f "$LOCK/pid" ]; then
+			# Другой раннер только что создал каталог и ещё не записал pid — или умер между mkdir и записью.
+			# Каталог без pid старше 10 с считается мёртвым.
+			age=$(( $(date +%s) - $(mtime_of "$LOCK" || date +%s) ))
+			if [ "$age" -gt 10 ]; then
+				remove_stale_lock ""
+			else
+				sleep 1
+			fi
+			continue
+		fi
+		pid=$(sed -n 1p "$LOCK/pid" 2>/dev/null)
+		start=$(sed -n 2p "$LOCK/pid" 2>/dev/null)
+		where=$(sed -n 3p "$LOCK/pid" 2>/dev/null)
+		since=$(sed -n 4p "$LOCK/pid" 2>/dev/null)
+		if ! holder_alive "$pid" "$start"; then
+			remove_stale_lock "$pid"
+			continue
+		fi
+		if [ "$NO_WAIT" -eq 1 ]; then
+			echo "Прогон уже идёт: pid $pid, рабочая копия $where, с $since (замок $LOCK). С --no-wait раннер не ждёт." >&2
+			exit 3
+		fi
+		if [ "$pid" != "$waited_for" ]; then
+			echo "Жду прогон pid $pid: рабочая копия $where, идёт с $since (замок $LOCK)."
+			waited_for="$pid"
+		fi
+		sleep 2
+	done
+}
+
+# Снимает только свой замок: чужой (взятый после того, как наш сочли мёртвым) не трогает.
+release_lock() {
+	[ "$LOCK_OWNED" -eq 1 ] || return 0
+	[ "$(sed -n 1p "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"
+	LOCK_OWNED=0
+}
+
+# Все потомки процесса $1 (xargs, задания, Godot), сверху вниз.
+descendants() {
+	local c
+	for c in $(pgrep -P "$1" 2>/dev/null); do
+		echo "$c"
+		descendants "$c"
+	done
+}
+
+# Ctrl+C или kill: остановить свои запуски Godot и выйти (замок снимет ловушка EXIT). Два прохода: пока шёл
+# первый, xargs мог успеть запустить следующее задание.
+on_signal() {
+	trap - INT TERM
+	local pass p
+	# Пока задания останавливаются, stderr раннера закрыт: иначе bash напечатает «Terminated: 15» о каждом.
+	exec 3>&2 2>/dev/null
+	for pass in 1 2; do
+		for p in $(descendants $$); do
+			kill -TERM "$p" 2>/dev/null
+		done
+		sleep 1
+	done
+	wait
+	exec 2>&3 3>&-
+	echo "Прогон прерван, замок снят." >&2
+	exit "$1"
+}
+
+trap release_lock EXIT
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
+
+# Долгая команда фоном с ожиданием: ловушку сигнала bash выполняет только после выхода команды переднего плана,
+# а wait прерывается сигналом сразу. Так Ctrl+C и kill останавливают прогон без задержки.
+# «<&0» явно: иначе bash без управления заданиями подставил бы фоновой команде пустой stdin (/dev/null),
+# и xargs не получил бы список запусков.
+interruptible() {
+	"$@" <&0 &
+	wait $! 2>/dev/null
+}
+
+take_lock
 
 # ---------- Подготовка ----------
 
@@ -458,6 +652,13 @@ GIT_BEFORE=$(git -C "$ROOT" status --porcelain)
 say "Папка прогона: $OUT"
 say "Сценариев: $(echo "$SCENARIOS" | wc -l | tr -d ' ')$([ "$QUICK" -eq 1 ] && echo ", --quick")$([ "$WINDOW" -eq 1 ] && echo ", --window")"
 
+# Метки манифеста: long, window, env:ИМЯ=ЗНАЧЕНИЕ или «-». Опечатка в метке иначе молча выключила бы её.
+bad_tag_lines=$(manifest_lines | while read -r name file secs tags rest; do
+	b=$(bad_tags "${tags:--}")
+	[ -z "$b" ] || echo "$name: $(echo $b)"
+done)
+[ -z "$bad_tag_lines" ] || bad "неизвестные метки в checks/scenarios.txt: $(echo $bad_tag_lines)"
+
 # Каждый .gd в checks/ должен быть в манифесте, каждый файл манифеста — существовать.
 for f in $(cd "$CHECKS" && find . -name '*.gd' -not -path './common/*' | sed 's|^\./||' | sort); do
 	manifest_lines | awk -v f="$f" '$2 == f { found = 1 } END { exit !found }' || bad "сценарий $f не записан в checks/scenarios.txt"
@@ -469,9 +670,9 @@ done
 cd "$ROOT" || exit 1
 
 if [ "$FULL" -eq 1 ]; then
-	dotnet build Game.csproj --no-incremental > "$OUT/logs/build.log" 2>&1
+	interruptible dotnet build Game.csproj --no-incremental > "$OUT/logs/build.log" 2>&1
 else
-	dotnet build Game.csproj > "$OUT/logs/build.log" 2>&1
+	interruptible dotnet build Game.csproj > "$OUT/logs/build.log" 2>&1
 fi
 code=$?
 warnings=$(sed -n 's/^ *\([0-9]*\) Warning(s)/\1/p' "$OUT/logs/build.log" | tail -1)
@@ -484,7 +685,7 @@ fi
 say "dotnet build: 0 предупреждений, 0 ошибок"
 
 if [ "$FULL" -eq 1 ]; then
-	dotnet test tests/Game.Core.Tests.csproj > "$OUT/logs/test.log" 2>&1
+	interruptible dotnet test tests/Game.Core.Tests.csproj > "$OUT/logs/test.log" 2>&1
 	code=$?
 	line=$(grep -E 'Passed!|Failed!' "$OUT/logs/test.log" | tail -1 | sed 's/^ *//')
 	if [ "$code" -ne 0 ]; then
@@ -512,18 +713,22 @@ for s in $SCENARIOS; do
 done
 if [ "$FULL" -eq 1 ]; then
 	if [ "$QUICK" -eq 0 ]; then
-		k=1
-		while [ "$k" -le "$GC_RUNS" ]; do
-			echo "gc|$k" >> "$JOBLIST"
-			k=$((k + 1))
+		for m in $MAIN_SCENES; do
+			k=1
+			while [ "$k" -le "$GC_RUNS" ]; do
+				echo "gc|$m#$k" >> "$JOBLIST"
+				k=$((k + 1))
+			done
 		done
 	fi
 	echo "scene|menu" >> "$JOBLIST"
-	echo "scene|res://app/main.tscn" >> "$JOBLIST"
+	for m in $MAIN_SCENES; do
+		echo "scene|$m" >> "$JOBLIST"
+	done
 	git ls-files '*.tscn' | grep -E '_(test|sandbox|check)\.tscn$' | sort | sed 's|^|scene\|res://|' >> "$JOBLIST"
 fi
 say "запусков Godot: $(wc -l < "$JOBLIST" | tr -d ' '), одновременно до $JOBS"
-xargs -P "$JOBS" -I{} "$SELF" --job {} < "$JOBLIST"
+interruptible xargs -P "$JOBS" -I{} "$SELF" --job {} < "$JOBLIST"
 
 # ---------- Итоги ----------
 
