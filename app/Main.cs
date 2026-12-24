@@ -28,7 +28,8 @@ namespace Game.App;
 /// пройденную ступень выбранного уровня.
 /// Шаг 11: передаёт заходу ступень (Session.SelectedTier, без Session — 1) и её множители врагов, опыт за убийство
 /// умножает на множитель опыта ступени. Добыче передаёт параметры той же ступени: пол редкости и множитель золота.
-/// Шаг 13: ставит герою приём на ПКМ его класса (HeroClassDef.SecondaryMove) и подключает к HUD перекат и барьер.
+/// Шаг 13: ставит герою приём на ПКМ его класса (HeroClassDef.SecondaryMove) и подключает к HUD перекат и барьер;
+/// модель героя — тоже из данных класса (HeroClassDef.Model: рыцарь, разбойник, маг).
 /// Подсказка управления в HUD: галочку «Подсказки управления» из настроек передаёт вместе с галочками отклика.
 /// Шаг 12: подключает слушатель звука боя (RunSounds) к автозагрузке Sound и меняет музыку: бой при входе, трек босса
 /// при его появлении, после победы или поражения — спокойный фон меню и лагеря.
@@ -88,9 +89,12 @@ public partial class Main : Node3D
 
         // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
         _profile = ResolveProfile();
+        HeroClassDef? heroClass = FindHeroClass();
+        // Модель класса — до связки с профилем: оружие профиля сразу садится в руку новой модели.
+        _hero.SetupModel(heroClass?.Model);
         _profileBinder.Setup(_hero, _profile, _itemDatabase);
         // Шаг 13: приём на ПКМ — из данных класса героя (блок щитом, перекат, барьер).
-        _hero.SetupMove(FindHeroClass()?.SecondaryMove);
+        _hero.SetupMove(heroClass?.SecondaryMove);
         // Ступень — до HUD: он показывает её номер при подключении к заходу.
         SetupTier();
 
@@ -315,7 +319,7 @@ public partial class Main : Node3D
             ? session.FindClass(_profile.Class)
             : _defaultProfileRules.FindClass(_profile.Class);
         if (def == null)
-            GD.PushError($"{Name}: класса {_profile.Class} нет в правилах профиля, приёма на ПКМ нет.");
+            GD.PushError($"{Name}: класса {_profile.Class} нет в правилах профиля: приёма на ПКМ нет, модель из сцены героя.");
         return def;
     }
 

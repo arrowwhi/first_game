@@ -8,7 +8,7 @@ namespace Game.Shared;
 
 /// <summary>
 /// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита, стартовое оружие, стартовая база основных
-/// характеристик и приём на ПКМ. Экземпляры лежат
+/// характеристик, приём на ПКМ и модель героя. Экземпляры лежат
 /// в data/classes/, список классов — в <see cref="ProfileRulesDef.Classes"/>. В Core уходит через <see cref="ToSpec"/>
 /// как <see cref="HeroClassSpec"/>. Во время игры только читается.
 /// <para>
@@ -51,6 +51,14 @@ public partial class HeroClassDef : Resource
     /// </summary>
     [ExportGroup("Приём на ПКМ")]
     [Export] public HeroMoveDef? SecondaryMove { get; set; }
+
+    /// <summary>
+    /// Модель героя этого класса: сцена-обёртка из features/player/models/ (корень — HeroModel, наследует .glb KayKit
+    /// со скрытыми пропами). Ставит её корень захода (Hero.SetupModel). Пусто — модель из hero.tscn (рыцарь).
+    /// Новому классу модель задаётся здесь, без кода; скелет модели должен быть скелетом персонажей KayKit.
+    /// </summary>
+    [ExportGroup("Внешний вид")]
+    [Export] public PackedScene? Model { get; set; }
 
     // Стартовая база основных характеристик класса до раскладки очков (шаг 13): у каждого класса 10 в главной.
     // Общая база из level_rules.tres остаётся только профилю без классов и герою без профиля.

@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/characters/Rogue.glb" id="1_glb"]
+[ext_resource type="Script" path="res://features/player/models/HeroModel.cs" id="2_script"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/props/shield_round.gltf" id="3_shield"]
+
+[node name="RogueModel" node_paths=PackedStringArray("_weaponHold", "_shield") instance=ExtResource("1_glb")]
+script = ExtResource("2_script")
+_weaponHold = NodePath("Rig/Skeleton3D/handslot_r/WeaponHold")
+_shield = NodePath("Rig/Skeleton3D/handslot_l/Round_Shield")
+
+[node name="Knife_Offhand" parent="Rig/Skeleton3D/handslot_l" index="0"]
+visible = false
+
+[node name="1H_Crossbow" parent="Rig/Skeleton3D/handslot_r" index="0"]
+visible = false
+
+[node name="2H_Crossbow" parent="Rig/Skeleton3D/handslot_r" index="1"]
+visible = false
+
+[node name="Knife" parent="Rig/Skeleton3D/handslot_r" index="2"]
+visible = false
+
+[node name="Throwable" parent="Rig/Skeleton3D/handslot_r" index="3"]
+visible = false
+
+[node name="WeaponHold" type="Node3D" parent="Rig/Skeleton3D/handslot_r"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.033309, 0)
+
+[node name="Round_Shield" parent="Rig/Skeleton3D/handslot_l" instance=ExtResource("3_shield")]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01701, 0.1559)

@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_adventurers/characters/Knight.glb" id="1_glb"]
+[ext_resource type="Script" path="res://features/player/models/HeroModel.cs" id="2_script"]
+
+[node name="KnightModel" node_paths=PackedStringArray("_weaponHold", "_shield") instance=ExtResource("1_glb")]
+script = ExtResource("2_script")
+_weaponHold = NodePath("Rig/Skeleton3D/handslot_r/WeaponHold")
+_shield = NodePath("Rig/Skeleton3D/handslot_l/Round_Shield")
+
+[node name="1H_Sword_Offhand" parent="Rig/Skeleton3D/handslot_l" index="0"]
+visible = false
+
+[node name="Badge_Shield" parent="Rig/Skeleton3D/handslot_l" index="1"]
+visible = false
+
+[node name="Rectangle_Shield" parent="Rig/Skeleton3D/handslot_l" index="2"]
+visible = false
+
+[node name="Spike_Shield" parent="Rig/Skeleton3D/handslot_l" index="4"]
+visible = false
+
+[node name="1H_Sword" parent="Rig/Skeleton3D/handslot_r" index="0"]
+visible = false
+
+[node name="2H_Sword" parent="Rig/Skeleton3D/handslot_r" index="1"]
+visible = false
+
+[node name="WeaponHold" type="Node3D" parent="Rig/Skeleton3D/handslot_r"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.033309, 0)

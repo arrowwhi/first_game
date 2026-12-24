@@ -27,6 +27,7 @@ namespace Game.Player;
 /// Мана в дочернем ManaComponent (максимум и восстановление из характеристик); тратят её способности захода.
 /// Выстрел снарядом любого оружия герой пересылает сигналом ShotFired — для способностей «при выстреле».
 /// Дополнительные жизни (шаг 8): смертельный удар при запасе жизней не убивает — герой воскресает на месте (Revived).
+/// Модель (узел Model, <see cref="HeroModel"/>) своя у каждого класса: её ставит <see cref="SetupModel"/>, в hero.tscn — рыцарь.
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
@@ -75,10 +76,10 @@ public partial class Hero : CharacterBody3D
     [Export] private AnimationTree _animationTree = null!;
 
     /// <summary>
-    /// Куда кладутся модели оружия: узел-обёртка под костью handslot_r. Его поворот и сдвиг — общий для пропов KayKit
-    /// хват правой руки (как у встроенного меча Knight.glb).
+    /// Модель героя (узел Model, сцена-обёртка из features/player/models/): скелет, клипы, куда класть оружие и щит.
+    /// В hero.tscn — рыцарь; модель класса ставит <see cref="SetupModel"/>. Мигает во время неуязвимости.
     /// </summary>
-    [Export] private Node3D _weaponHold = null!;
+    [Export] private HeroModel _model = null!;
     [Export] private HealthComponent _health = null!;
     [Export] private StatsComponent _stats = null!;
     [Export] private HurtboxComponent _hurtbox = null!;
@@ -234,6 +235,8 @@ public partial class Hero : CharacterBody3D
             _stats.Setup(_def.StatRules.ToSpec(), levels.StartingPrimary(StatId.Strength), levels.StartingPrimary(StatId.Agility),
                 levels.StartingPrimary(StatId.Intelligence), levels.StartingPrimary(StatId.Endurance));
         }
+        // Меш щита в руке — из модели героя: щит показывает его, пока доступен.
+        _shield.SetModel(_model.ShieldModel);
         // Щит читает максимум прочности из характеристик, поэтому после их Setup; доступность выставит BindWeapon.
         _shield.Setup(_stats);
         // Мана тоже читает максимум из характеристик: после их Setup.
@@ -471,7 +474,7 @@ public partial class Hero : CharacterBody3D
     }
 
     // Создаёт оружие из описания дочерним узлом героя (WeaponN) в его начале координат, выключенным,
-    // и модель для руки под _weaponHold (скрытой). В руки его берёт BindWeapon.
+    // и модель для руки под WeaponHold модели героя (скрытой). В руки его берёт BindWeapon.
     private Weapon? CreateWeapon(WeaponDef def, int slot)
     {
         if (def.WeaponScene == null)
@@ -505,7 +508,7 @@ public partial class Hero : CharacterBody3D
             model.Name = $"Weapon{slot + 1}Model";
             model.Transform = def.ModelTransform;
             model.Visible = false;
-            _weaponHold.AddChild(model);
+            _model.WeaponHold.AddChild(model);
             _slotModels[slot] = model;
         }
 
@@ -573,6 +576,66 @@ public partial class Hero : CharacterBody3D
 
     // Приём уже ставился (в _Ready или корнем захода): до этого _move из сцены ещё не применён к узлам.
     private bool _moveApplied;
+
+    // ---------- Модель героя ----------
+
+    /// <summary>
+    /// Ставит модель героя из сцены-обёртки (features/player/models/, корень — <see cref="HeroModel"/>): узел Model
+    /// заменяется новым на том же месте и с тем же поворотом, прежний удаляется — анимируемый скелет у героя один.
+    /// Модели оружия переезжают в руку новой модели, щит берёт её меш, дерево анимаций перечитывает клипы и кости
+    /// новой модели (скелет и имена клипов у моделей KayKit общие). null или та же сцена — ничего не меняет.
+    /// Зовёт корень захода по классу героя (HeroClassDef.Model) после _Ready героя; без него герой — модель из hero.tscn.
+    /// </summary>
+    public void SetupModel(PackedScene? scene)
+    {
+        if (scene == null || scene.ResourcePath == _model.SceneFilePath)
+            return;
+
+        Node node = scene.Instantiate();
+        if (node is not HeroModel model)
+        {
+            GD.PushError($"{Name}: корень сцены модели {scene.ResourcePath} — не HeroModel ({node.GetType().Name}), модель прежняя.");
+            node.Free();
+            return;
+        }
+
+        HeroModel old = _model;
+        int index = old.GetIndex();
+        // Имя Model нужно новому узлу сразу: на него указывают пути дерева анимаций (root_node, anim_player).
+        RemoveChild(old);
+        model.Name = old.Name;
+        model.Transform = old.Transform;
+        AddChild(model);
+        MoveChild(model, index);
+        _model = model;
+
+        // Модели оружия — дети WeaponHold прежней модели: переезжают со своим локальным положением (хват общий).
+        for (int i = 0; i < SlotCount; i++)
+        {
+            Node3D? weaponModel = _slotModels[i];
+            if (weaponModel == null || !IsInstanceValid(weaponModel))
+                continue;
+            // Reparent — снять с прежнего родителя и добавить новому; false — сохранить локальное положение, а не мировое.
+            weaponModel.Reparent(model.WeaponHold, false);
+        }
+        _shield.SetModel(model.ShieldModel);
+
+        // Новый AnimationPlayer по тому же пути дерево подхватило бы само, но только в следующем кадре. Повторная
+        // установка путей берёт библиотеки клипов новой модели и сбрасывает кеш дорожек сразу: клип атаки ниже ищется
+        // уже в клипах новой модели. Состояния узлов дерева (жив, идущий приём) не сбрасываются.
+        NodePath player = _animationTree.AnimPlayer;
+        NodePath root = _animationTree.RootNode;
+        _animationTree.AnimPlayer = player;
+        _animationTree.RootNode = root;
+        if (_weapon != null)
+        {
+            ApplyAttackClip(_weapon);
+            ApplyAttackSpeed();
+        }
+
+        // Прежняя модель вне дерева и не анимируется; удаляется в конце кадра вместе с остатками удалённого оружия.
+        old.QueueFree();
+    }
 
     // Нажатие ПКМ для приёмов «по нажатию»: перекат и барьер. Щит держится удержанием (UpdateShield).
     private void UpdateMovePress()
@@ -859,9 +922,6 @@ public partial class Hero : CharacterBody3D
     /// </summary>
     [Signal] public delegate void RevivedEventHandler(int livesLeft);
 
-    /// <summary>Модель героя: мигает во время неуязвимости. Можно не задавать — тогда не мигает.</summary>
-    [Export] private Node3D? _model;
-
     /// <summary>Период мигания модели во время неуязвимости, с: столько видна и столько скрыта.</summary>
     [Export] private float _invulnerableBlinkPeriod = 0.1f;
 
@@ -900,8 +960,6 @@ public partial class Hero : CharacterBody3D
     // Мигание модели, пока идёт неуязвимость: видна полпериода, скрыта полпериода. Кончилась — снова видна.
     private void UpdateInvulnerabilityBlink(float dt)
     {
-        if (_model == null)
-            return;
         // Неуязвимость переката не мигает: это рывок, а не «пощада» после воскрешения.
         if (!_health.IsInvulnerable || _invulnerableBlinkPeriod <= 0f || _dodgeRoll.IsRolling)
         {

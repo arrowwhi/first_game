@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://shared/HeroClassDef.cs" id="1_def"]
 [ext_resource type="Resource" path="res://data/moves/barrier.tres" id="2_move"]
+[ext_resource type="PackedScene" path="res://features/player/models/mage_model.tscn" id="3_model"]
 
 [resource]
 script = ExtResource("1_def")
@@ -13,6 +14,7 @@ StartingWeapon1 = "staff"
 StartingWeapon2 = ""
 StartingShield = ""
 SecondaryMove = ExtResource("2_move")
+Model = ExtResource("3_model")
 BaseStrength = 0.0
 BaseAgility = 0.0
 BaseIntelligence = 10.0
