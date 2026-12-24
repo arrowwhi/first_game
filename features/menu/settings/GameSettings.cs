@@ -7,7 +7,7 @@ namespace Game.Menu;
 
 /// <summary>
 /// Настройки игры (PLAN.md, шаг 12): громкость шин звука, режим окна и его размер, вертикальная синхронизация,
-/// клавиши действий, галочки отклика на попадание (цифры урона, вспышки, тряска камеры) и подсказок управления (в бою и в лагере). Хранит значения, применяет их к серверам движка (<see cref="AudioServer"/>,
+/// клавиши действий, галочки отклика на попадание (цифры урона, вспышки, тряска камеры), полосок здоровья врагов и подсказок управления (в бою и в лагере). Хранит значения, применяет их к серверам движка (<see cref="AudioServer"/>,
 /// <see cref="DisplayServer"/>, <see cref="InputMap"/>) и читает и пишет файл <c>user://settings.cfg</c>.
 /// <para>
 /// Статический класс без узла: всё, к чему применяются настройки, и так глобальные серверы движка, а жизненный
@@ -115,6 +115,9 @@ public static class GameSettings
     /// <summary>Трясти камеру при сильных ударах.</summary>
     public static bool CameraShake { get; private set; } = true;
 
+    /// <summary>Показывать полоски здоровья над ранеными врагами. Применяет корень захода Main, как галочки отклика.</summary>
+    public static bool EnemyHealthBars { get; private set; } = true;
+
     /// <summary>
     /// Показывать подсказки управления: в бою (клавиши в начале захода) и в лагере (строки вкладок). Класс только
     /// хранит значение: подсказку в бою включает корень захода Main, лагерные — сам лагерь.
@@ -183,6 +186,7 @@ public static class GameSettings
         config.SetValue("game", "damage_numbers", DamageNumbers);
         config.SetValue("game", "hit_effects", HitEffects);
         config.SetValue("game", "camera_shake", CameraShake);
+        config.SetValue("game", "enemy_health_bars", EnemyHealthBars);
         config.SetValue("game", "control_hints", ControlHints);
         foreach (StringName action in RebindableActions)
         {
@@ -270,6 +274,8 @@ public static class GameSettings
     public static void SetHitEffects(bool enabled) => HitEffects = enabled;
 
     public static void SetCameraShake(bool enabled) => CameraShake = enabled;
+
+    public static void SetEnemyHealthBars(bool enabled) => EnemyHealthBars = enabled;
 
     public static void SetControlHints(bool enabled) => ControlHints = enabled;
 
@@ -373,6 +379,7 @@ public static class GameSettings
         DamageNumbers = true;
         HitEffects = true;
         CameraShake = true;
+        EnemyHealthBars = true;
         ControlHints = true;
     }
 
@@ -426,6 +433,7 @@ public static class GameSettings
         DamageNumbers = ReadBool(config, "game", "damage_numbers", true);
         HitEffects = ReadBool(config, "game", "hit_effects", true);
         CameraShake = ReadBool(config, "game", "camera_shake", true);
+        EnemyHealthBars = ReadBool(config, "game", "enemy_health_bars", true);
         ControlHints = ReadBool(config, "game", "control_hints", true);
 
         if (config.HasSectionKey("display", "width") || config.HasSectionKey("display", "height"))

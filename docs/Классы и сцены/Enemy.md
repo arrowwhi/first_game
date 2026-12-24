@@ -130,6 +130,7 @@ tags: [класс, сцена]
 - `MoveSpeed` (характеристика `MoveSpeed`, отрицательная — 0), `AttackSpeed` (характеристика `AttackSpeed`, не положительная — 1).
 - `IdleAnimation`, `MoveAnimation`, `AttackAnimation`, `HitAnimation`, `DeathAnimation` — имена клипов из настроек.
 - `HealthMultiplier`, `DamageMultiplier` — множители ступени сложности (`SetDifficulty`), по умолчанию 1.
+- `BodyTopHeight` — высота верха тела над корнем, м: верх формы `_bodyShape` (капсула, цилиндр или коробка) с её сдвигом. Мелкий скелет, стрелок и маг 2,2, воин 2,4, элита 3,1, босс 3,7. По ней HUD ставит полоску здоровья над головой ([[EnemyHealthBars]]) и цифры урона над ней ([[HitFeedback]]); отдельного маркера головы в сценах врагов нет.
 
 ## Помощники для состояний
 

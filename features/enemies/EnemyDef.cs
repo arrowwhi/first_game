@@ -29,6 +29,9 @@ public partial class EnemyDef : Resource
     /// <summary>Босс: HUD показывает для него большую полоску здоровья с DisplayName. Черновое поле, шаг 7.</summary>
     [Export] public bool IsBoss { get; set; }
 
+    /// <summary>Элита: полоска здоровья над головой у неё крупнее и в заметной рамке (HUD, EnemyHealthBars).</summary>
+    [Export] public bool IsElite { get; set; }
+
     [ExportGroup("Характеристики")]
     [Export] public float Strength { get; set; }
     [Export] public float Agility { get; set; }

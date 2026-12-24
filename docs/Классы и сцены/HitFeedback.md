@@ -24,6 +24,7 @@ tags: [класс, сцена, интерфейс]
 | `_fontSize`, `_critFontSize` | 40, 64 | размер шрифта |
 | `_blockText`, `_barrierText`, `_critSuffix` | «Блок», «Барьер», «!» (первые два записаны и в `hit_feedback.tscn`) | тексты; «Барьер» — когда удар поглотил барьер мага (перехватчик зоны цели — [[Barrier]]), «Блок» — щит |
 | `_numberHeight`, `_numberSpread` | 2,5 м, 0,35 м | где появляется надпись |
+| `_numberAboveEnemyTop` | 0,9 м | у врага надпись не ниже верха его тела (`Enemy.BodyTopHeight`) плюс это: над полоской здоровья ([[EnemyHealthBars]]); разброс по глубине у врага — только от камеры |
 | `_effectHeight`, `_effectTowardSource` | 1,2 м, 0,4 м | где вспышка |
 | `_shakeHeroHit`, `_shakeShieldBreak`, `_shakeBossArea`, `_shakeBossDeath` | 0,3, 0,5, 0,45, 0,8 | сила тряски |
 
