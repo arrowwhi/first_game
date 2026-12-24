@@ -61,8 +61,12 @@ public partial class SceneRouter : Node
 
     public void GoToRun() => GoTo(RunScene);
 
-    /// <summary>Есть ли в этой сборке админка данных: только в отладочной (запуск из проекта или отладочный экспорт).</summary>
-    public static bool HasDataAdmin => OS.IsDebugBuild();
+    /// <summary>
+    /// Есть ли в этой сборке админка данных: только в отладочной сборке и только если сцена в ней есть. Запуск
+    /// из проекта — да. Экспорт (и выпускной, и отладочный, <c>--export-debug</c>) — нет: пресет исключает
+    /// <c>features/dev_tools/admin/*</c>, сцены в pck нет, и кнопка без этой проверки давала бы ERROR.
+    /// </summary>
+    public static bool HasDataAdmin => OS.IsDebugBuild() && ResourceLoader.Exists(DataAdminScene);
 
     /// <summary>Открывает админку данных. В выпускной сборке её нет: запрос не принимается.</summary>
     public bool GoToDataAdmin() => HasDataAdmin && GoTo(DataAdminScene);

@@ -181,10 +181,19 @@ public sealed class AdminData
         var texts = new List<(AdminEntry Entry, string Text)>();
         foreach (AdminEntry entry in entries)
         {
-            if (Prepare(entry.Resource, entry.Path, out string text) is { } error)
-                errors.Add(error);
-            else
-                texts.Add((entry, text));
+            try
+            {
+                if (Prepare(entry.Resource, entry.Path, out string text) is { } error)
+                    errors.Add(error);
+                else
+                    texts.Add((entry, text));
+            }
+            // Prepare не вернул файлу прежний текст (RestoreFailedException): дальше не готовим, файл назван.
+            catch (RestoreFailedException e)
+            {
+                errors.Add(e.Message);
+                break;
+            }
         }
 
         if (errors.Count > 0)
@@ -199,9 +208,10 @@ public sealed class AdminData
         {
             try
             {
-                File.WriteAllText(ProjectSettings.GlobalizePath(entry.Path), text);
+                WriteFile(ProjectSettings.GlobalizePath(entry.Path), text);
             }
-            // Любая ошибка ввода-вывода (IOException, UnauthorizedAccessException): файл не записан, идём дальше.
+            // Любая ошибка ввода-вывода (IOException, UnauthorizedAccessException): файл не записан и не тронут
+            // (WriteFile подменяет его целиком), идём дальше.
             catch (Exception e)
             {
                 errors.Add($"{entry.Path}: не записан ({e.Message}).");
@@ -234,7 +244,7 @@ public sealed class AdminData
     {
         if (Prepare(resource, path, out string text) is { } error)
             return error;
-        File.WriteAllText(ProjectSettings.GlobalizePath(path), text);
+        WriteFile(ProjectSettings.GlobalizePath(path), text);
         if (refreshCache)
             RefreshCache(path);
         return null;
@@ -265,10 +275,46 @@ public sealed class AdminData
         }
         finally
         {
-            if (oldText != null)
-                File.WriteAllText(file, oldText);
-            else if (File.Exists(file))
-                File.Delete(file);
+            try
+            {
+                if (oldText != null)
+                    WriteFile(file, oldText);
+                else if (File.Exists(file))
+                    File.Delete(file);
+            }
+            catch (Exception e)
+            {
+                // Исключение из finally заменяет возврат: вызывающий узнает, какой файл мог остаться с новым текстом.
+                throw new RestoreFailedException(
+                    $"{path}: прежний текст не вернулся ({e.Message}) — в файле может остаться текст новой записи. "
+                    + "Ни один файл намеренно не записан; проверьте этот файл через git diff.", e);
+            }
+        }
+    }
+
+    /// <summary>Подготовка не смогла вернуть файлу прежний текст; сообщение называет файл.</summary>
+    private sealed class RestoreFailedException(string message, Exception inner) : IOException(message, inner);
+
+    // Временный файл рядом с настоящим: расширения .admin-tmp Godot не знает и не импортирует, в git он не попадает
+    // (.gitignore), а при сбое не остаётся.
+    private const string TempSuffix = ".admin-tmp";
+
+    // Пишет файл целиком или не трогает его. File.WriteAllText сначала обрезает файл: ошибка ввода-вывода на середине
+    // оставила бы его обрезанным. Поэтому текст пишется во временный файл рядом, а потом подменяет настоящий
+    // (File.Move с overwrite — rename на одном диске, как std::filesystem::rename в C++).
+    private static void WriteFile(string file, string text)
+    {
+        string temp = file + TempSuffix;
+        try
+        {
+            File.WriteAllText(temp, text);
+            File.Move(temp, file, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+            throw;
         }
     }
 

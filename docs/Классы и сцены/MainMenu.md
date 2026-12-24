@@ -50,7 +50,7 @@ MainMenu (Control, тема ui_theme.tres)
 | «Отмена» | в вопросе | закрывает вопрос, ничего не меняет |
 | «Настройки» | всегда | скрывает `Center` (заголовок и кнопки меню, чтобы Tab и Enter не попадали на них под экраном) и зовёт `SettingsScreen.Open()`; экран закрывается сам («Назад», Esc), `Center` снова виден, фокус возвращается на кнопку |
 | «Управление» | всегда | `ControlsHint.Open()`; так же |
-| «Админка» | только в отладочной сборке (`SceneRouter.HasDataAdmin`, то есть `OS.IsDebugBuild()`) | `SceneRouter.GoToDataAdmin()`: [[Админка данных]]. Меню не знает об админке ничего, кроме метода роутера: `menu` не ссылается на `dev_tools` |
+| «Админка» | только в отладочной сборке, где есть сцена админки (`SceneRouter.HasDataAdmin`: `OS.IsDebugBuild()` и `ResourceLoader.Exists`); в любом экспорте её нет | `SceneRouter.GoToDataAdmin()`: [[Админка данных]]. Меню не знает об админке ничего, кроме метода роутера: `menu` не ссылается на `dev_tools` |
 | «Выход» | всегда | `GetTree().Quit()` |
 
 Кнопки классов `BuildClassButtons()` создаёт в `_Ready` по `Session.Classes` ([[HeroClassDef]], [[Классы героя]]): имя узла — `Id` класса, текст — `Title`. Новый класс в данных — новая кнопка без правки сцены. Для проверок открыты `IsClassChoiceVisible` и `ClassButton(id)`.
