@@ -175,7 +175,6 @@ public sealed class AdminData
         List<string> errors = _validator.Validate(this, entries.Select(e => e.Resource),
             itemsChanged: entries.Any(e => e.Tab == AdminTab.Items),
             abilitiesChanged: entries.Any(e => e.Tab == AdminTab.Abilities));
-        GD.Print($"Админка: проверка {entries.Count} ресурсов — {Time.GetTicksMsec() - started} мс.");
         if (errors.Count > 0)
             return errors;
 

@@ -281,11 +281,9 @@ func phase_edit() -> void:
 	var expected := FileAccess.open(checks_tmp() + "/expected.json", FileAccess.WRITE)
 	expected.store_string(JSON.stringify({"growth": new_growth, "speed": new_speed}))
 	expected.close()
-	# Кнопка «Сохранить»: сначала кадр с «Проверка данных…», запись — через два кадра.
-	a.SaveButton.pressed.emit()
-	ok(a.StatusText == "Проверка данных…" and a.IsDirty(ITEMS, "sword"), "после нажатия «Сохранить» видно «Проверка данных…»: " + a.StatusText.left(60))
+	# Кнопка «Сохранить» — как нажатие игрока.
 	var save_start := Time.get_ticks_msec()
-	await frames(4)
+	a.SaveButton.pressed.emit()
 	print("ADMIN: запись меча кнопкой — %d мс" % (Time.get_ticks_msec() - save_start))
 	ok(not a.IsDirty(ITEMS, "sword") and a.StatusText.begins_with("Записано"), "правка роста меча записана: " + a.StatusText.left(120))
 	notice = a.ApplyNoticeText

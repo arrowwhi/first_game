@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using Game.Abilities;
 using Game.Core.Items;
 using Game.Enemies;
@@ -59,7 +58,6 @@ public partial class DataAdminScreen : Control
     [Export] private string _savedText = "";
     [Export] private string _restartNotice = "";
     [Export] private string _nextRunNotice = "";
-    [Export] private string _checkingText = "";
 
     private static readonly Color ErrorColor = new(1f, 0.5f, 0.45f);
     private static readonly Color OkColor = new(0.6f, 0.9f, 0.6f);
@@ -70,8 +68,6 @@ public partial class DataAdminScreen : Control
     // Ресурс, чьи строки сейчас в карточке: правка из карточки идёт к нему, даже если вкладка уже сменилась.
     private AdminEntry? _cardEntry;
     private bool _leaveArmed;
-    // Идёт «Проверка данных…»: повторное нажатие до конца работы ничего не делает.
-    private bool _busy;
     // Что уже записано за этот вход в админку: ресурсы, которые игра подхватит только после перезапуска
     // (предметы, карта добычи), и те, что действуют со следующего захода (враги, способности).
     private bool _restartPending;
@@ -192,12 +188,12 @@ public partial class DataAdminScreen : Control
         _enemiesList.RowSelected += key => OnRowSelected(AdminTab.Enemies, key);
         _tabs.TabChanged += _ => OnTabChanged();
         _card.FieldEdited += OnFieldEdited;
-        _saveButton.Pressed += OnSavePressed;
+        _saveButton.Pressed += () => SaveAll();
         _revertButton.Pressed += OnRevertPressed;
         _copyButton.Pressed += OnCopyPressed;
         _backButton.Pressed += RequestLeave;
         _itemPreview.LevelChanged += _ => ShowPreview();
-        _copyDialog.Confirmed += OnCopyDialogConfirmed;
+        _copyDialog.Confirmed += OnCopyConfirmed;
         _copyDialog.Cancelled += OnCopyCancelled;
 
         // Карточка выбора способности — кнопка HUD: в превью она только показывает.
@@ -252,45 +248,6 @@ public partial class DataAdminScreen : Control
         _leaveArmed = false;
         // Карточка уже показывает новое значение; её не перестраиваем, чтобы фокус остался в поле.
         _data.SetValue(entry, _fields[index], value);
-    }
-
-    // Проверка перед записью идёт синхронно и с предметами занимает секунды (тысячи бросков ItemDataCheck):
-    // без надписи экран просто замер бы. Поэтому сначала «Проверка данных…», кадр с ней, потом работа.
-    // async void — как обработчик события: исключение уйдёт в журнал Godot, ждать результата некому.
-    private async void OnSavePressed()
-    {
-        if (!await ShowChecking())
-            return;
-        SaveAll();
-        _busy = false;
-        UpdateButtons();
-    }
-
-    private async void OnCopyDialogConfirmed(string id)
-    {
-        if (!await ShowChecking())
-            return;
-        OnCopyConfirmed(id);
-        _busy = false;
-        UpdateButtons();
-    }
-
-    // Показывает «Проверка данных…» и ждёт, пока кадр с ней нарисуется. false — экран занят или уже закрыт.
-    private async Task<bool> ShowChecking()
-    {
-        if (_busy)
-            return false;
-        _busy = true;
-        _saveButton.Disabled = true;
-        _copyButton.Disabled = true;
-        SetStatus(_checkingText, OkColor);
-        // Кадр: ввод → process_frame → отрисовка. Первый process_frame — ещё до отрисовки этого кадра, второй —
-        // уже в следующем, после неё. FramePostDraw не годится: без окна (--headless) кадры не рисуются.
-        // await ToSignal — как co_await в C++20: метод продолжится, когда придёт сигнал.
-        for (int i = 0; i < 2; i++)
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        // Экран могли закрыть за эти два кадра: тогда объект уже освобождён (IsInstanceValid — как проверка weak_ptr).
-        return IsInstanceValid(this) && IsInsideTree();
     }
 
     private void OnRevertPressed()
