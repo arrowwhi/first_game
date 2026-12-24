@@ -28,6 +28,12 @@ public partial class NamedItemDef : Resource
     /// </summary>
     [Export] public string DisplayName { get; set; } = "";
 
+    /// <summary>
+    /// Свой значок именного предмета, отличный от значка базы. Необязателен: пустой — интерфейс берёт
+    /// <see cref="ItemBaseDef.Icon"/> базы (<see cref="ItemDatabaseDef.IconFor"/>). В сохранение и в Core не попадает.
+    /// </summary>
+    [Export] public Texture2D? Icon { get; set; }
+
     /// <summary>База: тип предмета и главное свойство. Должна стоять в <see cref="ItemDatabaseDef.Bases"/>.</summary>
     [Export] public ItemBaseDef? Base { get; set; }
 

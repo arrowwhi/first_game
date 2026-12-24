@@ -87,6 +87,7 @@ public partial class ItemDataCheck : Node
         Step("Круг сохранения именных", CheckNamedSaveRoundTrip);
         Step("Ступени в добыче", CheckTierLoot);
         Step("Классы героя", CheckClasses);
+        Step("Значки", CheckIcons);
 
         if (_warnings > 0)
             GD.Print($"предупреждений: {_warnings}");
@@ -618,6 +619,61 @@ public partial class ItemDataCheck : Node
         }
 
         GD.Print($"именных: {named.Count}, созданы на уровнях 1..{_maxLevel}");
+    }
+
+    // Значок обязателен у каждой базы: без него ячейка покажет букву. У именного он необязателен (тогда берётся
+    // значок базы), но если задан, то должен отличаться от базового. Битая ссылка на файл в .tres даёт ERROR
+    // при загрузке ресурса и пустое поле: у базы это провал здесь, у именного — строка ERROR в журнале.
+    private void CheckIcons()
+    {
+        int bases = 0;
+        foreach (ItemBaseDef? def in _database.Bases)
+        {
+            if (def == null)
+                continue;
+            if (def.Icon == null)
+            {
+                Fail($"база {def.Id}: нет значка Icon.");
+                continue;
+            }
+
+            bases++;
+            CheckIconTexture($"база {def.Id}", def.Icon);
+        }
+
+        int named = 0;
+        foreach (NamedItemDef? def in _database.NamedItems)
+        {
+            if (def?.Icon == null)
+                continue;
+            named++;
+            CheckIconTexture($"именной {def.Id}", def.Icon);
+            Expect(def.Base == null || def.Icon != def.Base.Icon, $"именной {def.Id}: значок тот же, что у базы {def.Base?.Id}.");
+        }
+
+        // IconFor: именной — свой значок, обычный предмет — значок базы, неизвестная база — null.
+        foreach (NamedItemSpec spec in _database.NamedSpecs())
+        {
+            ItemInstance item = spec.Create(1);
+            _database.TryGetNamedDef(spec.Id, out NamedItemDef? def);
+            Texture2D? expected = def?.Icon ?? (_database.TryGetBaseDef(spec.Base.Id, out ItemBaseDef? b) ? b.Icon : null);
+            Expect(_database.IconFor(item) == expected, $"именной {spec.Id}: IconFor вернул не тот значок.");
+        }
+
+        foreach (ItemBaseSpec spec in _database.BaseSpecs())
+        {
+            var item = new ItemInstance(spec, 1, Rarity.Common, []);
+            _database.TryGetBaseDef(spec.Id, out ItemBaseDef? def);
+            Expect(_database.IconFor(item) == def?.Icon, $"база {spec.Id}: IconFor вернул не значок базы.");
+        }
+
+        GD.Print($"значки: у баз {bases} из {_database.Bases.Count}, свои у именных {named} из {_database.NamedItems.Count}");
+    }
+
+    private void CheckIconTexture(string who, Texture2D icon)
+    {
+        Expect(icon.GetWidth() > 0 && icon.GetHeight() > 0, $"{who}: значок {icon.ResourcePath} пустого размера.");
+        Expect(ResourceLoader.Exists(icon.ResourcePath), $"{who}: значок {icon.ResourcePath} не находится загрузчиком.");
     }
 
     // Все именные на всех уровнях в рюкзаке и по одному на каждое место экипировки: сохранение → JSON → загрузка

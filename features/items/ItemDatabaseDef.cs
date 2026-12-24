@@ -171,6 +171,20 @@ public partial class ItemDatabaseDef : Resource
         return _baseDefsById.TryGetValue(id, out def);
     }
 
+    /// <summary>
+    /// Значок предмета для интерфейса: у именного — его <see cref="NamedItemDef.Icon"/>, а если он не задан или
+    /// именного нет в <see cref="NamedItems"/>, — <see cref="ItemBaseDef.Icon"/> базы по <c>item.Base.Id</c>.
+    /// </summary>
+    /// <returns><c>null</c>, если значка нет ни у именного, ни у базы или базы нет в <see cref="Bases"/>.</returns>
+    /// <exception cref="InvalidOperationException">В <see cref="Bases"/> или <see cref="NamedItems"/> пустой элемент или Id повторяется.</exception>
+    public Texture2D? IconFor(ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.NamedId is { } namedId && TryGetNamedDef(namedId, out NamedItemDef? named) && named.Icon != null)
+            return named.Icon;
+        return TryGetBaseDef(item.Base.Id, out ItemBaseDef? itemBase) ? itemBase.Icon : null;
+    }
+
     /// <summary>Наборы по слотам с подписью для журнала: так проверочная сцена обходит все наборы, даже без баз.</summary>
     public IEnumerable<(string Name, IReadOnlyList<AffixSpec> Pool)> AllPools()
     {

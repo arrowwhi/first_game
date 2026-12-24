@@ -2,11 +2,13 @@
 
 [ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="1_def"]
 [ext_resource type="Resource" path="res://data/weapons/sword.tres" id="2_weapon"]
+[ext_resource type="Texture2D" uid="uid://cbv4k8g2s6upm" path="res://assets/own/ui/item_icons/broadsword.svg" id="icon_broadsword"]
 
 [resource]
 script = ExtResource("1_def")
 Id = "sword"
 DisplayName = "Меч"
+Icon = ExtResource("icon_broadsword")
 Slot = 1
 HeroClass = 1
 LevelGrowth = 0.15

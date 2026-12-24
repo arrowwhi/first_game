@@ -6,6 +6,7 @@
 [ext_resource type="Resource" path="res://data/items/affixes/move_speed.tres" id="4_affix_move_speed"]
 [ext_resource type="Resource" path="res://data/items/affixes/agility.tres" id="5_affix_agility"]
 [ext_resource type="Resource" path="res://data/items/affixes/attack_speed.tres" id="6_affix_attack_speed"]
+[ext_resource type="Texture2D" uid="uid://iu1s8wn0davp" path="res://assets/own/ui/item_icons/boots.svg" id="icon_boots"]
 
 [sub_resource type="Resource" id="Resource_move_speed"]
 script = ExtResource("2_affix_def")
@@ -26,6 +27,7 @@ Value = 0.06
 script = ExtResource("1_def")
 Id = "courier_boots"
 DisplayName = "Сапоги гонца"
+Icon = ExtResource("icon_boots")
 Base = ExtResource("3_base")
 Rarity = 4
 Affixes = Array[ExtResource("2_affix_def")]([SubResource("Resource_move_speed"), SubResource("Resource_agility"), SubResource("Resource_attack_speed")])

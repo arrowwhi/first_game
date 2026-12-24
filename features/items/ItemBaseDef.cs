@@ -29,6 +29,14 @@ public partial class ItemBaseDef : Resource
     /// </summary>
     [Export] public string DisplayName { get; set; } = "";
 
+    /// <summary>
+    /// Значок для интерфейса: ячейка предмета, подсказка, сообщение о добыче. Белый рисунок на прозрачном фоне
+    /// (assets/own/ui/item_icons/), интерфейс подкрашивает его сам. Как и <see cref="DisplayName"/>, в сохранение
+    /// и в Core не попадает. Обязателен у каждой базы (проверяет <see cref="ItemDataCheck"/>); пустой — интерфейс
+    /// покажет букву по типу предмета.
+    /// </summary>
+    [Export] public Texture2D? Icon { get; set; }
+
     /// <summary>Тип предмета: куда надевается. В .tres хранится числом (<see cref="ItemSlot"/>).</summary>
     [Export] public ItemSlot Slot { get; set; } = ItemSlot.Weapon;
 

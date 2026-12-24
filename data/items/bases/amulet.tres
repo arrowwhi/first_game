@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="ItemBaseDef" format=3]
 
 [ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="1_def"]
+[ext_resource type="Texture2D" uid="uid://cyearw0nvg0ec" path="res://assets/own/ui/item_icons/gem_pendant.svg" id="icon_gem_pendant"]
 
 [resource]
 script = ExtResource("1_def")
 Id = "amulet"
 DisplayName = "Амулет"
+Icon = ExtResource("icon_gem_pendant")
 Slot = 6
 LevelGrowth = 0.15
 Armor = 0.0

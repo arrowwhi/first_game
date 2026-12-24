@@ -2,11 +2,13 @@
 
 [ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="1_def"]
 [ext_resource type="Resource" path="res://data/shields/hero_shield.tres" id="2_shield"]
+[ext_resource type="Texture2D" uid="uid://dp6u16m8pyhob" path="res://assets/own/ui/item_icons/round_shield.svg" id="icon_round_shield"]
 
 [resource]
 script = ExtResource("1_def")
 Id = "wooden_shield"
 DisplayName = "Деревянный щит"
+Icon = ExtResource("icon_round_shield")
 Slot = 2
 HeroClass = 1
 LevelGrowth = 0.15

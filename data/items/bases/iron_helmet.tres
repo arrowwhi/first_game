@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="ItemBaseDef" format=3]
 
 [ext_resource type="Script" path="res://features/items/ItemBaseDef.cs" id="1_def"]
+[ext_resource type="Texture2D" uid="uid://chv2vnowflit1" path="res://assets/own/ui/item_icons/visored_helm.svg" id="icon_visored_helm"]
 
 [resource]
 script = ExtResource("1_def")
 Id = "iron_helmet"
 DisplayName = "Железный шлем"
+Icon = ExtResource("icon_visored_helm")
 Slot = 3
 LevelGrowth = 0.15
 Armor = 4.0
