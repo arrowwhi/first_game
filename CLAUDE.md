@@ -272,6 +272,14 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - `Node.find_children("*", "Skeleton3D", true, false)` находит встроенные типы движка (с классами C# так не работает, см. шаг 13): так сценарий считает скелеты и `AnimationPlayer` у героя.
 - Запуск сценария `-s` в окне текстуры заново не импортирует (сжатие VRAM при использовании в 3D включает редактор). У вынутых текстур новых моделей `compress/mode=2` и `detect_3d/compress_to=0` поставлены в `.import` по образцу `Knight_knight_texture.png.import`, затем `--import`.
 
+Проверено на значках предметов:
+
+- SVG Godot растеризует при импорте в обычную текстуру (`importer="texture"`, `CompressedTexture2D`); размер в пикселях — `viewBox` × `svg/scale` (512 × 0.5 = 256). По умолчанию у нового SVG `svg/scale=1.0`, `mipmaps/generate=false`, `compress/mode=0` (Lossless). Значки предметов импортируются с `svg/scale=0.5` и `mipmaps/generate=true`, у их `TextureRect` `texture_filter = 4` (Linear Mipmap): без фильтра 2D-узел мипмапы не берёт. Так значок чёткий и в окне 1152 × 648 (уменьшение в 5 раз), и на Retina в полный экран (окно 3456 × 1950, масштаб 3).
+- Правка параметров в `.import` руками подхватывается `--import`, но не запуском `-s`: сценарий видит прежнюю текстуру из `.godot/imported/`, пока не прошёл `--import`.
+- Папка с `.gdignore` (исходники значков в `assets/third_party/game_icons/`) не импортируется и в pck не попадает.
+- `ItemCell.ShowItem(ItemInstance?, Texture2D?)` из GDScript не вызвать: метод с параметром типа Core движку не виден. Пустую ячейку сценарий делает через пробу.
+- Образ перетаскивания (`SetDragPreview`) Godot добавляет к самому верхнему `Control`-предку ячейки-источника (у лагеря — к корню `CampScreen`), а не к корню окна.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -294,9 +302,9 @@ game/
 │  └─ Save/         [10] SaveData и JSON (System.Text.Json), поле version: SaveSerializer, SaveJsonContext, SaveMapper, IItemCatalog, ItemCatalog, SaveResult, SaveError, SaveWarning, SaveFileNames
 ├─ tests/           [0] Game.Core.Tests.csproj (xUnit), зеркалит папки core/; исключение — Balance/ [11]: снимок чисел баланса balance_data.json и расчёт-инструмент экономики (BalanceData, EconomyModel, EconomyReport), core/ не зеркалит. В папке лежит .gdignore
 ├─ docs/            [1] хранилище Obsidian: модели данных, их связи, механизмы архитектуры. В папке лежит .gdignore
-├─ tools/           [12] export_macos.sh (сборка для macOS), macos_readme.txt и macos_licenses.txt (инструкция и лицензии для игрока); gen_audio.py (синтез звуков-заготовок, Python, только стандартная библиотека). В папке лежит .gdignore
+├─ tools/           [12] export_macos.sh (сборка для macOS), macos_readme.txt и macos_licenses.txt (инструкция и лицензии для игрока); gen_audio.py (синтез звуков-заготовок, Python, только стандартная библиотека); gen_item_icons.py (значки предметов без фона из набора game-icons.net, Python, только стандартная библиотека; --check сверяет с файлами в assets/own/ui/item_icons/). В папке лежит .gdignore
 ├─ checks/          проверочные сценарии GDScript (-s) по папкам enemies/, run/, abilities/, items/, tiers/, camp/, session/, weapons/, player/ (шаг 13: приёмы на ПКМ, модели героя по классам), hud/, menu/, audio/, balance/ (шаг 11: export_balance_data.gd — снимок и сверка чисел, combat_bot.gd — заход ботом с виртуальным здоровьем, run_grid.sh и summarize_combat.gd — сетка замеров и сводка, kits.json — наборы экипировки, README.md); common/ (общие функции сценариев: mouse.gd); run.sh (раннер), scenarios.txt (список запусков), <сценарий>.allow (допуски ожидаемых ERROR/WARNING). Пробы C# для сценариев — в app/probes/ и features/dev_tools/probes/. В папке лежит .gdignore
-├─ app/             [0] main.tscn, Main.cs (корень захода); [10] автозагрузки Session (session.tscn, Session.cs, SessionLoadResult.cs) и SceneRouter (SceneRouter.cs, без сцены); [12] автозагрузка Sound (sound.tscn, Sound.cs — пулы плееров, пределы, музыка, щелчки кнопок); probes/ (CampProbe, SessionProbe, ProfileRunProbe, NamedItemProbe, TierProbe, SettingsProbe, SoundProbe, BalanceKitProbe, [13] ClassProbe — пробы checks/, которым нужны автозагрузка Session или GameSettings)
+├─ app/             [0] main.tscn, Main.cs (корень захода); [10] автозагрузки Session (session.tscn, Session.cs, SessionLoadResult.cs) и SceneRouter (SceneRouter.cs, без сцены); [12] автозагрузка Sound (sound.tscn, Sound.cs — пулы плееров, пределы, музыка, щелчки кнопок); probes/ (CampProbe, SessionProbe, ProfileRunProbe, NamedItemProbe, TierProbe, SettingsProbe, SoundProbe, BalanceKitProbe, [13] ClassProbe, ItemIconProbe — пробы checks/, которым нужны автозагрузка Session или GameSettings)
 ├─ shared/          [1] InputActions.cs; [2] Layers.cs, Groups.cs; [4] StatRulesDef.cs, DerivedStatRuleDef.cs, CombatRulesDef.cs; [6] IHitGuard.cs; [10] LevelRulesDef.cs, TierDef.cs, DifficultyRulesDef.cs, ProfileRulesDef.cs, PriceRulesDef.cs, ShopRulesDef.cs; [13] HeroClassDef.cs (класс героя: название, слот щита, стартовый набор, стартовые основные характеристики, приём на ПКМ, модель героя), moves/ (HeroMoveDef.cs и наследники ShieldBlockMoveDef, DodgeRollMoveDef, BarrierMoveDef — приёмы на ПКМ); [12] SoundIds.cs (константы Id звуков), audio/ (ISoundSink.cs, SoundBankDef.cs, SoundDef.cs)
 │  ├─ components/   [2] HealthComponent, HitboxComponent, HurtboxComponent; [4] StatsComponent; [6] HitResult; [8] HitSource (откуда пришёл удар: место, характеристики атакующего, тип оружия)
 │  └─ ui/           [10] ItemCell.cs + item_cell.tscn, ItemDragData.cs, ItemTooltip.cs + item_tooltip.tscn, StatRow.cs + stat_row.tscn, TitledPanel.cs + titled_panel.tscn, GoldLabel.cs + gold_label.tscn, IItemTextSource.cs, ItemTextFormat.cs, UiColors.cs, ui_theme.tres; [12+] InputHints.cs (подписи клавиш для игрока: меню и HUD)
@@ -333,8 +341,8 @@ game/
 │  ├─ items/named/                      [11] шесть именных: dawn_blade, north_wind_bow, ash_staff, deep_well_amulet, old_guard_shield, courier_boots (NamedItemDef, список — NamedItems в item_database.tres)
 │  └─ audio/                            [12] sound_bank.tres (набор звуков и музыки, SoundBankDef)
 └─ assets/
-   ├─ third_party/  [0] kaykit_adventurers/ (персонажи Knight.glb, с моделей классов Rogue.glb и Mage.glb), kaykit_skeletons/, kaykit_dungeon/, CREDITS.md
-   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [12] materials/hit_spark.tres, vfx/ (hit_spark.tscn, crit_spark.tscn, block_spark.tscn); [2+] ui/; [12] ui/icon.png (иконка приложения); [13] materials/barrier.tres (сфера барьера); [12] audio/sfx/ (33 звука .wav), audio/music/ (3 зацикленных трека .wav, loop_mode в .import)
+   ├─ third_party/  [0] kaykit_adventurers/ (персонажи Knight.glb, с моделей классов Rogue.glb и Mage.glb), kaykit_skeletons/, kaykit_dungeon/, CREDITS.md; game_icons/ (исходники значков предметов game-icons.net, CC BY 3.0, <автор>/<имя>.svg и license.txt; в папке .gdignore — в игру не импортируются)
+   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [12] materials/hit_spark.tres, vfx/ (hit_spark.tscn, crit_spark.tscn, block_spark.tscn); [2+] ui/; [12] ui/icon.png (иконка приложения); [13] materials/barrier.tres (сфера барьера); ui/item_icons/ (значки предметов: белый рисунок без фона, делает tools/gen_item_icons.py); [12] audio/sfx/ (33 звука .wav), audio/music/ (3 зацикленных трека .wav, loop_mode в .import)
 ```
 
 ### Слои и сборки
@@ -392,8 +400,8 @@ game/
 
 ### Ассеты
 
-1. Сторонние паки лежат в `assets/third_party/<pack>/`. Туда копируются только используемые файлы (glTF/GLB и текстуры) с исходными именами, плюс файл лицензии пака. Сырые архивы хранятся вне репозитория.
-2. `assets/third_party/CREDITS.md` содержит пак, автора, ссылку, версию, дату и лицензию.
+1. Сторонние паки лежат в `assets/third_party/<pack>/`. Туда копируются только используемые файлы (glTF/GLB, текстуры, SVG) с исходными именами, плюс файл лицензии пака. Сырые архивы хранятся вне репозитория. Если игра берёт не сами файлы пака, а производные от них (значки предметов без фона в `assets/own/ui/item_icons/`), в папке пака лежит `.gdignore`: исходники не импортируются и в сборку не попадают, а производные делает скрипт в `tools/`.
+2. `assets/third_party/CREDITS.md` содержит пак, автора, ссылку, версию, дату и лицензию. Если лицензия требует указать авторов (CC BY), они и пометка об изменениях записываются и в `tools/macos_licenses.txt`: этот файл лежит рядом с приложением.
 3. Всё идёт в обычный git без LFS, включая файлы `*.import` и `*.uid`. Папка `.godot/` игнорируется.
 4. Импортированные модели не правятся. Сцена фичи включает модель дочерним узлом `Model`. Свои материалы и эффекты лежат в `assets/own/`.
 
@@ -417,7 +425,7 @@ game/
 6. Маленькому элементу HUD отдельный презентер не нужен: полоска HP — один скрипт, который слушает `HealthChanged` и пишет значение в `ProgressBar`.
 7. Модель экран получает так же, как любой узел: через `[Export]` или `Setup(...)` (правило 5 зависимостей).
 8. Тема `shared/ui/ui_theme.tres` назначается корням экранов и общих виджетов, а не глобально в настройках проекта; HUD её не использует. Цвета редкостей, сравнения и золота лежат в типе темы `ItemColors`, код читает их через `UiColors`.
-9. Общие виджеты (`shared/ui/`) не знают фич: тексты предмета приходят через `IItemTextSource`, адрес ячейки — `Variant`, который задаёт экран.
+9. Общие виджеты (`shared/ui/`) не знают фич: тексты и значок предмета приходят через `IItemTextSource` (значок — `Icon(item)`, экран передаёт его в `ItemCell.ShowItem(item, icon)`), адрес ячейки — `Variant`, который задаёт экран.
 10. Меню паузы — `CanvasLayer` слоя 5 с `process_mode = Always` (HUD — слой 1, отладочная панель — 10). Пауза — `GetTree().Paused`: мир, волны, способности и усиления стоят, HUD, меню паузы и отладочная панель работают. Можно ли открыть паузу, решает корень захода `Main` (функция, переданная в `PauseMenu.Setup`), ввод ловит само меню.
 
 ### Тесты

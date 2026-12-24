@@ -65,7 +65,7 @@ tags: [класс, сцена]
 | Сигнал | Когда |
 |---|---|
 | `GoldChanged(int total)` | изменилось золото захода; `total` — всё подобранное за заход, включая уже перенесённое в профиль (счётчик в HUD после победы не обнуляется). Приходит и в `Setup` (0) |
-| `ItemPicked(string name, int rarity, bool named)` | подобран предмет; `name` — название для интерфейса (`ItemBaseDef.DisplayName`, у именного `NamedItemDef.DisplayName`, без них — Id), `rarity` — число [[Rarity]], `named` — именной предмет |
+| `ItemPicked(string name, int rarity, bool named, Texture2D? icon)` | подобран предмет; `name` — название для интерфейса (`ItemBaseDef.DisplayName`, у именного `NamedItemDef.DisplayName`, без них — Id), `rarity` — число [[Rarity]], `named` — именной предмет, `icon` — значок (`ItemDatabaseDef.IconFor`, [[Иконки предметов]]), `null` — значка нет |
 | `BackpackFull()` | герой коснулся предмета, а места нет |
 | `BuffStarted(int kind, float duration)` | усиление началось или продлено; `duration` — сколько осталось теперь |
 | `BuffEnded(int kind)` | усиление кончилось или снято |
