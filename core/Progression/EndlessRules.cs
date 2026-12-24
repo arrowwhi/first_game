@@ -1,3 +1,5 @@
+using Game.Core.Rooms;
+
 namespace Game.Core.Progression;
 
 /// <summary>
@@ -113,8 +115,8 @@ public sealed class EndlessRules
             throw new InvalidOperationException("Правила бесконечного режима неверны: " + string.Join(" ", _errors));
     }
 
-    // ЗАГЛУШКА до 14.A2: только самые грубые ошибки; остальные проверки (роль вне перечисления, множители роста,
-    // веса выходов, глубина элиты, темп появления) добавит следующий шаг.
+    // ЗАГЛУШКА до 14.A2: только самые грубые ошибки и веса выходов; остальные проверки (роль вне перечисления,
+    // множители роста, глубина элиты, темп появления) добавит следующий шаг.
     private static IReadOnlyList<string> FindErrors(EndlessRulesSpec spec)
     {
         var errors = new List<string>();
@@ -155,6 +157,11 @@ public sealed class EndlessRules
             errors.Add($"Период босса {spec.BossPeriod} меньше нуля.");
         else if (spec.BossPeriod == 0 && spec.Enemies.Any(e => e?.Role == EndlessEnemyRole.Boss))
             errors.Add("Период босса 0 (боссов нет), а в списке есть враг-босс.");
+        else if (spec.BossPeriod > 0 && spec.Enemies.Count > 0 && !spec.Enemies.Any(e => e?.Role == EndlessEnemyRole.Boss))
+            errors.Add($"Период босса {spec.BossPeriod}, а врага-босса в списке нет: комнату босса заполнить нечем.");
+
+        // Веса числа выходов уходят в RoomPlanner: правило одно, его и спрашиваем.
+        errors.AddRange(RoomPlanner.ValidateExitCountWeights(spec.ExitCountWeights));
 
         return errors.AsReadOnly();
     }

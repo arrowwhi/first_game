@@ -109,11 +109,47 @@ public class RoomPlannerTests
     }
 
     [Fact]
-    public void Constructor_BadData_ThrowsWithErrors()
+    public void Validate_WeightErrors_SameAsSharedCheck()
+    {
+        float[] bad = [1f, float.NaN, -1f];
+
+        Assert.Equal(RoomPlanner.ValidateExitCountWeights(bad), RoomPlanner.Validate([Crypt], bad));
+        Assert.Equal(2, RoomPlanner.ValidateExitCountWeights(bad).Count);
+    }
+
+    [Fact]
+    public void ValidateExitCountWeights_Rules()
+    {
+        Assert.Empty(RoomPlanner.ValidateExitCountWeights([1f, 0f, 0f]));
+        Assert.Contains("ровно 3", Assert.Single(RoomPlanner.ValidateExitCountWeights([1f, 1f])));
+        Assert.Contains("Вес числа выходов 3", Assert.Single(RoomPlanner.ValidateExitCountWeights([1f, 1f, float.NegativeInfinity])));
+        Assert.Contains("нулевые", Assert.Single(RoomPlanner.ValidateExitCountWeights([0f, 0f, 0f])));
+        Assert.Throws<ArgumentNullException>(() => RoomPlanner.ValidateExitCountWeights(null!));
+    }
+
+    [Fact]
+    public void Constructor_BadPool_ThrowsWithPoolParam()
+    {
+        var e = Assert.Throws<ArgumentException>(() => new RoomPlanner([Deep], Weights, new Random(1)));
+        Assert.Equal("pool", e.ParamName);
+        Assert.Contains("боевой комнаты с глубины 1", e.Message);
+    }
+
+    [Fact]
+    public void Constructor_BadWeightsOnly_ThrowsWithWeightsParam()
+    {
+        var e = Assert.Throws<ArgumentException>(() => new RoomPlanner([Crypt], [0f, 0f, 0f], new Random(1)));
+        Assert.Equal("exitCountWeights", e.ParamName);
+        Assert.Contains("нулевые", e.Message);
+    }
+
+    [Fact]
+    public void Constructor_BadPoolAndWeights_FirstGroupPool()
     {
         var e = Assert.Throws<ArgumentException>(() => new RoomPlanner([Deep], [0f, 0f, 0f], new Random(1)));
+        Assert.Equal("pool", e.ParamName);
         Assert.Contains("боевой комнаты с глубины 1", e.Message);
-        Assert.Contains("нулевые", e.Message);
+        Assert.DoesNotContain("нулевые", e.Message);
     }
 
     [Fact]

@@ -50,7 +50,7 @@ public sealed class HeroProfile
 | `Wallet` | [[Wallet]] |
 | `Tiers` | [[DifficultyTiers]] на `Rules.Difficulty` |
 | `Shop` | [[Shop]] на `Rules.Shop` и `Rules.Prices`; `null`, если у правил нет магазина (`ProfileRules.HasShop`) |
-| `EndlessBest` | рекорд бесконечного режима (шаг 14): наибольшее число комнат, пройденных за один заход; 0 у нового профиля |
+| `EndlessBest` | рекорд бесконечного режима ([[EndlessRules]], шаг 14): наибольшее число комнат, пройденных за один заход; 0 у нового профиля |
 | `RecordEndlessDepth(roomsCleared)` | записать рекорд, если число больше текущего; `true` — рекорд стал новым. Отрицательное — `ArgumentOutOfRangeException` |
 | `RestockShop(source, rng)` | пересоздать ассортимент: `Shop.Restock` с уровнем и полом редкости высшей открытой ступени, классом героя и `Rules.OwnClassItemChance` («чаще своё») |
 

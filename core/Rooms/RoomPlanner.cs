@@ -20,16 +20,22 @@ public sealed class RoomPlanner
     /// <param name="exitCountWeights">Веса числа выходов: элемент i — вес числа выходов i + 1. Ровно три. Копируется.</param>
     /// <param name="random">Генератор захода с зерном.</param>
     /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
-    /// <exception cref="ArgumentException">Данные неверны: текст — ошибки <see cref="Validate"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// Данные неверны: текст — ошибки <see cref="Validate"/>. Сначала проверяется набор (<c>ParamName</c> — <c>pool</c>),
+    /// затем веса (<c>exitCountWeights</c>): исключение называет первую группу с ошибками.
+    /// </exception>
     public RoomPlanner(IReadOnlyList<RoomSpec> pool, IReadOnlyList<float> exitCountWeights, Random random)
     {
         ArgumentNullException.ThrowIfNull(pool);
         ArgumentNullException.ThrowIfNull(exitCountWeights);
         ArgumentNullException.ThrowIfNull(random);
 
-        IReadOnlyList<string> errors = Validate(pool, exitCountWeights);
-        if (errors.Count > 0)
-            throw new ArgumentException("Набор комнат неверен: " + string.Join(" ", errors), nameof(pool));
+        IReadOnlyList<string> poolErrors = ValidatePool(pool);
+        if (poolErrors.Count > 0)
+            throw new ArgumentException("Набор комнат неверен: " + string.Join(" ", poolErrors), nameof(pool));
+        IReadOnlyList<string> weightErrors = ValidateExitCountWeights(exitCountWeights);
+        if (weightErrors.Count > 0)
+            throw new ArgumentException("Веса числа выходов неверны: " + string.Join(" ", weightErrors), nameof(exitCountWeights));
 
         // Свои копии: планировщик не меняется, даже если вызывающий потом поправит свои списки.
         _pool = pool.ToArray();
@@ -45,7 +51,47 @@ public sealed class RoomPlanner
     {
         ArgumentNullException.ThrowIfNull(pool);
         ArgumentNullException.ThrowIfNull(exitCountWeights);
+        // Concat — склейка двух последовательностей, как два диапазона подряд в C++.
+        return ValidatePool(pool).Concat(ValidateExitCountWeights(exitCountWeights)).ToList().AsReadOnly();
+    }
 
+    /// <summary>
+    /// Ошибки весов числа выходов текстом; пустой список — веса верны. Весов ровно три (для 1, 2 и 3 выходов),
+    /// каждый конечный и не меньше нуля, не все нулевые. Общее правило для <see cref="Validate"/> и для правил
+    /// бесконечного режима (<c>Game.Core.Progression.EndlessRules.Validate</c>), где веса лежат в данных режима.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Список равен <c>null</c>.</exception>
+    public static IReadOnlyList<string> ValidateExitCountWeights(IReadOnlyList<float> exitCountWeights)
+    {
+        ArgumentNullException.ThrowIfNull(exitCountWeights);
+
+        var errors = new List<string>();
+        if (exitCountWeights.Count != 3)
+        {
+            errors.Add($"Весов числа выходов {exitCountWeights.Count}, нужно ровно 3 (для 1, 2 и 3 выходов).");
+            return errors.AsReadOnly();
+        }
+
+        bool allFinite = true;
+        for (int i = 0; i < exitCountWeights.Count; i++)
+        {
+            float weight = exitCountWeights[i];
+            if (!float.IsFinite(weight) || weight < 0f)
+            {
+                errors.Add($"Вес числа выходов {i + 1}: {weight}, должен быть конечным и не меньше нуля.");
+                allFinite = false;
+            }
+        }
+
+        if (allFinite && exitCountWeights.All(weight => weight == 0f))
+            errors.Add("Все веса числа выходов нулевые.");
+
+        return errors.AsReadOnly();
+    }
+
+    // Ошибки самого набора комнат, без весов.
+    private static IReadOnlyList<string> ValidatePool(IReadOnlyList<RoomSpec> pool)
+    {
         var errors = new List<string>();
         if (pool.Count == 0)
             errors.Add("Набор комнат пуст.");
@@ -76,28 +122,7 @@ public sealed class RoomPlanner
         if (pool.Count > 0 && !pool.Any(room => room is { Kind: RoomKind.Combat, MinDepth: 1 }))
             errors.Add("В наборе нет боевой комнаты с глубины 1: первую комнату взять неоткуда.");
 
-        if (exitCountWeights.Count != 3)
-        {
-            errors.Add($"Весов числа выходов {exitCountWeights.Count}, нужно ровно 3 (для 1, 2 и 3 выходов).");
-        }
-        else
-        {
-            bool allFinite = true;
-            for (int i = 0; i < exitCountWeights.Count; i++)
-            {
-                float weight = exitCountWeights[i];
-                if (!float.IsFinite(weight) || weight < 0f)
-                {
-                    errors.Add($"Вес числа выходов {i + 1}: {weight}, должен быть конечным и не меньше нуля.");
-                    allFinite = false;
-                }
-            }
-
-            if (allFinite && exitCountWeights.All(weight => weight == 0f))
-                errors.Add("Все веса числа выходов нулевые.");
-        }
-
-        return errors;
+        return errors.AsReadOnly();
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using Game.Core.Items;
 using Game.Core.Progression;
+using Game.Core.Rooms;
 
 namespace Game.Core.Tests.Progression;
 
@@ -25,11 +26,12 @@ public class EndlessRulesTests
         int maxEnemiesPerRoom = 12,
         int bossPeriod = 10,
         int eliteFromDepth = 5,
-        int roomsPerTier = 3) =>
+        int roomsPerTier = 3,
+        IReadOnlyList<float>? exitCountWeights = null) =>
         new(enemies ?? [Minion, Warrior, Rat, Elite, Boss],
             firstRoomBudget, budgetPerRoom, maxEnemiesPerRoom, bossPeriod, eliteFromDepth, roomsPerTier,
             healthGrowthPastLastTier: 1.05f, damageGrowthPastLastTier: 1.03f, groupDelay: 2f, spawnInterval: 0.5f,
-            exitCountWeights: [1f, 2f, 1f]);
+            exitCountWeights: exitCountWeights ?? [1f, 2f, 1f]);
 
     private static EndlessRules Rules(EndlessRulesSpec? spec = null) => new(spec ?? Spec(), Difficulty);
 
@@ -140,6 +142,38 @@ public class EndlessRulesTests
     public void Validate_BossEnemyWithoutBossPeriod()
     {
         Assert.Contains("враг-босс", SingleError(Spec(bossPeriod: 0)));
+    }
+
+    [Fact]
+    public void Validate_BossPeriodWithoutBossEnemy()
+    {
+        string error = SingleError(Spec(enemies: [Rat, Minion, Elite], bossPeriod: 10));
+        Assert.Contains("врага-босса в списке нет", error);
+    }
+
+    public static TheoryData<float[]> BadExitWeights => new()
+    {
+        new float[0],
+        new[] { 1f, 1f },
+        new[] { 1f, 1f, 1f, 1f },
+        new[] { 1f, -1f, 1f },
+        new[] { float.NaN, 1f, 1f },
+        new[] { 1f, 1f, float.PositiveInfinity },
+        new[] { 0f, 0f, 0f },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadExitWeights))]
+    public void Validate_ExitWeights_SameRulesAsRoomPlanner(float[] weights)
+    {
+        string error = SingleError(Spec(exitCountWeights: weights));
+        Assert.Equal(Assert.Single(RoomPlanner.ValidateExitCountWeights(weights)), error);
+    }
+
+    [Fact]
+    public void Validate_ExitWeightsWithZeros_Ok()
+    {
+        Assert.Empty(Rules(Spec(exitCountWeights: [0f, 3f, 0f])).Validate());
     }
 
     [Fact]
