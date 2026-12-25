@@ -11,6 +11,12 @@
 set -eu
 OUT="$1"
 JOBS="${2:-6}"
+# Строки дописываются в <папка>/res/*.jsonl, поэтому старые результаты смешались бы с новыми: папка res
+# перед пачкой очищается (логи и временные файлы прошлой пачки — тоже).
+if [ -d "$OUT/res" ] && [ -n "$(ls -A "$OUT/res")" ]; then
+  echo "в $OUT/res уже есть результаты: очищаю"
+  rm -rf "$OUT/res" "$OUT/logs" "$OUT/tmp"
+fi
 mkdir -p "$OUT/res" "$OUT/logs" "$OUT/home" "$OUT/tmp"
 
 kits="${KITS:-sword_start:stand sword_t3:stand sword_t5:stand bow_start:kite bow_t3:kite bow_t5:kite staff_start:kite staff_t3:kite staff_t5:kite}"
@@ -26,4 +32,4 @@ points() {
 }
 
 points | xargs -P "$JOBS" -L 1 sh -c 'OUT="$0"; kit=$1; style=$2; seed=$3; depth=$4; name="${kit}_${style}_s${seed}"; mkdir -p "$OUT/home/$name"; HOME="$OUT/home/$name" godot-mono --headless --path . --fixed-fps 60 -s res://checks/balance/combat_bot.gd -- --mode=endless --kit="$kit" --style="$style" --seed="$seed" --max-depth="$depth" --out="$OUT/res/$name.jsonl" --save="$OUT/tmp/$name.json" > "$OUT/logs/$name.log" 2>&1 || echo "сбой: $name"; rm -rf "$OUT/home/$name"' "$OUT"
-echo "готово: $(ls "$OUT/res" | wc -l) прогонов в $OUT/res"
+echo "готово: $(cat "$OUT"/res/*.jsonl 2>/dev/null | wc -l | tr -d ' ') заходов в $OUT/res"

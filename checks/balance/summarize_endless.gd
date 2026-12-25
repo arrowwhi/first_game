@@ -53,7 +53,7 @@ func self_test() -> void:
 				break
 			rooms.append({"depth": d, "time": 20.0, "gap": 4.0, "dmg_post": 50.0, "max_hp": 100.0, "potions": 0, "died": died and d == depth})
 		runs.append({"mode": "endless", "kit": spec[0], "style": "kite", "seed": spec[1], "weapon": "bow",
-			"death_depth": depth if died else 0, "rooms_cleared": depth - 1 if died else depth - 1, "end": spec[3],
+			"death_depth": depth if died else 0, "rooms_cleared": depth - 1, "end": spec[3],
 			"revives": 0, "potions_picked": 2, "timeouts": 0, "teleports": 0, "rooms": rooms})
 	# Третий заход: зачищено 11 комнат и упор в предел — «≥11», в среднее идёт 11: (8 + 10 + 11) / 3 = 9,67.
 	var text := summarize(runs)

@@ -15,6 +15,8 @@ extends SceneTree
 # Стили: stand — идёт к ближайшему врагу и бьёт (лук и посох — ближайшего видимого: колонны перекрывают снаряды);
 # с мечом поднимает щит, когда враг ближнего боя рядом в замахе
 # или рывке (MeleeAttackState, DashState) и меч не в замахе. kite — держит дистанцию 6–11 м, отходит от ближних.
+# skirmish (только меч, шаг 14) — как stand, но после каждого удара, если рядом (ближе 3,5 м) двое и больше врагов
+# или запас ниже 50%, 0,6 с отходит от толпы (как kite) и возвращается: «подход — удар — отход», щит тот же.
 # Застревание: если 8 с нет урона по врагам и убийств, бот 3 с идёт прямо к ближайшему врагу и бьёт его.
 # Волна дольше 240 с — оставшиеся враги добиваются и пишутся в timeout_left (тайм-аут — признак сбоя бота).
 # Способности: случайный выбор из предложенных (зерно --seed). Применяемые: огненный шар — враг ближе 15 м,
@@ -111,6 +113,11 @@ var blocking := false
 # Застревание: нет урона по врагам 8 с — 3 с идти прямо к ближайшему (стрелок за колонной, враг в углу).
 var frames_since_progress := 0
 var force_approach_frames := 0
+# skirmish: удар начат (ждём конца замаха) и оставшиеся кадры отхода.
+var swung := false
+var retreat_frames := 0
+const SKIRMISH_CROWD_RANGE := 3.5
+const SKIRMISH_RETREAT_FRAMES := 36
 var unstuck_count := 0
 var timeout_left: Array = []
 var started_msec := 0
@@ -576,9 +583,24 @@ func drive_melee(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> voi
 	if threat:
 		steer(Vector3.ZERO)
 		return
+	if style == "skirmish":
+		if swung and not hero.Weapon.IsBusy:
+			swung = false
+			var crowd := 0
+			for e in list:
+				if flat(e.global_position - hero.global_position).length() < SKIRMISH_CROWD_RANGE:
+					crowd += 1
+			var h = hero.Health
+			if crowd >= 2 or h.Current < 0.5 * h.MaxHealth:
+				retreat_frames = SKIRMISH_RETREAT_FRAMES
+		if retreat_frames > 0:
+			retreat_frames -= 1
+			steer(flee_dir(list))
+			return
 	hero.AimAtWorldPoint(aim_point)
 	if dist <= MELEE_REACH:
-		hero.TryAttack()
+		if hero.TryAttack() and style == "skirmish":
+			swung = true
 	steer(Vector3.ZERO if dist <= 1.5 else dir_to(t.global_position))
 
 # Прямая видимость на высоте груди: колонны и стены (слой world) перекрывают снаряды.
