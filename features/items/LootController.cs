@@ -127,7 +127,7 @@ public partial class LootController : Node
     public int Tier { get; private set; } = 1;
 
     /// <summary>Класс героя этого захода: по нему база предмета выбирается «чаще своё». None — без предпочтения.</summary>
-    public HeroClass HeroClass { get; private set; } = HeroClass.None;
+    public string HeroClass { get; private set; } = HeroClassId.None;
 
     /// <summary>Доля своего класса среди классовых предметов этого захода.</summary>
     public float OwnClassChance { get; private set; }
@@ -223,8 +223,8 @@ public partial class LootController : Node
     /// <param name="tierLoot">Параметры той же ступени из правил ступеней.</param>
     /// <param name="heroClass">
     /// Класс героя на этот заход (DESIGN.md, 6.6): база выпавшего предмета выбирается «чаще своё»
-    /// (<see cref="LootRoller.PickBase(IReadOnlyList{ItemBaseSpec}, HeroClass, float, Random)"/>).
-    /// <see cref="HeroClass.None"/> — без предпочтения, как до классов. Класс в заходе не меняется: его меняют в лагере.
+    /// (<see cref="LootRoller.PickBase(IReadOnlyList{ItemBaseSpec}, string, float, Random)"/>).
+    /// <see cref="HeroClassId.None"/> — без предпочтения, как до классов. Класс в заходе не меняется: его меняют в лагере.
     /// </param>
     /// <param name="ownClassChance">Доля своего класса среди классовых предметов, в [0, 1] (<c>ProfileRules.OwnClassItemChance</c>).</param>
     public void Setup(
@@ -238,7 +238,7 @@ public partial class LootController : Node
         TierSpec tierLoot,
         ulong seed,
         int freeBackpackSlots,
-        HeroClass heroClass = HeroClass.None,
+        string heroClass = HeroClassId.None,
         float ownClassChance = 0f)
     {
         if (tierLoot == null)
@@ -286,7 +286,7 @@ public partial class LootController : Node
         _runLoot = new RunLoot(Math.Max(0, freeBackpackSlots));
         GoldCollected = 0;
         _warnedNoNamed = false;
-        HeroClass = HeroClass.None;
+        HeroClass = HeroClassId.None;
         OwnClassChance = 0f;
 
         BuildBuffs();

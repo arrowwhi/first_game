@@ -94,6 +94,7 @@ audio/sound                           audio/sound.gd                            
 
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
+admin/admin_classes                   admin/admin_classes.gd                     60      -
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window

@@ -12,10 +12,10 @@ public class ClassStatRelevanceTests
 {
     // Классы как в данных игры: воин со щитом и блоком (приём своих характеристик не читает), лучник с перекатом,
     // маг с барьером (BarrierCapacity).
-    private static readonly HeroClassSpec Warrior = new(HeroClass.Warrior, hasShieldSlot: true, []);
-    private static readonly HeroClassSpec Archer = new(HeroClass.Archer, hasShieldSlot: false, []);
+    private static readonly HeroClassSpec Warrior = new(ClassIds.Warrior, hasShieldSlot: true, []);
+    private static readonly HeroClassSpec Archer = new(ClassIds.Archer, hasShieldSlot: false, []);
     private static readonly HeroClassSpec Mage =
-        new(HeroClass.Mage, hasShieldSlot: false, [], moveStats: [StatId.BarrierCapacity]);
+        new(ClassIds.Mage, hasShieldSlot: false, [], moveStats: [StatId.BarrierCapacity]);
 
     // Связи как в data/stats/hero_stat_rules.tres: Сила — урон ближнего боя и прочность щита, Интеллект — мана,
     // её восстановление, сила магии и прочность барьера, Ловкость — дальний бой и скорость атаки.
@@ -58,7 +58,7 @@ public class ClassStatRelevanceTests
     public void NewClassWithShieldAndBarrier_SeesBoth()
     {
         // Класс, которого нет в данных: решает не номер, а слот щита и характеристики приёма.
-        var paladin = new HeroClassSpec(HeroClass.Archer, hasShieldSlot: true, [], moveStats: [StatId.BarrierCapacity]);
+        var paladin = new HeroClassSpec(ClassIds.Archer, hasShieldSlot: true, [], moveStats: [StatId.BarrierCapacity]);
 
         AssertShownExcept(paladin);
     }
@@ -67,7 +67,7 @@ public class ClassStatRelevanceTests
     public void MoveReadingShieldDurability_ShowsItWithoutShieldSlot()
     {
         // Приём без щита-предмета, который всё же читает прочность щита: строка видна по приёму.
-        var spec = new HeroClassSpec(HeroClass.Mage, hasShieldSlot: false, [], moveStats: [StatId.ShieldDurability]);
+        var spec = new HeroClassSpec(ClassIds.Mage, hasShieldSlot: false, [], moveStats: [StatId.ShieldDurability]);
 
         AssertShownExcept(spec, StatId.BarrierCapacity);
     }
@@ -104,15 +104,15 @@ public class ClassStatRelevanceTests
     public void MoveStats_CopiedWithoutRepeats_PrimaryRefused()
     {
         var stats = new List<StatId> { StatId.BarrierCapacity, StatId.BarrierCapacity };
-        var spec = new HeroClassSpec(HeroClass.Mage, false, [], moveStats: stats);
+        var spec = new HeroClassSpec(ClassIds.Mage, false, [], moveStats: stats);
         stats.Add(StatId.ShieldDurability);
 
         Assert.Equal([StatId.BarrierCapacity], spec.MoveStats);
         Assert.Empty(Warrior.MoveStats);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new HeroClassSpec(HeroClass.Mage, false, [], moveStats: [StatId.Intelligence]));
+            new HeroClassSpec(ClassIds.Mage, false, [], moveStats: [StatId.Intelligence]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new HeroClassSpec(HeroClass.Mage, false, [], moveStats: [(StatId)999]));
+            new HeroClassSpec(ClassIds.Mage, false, [], moveStats: [(StatId)999]));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class ClassStatRelevanceTests
     {
         var levels = new LevelRules(100, 50, 3, new Dictionary<StatId, float>());
         var difficulty = new DifficultyRules([new TierSpec(1, 1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]);
-        var withClasses = new ProfileRules(Rules, levels, difficulty, 5, [Warrior, Archer, Mage], HeroClass.Mage, 0.7f);
+        var withClasses = new ProfileRules(Rules, levels, difficulty, 5, [Warrior, Archer, Mage], ClassIds.Mage, 0.7f);
         var noClasses = new ProfileRules(Rules, levels, difficulty, 5);
 
         Assert.Same(Mage, new HeroProfile(withClasses).ClassSpec);

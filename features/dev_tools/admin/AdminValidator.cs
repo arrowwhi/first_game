@@ -19,6 +19,7 @@ namespace Game.DevTools;
 /// своей применяемой);</item>
 /// <item>проверочная сцена предметов <see cref="ItemDataCheck"/> целиком (<see cref="ItemDataCheck.RunChecks"/>):
 /// Id и имена файлов, генератор, круг сохранения, таблицы и карта добычи, именные, ступени, классы;</item>
+/// <item>классы героя <see cref="AdminClassRules"/>: Id, стартовые предметы своего класса, приём и модель;</item>
 /// <item>карта добычи <see cref="LootTableMapDef.Validate"/>;</item>
 /// <item>числа врага <see cref="AdminEnemyRules"/>: у <see cref="EnemyDef"/> нет <c>ToSpec()</c>, правила
 /// написаны в админке;</item>
@@ -36,7 +37,8 @@ public sealed class AdminValidator
     /// <summary>Ошибки данных; пусто — можно писать.</summary>
     /// <param name="data">Модель админки: граф и списки.</param>
     /// <param name="changed">Ресурсы, которые будут записаны.</param>
-    /// <param name="itemsChanged">Затронуты предметы или карта добычи: нужна проверочная сцена предметов.</param>
+    /// <param name="itemsChanged">Затронуты предметы, карта добычи или классы героя: они ссылаются друг на друга
+    /// по Id, поэтому проверяются вместе — правила классов и проверочная сцена предметов.</param>
     /// <param name="abilitiesChanged">Затронут набор способностей.</param>
     public List<string> Validate(AdminData data, IEnumerable<Resource> changed, bool itemsChanged, bool abilitiesChanged)
     {
@@ -47,7 +49,14 @@ public sealed class AdminValidator
         if (abilitiesChanged)
             CheckPool(data.FreshPool(), errors);
         if (itemsChanged)
-            CheckItems(data, errors);
+        {
+            int before = errors.Count;
+            AdminClassRules.Check(data.ProfileRules, data.Database.Bases, errors);
+            // Ошибки классов проверочная сцена повторила бы своими словами: хватит первых.
+            if (errors.Count == before)
+                CheckItems(data, errors);
+        }
+
         return errors;
     }
 
@@ -132,7 +141,7 @@ public sealed class AdminValidator
 
         try
         {
-            foreach (string failure in check.RunChecks(data.FreshDatabase(), data.FreshLootMap()))
+            foreach (string failure in check.RunChecks(data.FreshDatabase(), data.FreshLootMap(), data.ProfileRules))
                 errors.Add($"проверка предметов: {failure}");
         }
         finally

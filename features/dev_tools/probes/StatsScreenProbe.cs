@@ -54,23 +54,23 @@ public partial class StatsScreenProbe : RefCounted
     public int DerivedCount() => Enum.GetValues<StatId>().Count(s => s.IsDerived());
 
     /// <summary>
-    /// Отдаёт экрану новый профиль по правилам <paramref name="rules"/>, но без классов (<see cref="HeroClass.None"/>),
-    /// как у профиля до классов. Возвращает класс профиля числом (0).
+    /// Отдаёт экрану новый профиль по правилам <paramref name="rules"/>, но без классов (<see cref="HeroClassId.None"/>),
+    /// как у профиля до классов. Возвращает Id класса профиля (0).
     /// </summary>
-    public int SetupClassless(StatsScreen screen, ProfileRulesDef rules)
+    public string SetupClassless(StatsScreen screen, ProfileRulesDef rules)
     {
         ProfileRules spec = rules.ToSpec();
         var profile = new HeroProfile(new ProfileRules(spec.Stats, spec.Levels, spec.Difficulty, spec.BackpackCapacity));
         screen.Setup(profile);
-        return (int)profile.Class;
+        return profile.Class;
     }
 
     /// <summary>
-    /// Отдаёт экрану профиль лучника (классы из <paramref name="rules"/>), у которого Сила растит только прочность щита:
+    /// Отдаёт экрану профиль класса <paramref name="heroClass"/> (классы из <paramref name="rules"/>), у которого Сила растит только прочность щита:
     /// основная, все связи которой классу не нужны, — для строки «этому классу ничего не даёт». В данных игры такой
-    /// основной нет. Возвращает класс профиля числом.
+    /// основной нет. Возвращает Id класса профиля.
     /// </summary>
-    public int SetupArcherWithStrengthOnlyForShield(StatsScreen screen, ProfileRulesDef rules)
+    public string SetupWithStrengthOnlyForShield(StatsScreen screen, ProfileRulesDef rules, string heroClass)
     {
         ProfileRules spec = rules.ToSpec();
         var stats = new StatRules(new System.Collections.Generic.Dictionary<StatId, DerivedStatRule>
@@ -78,9 +78,9 @@ public partial class StatsScreenProbe : RefCounted
             [StatId.ShieldDurability] = new(30f, StatId.Strength, 2f),
         });
         var profile = new HeroProfile(new ProfileRules(stats, spec.Levels, spec.Difficulty, spec.BackpackCapacity,
-            spec.Classes, HeroClass.Archer, spec.OwnClassItemChance));
+            spec.Classes, heroClass, spec.OwnClassItemChance));
         screen.Setup(profile);
-        return (int)profile.Class;
+        return profile.Class;
     }
 
     /// <summary>

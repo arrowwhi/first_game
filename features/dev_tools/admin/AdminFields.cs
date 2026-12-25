@@ -20,6 +20,8 @@ public enum AdminFieldKind
     MultilineText,
     /// <summary>Значение только для показа: ссылка на другой ресурс, вектор, словарь.</summary>
     ReadOnly,
+    /// <summary>Строка — Id другого ресурса: выбор из списка существующих (<see cref="AdminField.Choices"/>).</summary>
+    Choice,
 }
 
 /// <summary>
@@ -49,6 +51,9 @@ public sealed class AdminField
     /// <summary>Пункты перечисления: подпись и число.</summary>
     public IReadOnlyList<(string Label, long Value)> EnumItems { get; init; } = Array.Empty<(string, long)>();
 
+    /// <summary>Пункты выбора по Id: подпись и Id; пустой Id — «нет».</summary>
+    public IReadOnlyList<(string Label, string Value)> Choices { get; init; } = Array.Empty<(string, string)>();
+
     /// <summary>Можно ли править на месте.</summary>
     public bool Editable { get; init; }
 
@@ -64,7 +69,8 @@ public sealed class AdminField
 /// класс <c>*Def</c> появляется в админке без правки её кода. Подписи — таблица <see cref="AdminLabels"/>.
 /// <para>
 /// Правятся на месте числа, флаги, перечисления и строки названий — у самого ресурса и у его подресурсов (своих,
-/// без файла). Ссылки на другие файлы показываются именем и только читаются; у ссылки на файл данных из самого
+/// без файла). Ссылка строкой Id (класс базы, стартовое оружие класса) — выбор из списка (<see cref="UseChoices"/>).
+/// Ссылки на другие файлы показываются именем и только читаются; у ссылки на файл данных из самого
 /// ресурса (оружие и щит базы, правила характеристик врага) под ней видны её числа. <c>Id</c> и строки-ссылки
 /// на другие ресурсы по Id не правятся: на них ссылаются сохранения и другие данные.
 /// </para>
@@ -96,6 +102,28 @@ public static class AdminFields
         var fields = new List<AdminField>();
         AddResource(fields, resource, editable, 0, new HashSet<Resource>(ReferenceEqualityComparer.Instance));
         return fields;
+    }
+
+    /// <summary>
+    /// Заменяет строковые поля самого ресурса, в которых лежит Id другого ресурса, выбором из списка.
+    /// </summary>
+    /// <param name="fields">Строки карточки от <see cref="Build"/>; меняются на месте.</param>
+    /// <param name="choicesOf">Пункты по имени свойства; <c>null</c> — поле остаётся текстом.</param>
+    public static void UseChoices(List<AdminField> fields, Func<string, IReadOnlyList<(string Label, string Value)>?> choicesOf)
+    {
+        for (int i = 0; i < fields.Count; i++)
+        {
+            AdminField field = fields[i];
+            if (field.Kind != AdminFieldKind.Text || field.Depth != 0 || !field.Editable
+                || choicesOf(field.Property) is not { } choices)
+                continue;
+            fields[i] = new AdminField
+            {
+                Kind = AdminFieldKind.Choice, Target = field.Target, Name = field.Name, Index = field.Index,
+                Label = field.Label, Property = field.Property, Depth = field.Depth, Value = field.Value,
+                Editable = true, Choices = choices,
+            };
+        }
     }
 
     /// <summary>Записывает значение строки в её ресурс.</summary>

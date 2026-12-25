@@ -1,28 +1,30 @@
 extends SceneTree
 # Проверка шага 13 «классы героя» (DESIGN.md, 6.6) на живой игре: меню, лагерь, инвентарь, сохранение, заход.
 # Запуск из корня репозитория: godot-mono --headless --path . --fixed-fps 60 -s checks/camp/hero_classes.gd [-- --shots=<папка>]
-#   1. Новая игра каждым классом через меню: выбор класса, стартовый набор, слот щита, файл версии 2 с классом.
+#   1. Новая игра каждым классом через меню: выбор класса, стартовый набор, слот щита, файл версии 3 с классом.
 #   2. Смена класса в лагере: вопрос, «Отмена», смена с возвратом очков, стартовое оружие выдаётся один раз,
 #      отказ при полном рюкзаке с текстом.
 #   3. Инвентарь: чужое оружие не надевается (текст причины), подсказка с классом и цветом, у лучника слот щита
 #      выключен и щит не надевается.
 #   4. Сохранение версии 1 (до классов): класс по оружию в руках. Меч в руках → воин, лук снят в рюкзак; с полным
-#      рюкзаком — сверх вместимости, видно в инвентаре и магазине; лагерь переписывает файл версией 2, перезагрузка
+#      рюкзаком — сверх вместимости, видно в инвентаре и магазине; лагерь переписывает файл версией 3, перезагрузка
 #      без потерь. Посох в руках и лук → маг: лук и щит в рюкзаке, очки не сброшены, меню называет мага, в заходе посох.
-#      Версия 2 с неизвестным номером класса и посохом → маг, меню: «Класс в сохранении не распознан…».
+#      Версия 2 (класс номером): 3 → маг без предупреждений; номер 42 и неизвестный Id версии 3 → маг по посоху,
+#      меню: «Класс в сохранении не распознан…».
 #   5. Заход каждым классом: оружие в руке, X при пустом втором месте, ПКМ поднимает щит только у воина,
 #      добыча знает класс; доля своего класса среди классовых предметов добычи около шанса из profile_rules.tres.
 # Проба: app/probes/ClassProbe.cs. Настоящий user://save.json не трогается: путь Session подменён.
 
+const ClassList := preload("res://checks/common/class_list.gd")
 var base_dir := checks_tmp("classes")
 const BACKPACK := 1
 const EQUIPMENT := 0
 const W1 := 1
 const W2 := 2
 const SHIELD := 3
-const WARRIOR := 1
-const ARCHER := 2
-const MAGE := 3
+const WARRIOR := "warrior"
+const ARCHER := "archer"
+const MAGE := "mage"
 const LOOT_SEED := 13
 var loot_seed := LOOT_SEED
 const DROPS_PER_CLASS := 400
@@ -78,15 +80,15 @@ func go(fn: Callable) -> Node:
 	return current_scene
 
 # Выбор класса в списке лагеря, как это делает игрок: Select не шлёт item_selected, поэтому сигнал шлём сами.
-func select_class(camp: Node, heroClass: int) -> void:
-	var index: int = camp.ClassSelect.get_item_index(heroClass)
+func select_class(camp: Node, heroClass: String) -> void:
+	var index: int = ClassList.index_of(camp.ClassSelect, heroClass)
 	camp.ClassSelect.select(index)
 	camp.ClassSelect.item_selected.emit(index)
 	await frames(1)
 
-func class_title(heroClass: int) -> String:
+func class_title(heroClass: String) -> String:
 	for def in rules.Classes:
-		if def.Class == heroClass:
+		if def.Id == heroClass:
 			return def.DisplayName
 	return ""
 
@@ -113,7 +115,7 @@ func run() -> void:
 	await old_save_version1(false)
 	await old_save_version1(true)
 	await old_save_version1_mage()
-	await unknown_class_version2()
+	await numbered_and_unknown_class()
 	for cls in [WARRIOR, ARCHER, MAGE]:
 		await run_as_class(cls)
 
@@ -147,14 +149,14 @@ func new_game_each_class() -> void:
 			await shot("01_menu_class_choice")
 		var camp: Node = await go(menu.ClassButton(id).pressed.emit)
 		ok(camp.name == "CampScreen", "%s: открыт лагерь" % id)
-		ok(probe.Class(session) == cls, "%s: класс профиля %d" % [id, probe.Class(session)])
+		ok(probe.Class(session) == cls, "%s: класс профиля %s" % [id, probe.Class(session)])
 		ok(probe.Kit(session) == expected[cls][1] and probe.BagCount(session) == 0, "%s: стартовый набор «%s», рюкзак пуст" % [id, probe.Kit(session)])
 		ok(probe.HasShieldSlot(session) == expected[cls][2], "%s: слот щита %s" % [id, probe.HasShieldSlot(session)])
-		ok(camp.ClassSelect.get_selected_id() == cls and camp.ClassSelect.get_item_text(camp.ClassSelect.selected) == class_title(cls),
+		ok(ClassList.selected(camp.ClassSelect) == cls and camp.ClassSelect.get_item_text(camp.ClassSelect.selected) == class_title(cls),
 			"%s: в лагере выбран класс «%s»" % [id, camp.ClassSelect.get_item_text(camp.ClassSelect.selected)])
 		var json := read(path)
 		var parsed = JSON.parse_string(json)
-		ok(parsed != null and parsed["version"] == 2 and parsed["hero"]["class"] == cls, "%s: файл версии 2 с классом %d" % [id, cls])
+		ok(parsed != null and parsed["version"] == 3 and parsed["hero"]["class"] == cls, "%s: файл версии 3 с классом %s" % [id, cls])
 
 # ---------- 2. Смена класса в лагере ----------
 
@@ -177,13 +179,13 @@ func class_change_in_camp() -> void:
 	camp.ClassCancelButton.pressed.emit()
 	await frames(1)
 	ok(probe.Class(session) == WARRIOR and not camp.IsClassConfirmVisible, "«Отмена»: класс прежний, вопрос закрыт")
-	ok(camp.ClassSelect.get_selected_id() == WARRIOR, "«Отмена»: список вернулся к воину")
+	ok(ClassList.selected(camp.ClassSelect) == WARRIOR, "«Отмена»: список вернулся к воину")
 
 	await select_class(camp, ARCHER)
 	var mtime_before := FileAccess.get_modified_time(path)
 	camp.ClassConfirmButton.pressed.emit()
 	await frames(3)
-	ok(probe.Class(session) == ARCHER and camp.ClassSelect.get_selected_id() == ARCHER, "«Сменить»: класс лучник, в списке лучник")
+	ok(probe.Class(session) == ARCHER and ClassList.selected(camp.ClassSelect) == ARCHER, "«Сменить»: класс лучник, в списке лучник")
 	ok(probe.Kit(session) == "Weapon1=bow", "надет стартовый лук: «%s»" % probe.Kit(session))
 	var bag: String = probe.Bag(session)
 	ok(bag.split(",").has("sword") and bag.split(",").has("wooden_shield"), "меч и щит ушли в рюкзак: %s" % bag)
@@ -212,7 +214,7 @@ func class_change_in_camp() -> void:
 	await frames(2)
 	ok(probe.Class(session) == WARRIOR and probe.Kit(session) == kit_before, "класс и снаряжение не изменились")
 	ok(camp.StatusText == "Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: 1.", "строка состояния: " + camp.StatusText)
-	ok(camp.ClassSelect.get_selected_id() == WARRIOR and not camp.IsClassConfirmVisible, "после отказа в списке воин, вопрос закрыт")
+	ok(ClassList.selected(camp.ClassSelect) == WARRIOR and not camp.IsClassConfirmVisible, "после отказа в списке воин, вопрос закрыт")
 	await shot("03_camp_class_refused")
 
 # ---------- 3. Инвентарь: чужие предметы ----------
@@ -310,7 +312,7 @@ func old_save_version1(full: bool) -> void:
 	if full:
 		await shot("07_inventory_overflow")
 	var saved = JSON.parse_string(read(path))
-	ok(saved != null and saved["version"] == 2 and saved["hero"]["class"] == WARRIOR, "%s: лагерь переписал файл версией 2 с классом воина" % tag)
+	ok(saved != null and saved["version"] == 3 and saved["hero"]["class"] == WARRIOR, "%s: лагерь переписал файл версией 3 с классом воина" % tag)
 	var count: int = probe.BagCount(session)
 	var again: String = probe.DoLoad(session)
 	ok(again == "ok=True error= warnings=" + ("BackpackOverflow" if full else "") and probe.BagCount(session) == count,
@@ -351,29 +353,54 @@ func old_save_version1_mage() -> void:
 		"в заходе в руках посох, второй слот пуст")
 	ok(not hero.Shield.IsEquipped, "щита у мага нет")
 
-# Сохранение версии 2 с номером класса, которого нет в данных: класс по оружию в руках, меню говорит своими словами.
-func unknown_class_version2() -> void:
-	print("== 4c. Сохранение версии 2 с неизвестным классом")
-	var path := fresh_save("v2_unknown")
+# Версия 2 хранила класс номером: известный номер читается молча, неизвестный — как неизвестный Id версии 3:
+# класс по оружию в руках, меню говорит своими словами.
+func numbered_and_unknown_class() -> void:
+	print("== 4c. Сохранение версии 2 с номером класса и неизвестный класс")
+	var path := fresh_save("v2_mage")
 	session.NewGame(MAGE)
-	probe.WriteWithClass(session, path, 42)
+	probe.WriteWithClass(session, path, MAGE)
+	write_version2(path, 3)
 	session.NewGame(WARRIOR)
 	var load_result: String = probe.DoLoad(session)
-	ok(load_result == "ok=True error= warnings=UnknownClass", "загружено с предупреждением о классе: " + load_result)
-	ok(probe.Class(session) == MAGE and probe.Kit(session) == "Weapon1=staff", "маг по посоху в руках: %s" % probe.Kit(session))
-	var menu: Node = await go(router.GoToMainMenu)
-	ok(menu.MessageText == "Класс в сохранении не распознан: герой продолжает с классом «%s»." % class_title(MAGE),
-		"сообщение меню без «пропущено»: " + menu.MessageText)
+	ok(load_result == "ok=True error= warnings=", "версия 2 с номером 3 загружена без предупреждений: " + load_result)
+	ok(probe.Class(session) == MAGE and probe.Kit(session) == "Weapon1=staff", "номер 3 — маг: %s" % probe.Kit(session))
+
+	for tag in ["v2_unknown", "v3_unknown"]:
+		path = fresh_save(tag)
+		session.NewGame(MAGE)
+		probe.WriteWithClass(session, path, "removed_class")
+		if tag == "v2_unknown":
+			write_version2(path, 42)
+		session.NewGame(WARRIOR)
+		load_result = probe.DoLoad(session)
+		ok(load_result == "ok=True error= warnings=UnknownClass", "%s: загружено с предупреждением о классе: %s" % [tag, load_result])
+		ok(probe.Class(session) == MAGE and probe.Kit(session) == "Weapon1=staff", "%s: маг по посоху в руках: %s" % [tag, probe.Kit(session)])
+		var menu: Node = await go(router.GoToMainMenu)
+		ok(menu.MessageText == "Класс в сохранении не распознан: герой продолжает с классом «%s»." % class_title(MAGE),
+			"%s: сообщение меню без «пропущено»: %s" % [tag, menu.MessageText])
+
+# Переписывает файл текущей версии так, как его писала версия 2: класс и выданные наборы номерами.
+func write_version2(path: String, number: int) -> void:
+	var data: Dictionary = JSON.parse_string(read(path))
+	data["version"] = 2
+	data["hero"]["class"] = number
+	data["hero"]["startingKitsGiven"] = [3]
+	# JSON.parse_string делает все числа дробными: «3.0» игра целым не считает, поэтому хвосты «.0» срезаются.
+	var text := RegEx.create_from_string("(\\d)\\.0(?=[,\\s\\]}])").sub(JSON.stringify(data, "  "), "$1", true)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
 
 # ---------- 5. Заход классом ----------
 
-func run_as_class(cls: int) -> void:
+func run_as_class(cls: String) -> void:
 	print("== 5. Заход классом ", cls)
-	fresh_save("run_%d" % cls)
+	fresh_save("run_%s" % cls)
 	session.NewGame(cls)
-	loot_seed = LOOT_SEED + cls  # своё зерно у каждого класса: доли независимы
+	loot_seed = LOOT_SEED + 1 + [WARRIOR, ARCHER, MAGE].find(cls)  # своё зерно у каждого класса: доли независимы
 	var main: Node = await go(router.GoToRun)
-	ok(main.name == "Main", "класс %d: заход начат" % cls)
+	ok(main.name == "Main", "класс %s: заход начат" % cls)
 	var rc: Node = main.get_node("Run")
 	while rc.IsChoosingAbility:
 		rc.ChooseAbility(rc.CurrentChoice[0].Id)
@@ -385,17 +412,17 @@ func run_as_class(cls: int) -> void:
 	var loot: Node = main.get_node("LootController")
 	var weapon_id := {WARRIOR: "sword", ARCHER: "bow", MAGE: "staff"}
 	ok(hero.Weapon != null and hero.GetWeapon(0).Def.Id == weapon_id[cls] and hero.GetWeapon(1) == null,
-		"класс %d: в руке стартовое оружие %s, второй слот пуст" % [cls, weapon_id[cls]])
-	ok(loot.HeroClass == cls and is_equal_approx(loot.OwnClassChance, rules.OwnClassItemChance), "класс %d: добыча знает класс и шанс %s" % [cls, loot.OwnClassChance])
-	ok(hero.Shield.IsEquipped == (cls == WARRIOR), "класс %d: щит надет только у воина" % cls)
+		"класс %s: в руке стартовое оружие %s, второй слот пуст" % [cls, weapon_id[cls]])
+	ok(loot.HeroClass == cls and is_equal_approx(loot.OwnClassChance, rules.OwnClassItemChance), "класс %s: добыча знает класс и шанс %s" % [cls, loot.OwnClassChance])
+	ok(hero.Shield.IsEquipped == (cls == WARRIOR), "класс %s: щит надет только у воина" % cls)
 	var slot: int = hero.ActiveSlot
 	press("swap_weapon", true)
 	await frames(2)
 	press("swap_weapon", false)
-	ok(hero.ActiveSlot == slot and hero.Weapon != null, "класс %d: X при пустом втором месте оружие не меняет" % cls)
+	ok(hero.ActiveSlot == slot and hero.Weapon != null, "класс %s: X при пустом втором месте оружие не меняет" % cls)
 	press("block", true)
 	await frames(10)
-	ok(hero.Shield.IsRaised == (cls == WARRIOR), "класс %d: ПКМ поднимает щит только у воина (%s)" % [cls, hero.Shield.IsRaised])
+	ok(hero.Shield.IsRaised == (cls == WARRIOR), "класс %s: ПКМ поднимает щит только у воина (%s)" % [cls, hero.Shield.IsRaised])
 	press("block", false)
 	await frames(2)
 
@@ -416,9 +443,9 @@ func run_as_class(cls: int) -> void:
 			loot.ClearArena()
 			await frames(1)
 	var share: float = float(own) / maxi(classed, 1)
-	print("  INFO класс %d: предметов %d, классовых %d, своих %d (%.1f%%)" % [cls, total, classed, own, share * 100.0])
+	print("  INFO класс %s: предметов %d, классовых %d, своих %d (%.1f%%)" % [cls, total, classed, own, share * 100.0])
 	ok(total == DROPS_PER_CLASS and absf(share - rules.OwnClassItemChance) <= 0.08,
-		"класс %d: %d предметов, своих среди классовых %.1f%% (шанс %s ± 8%%)" % [cls, total, share * 100.0, rules.OwnClassItemChance])
+		"класс %s: %d предметов, своих среди классовых %.1f%% (шанс %s ± 8%%)" % [cls, total, share * 100.0, rules.OwnClassItemChance])
 
 func press(action: String, pressed: bool) -> void:
 	var e := InputEventAction.new()

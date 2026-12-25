@@ -22,6 +22,6 @@ public static class ItemSlotExtensions
     /// <summary>Шлем, нагрудник или сапоги: у этих баз главное свойство — броня.</summary>
     public static bool IsArmor(this ItemSlot slot) => slot is ItemSlot.Helmet or ItemSlot.Chest or ItemSlot.Boots;
 
-    /// <summary>Оружие или щит: у этих баз есть класс героя (<see cref="HeroClass"/>, DESIGN.md, 6.6).</summary>
+    /// <summary>Оружие или щит: у этих баз есть класс героя (<see cref="ItemBaseSpec.HeroClass"/>, DESIGN.md, 6.6).</summary>
     public static bool HasHeroClass(this ItemSlot slot) => slot is ItemSlot.Weapon or ItemSlot.Shield;
 }

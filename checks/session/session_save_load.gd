@@ -83,7 +83,7 @@ func run() -> void:
 	ok(not FileAccess.file_exists(a_path + ".tmp"), "временного файла не осталось")
 	ok(probe.LastSaveError(s1) == "", "LastSaveError пуст")
 	var json_a := read(a_path)
-	ok(JSON.parse_string(json_a) != null and JSON.parse_string(json_a)["version"] == 2, "файл — JSON с version 2 (шаг 13: класс героя)")
+	ok(JSON.parse_string(json_a) != null and JSON.parse_string(json_a)["version"] == 3, "файл — JSON с version 3 (класс героя строковым Id)")
 
 	var s2 := make_session(a_path)
 	ok(probe.LastLoadInfo(s2) == "error= warnings= copy=", "при запуске загружено без ошибок: " + probe.LastLoadInfo(s2))
@@ -104,7 +104,7 @@ func run() -> void:
 	ok(not s2.TrySelectRun("level_01", 0), "ступень 0 отвергнута")
 	ok(s2.SelectedTier == 2, "после отказа выбор прежний")
 	var mtime := FileAccess.get_modified_time(a_path)
-	s2.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	s2.NewGame("warrior")  # воин: класс по умолчанию
 	ok(replaced[0] == 2, "ProfileReplaced после NewGame")
 	ok(probe.Describe(s2).begins_with("lvl=1 exp=0 free=0") and probe.Describe(s2).contains("gold=0"), "NewGame дал новый профиль")
 	ok(s2.SelectedTier == 1 and s2.SelectedLevelId == "", "NewGame сбросил выбор захода")
@@ -156,7 +156,7 @@ func run() -> void:
 	var r_c: String = probe.DoLoad(s4)
 	ok(r_c.begins_with("ok=False missing=False error=UnsupportedVersion warnings= copy= ") and s4.IsSaveBlocked, "повторный Load: запрет остаётся: " + r_c)
 	ok(read(c_path) == newer, "повторный Load файл не тронул")
-	s4.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	s4.NewGame("warrior")  # воин: класс по умолчанию
 	ok(not s4.IsSaveBlocked, "NewGame снял запрет")
 	var files_c := list_dir(c)
 	ok(files_c.size() == 1 and files_c[0].begins_with("save.corrupt-") and read(c + "/" + files_c[0]) == newer, "NewGame отложил файл рядом как есть: " + str(files_c))
@@ -203,7 +203,7 @@ func run() -> void:
 	# Файл новой версии удалили снаружи: запрет держится до NewGame.
 	DirAccess.remove_absolute(c3_path)
 	ok(s4c.IsSaveBlocked and not s4c.Save(), "файл удалён снаружи: запрет держится")
-	s4c.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	s4c.NewGame("warrior")  # воин: класс по умолчанию
 	ok(not s4c.IsSaveBlocked and s4c.Save() and list_dir(c3).size() == 1, "после NewGame запись разрешена: " + str(list_dir(c3)))
 
 	print("== D. Неизвестный предмет")
@@ -246,7 +246,7 @@ func run() -> void:
 	write(g_path, json_a)
 	var s8 := make_session(g_path)
 	ok(probe.Describe(s8) == desc_a, "загружено перед сбоем")
-	s8.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	s8.NewGame("warrior")  # воин: класс по умолчанию
 	OS.execute("chmod", ["555", g])
 	var g_failed := []
 	s8.connect("SaveFailed", func(msg): g_failed.append(msg))

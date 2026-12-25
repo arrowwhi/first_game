@@ -12,9 +12,10 @@ extends SceneTree
 #   CHECKS_TMP/hero_models/shots.
 # Настоящий user://save.json не трогается: путь Session подменён.
 # Запуск: HOME="$(mktemp -d)" godot-mono [--headless] --path . --fixed-fps 60 -s "$PWD/checks/player/hero_models.gd" [-- window]
-const WARRIOR := 1
-const ARCHER := 2
-const MAGE := 3
+const ClassList := preload("res://checks/common/class_list.gd")
+const WARRIOR := "warrior"
+const ARCHER := "archer"
+const MAGE := "mage"
 
 const KNIGHT := "res://features/player/models/knight_model.tscn"
 const ROGUE := "res://features/player/models/rogue_model.tscn"
@@ -259,7 +260,7 @@ func wrapper_scenes() -> void:
 	print("== 1. Сцены-обёртки моделей")
 	var classes: Array = load("res://data/progression/profile_rules.tres").Classes
 	for def in classes:
-		ok(def.Model != null and def.Model.resource_path == CLASS_MODEL[def.Class], "класс %s: модель %s" % [def.Id, def.Model.resource_path if def.Model != null else "нет"])
+		ok(def.Model != null and def.Model.resource_path == CLASS_MODEL[def.Id], "класс %s: модель %s" % [def.Id, def.Model.resource_path if def.Model != null else "нет"])
 	var heights := {}
 	var heads := {}
 	for path in MODELS:
@@ -438,8 +439,8 @@ func classless_hero() -> void:
 
 # ---------- 3. Живой заход ----------
 
-func select_class(camp: Node, heroClass: int) -> void:
-	var index: int = camp.ClassSelect.get_item_index(heroClass)
+func select_class(camp: Node, heroClass: String) -> void:
+	var index: int = ClassList.index_of(camp.ClassSelect, heroClass)
 	camp.ClassSelect.select(index)
 	camp.ClassSelect.item_selected.emit(index)
 	await frames(1)
@@ -484,7 +485,7 @@ func restart_run() -> void:
 	await frames(5)
 	ok(current_scene != old and not is_instance_valid(old), "перезапуск захода: сцена перезагружена, старая освобождена")
 
-func check_run(cls: int, label: String, tag: String) -> void:
+func check_run(cls: String, label: String, tag: String) -> void:
 	var main: Node = current_scene
 	var rc: Node = main.get_node("Run")
 	while rc.IsChoosingAbility:

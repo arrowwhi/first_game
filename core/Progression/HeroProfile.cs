@@ -23,7 +23,7 @@ namespace Game.Core.Progression;
 /// Класс героя (<see cref="Class"/>, DESIGN.md, 6.6) хранится в экипировке: она по нему решает, что можно надеть.
 /// Меняется он только через <see cref="TryChangeClass"/>. Стартовый набор выдаётся один раз на класс:
 /// кому он уже выдан, записано в <see cref="StartingKitsGiven"/>. У правил без классов (<see cref="ProfileRules.HasClasses"/>)
-/// класс <see cref="HeroClass.None"/> и смены класса нет.
+/// класс <see cref="HeroClassId.None"/> и смены класса нет.
 /// </para>
 /// <para>
 /// Рекорд бесконечного режима (<see cref="EndlessBest"/>, PLAN.md, шаг 14) — наибольшее число пройденных комнат
@@ -33,7 +33,7 @@ namespace Game.Core.Progression;
 public sealed class HeroProfile
 {
     // Классы, которым выдан стартовый набор. HashSet — как std::unordered_set; наружу только чтение.
-    private readonly HashSet<HeroClass> _startingKitsGiven = new();
+    private readonly HashSet<string> _startingKitsGiven = new();
 
     /// <summary>
     /// Новый профиль: класс по умолчанию (<see cref="ProfileRules.DefaultClass"/>), стартовый набор не выдан,
@@ -61,7 +61,7 @@ public sealed class HeroProfile
     /// </param>
     /// <param name="heroClass">
     /// Класс героя; <c>null</c> — <see cref="ProfileRules.DefaultClass"/>. Есть в <see cref="ProfileRules.Classes"/>;
-    /// у правил без классов только <see cref="HeroClass.None"/>.
+    /// у правил без классов только <see cref="HeroClassId.None"/>.
     /// </param>
     /// <param name="startingKitsGiven">Классы, которым стартовый набор уже выдан; <c>null</c> — никому. Все есть в правилах.</param>
     /// <param name="endlessBest">Рекорд бесконечного режима (<see cref="EndlessBest"/>), не меньше нуля.</param>
@@ -77,8 +77,8 @@ public sealed class HeroProfile
         Wallet wallet,
         DifficultyTiers tiers,
         IEnumerable<ItemInstance>? shopStock = null,
-        HeroClass? heroClass = null,
-        IEnumerable<HeroClass>? startingKitsGiven = null,
+        string? heroClass = null,
+        IEnumerable<string>? startingKitsGiven = null,
         int endlessBest = 0)
     {
         ArgumentNullException.ThrowIfNull(rules);
@@ -99,11 +99,11 @@ public sealed class HeroProfile
         else if (stock.Count > 0)
             throw new ArgumentException("У правил профиля нет магазина, а ассортимент передан.", nameof(shopStock));
 
-        HeroClass chosen = heroClass ?? rules.DefaultClass;
+        string chosen = heroClass ?? rules.DefaultClass;
         HeroClassSpec? classSpec = rules.FindClass(chosen);
-        if (rules.HasClasses ? classSpec is null : chosen != HeroClass.None)
+        if (rules.HasClasses ? classSpec is null : chosen != HeroClassId.None)
             throw new ArgumentException($"Класса {chosen} нет в правилах профиля.", nameof(heroClass));
-        foreach (HeroClass given in startingKitsGiven ?? [])
+        foreach (string given in startingKitsGiven ?? [])
         {
             if (rules.FindClass(given) is null)
                 throw new ArgumentException($"Стартовый набор выдан классу {given}, а его нет в правилах профиля.", nameof(startingKitsGiven));
@@ -140,7 +140,7 @@ public sealed class HeroProfile
     /// </exception>
     // Статический метод-фабрика, как static-функция класса в C++: конструктор остаётся «пустым» профилем,
     // а заполнение по данным живёт здесь.
-    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog, HeroClass heroClass)
+    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog, string heroClass)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -161,13 +161,13 @@ public sealed class HeroProfile
     public ProfileRules Rules { get; }
 
     /// <summary>Класс сменился (<see cref="TryChangeClass"/>); аргумент — новый класс. Приходит один раз, после всей смены.</summary>
-    public event Action<HeroClass>? ClassChanged;
+    public event Action<string>? ClassChanged;
 
-    /// <summary>Класс героя; <see cref="HeroClass.None"/> у правил без классов. Хранится в <see cref="Equipment"/>.</summary>
-    public HeroClass Class => Equipment.Class;
+    /// <summary>Класс героя; <see cref="HeroClassId.None"/> у правил без классов. Хранится в <see cref="Equipment"/>.</summary>
+    public string Class => Equipment.Class;
 
     /// <summary>Классы, которым стартовый набор уже выдан: второй раз он не выдаётся. Только для чтения.</summary>
-    public IReadOnlyCollection<HeroClass> StartingKitsGiven => _startingKitsGiven;
+    public IReadOnlyCollection<string> StartingKitsGiven => _startingKitsGiven;
 
     /// <summary>Характеристики героя: базы основных от класса и уровня, модификаторы от экипировки.</summary>
     public StatBlock Stats { get; }
@@ -182,7 +182,7 @@ public sealed class HeroProfile
         ClassSpec is { } spec ? spec.StartingPrimary(primary, Rules.Levels) : Rules.Levels.StartingPrimary(primary);
 
     /// <summary>
-    /// Данные текущего класса из правил профиля; <c>null</c> у правил без классов (<see cref="HeroClass.None"/>).
+    /// Данные текущего класса из правил профиля; <c>null</c> у правил без классов (<see cref="HeroClassId.None"/>).
     /// По ним интерфейс решает, какие производные показывать (<see cref="ClassStatRelevance.IsShown"/>).
     /// </summary>
     public HeroClassSpec? ClassSpec => Rules.FindClass(Class);
@@ -233,7 +233,7 @@ public sealed class HeroProfile
 
     /// <summary>
     /// Пересоздаёт ассортимент магазина
-    /// (<see cref="Progression.Shop.Restock(int, IReadOnlyDictionary{Rarity, float}, ShopStockSource, Random, HeroClass, float)"/>).
+    /// (<see cref="Progression.Shop.Restock(int, IReadOnlyDictionary{Rarity, float}, ShopStockSource, Random, string, float)"/>).
     /// Уровень предметов — по высшей открытой ступени героя среди всех уровней
     /// (<see cref="DifficultyRules.ItemLevelForTier"/> от <see cref="DifficultyTiers.HighestOverall"/>), редкость —
     /// лучшая из броска по весам магазина и «пола» этой же ступени (<see cref="TierSpec.LootRarityWeights"/>),
@@ -263,7 +263,7 @@ public sealed class HeroProfile
     /// которые новый класс не принимает, плюс предметы стартового набора (если он ещё не выдан), чьё место останется
     /// занятым. 0 — для неизвестного класса и для текущего. Только отвечает, ничего не меняет.
     /// </summary>
-    public int ClassChangeSpaceNeeded(HeroClass target)
+    public int ClassChangeSpaceNeeded(string target)
     {
         if (target == Class || Rules.FindClass(target) is not { } spec)
             return 0;
@@ -296,7 +296,7 @@ public sealed class HeroProfile
     /// <exception cref="ArgumentNullException">Справочник равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Стартовый набор класса неверен (нет базы, чужой класс, не то место): ничего не изменилось.</exception>
     /// <exception cref="InvalidOperationException">Подписчик событий изменил рюкзак или экипировку во время смены.</exception>
-    public ClassChangeResult TryChangeClass(HeroClass target, IItemCatalog catalog)
+    public ClassChangeResult TryChangeClass(string target, IItemCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (target == Class)

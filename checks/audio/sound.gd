@@ -154,7 +154,7 @@ func run() -> void:
 	root.add_child(settings_probe)
 	settings_probe.SetPath(dir + "/settings.cfg")
 	session.SavePath = dir + "/save.json"
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 
 	print("== Автозагрузка")
 	ok(root.get_child(0).name == "Session" and root.get_child(1).name == "SceneRouter" and root.get_child(2).name == "Sound",

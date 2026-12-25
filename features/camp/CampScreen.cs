@@ -109,7 +109,7 @@ public partial class CampScreen : Control
     private int _currentTab;
 
     // Класс, на который игрок хочет сменить; спрашивается подтверждение. null — вопроса нет.
-    private HeroClass? _pendingClass;
+    private string? _pendingClass;
 
     /// <summary>Текст строки состояния; пусто — всё сохранено. Для проверок скриптом.</summary>
     public string StatusText => _status.Visible ? _status.Text : "";
@@ -117,7 +117,7 @@ public partial class CampScreen : Control
     /// <summary>Сколько ступеней в списке выбора. Для проверок скриптом.</summary>
     public int TierCount => _tierSelect.ItemCount;
 
-    /// <summary>Список классов в верхней строке: id пункта — число <see cref="HeroClass"/>. Для проверок скриптом.</summary>
+    /// <summary>Список классов в верхней строке: метаданные пункта — Id класса. Для проверок скриптом.</summary>
     public OptionButton ClassSelect => _classSelect;
 
     /// <summary>Показан ли вопрос о смене класса. Для проверок скриптом.</summary>
@@ -275,25 +275,43 @@ public partial class CampScreen : Control
         foreach (HeroClassDef def in _session.Classes)
         {
             if (def != null)
-                _classSelect.AddItem(def.Title, (int)def.Class);
+            {
+                _classSelect.AddItem(def.Title);
+                _classSelect.SetItemMetadata(_classSelect.ItemCount - 1, def.Id);
+            }
         }
 
         SelectCurrentClass(profile);
     }
 
     // Select не шлёт ItemSelected: возврат списка к текущему классу не запускает смену.
-    private void SelectCurrentClass(HeroProfile profile) =>
-        _classSelect.Select(_classSelect.GetItemIndex((int)profile.Class));
+    private void SelectCurrentClass(HeroProfile profile)
+    {
+        for (int i = 0; i < _classSelect.ItemCount; i++)
+        {
+            if (ClassAt(i) == profile.Class)
+            {
+                _classSelect.Select(i);
+                return;
+            }
+        }
+
+        // Select(-1) снимает выбор: класса профиля нет в списке.
+        _classSelect.Select(-1);
+    }
+
+    // Id класса пункта списка: id пункта у OptionButton — только число, поэтому строка лежит в метаданных.
+    private string ClassAt(int index) => _classSelect.GetItemMetadata(index).AsString();
 
     private void OnClassSelected(long index)
     {
-        var target = (HeroClass)_classSelect.GetItemId((int)index);
+        string target = ClassAt((int)index);
         HeroProfile profile = _session.Profile;
         if (target == profile.Class)
             return;
 
         _pendingClass = target;
-        string name = _session.FindClass(target)?.Title ?? target.ToString();
+        string name = _session.FindClass(target)?.Title ?? target;
         _classConfirmText.Text = string.Format(_classConfirmFormat, name);
         _classConfirmPanel.Visible = true;
         _classCancelButton.GrabFocus();

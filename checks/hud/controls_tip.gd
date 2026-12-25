@@ -101,7 +101,7 @@ var hud: Node
 var tip: Control
 var pm: Node
 
-func start_run(hero_class: int) -> void:
+func start_run(hero_class: String) -> void:
 	session.NewGame(hero_class)
 	session.TrySelectRun("level_01", 1)
 	router.GoToRun()
@@ -188,7 +188,7 @@ func run() -> void:
 	session.SavePath = dir + "/save.json"
 
 	print("== Воин: начало захода")
-	await start_run(1)
+	await start_run("warrior")
 	ok(probe.ControlHints(), "галочка «Подсказки управления» по умолчанию включена")
 	ok(rc.IsChoosingAbility and tip.IsShown and not tip.IsCountingDown, "выбор первой способности: подсказка видна без отсчёта")
 	var t: String = tip.Text
@@ -263,7 +263,7 @@ func run() -> void:
 	keep_hero = null
 
 	print("== Лучник: перекат; волна 2 без подсказки")
-	await start_run(2)
+	await start_run("archer")
 	ok(tip.IsShown and tip.SecondaryText == "ПКМ — перекат", "строка приёма лучника: %s" % tip.SecondaryText)
 	await finish_choices(rc)
 	rc.StartNextWave()
@@ -287,7 +287,7 @@ func run() -> void:
 	keep_hero = null
 
 	print("== Маг: барьер; без приёма; галочка")
-	await start_run(3)
+	await start_run("mage")
 	ok(tip.IsShown and tip.SecondaryText == "ПКМ — барьер", "строка приёма мага: %s" % tip.SecondaryText)
 	hero.SetupMove(null)
 	tip.RefreshKeys()
@@ -305,7 +305,7 @@ func run() -> void:
 	probe.LoadSettings()
 	ok(not probe.ControlHints() and probe.LastLoadError() == "", "файл прочитан заново (как при запуске игры): галочка выключена")
 	keep_hero = null
-	await start_run(1)
+	await start_run("warrior")
 	ok(rc.IsChoosingAbility and not tip.IsShown, "в новом заходе подсказки нет")
 	router.GoToCamp()
 	await frames(20)

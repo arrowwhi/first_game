@@ -27,9 +27,9 @@ public interface IItemTextSource
 
     /// <summary>
     /// Название класса героя (<c>HeroClassDef.DisplayName</c>, DESIGN.md, 6.6); <c>null</c> или пустая строка — названия
-    /// нет, виджет покажет имя числа перечисления. Тело по умолчанию, как у <see cref="NamedName"/>.
+    /// нет, виджет покажет Id класса. Тело по умолчанию, как у <see cref="NamedName"/>.
     /// </summary>
-    string? ClassName(HeroClass heroClass) => null;
+    string? ClassName(string heroClass) => null;
 
     /// <summary>
     /// Значок предмета (<c>ItemDatabaseDef.IconFor</c>: свой у именного, иначе значок базы); <c>null</c> — значка нет,

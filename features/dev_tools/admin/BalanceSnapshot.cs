@@ -48,7 +48,7 @@ public sealed class BalanceSnapshot
     public const string SnapshotPath = "res://tests/Balance/balance_data.json";
 
     /// <summary>Версия формата снимка: меняется вместе с полями, расчёт сверяет её при чтении.</summary>
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
 
     /// <summary>Команда, которая перезаписывает снимок из командной строки (для напоминаний).</summary>
     public const string RewriteCommand =
@@ -132,11 +132,12 @@ public sealed class BalanceSnapshot
             ["backpackCapacity"] = profile.BackpackCapacity,
             // Классы героя (шаг 13): стартовый набор у каждого класса свой (версия 2 снимка)
             // и своя стартовая база основных basePrimaries (версия 3; null — база из levels.startingPrimaries).
-            ["defaultClass"] = profile.DefaultClass.ToString(),
+            // Класс записан Id ресурса (версия 4); пустая строка у базы — без класса.
+            ["defaultClass"] = profile.DefaultClass,
             ["ownClassItemChance"] = profile.OwnClassItemChance,
             ["classes"] = new JsonArray(profile.Classes.Select(c => (JsonNode)new JsonObject
             {
-                ["class"] = c.Class.ToString(),
+                ["class"] = c.Class,
                 ["hasShieldSlot"] = c.HasShieldSlot,
                 ["basePrimaries"] = c.BasePrimaries is null ? null : PrimariesJson(c.BasePrimaries),
                 ["startingItems"] = new JsonArray(c.StartingItems.Select(s => (JsonNode)new JsonObject
@@ -304,7 +305,7 @@ public sealed class BalanceSnapshot
                 ["armor"] = b.Armor,
                 ["shieldDurability"] = b.ShieldDurability,
                 ["blockAngle"] = b.BlockAngle,
-                ["heroClass"] = b.HeroClass.ToString(),
+                ["heroClass"] = b.HeroClass,
                 ["affixPool"] = new JsonArray(database.AffixesFor(b).Select(s => (JsonNode)s.Id).ToArray()),
             });
         }

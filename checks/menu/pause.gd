@@ -241,7 +241,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = dir + "/save.json"
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	if mode == "direct":
 		await direct_mode(dir)
 	else:

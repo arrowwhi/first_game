@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Game.Core.Save;
 
@@ -28,6 +29,7 @@ public static class SaveSerializer
     /// поле <c>version</c> (<see cref="SaveError.MissingField"/>; не целое число или меньше 1 — <see cref="SaveError.Corrupted"/>;
     /// больше <see cref="SaveData.CurrentVersion"/> — <see cref="SaveError.UnsupportedVersion"/>), типы полей
     /// (<see cref="SaveError.Corrupted"/>), остальные обязательные поля (<see cref="SaveError.MissingField"/>).
+    /// В файлах до версии 3 номера классов героя переводятся в строковые Id (<see cref="LegacyHeroClasses"/>).
     /// Версия читается до разбора остального: у более новой версии схема может отличаться.
     /// </summary>
     /// <exception cref="ArgumentNullException">Строка равна <c>null</c>.</exception>
@@ -58,7 +60,18 @@ public static class SaveSerializer
         SaveData? data;
         try
         {
-            data = root.Deserialize(SaveJsonContext.Default.SaveData);
+            if (version < SaveData.StringClassVersion)
+            {
+                // Старый файл: номера классов заменяются Id в дереве JSON, и дальше схема одна.
+                JsonObject upgraded = JsonObject.Create(root)!;
+                if (LegacyHeroClasses.Upgrade(upgraded) is { } classError)
+                    return SaveResult<SaveData>.Failure(SaveError.Corrupted, $"Неверный тип поля: {classError}");
+                data = upgraded.Deserialize(SaveJsonContext.Default.SaveData);
+            }
+            else
+            {
+                data = root.Deserialize(SaveJsonContext.Default.SaveData);
+            }
         }
         catch (JsonException e)
         {

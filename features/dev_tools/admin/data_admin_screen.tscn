@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://features/dev_tools/admin/widgets/admin_enemy_preview.tscn" id="7_enemy"]
 [ext_resource type="PackedScene" path="res://features/dev_tools/admin/widgets/admin_copy_dialog.tscn" id="8_copy"]
 
-[node name="DataAdminScreen" type="Control" node_paths=PackedStringArray("_tabs", "_itemsList", "_abilitiesList", "_enemiesList", "_card", "_entryTitle", "_entryInfo", "_notes", "_status", "_writeHint", "_applyNotice", "_saveButton", "_revertButton", "_copyButton", "_backButton", "_previewTitle", "_itemPreview", "_abilityCard", "_enemyPreview", "_copyDialog")]
+[node name="DataAdminScreen" type="Control" node_paths=PackedStringArray("_tabs", "_itemsList", "_abilitiesList", "_enemiesList", "_classesList", "_card", "_entryTitle", "_entryInfo", "_notes", "_status", "_writeHint", "_applyNotice", "_saveButton", "_revertButton", "_copyButton", "_backButton", "_previewTitle", "_itemPreview", "_abilityCard", "_enemyPreview", "_copyDialog")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,6 +22,7 @@ _tabs = NodePath("Margin/Box/Split/Tabs")
 _itemsList = NodePath("Margin/Box/Split/Tabs/Items")
 _abilitiesList = NodePath("Margin/Box/Split/Tabs/Abilities")
 _enemiesList = NodePath("Margin/Box/Split/Tabs/Enemies")
+_classesList = NodePath("Margin/Box/Split/Tabs/Classes")
 _card = NodePath("Margin/Box/Split/Right/Body/CardScroll/Card")
 _entryTitle = NodePath("Margin/Box/Split/Right/EntryTitle")
 _entryInfo = NodePath("Margin/Box/Split/Right/EntryInfo")
@@ -38,12 +39,12 @@ _itemPreview = NodePath("Margin/Box/Split/Right/Body/PreviewScroll/Preview/Admin
 _abilityCard = NodePath("Margin/Box/Split/Right/Body/PreviewScroll/Preview/AbilityCard")
 _enemyPreview = NodePath("Margin/Box/Split/Right/Body/PreviewScroll/Preview/AdminEnemyPreview")
 _copyDialog = NodePath("AdminCopyDialog")
-_tabTitles = PackedStringArray("Предметы", "Способности", "Враги")
+_tabTitles = PackedStringArray("Предметы", "Способности", "Враги", "Классы")
 _saveFormat = "Сохранить ({0})"
 _dirtyMark = "● изменено · "
 _leaveWarning = "Есть несохранённые правки. «Назад» или Esc ещё раз — выйти без записи: правки пропадут, файлы не изменятся."
 _savedText = "Записано, снимок баланса tests/Balance/balance_data.json перезаписан."
-_restartNotice = "Изменения предметов и добычи вступят в силу после перезапуска игры."
+_restartNotice = "Изменения предметов, добычи и классов вступят в силу после перезапуска игры."
 _nextRunNotice = "Изменения врагов и способностей действуют со следующего захода."
 
 [node name="Background" type="ColorRect" parent="."]
@@ -115,6 +116,7 @@ theme_override_constants/separation = 12
 [node name="Tabs" type="TabContainer" parent="Margin/Box/Split"]
 custom_minimum_size = Vector2(350, 0)
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
 current_tab = 0
 
 [node name="Items" parent="Margin/Box/Split/Tabs" instance=ExtResource("3_list")]
@@ -130,6 +132,11 @@ metadata/_tab_index = 1
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
+
+[node name="Classes" parent="Margin/Box/Split/Tabs" instance=ExtResource("3_list")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 3
 
 [node name="Right" type="VBoxContainer" parent="Margin/Box/Split"]
 layout_mode = 2

@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1_def")
 Id = "archer"
-Class = 2
 DisplayName = "Лучник"
 HasShieldSlot = false
 StartingWeapon1 = "bow"

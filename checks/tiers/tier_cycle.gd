@@ -39,7 +39,7 @@ func run() -> void:
 	session = root.get_node("Session")
 	router = root.get_node("SceneRouter")
 	session.SavePath = save_path()
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	probe = load("res://app/probes/TierProbe.cs").new()
 	rules = load("res://data/progression/profile_rules.tres")
 	db = load("res://data/items/item_database.tres")

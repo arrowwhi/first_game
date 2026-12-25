@@ -42,9 +42,9 @@ public partial class ItemBaseDef : Resource
 
     /// <summary>
     /// Класс героя, который может это надеть (DESIGN.md, 6.6): обязателен у оружия и щита, у брони и амулета
-    /// <see cref="Core.Items.HeroClass.None"/> (0). В .tres хранится числом (<see cref="Core.Items.HeroClass"/>).
+    /// пусто. Значение — Id ресурса класса (<c>HeroClassDef.Id</c>), он есть в списке классов правил профиля.
     /// </summary>
-    [Export] public HeroClass HeroClass { get; set; } = HeroClass.None;
+    [Export] public string HeroClass { get; set; } = HeroClassId.None;
 
     /// <summary>
     /// Рост за уровень: число на уровне L равно <c>число × (1 + рост × (L − 1))</c>. Растут урон, броня

@@ -213,8 +213,8 @@ public partial class MainMenu : Control
         if (classConverted || classUnknown)
         {
             // Класс профиля после загрузки и есть класс, который загрузка вывела из надетого: название — из данных.
-            HeroClass heroClass = _session.Profile.Class;
-            string title = _session.FindClass(heroClass)?.Title ?? heroClass.ToString();
+            string heroClass = _session.Profile.Class;
+            string title = _session.FindClass(heroClass)?.Title ?? heroClass;
             parts.Add(string.Format(classConverted ? _classConvertedText : _classUnknownText, title));
         }
         if (foreignMoved)
@@ -307,7 +307,7 @@ public partial class MainMenu : Control
                 CustomMinimumSize = new Vector2(0, 52),
             };
             button.AddThemeFontSizeOverride("font_size", 22);
-            HeroClass heroClass = def.Class;
+            string heroClass = def.Id;
             // Кнопка — ребёнок меню и живёт столько же: отписка не нужна.
             button.Pressed += () => StartNewGame(heroClass);
             _classButtons.AddChild(button);
@@ -335,7 +335,7 @@ public partial class MainMenu : Control
         Refresh();
     }
 
-    private void StartNewGame(HeroClass heroClass)
+    private void StartNewGame(string heroClass)
     {
         if (_router.IsChanging)
             return;

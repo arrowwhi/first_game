@@ -9,6 +9,7 @@ public enum AdminTab
     Items = 0,
     Abilities = 1,
     Enemies = 2,
+    Classes = 3,
 }
 
 /// <summary>

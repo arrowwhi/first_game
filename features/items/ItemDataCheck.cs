@@ -88,16 +88,17 @@ public partial class ItemDataCheck : Node
     }
 
     /// <summary>
-    /// Те же проверки без выхода из игры: для админки данных перед записью <c>.tres</c>. Список предметов и карта
-    /// добычи берутся из аргументов (копии админки), остальное — из полей сцены. Узел в дерево не добавляется:
+    /// Те же проверки без выхода из игры: для админки данных перед записью <c>.tres</c>. Список предметов, карта
+    /// добычи и правила профиля с классами берутся из аргументов (копии админки), остальное — из полей сцены. Узел в дерево не добавляется:
     /// сцену создают <c>Instantiate()</c> и зовут этот метод. Провалы не пишутся в журнал движка (это обычный
     /// отказ записи, а не сбой), предупреждения не считаются провалами.
     /// </summary>
     /// <returns>Тексты провалов; пусто — данные прошли.</returns>
-    public IReadOnlyList<string> RunChecks(ItemDatabaseDef database, LootTableMapDef lootMap)
+    public IReadOnlyList<string> RunChecks(ItemDatabaseDef database, LootTableMapDef lootMap, ProfileRulesDef profileRules)
     {
         _database = database;
         _lootMap = lootMap;
+        _profileRules = profileRules;
         _failures = 0;
         _warnings = 0;
         _collected = new List<string>();
@@ -776,15 +777,19 @@ public partial class ItemDataCheck : Node
 
     // Шаг 13 (DESIGN.md, 6.6). У оружия и щита есть класс, у брони и амулета нет; именной — класса своей базы.
     // Каждый класс из правил профиля: Id по имени файла, название, стартовые базы есть и своего класса, новая игра
-    // за него собирается; у каждого класса есть хотя бы одна база оружия. Доля своего класса в выборе базы ≈ шансу.
+    // за него собирается; класс базы есть в списке классов. Класс без оружия — предупреждение: копия класса из админки
+    // появляется раньше своего оружия. Доля своего класса в выборе базы ≈ шансу.
     private void CheckClasses()
     {
         IReadOnlyList<ItemBaseSpec> bases = _database.BaseSpecs();
         foreach (ItemBaseSpec spec in bases)
         {
             bool needsClass = spec.Slot.HasHeroClass();
-            Expect(needsClass == (spec.HeroClass != HeroClass.None),
-                $"база {spec.Id} ({spec.Slot}): класс {spec.HeroClass}, а {(needsClass ? "нужен класс" : "класса быть не должно")}.");
+            Expect(needsClass == !HeroClassId.IsNone(spec.HeroClass),
+                $"база {spec.Id} ({spec.Slot}): класс «{spec.HeroClass}», а {(needsClass ? "нужен класс" : "класса быть не должно")}.");
+            // Класс — строка: опечатку в Id компилятор не поймает, предмет просто никто не наденет.
+            Expect(HeroClassId.IsNone(spec.HeroClass) || _profileRules.FindClass(spec.HeroClass) != null,
+                $"база {spec.Id}: класса «{spec.HeroClass}» нет в списке классов.");
         }
 
         foreach (NamedItemDef? def in _database.NamedItems)
@@ -800,23 +805,25 @@ public partial class ItemDataCheck : Node
         foreach (HeroClassDef def in _profileRules.Classes)
         {
             Expect(def.DisplayName.Length > 0, $"класс {def.Id}: нет названия DisplayName.");
-            HeroClassSpec spec = rules.FindClass(def.Class)!;
+            HeroClassSpec spec = rules.FindClass(def.Id)!;
             foreach (StartingItem start in spec.StartingItems)
             {
                 bool found = catalog.TryGetBase(start.BaseId, out ItemBaseSpec? itemBase);
                 Expect(found, $"класс {def.Id}: стартовой базы «{start.BaseId}» нет в базе данных предметов.");
                 if (found)
-                    Expect(itemBase!.HeroClass == def.Class, $"класс {def.Id}: стартовая база {start.BaseId} класса {itemBase.HeroClass}.");
+                    Expect(itemBase!.HeroClass == def.Id, $"класс {def.Id}: стартовая база {start.BaseId} класса {itemBase.HeroClass}.");
             }
 
-            Expect(bases.Any(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Class), $"класс {def.Id}: ни одной базы оружия.");
+            if (!bases.Any(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Id))
+                Warn($"класс {def.Id}: ни одной базы оружия.");
 
             // Новая игра за класс: набор встаёт в места, у класса без щита место щита пусто.
-            HeroProfile profile = HeroProfile.CreateNew(rules, catalog, def.Class);
+            HeroProfile profile = HeroProfile.CreateNew(rules, catalog, def.Id);
             string kit = string.Join(", ", Enum.GetValues<EquipSlot>()
                 .Where(slot => profile.Equipment.Get(slot) != null)
                 .Select(slot => $"{slot}={profile.Equipment.Get(slot)!.Base.Id}"));
-            Expect(profile.Equipment.Get(EquipSlot.Weapon1) != null, $"класс {def.Id}: новая игра без оружия.");
+            if (profile.Equipment.Get(EquipSlot.Weapon1) == null && profile.Equipment.Get(EquipSlot.Weapon2) == null)
+                Warn($"класс {def.Id}: новая игра без оружия.");
             Expect(def.HasShieldSlot || profile.Equipment.Get(EquipSlot.Shield) == null, $"класс {def.Id}: щит без слота щита.");
             // Шаг 13: приём на ПКМ есть у каждого класса; блок щитом — только у класса со слотом щита, и наоборот.
             Expect(def.SecondaryMove != null, $"класс {def.Id}: нет приёма на ПКМ SecondaryMove.");
@@ -832,8 +839,12 @@ public partial class ItemDataCheck : Node
             ];
             foreach ((StatId stat, float value) in primaries)
                 Expect(profile.Stats.GetBase(stat) == value, $"класс {def.Id}: база {stat} новой игры {profile.Stats.GetBase(stat)}, в данных {value}.");
-            string weapons = string.Join(", ", bases.Where(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Class).Select(b => b.Id));
+            string weapons = string.Join(", ", bases.Where(b => b.Slot == ItemSlot.Weapon && b.HeroClass == def.Id).Select(b => b.Id));
             Log($"класс {def.Id}: стартовые {string.Join(", ", primaries.Select(p => $"{p.Stat} {p.Value}"))}; оружие класса: {weapons}");
+
+            // Своих баз нет — выпадает только чужое, доли своего класса нет.
+            if (!bases.Any(b => b.HeroClass == def.Id))
+                continue;
 
             // «Чаще своё»: среди классовых баз доля своего класса около шанса из правил.
             var rng = new Random(_seed);
@@ -842,12 +853,12 @@ public partial class ItemDataCheck : Node
             int total = 0;
             for (int i = 0; i < _classPicks; i++)
             {
-                ItemBaseSpec picked = LootRoller.PickBase(bases, def.Class, rules.OwnClassItemChance, rng);
+                ItemBaseSpec picked = LootRoller.PickBase(bases, def.Id, rules.OwnClassItemChance, rng);
                 total++;
-                if (picked.HeroClass == HeroClass.None)
+                if (picked.HeroClass == HeroClassId.None)
                     continue;
                 classed++;
-                if (picked.HeroClass == def.Class)
+                if (picked.HeroClass == def.Id)
                     own++;
             }
 

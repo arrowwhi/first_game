@@ -6,7 +6,7 @@ namespace Game.Core.Items;
 /// База предмета: тип и главное свойство на уровне 1 (DESIGN.md, 6.3, «Генерация предметов»).
 /// У оружия — тип оружия, урон, скорость атаки и дальность; у брони (шлем, нагрудник, сапоги) — броня;
 /// у щита — прочность и угол блока; у амулета главного свойства нет. Поля чужого типа равны нулю.
-/// У оружия и щита есть класс героя (<see cref="HeroClass"/>, DESIGN.md, 6.6), у брони и амулета его нет.
+/// У оружия и щита есть класс героя (<see cref="HeroClass"/> — Id класса, DESIGN.md, 6.6), у брони и амулета его нет.
 /// Ресурс <c>ItemBaseDef</c> в слое Godot отдаёт эту запись через <c>ToSpec()</c>.
 /// </summary>
 // record с явным конструктором и свойствами только для чтения, как AbilitySpec: выражение `with { ... }`
@@ -27,8 +27,8 @@ public sealed record ItemBaseSpec
     /// <param name="shieldDurability">Прочность щита на уровне 1. У щита больше нуля, у остальных 0.</param>
     /// <param name="blockAngle">Угол сектора блока в градусах. У щита в (0, 360], у остальных 0.</param>
     /// <param name="heroClass">
-    /// Класс героя, который может это надеть. У оружия и щита обязателен (не <see cref="Items.HeroClass.None"/>),
-    /// у брони и амулета только <see cref="Items.HeroClass.None"/>.
+    /// Id класса героя, который может это надеть. У оружия и щита обязателен (не <see cref="HeroClassId.None"/>),
+    /// у брони и амулета только <see cref="HeroClassId.None"/>.
     /// </param>
     /// <exception cref="ArgumentException">Пустой Id, задано поле чужого типа или класс не подходит к типу.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Число вне допустимого диапазона или число вне перечисления.</exception>
@@ -43,7 +43,7 @@ public sealed record ItemBaseSpec
         float armor = 0f,
         float shieldDurability = 0f,
         float blockAngle = 0f,
-        HeroClass heroClass = HeroClass.None)
+        string heroClass = HeroClassId.None)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         // IsDefined отсекает числа вне перечисления: enum в C# такой же «int с именами», как в C++.
@@ -96,11 +96,11 @@ public sealed record ItemBaseSpec
             RequireZero(blockAngle, slot, nameof(blockAngle));
         }
 
-        if (!Enum.IsDefined(heroClass))
-            throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Неизвестный класс героя.");
-        if (slot.HasHeroClass() && heroClass == HeroClass.None)
+        // Есть ли такой класс, запись не знает: список классов — в правилах профиля. Это проверяют проверки данных.
+        ArgumentNullException.ThrowIfNull(heroClass);
+        if (slot.HasHeroClass() && HeroClassId.IsNone(heroClass))
             throw new ArgumentException($"У типа {slot} должен быть класс героя.", nameof(heroClass));
-        if (!slot.HasHeroClass() && heroClass != HeroClass.None)
+        if (!slot.HasHeroClass() && heroClass != HeroClassId.None)
             throw new ArgumentException($"Класс героя бывает только у оружия и щита, а это {slot}.", nameof(heroClass));
 
         Id = id;
@@ -120,9 +120,8 @@ public sealed record ItemBaseSpec
 
     public ItemSlot Slot { get; }
 
-    /// <summary>Класс героя, который может надеть предмет этой базы; <see cref="Items.HeroClass.None"/> — любой (броня, амулет).</summary>
-    // Свойство названо как его тип, как HeroLevel у HeroProfile: C# это разрешает («Color Color»).
-    public HeroClass HeroClass { get; }
+    /// <summary>Id класса героя, который может надеть предмет этой базы; <see cref="HeroClassId.None"/> — любой (броня, амулет).</summary>
+    public string HeroClass { get; }
 
     /// <summary>Доля роста за каждый уровень сверх первого: 0,1 = +10% к числу за уровень.</summary>
     public float LevelGrowth { get; }

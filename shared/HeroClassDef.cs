@@ -7,10 +7,11 @@ using Godot;
 namespace Game.Shared;
 
 /// <summary>
-/// Класс героя (DESIGN.md, 6.6): номер, имя для интерфейса, слот щита, стартовое оружие, стартовая база основных
+/// Класс героя (DESIGN.md, 6.6): Id, имя для интерфейса, слот щита, стартовое оружие, стартовая база основных
 /// характеристик, приём на ПКМ и модель героя. Экземпляры лежат
 /// в data/classes/, список классов — в <see cref="ProfileRulesDef.Classes"/>. В Core уходит через <see cref="ToSpec"/>
 /// как <see cref="HeroClassSpec"/>. Во время игры только читается.
+/// Перечисления классов в коде нет: новый класс — новый файл и строка в списке.
 /// <para>
 /// Стартовые предметы заданы Id баз, а не ссылками на ItemBaseDef: shared/ не видит фичу предметов
 /// (CLAUDE.md, правило 2 зависимостей). Базу по Id находит справочник предметов при выдаче набора.
@@ -20,14 +21,11 @@ namespace Game.Shared;
 [GlobalClass]
 public partial class HeroClassDef : Resource
 {
-    /// <summary>Имя файла .tres без расширения.</summary>
-    [Export] public string Id { get; set; } = "";
-
     /// <summary>
-    /// Номер класса. В .tres хранится числом (<see cref="HeroClass"/>): его пишут база предмета и сохранение,
-    /// значение не менять.
+    /// Имя файла .tres без расширения. По нему класс и определяется: его пишут база предмета
+    /// (<c>ItemBaseDef.HeroClass</c>) и сохранение, поэтому после появления сохранений Id не меняется.
     /// </summary>
-    [Export] public HeroClass Class { get; set; } = HeroClass.Warrior;
+    [Export] public string Id { get; set; } = "";
 
     /// <summary>Название для интерфейса («Воин»). Пустое — интерфейс покажет Id.</summary>
     [Export] public string DisplayName { get; set; } = "";
@@ -47,7 +45,7 @@ public partial class HeroClassDef : Resource
 
     /// <summary>
     /// Приём на ПКМ (data/moves/): блок щитом, перекат, барьер. Пусто — ПКМ ничего не делает. Какой узел героя
-    /// работает, решает тип ресурса (<see cref="HeroMoveDef"/>), а не номер класса.
+    /// работает, решает тип ресурса (<see cref="HeroMoveDef"/>), а не Id класса.
     /// </summary>
     [ExportGroup("Приём на ПКМ")]
     [Export] public HeroMoveDef? SecondaryMove { get; set; }
@@ -102,6 +100,6 @@ public partial class HeroClassDef : Resource
             [StatId.Intelligence] = BaseIntelligence,
             [StatId.Endurance] = BaseEndurance,
         };
-        return new HeroClassSpec(Class, HasShieldSlot, items, basePrimaries, SecondaryMove?.UsedStats);
+        return new HeroClassSpec(Id, HasShieldSlot, items, basePrimaries, SecondaryMove?.UsedStats);
     }
 }

@@ -303,18 +303,18 @@ public class HeroProfileCreateNewTests
     private static readonly ProfileRules Rules = TestClasses.Rules(Stats, Levels, Difficulty, 5);
 
     // Правила с одним классом и заданным набором: для проверок неверных данных.
-    private static ProfileRules RulesWith(HeroClass heroClass, bool hasShieldSlot, params StartingItem[] items) =>
+    private static ProfileRules RulesWith(string heroClass, bool hasShieldSlot, params StartingItem[] items) =>
         new(Stats, Levels, Difficulty, 5, [new HeroClassSpec(heroClass, hasShieldSlot, items)], heroClass, 0.7f);
 
     [Fact]
     public void CreateNew_Warrior_SwordAndShieldWithoutAffixes()
     {
-        HeroProfile profile = HeroProfile.CreateNew(Rules, Catalog, HeroClass.Warrior);
+        HeroProfile profile = HeroProfile.CreateNew(Rules, Catalog, ClassIds.Warrior);
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
-        Assert.Equal(HeroClass.Warrior, profile.Equipment.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Equipment.Class);
         Assert.True(profile.Equipment.HasShieldSlot);
-        Assert.Equal([HeroClass.Warrior], profile.StartingKitsGiven);
+        Assert.Equal([ClassIds.Warrior], profile.StartingKitsGiven);
         ItemInstance sword = profile.Equipment.Get(EquipSlot.Weapon1)!;
         Assert.Same(TestItems.Sword, sword.Base);
         Assert.Equal(1, sword.Level);
@@ -333,9 +333,9 @@ public class HeroProfileCreateNewTests
     }
 
     [Theory]
-    [InlineData(HeroClass.Archer, "bow")]
-    [InlineData(HeroClass.Mage, "staff")]
-    public void CreateNew_ArcherAndMage_OwnWeaponNoShieldSlot(HeroClass heroClass, string weaponId)
+    [InlineData(ClassIds.Archer, "bow")]
+    [InlineData(ClassIds.Mage, "staff")]
+    public void CreateNew_ArcherAndMage_OwnWeaponNoShieldSlot(string heroClass, string weaponId)
     {
         HeroProfile profile = HeroProfile.CreateNew(Rules, Catalog, heroClass);
 
@@ -355,7 +355,7 @@ public class HeroProfileCreateNewTests
             { [Rarity.Common] = 1f, [Rarity.Uncommon] = 1.5f, [Rarity.Rare] = 2f, [Rarity.Epic] = 3f }, 0.25f);
         ProfileRules rules = TestClasses.Rules(Stats, Levels, Difficulty, 5, shop, prices);
 
-        HeroProfile profile = HeroProfile.CreateNew(rules, Catalog, HeroClass.Warrior);
+        HeroProfile profile = HeroProfile.CreateNew(rules, Catalog, ClassIds.Warrior);
 
         Assert.NotNull(profile.Equipment.Get(EquipSlot.Weapon1));
         Assert.NotNull(profile.Equipment.Get(EquipSlot.Shield));
@@ -367,65 +367,65 @@ public class HeroProfileCreateNewTests
     [Fact]
     public void CreateNew_ClassNotInRules_Throws()
     {
-        ProfileRules warriorOnly = RulesWith(HeroClass.Warrior, true);
+        ProfileRules warriorOnly = RulesWith(ClassIds.Warrior, true);
         Assert.Equal("heroClass", Assert.Throws<ArgumentException>(
-            () => HeroProfile.CreateNew(warriorOnly, Catalog, HeroClass.Mage)).ParamName);
+            () => HeroProfile.CreateNew(warriorOnly, Catalog, ClassIds.Mage)).ParamName);
         // Правила без классов: новой игры нет, профиль без класса собирают конструктором.
-        Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(new ProfileRules(Stats, Levels, Difficulty), Catalog, HeroClass.None));
+        Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(new ProfileRules(Stats, Levels, Difficulty), Catalog, HeroClassId.None));
     }
 
     [Fact]
     public void CreateNew_UnknownBase_ThrowsWithId()
     {
-        ProfileRules rules = RulesWith(HeroClass.Warrior, true, new StartingItem(EquipSlot.Weapon1, "axe", Rarity.Common, 1));
-        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog, HeroClass.Warrior));
+        ProfileRules rules = RulesWith(ClassIds.Warrior, true, new StartingItem(EquipSlot.Weapon1, "axe", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog, ClassIds.Warrior));
         Assert.Contains("axe", ex.Message);
     }
 
     [Fact]
     public void CreateNew_ShieldInWeaponSlot_Throws()
     {
-        ProfileRules rules = RulesWith(HeroClass.Warrior, true, new StartingItem(EquipSlot.Weapon1, "shield", Rarity.Common, 1));
-        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog, HeroClass.Warrior));
+        ProfileRules rules = RulesWith(ClassIds.Warrior, true, new StartingItem(EquipSlot.Weapon1, "shield", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog, ClassIds.Warrior));
         Assert.Contains("shield", ex.Message);
     }
 
     [Fact]
     public void CreateNew_ForeignClassWeaponInKit_Throws()
     {
-        ProfileRules rules = RulesWith(HeroClass.Warrior, true, new StartingItem(EquipSlot.Weapon1, "bow", Rarity.Common, 1));
-        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog, HeroClass.Warrior));
+        ProfileRules rules = RulesWith(ClassIds.Warrior, true, new StartingItem(EquipSlot.Weapon1, "bow", Rarity.Common, 1));
+        var ex = Assert.Throws<ArgumentException>(() => HeroProfile.CreateNew(rules, Catalog, ClassIds.Warrior));
         Assert.Contains("bow", ex.Message);
     }
 
     [Fact]
     public void CreateNew_Null_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(null!, Catalog, HeroClass.Warrior));
-        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(Rules, null!, HeroClass.Warrior));
+        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(null!, Catalog, ClassIds.Warrior));
+        Assert.Throws<ArgumentNullException>(() => HeroProfile.CreateNew(Rules, null!, ClassIds.Warrior));
     }
 
     [Fact]
     public void HeroClassSpec_Validates()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(HeroClass.None, false, []));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec((HeroClass)9, false, []));
-        Assert.Throws<ArgumentNullException>(() => new HeroClassSpec(HeroClass.Mage, false, null!));
-        Assert.Throws<ArgumentNullException>(() => new HeroClassSpec(HeroClass.Mage, false, [null!]));
+        Assert.Throws<ArgumentException>(() => new HeroClassSpec(HeroClassId.None, false, []));
+        Assert.Throws<ArgumentNullException>(() => new HeroClassSpec(null!, false, []));
+        Assert.Throws<ArgumentNullException>(() => new HeroClassSpec(ClassIds.Mage, false, null!));
+        Assert.Throws<ArgumentNullException>(() => new HeroClassSpec(ClassIds.Mage, false, [null!]));
         // Два предмета в одном месте.
-        Assert.Throws<ArgumentException>(() => new HeroClassSpec(HeroClass.Warrior, true,
+        Assert.Throws<ArgumentException>(() => new HeroClassSpec(ClassIds.Warrior, true,
         [
             new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
             new StartingItem(EquipSlot.Weapon1, "sword", Rarity.Common, 1),
         ]));
         // Щит у класса без слота щита и набор вне мест оружия и щита.
-        Assert.Throws<ArgumentException>(() => new HeroClassSpec(HeroClass.Archer, false,
+        Assert.Throws<ArgumentException>(() => new HeroClassSpec(ClassIds.Archer, false,
             [new StartingItem(EquipSlot.Shield, "shield", Rarity.Common, 1)]));
-        Assert.Throws<ArgumentException>(() => new HeroClassSpec(HeroClass.Warrior, true,
+        Assert.Throws<ArgumentException>(() => new HeroClassSpec(ClassIds.Warrior, true,
             [new StartingItem(EquipSlot.Helmet, "helmet", Rarity.Common, 1)]));
 
         var items = new List<StartingItem> { new(EquipSlot.Weapon1, "sword", Rarity.Common, 1) };
-        var spec = new HeroClassSpec(HeroClass.Warrior, true, items);
+        var spec = new HeroClassSpec(ClassIds.Warrior, true, items);
         items.Clear();
         Assert.Single(spec.StartingItems);
     }
@@ -436,30 +436,30 @@ public class HeroProfileCreateNewTests
         ProfileRules none = new(Stats, Levels, Difficulty);
         Assert.False(none.HasClasses);
         Assert.Empty(none.Classes);
-        Assert.Equal(HeroClass.None, none.DefaultClass);
+        Assert.Equal(HeroClassId.None, none.DefaultClass);
 
         Assert.True(Rules.HasClasses);
-        Assert.Equal(HeroClass.Warrior, Rules.DefaultClass);
+        Assert.Equal(ClassIds.Warrior, Rules.DefaultClass);
         Assert.Equal(0.7f, Rules.OwnClassItemChance);
-        Assert.Same(TestClasses.Archer, Rules.FindClass(HeroClass.Archer));
-        Assert.Null(Rules.FindClass(HeroClass.None));
+        Assert.Same(TestClasses.Archer, Rules.FindClass(ClassIds.Archer));
+        Assert.Null(Rules.FindClass(HeroClassId.None));
 
-        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, null!, HeroClass.Warrior, 0.7f));
-        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [null!], HeroClass.Warrior, 0.7f));
-        Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [], HeroClass.Warrior, 0.7f));
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, null!, ClassIds.Warrior, 0.7f));
+        Assert.Throws<ArgumentNullException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [null!], ClassIds.Warrior, 0.7f));
+        Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5, [], ClassIds.Warrior, 0.7f));
         Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5,
-            [TestClasses.Warrior, TestClasses.Warrior], HeroClass.Warrior, 0.7f));
+            [TestClasses.Warrior, TestClasses.Warrior], ClassIds.Warrior, 0.7f));
         Assert.Equal("defaultClass", Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5,
-            [TestClasses.Archer], HeroClass.Warrior, 0.7f)).ParamName);
+            [TestClasses.Archer], ClassIds.Warrior, 0.7f)).ParamName);
         Assert.Throws<ArgumentOutOfRangeException>(() => new ProfileRules(Stats, Levels, Difficulty, 5,
-            TestClasses.All, HeroClass.Warrior, 1.5f));
+            TestClasses.All, ClassIds.Warrior, 1.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ProfileRules(Stats, Levels, Difficulty, 5,
-            TestClasses.All, HeroClass.Warrior, float.NaN));
+            TestClasses.All, ClassIds.Warrior, float.NaN));
         Assert.Throws<ArgumentException>(() => new ProfileRules(Stats, Levels, Difficulty, 5,
-            TestClasses.All, HeroClass.Warrior, 0.7f, new ShopRules(1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f }), null));
+            TestClasses.All, ClassIds.Warrior, 0.7f, new ShopRules(1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f }), null));
 
         var classes = new List<HeroClassSpec>(TestClasses.All);
-        ProfileRules copy = new(Stats, Levels, Difficulty, 5, classes, HeroClass.Warrior, 0.7f);
+        ProfileRules copy = new(Stats, Levels, Difficulty, 5, classes, ClassIds.Warrior, 0.7f);
         classes.Clear();
         Assert.Equal(3, copy.Classes.Count);
     }
@@ -471,21 +471,21 @@ public class HeroProfileCreateNewTests
         var tiers = new DifficultyTiers(Difficulty);
         // По умолчанию — класс по умолчанию правил, набор не выдан.
         var byDefault = new HeroProfile(Rules);
-        Assert.Equal(HeroClass.Warrior, byDefault.Class);
+        Assert.Equal(ClassIds.Warrior, byDefault.Class);
         Assert.Empty(byDefault.StartingKitsGiven);
-        Assert.Equal(HeroClass.None, new HeroProfile(new ProfileRules(Stats, Levels, Difficulty)).Class);
+        Assert.Equal(HeroClassId.None, new HeroProfile(new ProfileRules(Stats, Levels, Difficulty)).Class);
 
-        Assert.Throws<ArgumentException>(() => new HeroProfile(Rules, level, new Wallet(), tiers, heroClass: HeroClass.None));
+        Assert.Throws<ArgumentException>(() => new HeroProfile(Rules, level, new Wallet(), tiers, heroClass: HeroClassId.None));
         Assert.Throws<ArgumentException>(() => new HeroProfile(new ProfileRules(Stats, Levels, Difficulty), level, new Wallet(), tiers,
-            heroClass: HeroClass.Mage));
+            heroClass: ClassIds.Mage));
         Assert.Throws<ArgumentException>(() => new HeroProfile(Rules, level, new Wallet(), tiers,
-            heroClass: HeroClass.Mage, startingKitsGiven: [(HeroClass)7]));
+            heroClass: ClassIds.Mage, startingKitsGiven: ["no_such_class"]));
 
-        var mage = new HeroProfile(Rules, level, new Wallet(), tiers, heroClass: HeroClass.Mage,
-            startingKitsGiven: [HeroClass.Mage, HeroClass.Warrior, HeroClass.Mage]);
-        Assert.Equal(HeroClass.Mage, mage.Class);
+        var mage = new HeroProfile(Rules, level, new Wallet(), tiers, heroClass: ClassIds.Mage,
+            startingKitsGiven: [ClassIds.Mage, ClassIds.Warrior, ClassIds.Mage]);
+        Assert.Equal(ClassIds.Mage, mage.Class);
         Assert.False(mage.Equipment.HasShieldSlot);
-        Assert.Equal([HeroClass.Warrior, HeroClass.Mage], mage.StartingKitsGiven.Order());
+        Assert.Equal([ClassIds.Mage, ClassIds.Warrior], mage.StartingKitsGiven.Order(StringComparer.Ordinal));
     }
 
     [Fact]

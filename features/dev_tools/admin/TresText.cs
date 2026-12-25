@@ -13,8 +13,9 @@ namespace Game.DevTools;
 /// <para>
 /// Поэтому за основу берётся прежний текст файла, а из нового берутся только изменённые значения: изменённое поле
 /// заменяется на месте, новое дописывается в конец своего раздела, выброшенное как равное умолчанию остаётся
-/// строкой — со старым значением, если оно не менялось, или с текущим (его даёт <c>missing</c>). Если разделы
-/// или внешние ссылки у двух текстов разные (новый файл, другие id), склейки нет: остаётся текст движка.
+/// строкой — со старым значением, если оно не менялось, или с текущим (его даёт <c>missing</c>). Новые
+/// внешние ссылки (копия дописана в список) встают после прежних. Если разделы разные или прежняя ссылка пропала
+/// (новый файл, другие id), склейки нет: остаётся текст движка.
 /// </para>
 /// </summary>
 public static class TresText
@@ -55,8 +56,17 @@ public static class TresText
             return savedText;
 
         var output = new StringBuilder();
-        foreach (string line in old.Preamble)
-            output.Append(line).Append('\n');
+        HashSet<string> oldHead = old.Preamble.ToHashSet();
+        List<string> newRefs = saved.Preamble.Where(l => l.StartsWith(ExtResource) && !oldHead.Contains(l)).ToList();
+        int lastRef = old.Preamble.FindLastIndex(l => l.StartsWith(ExtResource));
+        for (int i = 0; i < old.Preamble.Count; i++)
+        {
+            output.Append(old.Preamble[i]).Append('\n');
+            if (i == lastRef)
+                foreach (string line in newRefs)
+                    output.Append(line).Append('\n');
+        }
+
         for (int s = 0; s < old.Sections.Count; s++)
         {
             Section before = old.Sections[s];
@@ -101,7 +111,10 @@ public static class TresText
         return oldText.EndsWith('\n') ? text.TrimEnd('\n') + "\n" : text.TrimEnd('\n');
     }
 
-    // Одинаковое устройство: те же строки до разделов (без учёта порядка внешних ссылок) и те же заголовки разделов.
+    private const string ExtResource = "[ext_resource";
+
+    // Одинаковое устройство: те же заголовки разделов и те же строки до них (без учёта порядка внешних ссылок);
+    // в новом тексте внешних ссылок может быть больше, но не меньше.
     private static bool SameShape(Parsed old, Parsed saved)
     {
         if (old.Sections.Count != saved.Sections.Count)
@@ -113,7 +126,11 @@ public static class TresText
         }
 
         static HashSet<string> Head(Parsed p) => p.Preamble.Where(l => l.Trim() != "").ToHashSet();
-        return Head(old).SetEquals(Head(saved));
+        HashSet<string> before = Head(old);
+        HashSet<string> after = Head(saved);
+        return before.IsSubsetOf(after)
+               && (before.Count == after.Count || before.Any(l => l.StartsWith(ExtResource)))
+               && after.All(l => before.Contains(l) || l.StartsWith(ExtResource));
     }
 
     private static Parsed Parse(string text)

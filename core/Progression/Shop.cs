@@ -114,20 +114,20 @@ public sealed class Shop
     /// <param name="source">Базы и наборы бонусов.</param>
     /// <param name="rng">Источник случайности.</param>
     /// <param name="heroClass">
-    /// Класс героя на момент обновления: база выбирается «чаще своё» (<see cref="LootRoller.PickBaseIndex"/>, DESIGN.md, 6.6).
-    /// <see cref="HeroClass.None"/> — без предпочтения, база равновероятно и тем же расходом генератора, что до классов.
+    /// Id класса героя на момент обновления: база выбирается «чаще своё» (<see cref="LootRoller.PickBaseIndex"/>, DESIGN.md, 6.6).
+    /// <see cref="HeroClassId.None"/> — без предпочтения, база равновероятно и тем же расходом генератора, что до классов.
     /// </param>
     /// <param name="ownClassChance">Доля своего класса среди классовых предметов, в [0, 1]. Без класса не используется.</param>
     /// <exception cref="ArgumentNullException">Аргумент равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Все веса пола нулевые или набор бонусов неверен.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1, вес пола неверен, класс вне перечисления или шанс вне [0, 1].</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Уровень меньше 1, вес пола неверен или шанс вне [0, 1].</exception>
     // Класс и шанс — необязательные параметры в конце: прежние вызовы компилируются и работают как были.
     public void Restock(
         int itemLevel,
         IReadOnlyDictionary<Rarity, float> rarityFloor,
         ShopStockSource source,
         Random rng,
-        HeroClass heroClass = HeroClass.None,
+        string heroClass = HeroClassId.None,
         float ownClassChance = 0f)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(itemLevel, 1);
@@ -136,8 +136,7 @@ public sealed class Shop
         ArgumentNullException.ThrowIfNull(rng);
         // Проверка пола до первого броска: при неверных весах прежний ассортимент остаётся как был.
         ItemGenerator.CheckWeights(rarityFloor, nameof(rarityFloor));
-        if (!Enum.IsDefined(heroClass))
-            throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Неизвестный класс героя.");
+        ArgumentNullException.ThrowIfNull(heroClass);
         if (!(ownClassChance >= 0f && ownClassChance <= 1f))
             throw new ArgumentOutOfRangeException(nameof(ownClassChance), ownClassChance, "Шанс своего класса должен быть в [0, 1].");
 
@@ -151,7 +150,7 @@ public sealed class Shop
         IReadOnlyDictionary<Rarity, float>? rarityFloor,
         ShopStockSource source,
         Random rng,
-        HeroClass heroClass = HeroClass.None,
+        string heroClass = HeroClassId.None,
         float ownClassChance = 0f)
     {
         // Новый ассортимент собирается целиком до замены: если генератор бросит, прежний останется.

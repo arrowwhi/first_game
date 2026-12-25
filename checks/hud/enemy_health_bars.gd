@@ -228,7 +228,7 @@ func run() -> void:
 	session = root.get_node("Session")
 	router = root.get_node("SceneRouter")
 	session.SavePath = dir + "/save.json"
-	session.NewGame(1)  # воин: щит для подписи «Блок»
+	session.NewGame("warrior")  # воин: щит для подписи «Блок»
 
 	print("== Ступень 1")
 	await start_run(1)

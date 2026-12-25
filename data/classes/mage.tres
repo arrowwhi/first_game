@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1_def")
 Id = "mage"
-Class = 3
 DisplayName = "Маг"
 HasShieldSlot = false
 StartingWeapon1 = "staff"

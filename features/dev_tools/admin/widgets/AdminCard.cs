@@ -119,6 +119,25 @@ public partial class AdminCard : VBoxContainer
                 options.ItemSelected += i => Emit(gen, index, (long)options.GetItemId((int)i));
                 return options;
             }
+            case AdminFieldKind.Choice:
+            {
+                // Название с Id бывает длиннее колонки: лишнее обрезается, иначе строка раздвинет весь экран.
+                var options = new OptionButton
+                {
+                    Disabled = !field.Editable, FitToLongestItem = false,
+                    TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                };
+                foreach ((string text, string value) in field.Choices)
+                {
+                    options.AddItem(text);
+                    options.SetItemMetadata(options.ItemCount - 1, value);
+                    if (value == field.Value.AsString())
+                        options.Select(options.ItemCount - 1);
+                }
+
+                options.ItemSelected += i => Emit(gen, index, options.GetItemMetadata((int)i));
+                return options;
+            }
             case AdminFieldKind.Text:
                 return LineField(index, field);
             case AdminFieldKind.MultilineText:

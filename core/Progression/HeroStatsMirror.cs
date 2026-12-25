@@ -124,5 +124,5 @@ public sealed class HeroStatsMirror : IDisposable
 
     private void OnShieldActiveChanged(bool active) => Sync();
 
-    private void OnClassChanged(HeroClass heroClass) => Sync();
+    private void OnClassChanged(string heroClass) => Sync();
 }

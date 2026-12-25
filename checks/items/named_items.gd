@@ -7,6 +7,7 @@ extends SceneTree
 #   data — шанс из данных (boss.tres): 2000 смертей в песочнице, доля именных около шанса, обычный предмет всегда.
 # Проба: app/probes/NamedItemProbe.cs. Настоящий user://save.json не трогается: путь Session подменён.
 
+const ClassList := preload("res://checks/common/class_list.gd")
 var base_dir := checks_tmp("named")
 const SANDBOX := "res://features/items/pickups/pickup_sandbox.tscn"
 const ITEM := 5
@@ -165,7 +166,7 @@ func scenario_one() -> void:
 	var path := dir + "/save.json"
 	session.SavePath = path
 	ok(probe.DoLoad(session).begins_with("ok=False missing=True"), "временного файла нет")
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	var menu: Node = await go(router.GoToMainMenu)
 	menu.get_node("Center/Box/Buttons/NewGame").pressed.emit()
 	# Шаг 13: «Новая игра» открывает выбор класса; сценарий начинает воином.
@@ -254,14 +255,14 @@ func scenario_one() -> void:
 	print("== надеть именной")
 	# Шаг 13: какой именной выпадет, случайно, а лук и посох воину не надеть. Тогда герой сначала меняет класс
 	# в лагере на класс именного (подтверждение смены); проверка одна при любом исходе.
-	var named_class: int = probe.BagItemClass(session, idx)
-	if named_class != 0 and named_class != probe.ProfileClass(session):
-		var class_index: int = camp.ClassSelect.get_item_index(named_class)
+	var named_class: String = probe.BagItemClass(session, idx)
+	if named_class != "" and named_class != probe.ProfileClass(session):
+		var class_index: int = ClassList.index_of(camp.ClassSelect, named_class)
 		camp.ClassSelect.select(class_index)
 		camp.ClassSelect.item_selected.emit(class_index)
 		camp.ClassConfirmButton.pressed.emit()
 		await frames(2)
-	ok(named_class == 0 or probe.ProfileClass(session) == named_class, "класс героя подходит именному (класс именного %d, героя %d)" % [named_class, probe.ProfileClass(session)])
+	ok(named_class == "" or probe.ProfileClass(session) == named_class, "класс героя подходит именному (класс именного %s, героя %s)" % [named_class, probe.ProfileClass(session)])
 	idx = probe.BagIndexOfNamed(session)
 	cell = inv.CellAt(Vector2i(1, idx))
 	var before_stats := {}
@@ -296,7 +297,7 @@ func scenario_one() -> void:
 	print("== перезапуск: файл читается заново, «Продолжить»")
 	var saved_desc: String = probe.Describe(session)
 	menu = await go(router.GoToMainMenu)
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	ok(probe.Describe(session) != saved_desc, "профиль в памяти затёрт")
 	var load_result: String = probe.DoLoad(session)
 	ok(load_result.begins_with("ok=True") and load_result.contains("warnings=0"), "файл загружен без предупреждений: " + load_result)

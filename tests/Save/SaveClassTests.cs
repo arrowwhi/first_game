@@ -7,7 +7,7 @@ using static Game.Core.Tests.Save.SaveTestData;
 
 namespace Game.Core.Tests.Save;
 
-/// <summary>Класс героя в сохранении: версия 2 и перевод версии 1 (DESIGN.md, 6.6).</summary>
+/// <summary>Класс героя в сохранении: Id класса (версия 3), перевод номеров версии 2 и файлов без класса версии 1 (DESIGN.md, 6.6).</summary>
 public class SaveClassTests
 {
     // Сохранение версии 1, как его писала игра до классов: стартовые меч, лук и щит, в руках меч.
@@ -48,8 +48,8 @@ public class SaveClassTests
     {
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreJson(Version1Json.Replace("BACKPACK", "[]"));
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
-        Assert.Equal([HeroClass.Warrior], profile.StartingKitsGiven);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
+        Assert.Equal([ClassIds.Warrior], profile.StartingKitsGiven);
         Assert.Equal("sword", profile.Equipment.Get(EquipSlot.Weapon1)!.Base.Id);
         Assert.Null(profile.Equipment.Get(EquipSlot.Weapon2));
         Assert.Equal("shield", profile.Equipment.Get(EquipSlot.Shield)!.Base.Id);
@@ -120,26 +120,26 @@ public class SaveClassTests
     // Класс без поля в файле выводится из надетого (решение шага 13): оружие в руках, затем другое оружие, затем щит.
     [Theory]
     // Посох в руках, лук во втором — маг, лук в рюкзак.
-    [InlineData(1, "staff", "bow", "", HeroClass.Mage, "Weapon1=staff", "bow", 1)]
+    [InlineData(1, "staff", "bow", "", ClassIds.Mage, "Weapon1=staff", "bow", 1)]
     // Лук в руках, посох во втором — лучник, посох в рюкзак.
-    [InlineData(1, "bow", "staff", "", HeroClass.Archer, "Weapon1=bow", "staff", 1)]
+    [InlineData(1, "bow", "staff", "", ClassIds.Archer, "Weapon1=bow", "staff", 1)]
     // Меч и щит — воин, ничего не снято.
-    [InlineData(1, "sword", "", "shield", HeroClass.Warrior, "Weapon1=sword,Shield=shield", "", 1)]
+    [InlineData(1, "sword", "", "shield", ClassIds.Warrior, "Weapon1=sword,Shield=shield", "", 1)]
     // Активное место пусто, во втором лук — лучник, лук остаётся в руках.
-    [InlineData(1, "", "bow", "", HeroClass.Archer, "Weapon2=bow", "", 2)]
+    [InlineData(1, "", "bow", "", ClassIds.Archer, "Weapon2=bow", "", 2)]
     // Активное — второе место с посохом, в первом меч — маг, меч в рюкзак, посох в руках.
-    [InlineData(2, "sword", "staff", "", HeroClass.Mage, "Weapon2=staff", "sword", 2)]
+    [InlineData(2, "sword", "staff", "", ClassIds.Mage, "Weapon2=staff", "sword", 2)]
     // Оружия нет, щит надет — воин.
-    [InlineData(1, "", "", "shield", HeroClass.Warrior, "Shield=shield", "", 1)]
+    [InlineData(1, "", "", "shield", ClassIds.Warrior, "Shield=shield", "", 1)]
     // Ничего не надето — класс по умолчанию (воин).
-    [InlineData(1, "", "", "", HeroClass.Warrior, "", "", 1)]
+    [InlineData(1, "", "", "", ClassIds.Warrior, "", "", 1)]
     // Маг со щитом — щит в рюкзак.
-    [InlineData(1, "staff", "", "shield", HeroClass.Mage, "Weapon1=staff", "shield", 1)]
+    [InlineData(1, "staff", "", "shield", ClassIds.Mage, "Weapon1=staff", "shield", 1)]
     // Активный предмет не опознан (базы нет) — класс по второму оружию.
-    [InlineData(1, "no_such_base", "bow", "", HeroClass.Archer, "Weapon2=bow", "", 2)]
+    [InlineData(1, "no_such_base", "bow", "", ClassIds.Archer, "Weapon2=bow", "", 2)]
     public void Version1_ClassFromEquipped(
         int active, string weapon1, string weapon2, string shield,
-        HeroClass expected, string kit, string backpack, int activeAfter)
+        string expected, string kit, string backpack, int activeAfter)
     {
         var equipped = new List<(EquipSlot, string)>();
         if (weapon1 != "") equipped.Add((EquipSlot.Weapon1, weapon1));
@@ -179,7 +179,7 @@ public class SaveClassTests
 
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data, ClassRules);
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
         Assert.Equal("Weapon2=sword", Kit(profile));
         Assert.Equal(EquipSlot.Weapon2, profile.Equipment.ActiveWeapon);
         Assert.Empty(profile.Backpack.Items);
@@ -188,35 +188,36 @@ public class SaveClassTests
     }
 
     [Fact]
-    public void Version2_UnknownClass_ClassFromEquippedStaff()
+    public void UnknownClass_ClassFromEquippedStaff()
     {
         SaveData data = Version1(1, (EquipSlot.Weapon1, "staff"));
-        data.Version = 2;
-        data.Hero!.Class = 42;
+        data.Version = SaveData.CurrentVersion;
+        data.Hero!.Class = "removed_class";
 
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data, ClassRules);
 
-        Assert.Equal(HeroClass.Mage, profile.Class);
-        Assert.Equal([HeroClass.Mage], profile.StartingKitsGiven);
+        Assert.Equal(ClassIds.Mage, profile.Class);
+        Assert.Equal([ClassIds.Mage], profile.StartingKitsGiven);
         Assert.Equal("Weapon1=staff", Kit(profile));
         Assert.Equal([SaveWarningKind.UnknownClass], Kinds(warnings));
     }
 
     [Theory]
-    [InlineData(HeroClass.Warrior)]
-    [InlineData(HeroClass.Archer)]
-    [InlineData(HeroClass.Mage)]
-    public void Version2_RoundTrip_ClassAndKits(HeroClass heroClass)
+    [InlineData(ClassIds.Warrior)]
+    [InlineData(ClassIds.Archer)]
+    [InlineData(ClassIds.Mage)]
+    public void Version3_RoundTrip_ClassAndKits(string heroClass)
     {
         HeroProfile original = HeroProfile.CreateNew(ClassRules, Catalog, heroClass);
-        HeroClass other = heroClass == HeroClass.Mage ? HeroClass.Archer : HeroClass.Mage;
+        string other = heroClass == ClassIds.Mage ? ClassIds.Archer : ClassIds.Mage;
         Assert.Equal(ClassChangeResult.Changed, original.TryChangeClass(other, Catalog));
         Assert.Equal(ClassChangeResult.Changed, original.TryChangeClass(heroClass, Catalog));
 
         SaveData data = SaveMapper.Capture(original);
-        Assert.Equal(2, data.Version);
-        Assert.Equal((int)heroClass, data.Hero!.Class);
-        Assert.Equal(new[] { heroClass, other }.Order().Select(c => (int)c), data.Hero.StartingKitsGiven);
+        Assert.Equal(3, data.Version);
+        Assert.Equal(heroClass, data.Hero!.Class);
+        Assert.Equal(new[] { heroClass, other }.Order(StringComparer.Ordinal), data.Hero.StartingKitsGiven);
+        Assert.Contains($"\"class\": \"{heroClass}\"", SaveSerializer.ToJson(data));
 
         (HeroProfile loaded, IReadOnlyList<SaveWarning> warnings) = RestoreJson(SaveSerializer.ToJson(data));
 
@@ -227,25 +228,97 @@ public class SaveClassTests
     }
 
     [Fact]
-    public void Version2_UnknownClass_DefaultClassWithWarning()
+    public void UnknownClass_DefaultClassWithWarning()
     {
         SaveData data = Minimal();
-        data.Hero!.Class = 42;
-        data.Hero.StartingKitsGiven = [2, 99];
+        data.Hero!.Class = "removed_class";
+        data.Hero.StartingKitsGiven = [ClassIds.Archer, "removed_class", null];
 
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data, ClassRules);
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
-        Assert.Equal([HeroClass.Warrior, HeroClass.Archer], profile.StartingKitsGiven.Order());
-        Assert.Equal([SaveWarningKind.StartingKitUnknown, SaveWarningKind.UnknownClass], Kinds(warnings));
+        Assert.Equal(ClassIds.Warrior, profile.Class);
+        Assert.Equal([ClassIds.Archer, ClassIds.Warrior], profile.StartingKitsGiven.Order(StringComparer.Ordinal));
+        Assert.Equal([SaveWarningKind.StartingKitUnknown, SaveWarningKind.StartingKitUnknown, SaveWarningKind.UnknownClass],
+            Kinds(warnings));
+        Assert.Contains("removed_class", warnings[^1].Message);
+    }
+
+    // ---------- Версия 2: классы номерами ----------
+
+    // Файл версии 2, как его писала игра до строковых Id. CLASS и KITS — сырой JSON полей.
+    private static string Version2Json(string heroClass, string kits, string weapon = "staff") => $$"""
+        {
+          "version": 2,
+          "hero": { "level": 3, "experience": 0, "unspentPoints": 1, "allocated": [],
+                    "class": {{heroClass}}, "startingKitsGiven": {{kits}} },
+          "gold": 50,
+          "tiers": {},
+          "equipment": {
+            "slots": [ { "slot": 1, "item": { "baseId": "{{weapon}}", "level": 1, "rarity": 1, "affixes": [] } } ],
+            "activeWeapon": 1
+          },
+          "backpack": [],
+          "shopStock": []
+        }
+        """;
+
+    [Theory]
+    [InlineData(1, "sword", ClassIds.Warrior)]
+    [InlineData(2, "bow", ClassIds.Archer)]
+    [InlineData(3, "staff", ClassIds.Mage)]
+    public void Version2_Numbers_BecomeIds_AndSaveAsVersion3(int number, string weapon, string expected)
+    {
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) =
+            RestoreJson(Version2Json(number.ToString(), "[1, 2, 3]", weapon));
+
+        Assert.Empty(warnings);
+        Assert.Equal(expected, profile.Class);
+        Assert.Equal(weapon, profile.Equipment.Get(EquipSlot.Weapon1)!.Base.Id);
+        Assert.Equal([ClassIds.Archer, ClassIds.Mage, ClassIds.Warrior], profile.StartingKitsGiven.Order(StringComparer.Ordinal));
+
+        SaveData again = SaveMapper.Capture(profile);
+        Assert.Equal(3, again.Version);
+        Assert.Equal(expected, again.Hero!.Class);
+        Assert.Equal([ClassIds.Archer, ClassIds.Mage, ClassIds.Warrior], again.Hero.StartingKitsGiven);
     }
 
     [Fact]
-    public void Version2_ShieldAtArcher_GoesToBackpack()
+    public void Version2_UnknownNumber_WarnsAndTakesDefault()
+    {
+        (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreJson(Version2Json("42", "[2, 99]", "no_such_base"));
+
+        Assert.Equal(ClassIds.Warrior, profile.Class);
+        Assert.Equal(
+            [SaveWarningKind.StartingKitUnknown, SaveWarningKind.UnknownClass, SaveWarningKind.ItemBaseMissing],
+            Kinds(warnings));
+        Assert.Contains("42", warnings[1].Message);
+    }
+
+    [Theory]
+    [InlineData("\"mage\"", "[3]")]
+    [InlineData("1.5", "[3]")]
+    [InlineData("3", "[\"mage\"]")]
+    [InlineData("3", "[null]")]
+    public void Version2_ClassNotNumber_Corrupted(string heroClass, string kits)
+    {
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(Version2Json(heroClass, kits));
+        Assert.Equal(SaveError.Corrupted, read.Error);
+    }
+
+    // В версии 3 номеров нет: число на месте Id — неверный тип поля.
+    [Fact]
+    public void Version3_ClassNumber_Corrupted()
+    {
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(Version2Json("3", "[]").Replace("\"version\": 2", "\"version\": 3"));
+        Assert.Equal(SaveError.Corrupted, read.Error);
+    }
+
+    [Fact]
+    public void ShieldAtArcher_GoesToBackpack()
     {
         SaveData data = Minimal();
-        data.Hero!.Class = (int)HeroClass.Archer;
-        data.Hero.StartingKitsGiven = [(int)HeroClass.Archer];
+        data.Hero!.Class = ClassIds.Archer;
+        data.Hero.StartingKitsGiven = [ClassIds.Archer];
         data.Equipment = new EquipmentSave
         {
             Slots =
@@ -258,7 +331,7 @@ public class SaveClassTests
 
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data, ClassRules);
 
-        Assert.Equal(HeroClass.Archer, profile.Class);
+        Assert.Equal(ClassIds.Archer, profile.Class);
         Assert.Equal("bow", profile.Equipment.Get(EquipSlot.Weapon1)!.Base.Id);
         Assert.Null(profile.Equipment.Get(EquipSlot.Shield));
         Assert.Equal("helmet", profile.Equipment.Get(EquipSlot.Helmet)!.Base.Id);
@@ -270,12 +343,12 @@ public class SaveClassTests
     public void RulesWithoutClasses_ClassFieldIgnored()
     {
         SaveData data = Minimal();
-        data.Hero!.Class = (int)HeroClass.Mage;
-        data.Hero.StartingKitsGiven = [3];
+        data.Hero!.Class = ClassIds.Mage;
+        data.Hero.StartingKitsGiven = [ClassIds.Mage];
 
         (HeroProfile profile, IReadOnlyList<SaveWarning> warnings) = RestoreOk(data);
 
-        Assert.Equal(HeroClass.None, profile.Class);
+        Assert.Equal(HeroClassId.None, profile.Class);
         Assert.Empty(profile.StartingKitsGiven);
         Assert.Empty(warnings);
         Assert.Null(SaveMapper.Capture(profile).Hero!.Class);
@@ -289,7 +362,7 @@ public class SaveClassTests
     {
         (HeroProfile profile, _) = RestoreOk(Version1(1, (EquipSlot.Weapon1, "staff")), ClassBaseRules);
 
-        Assert.Equal(HeroClass.Mage, profile.Class);
+        Assert.Equal(ClassIds.Mage, profile.Class);
         // Сила — только 2 разложенных очка (база мага её не даёт, общая Сила 1 из правил уровней не берётся).
         Assert.Equal(2f, profile.Stats.GetBase(StatId.Strength));
         Assert.Equal(10f, profile.Stats.GetBase(StatId.Intelligence));
@@ -302,16 +375,16 @@ public class SaveClassTests
     {
         (HeroProfile profile, _) = RestoreOk(Version1(1, (EquipSlot.Weapon1, "sword")), ClassBaseRules);
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
         Assert.Equal(12f, profile.Stats.GetBase(StatId.Strength));
         Assert.Equal(0f, profile.Stats.GetBase(StatId.Intelligence));
     }
 
     [Theory]
-    [InlineData(HeroClass.Warrior, StatId.Strength)]
-    [InlineData(HeroClass.Archer, StatId.Agility)]
-    [InlineData(HeroClass.Mage, StatId.Intelligence)]
-    public void Version2_RoundTrip_BaseOfClassPlusPoints(HeroClass heroClass, StatId main)
+    [InlineData(ClassIds.Warrior, StatId.Strength)]
+    [InlineData(ClassIds.Archer, StatId.Agility)]
+    [InlineData(ClassIds.Mage, StatId.Intelligence)]
+    public void Version3_RoundTrip_BaseOfClassPlusPoints(string heroClass, StatId main)
     {
         HeroProfile original = HeroProfile.CreateNew(ClassBaseRules, Catalog, heroClass);
         original.HeroLevel.AddExperience(100);

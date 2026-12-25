@@ -65,7 +65,7 @@ public enum SaveWarningKind
     ClassMissing = 15,
 
     /// <summary>
-    /// Число класса героя вне правил: класс выведен из надетого, как при <see cref="ClassMissing"/>
+    /// Id класса героя нет в правилах (класс удалили из данных): класс выведен из надетого, как при <see cref="ClassMissing"/>
     /// (ему записан выданный набор).
     /// </summary>
     UnknownClass = 16,
@@ -79,7 +79,7 @@ public enum SaveWarningKind
     /// </summary>
     BackpackOverflow = 18,
 
-    /// <summary>В списке классов, получивших стартовый набор, число вне правил: запись пропущена.</summary>
+    /// <summary>В списке классов, получивших стартовый набор, Id вне правил: запись пропущена.</summary>
     StartingKitUnknown = 19,
 
     /// <summary>Рекорд бесконечного режима отрицательный: взят 0.</summary>

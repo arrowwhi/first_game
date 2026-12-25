@@ -24,7 +24,7 @@ public class HeroClassTests
 
     private static ProfileRules Rules(int backpackCapacity = 5) => TestClasses.Rules(Stats, Levels, Difficulty, backpackCapacity);
 
-    private static HeroProfile New(HeroClass heroClass, int backpackCapacity = 5) =>
+    private static HeroProfile New(string heroClass, int backpackCapacity = 5) =>
         HeroProfile.CreateNew(Rules(backpackCapacity), Catalog, heroClass);
 
     // ---------- Ограничение экипировки ----------
@@ -32,7 +32,7 @@ public class HeroClassTests
     [Fact]
     public void CheckEquip_Warrior_ForeignWeaponRefused_ArmorAccepted()
     {
-        HeroProfile warrior = New(HeroClass.Warrior);
+        HeroProfile warrior = New(ClassIds.Warrior);
         Equipment equipment = warrior.Equipment;
 
         Assert.Equal(EquipRefusal.WrongClass, equipment.CheckEquip(TestItems.Make(TestItems.Bow), EquipSlot.Weapon2));
@@ -50,7 +50,7 @@ public class HeroClassTests
     [Fact]
     public void CheckEquip_Archer_ShieldHasNoSlot()
     {
-        HeroProfile archer = New(HeroClass.Archer);
+        HeroProfile archer = New(ClassIds.Archer);
 
         // Щит у лучника — «нет слота щита», а не «чужой класс»: так понятнее игроку.
         Assert.Equal(EquipRefusal.NoShieldSlot, archer.Equipment.CheckEquip(TestItems.Make(TestItems.Shield), EquipSlot.Shield));
@@ -63,7 +63,7 @@ public class HeroClassTests
     {
         var equipment = new Equipment(new StatBlock(TestItems.Rules));
 
-        Assert.Equal(HeroClass.None, equipment.Class);
+        Assert.Equal(HeroClassId.None, equipment.Class);
         Assert.True(equipment.HasShieldSlot);
         Assert.True(equipment.TryEquip(TestItems.Make(TestItems.Sword), EquipSlot.Weapon1, out _));
         Assert.True(equipment.TryEquip(TestItems.Make(TestItems.Bow), EquipSlot.Weapon2, out _));
@@ -73,7 +73,7 @@ public class HeroClassTests
     [Fact]
     public void EquipFromBackpack_ForeignWeapon_RefusedWithReason_NothingChanges()
     {
-        HeroProfile warrior = New(HeroClass.Warrior);
+        HeroProfile warrior = New(ClassIds.Warrior);
         ItemInstance bow = TestItems.Make(TestItems.Bow);
         ItemInstance shield = TestItems.Make(TestItems.Shield);
         Assert.True(warrior.Backpack.TryAdd(bow));
@@ -84,7 +84,7 @@ public class HeroClassTests
         Assert.Null(warrior.Equipment.Get(EquipSlot.Weapon2));
         Assert.False(ItemTransfer.EquipFromBackpack(warrior.Equipment, warrior.Backpack, 0, EquipSlot.Weapon2));
 
-        HeroProfile archer = New(HeroClass.Archer);
+        HeroProfile archer = New(ClassIds.Archer);
         Assert.True(archer.Backpack.TryAdd(shield));
         Assert.False(ItemTransfer.EquipFromBackpack(archer.Equipment, archer.Backpack, 0, EquipSlot.Shield, out reason));
         Assert.Equal(EquipRefusal.NoShieldSlot, reason);
@@ -97,12 +97,12 @@ public class HeroClassTests
     [Fact]
     public void TrySwap_OwnWeapons_Works()
     {
-        HeroProfile archer = New(HeroClass.Archer);
+        HeroProfile archer = New(ClassIds.Archer);
         Assert.True(archer.Equipment.TryEquip(TestItems.Make(TestItems.Bow), EquipSlot.Weapon2, out _));
 
         Assert.True(archer.Equipment.TrySwap(EquipSlot.Weapon1, EquipSlot.Weapon2));
         // Пустое второе место: смена оружия просто делает его активным, без исключений.
-        HeroProfile mage = New(HeroClass.Mage);
+        HeroProfile mage = New(ClassIds.Mage);
         mage.Equipment.SetActiveWeapon(EquipSlot.Weapon2);
         Assert.Null(mage.Equipment.ActiveWeaponItem);
     }
@@ -112,7 +112,7 @@ public class HeroClassTests
     [Fact]
     public void ChangeClass_WarriorToArcher_WeaponsToBackpack_KitGiven_PointsReturned()
     {
-        HeroProfile profile = New(HeroClass.Warrior);
+        HeroProfile profile = New(ClassIds.Warrior);
         ItemInstance sword = profile.Equipment.Get(EquipSlot.Weapon1)!;
         ItemInstance shield = profile.Equipment.Get(EquipSlot.Shield)!;
         ItemInstance helmet = TestItems.Make(TestItems.Helmet, strength: 2f);
@@ -121,14 +121,14 @@ public class HeroClassTests
         Assert.True(profile.HeroLevel.TryAllocate(StatId.Strength, 3));
         Assert.Equal(6f, profile.Stats.Get(StatId.Strength)); // 1 база + 3 очка + 2 шлема
 
-        var changed = new List<HeroClass>();
+        var changed = new List<string>();
         profile.ClassChanged += changed.Add;
         int statEvents = 0;
         profile.Stats.Changed += _ => statEvents++;
 
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Archer, Catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Archer, Catalog));
 
-        Assert.Equal(HeroClass.Archer, profile.Class);
+        Assert.Equal(ClassIds.Archer, profile.Class);
         Assert.False(profile.Equipment.HasShieldSlot);
         Assert.Equal([sword, shield], profile.Backpack.Items);
         Assert.Equal("bow", profile.Equipment.Get(EquipSlot.Weapon1)!.Base.Id);
@@ -140,8 +140,8 @@ public class HeroClassTests
         Assert.Equal(0, profile.HeroLevel.AllocatedTo(StatId.Strength));
         Assert.Equal(3f, profile.Stats.Get(StatId.Strength)); // база и шлем остались
         Assert.Equal(0f, profile.Stats.Get(StatId.ShieldDurability));
-        Assert.Equal([HeroClass.Warrior, HeroClass.Archer], profile.StartingKitsGiven.Order());
-        Assert.Equal([HeroClass.Archer], changed);
+        Assert.Equal([ClassIds.Archer, ClassIds.Warrior], profile.StartingKitsGiven.Order(StringComparer.Ordinal));
+        Assert.Equal([ClassIds.Archer], changed);
         // Пакетная правка: по одному событию на изменившуюся характеристику, без промежуточных значений.
         Assert.True(statEvents <= Enum.GetValues<StatId>().Length);
     }
@@ -149,13 +149,13 @@ public class HeroClassTests
     [Fact]
     public void ChangeClass_BackToWarrior_KitNotGivenAgain()
     {
-        HeroProfile profile = New(HeroClass.Warrior);
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Archer, Catalog));
+        HeroProfile profile = New(ClassIds.Warrior);
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Archer, Catalog));
         ItemInstance bow = profile.Equipment.Get(EquipSlot.Weapon1)!;
 
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Warrior, Catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Warrior, Catalog));
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
         // Меч и щит не выдаются второй раз: руки пусты, прежние лежат в рюкзаке вместе с луком.
         Assert.All(new[] { EquipSlot.Weapon1, EquipSlot.Weapon2, EquipSlot.Shield }, slot => Assert.Null(profile.Equipment.Get(slot)));
         Assert.Equal(["sword", "shield", "bow"], profile.Backpack.Items.Select(i => i.Base.Id));
@@ -170,7 +170,7 @@ public class HeroClassTests
     [Fact]
     public void ChangeClass_BackpackFull_RefusedNothingChanges()
     {
-        HeroProfile profile = New(HeroClass.Warrior, backpackCapacity: 3);
+        HeroProfile profile = New(ClassIds.Warrior, backpackCapacity: 3);
         profile.HeroLevel.AddExperience(100);
         Assert.True(profile.HeroLevel.TryAllocate(StatId.Strength, 2));
         Assert.True(profile.Backpack.TryAdd(TestItems.Make(TestItems.Helmet)));
@@ -182,44 +182,44 @@ public class HeroClassTests
         profile.ClassChanged += _ => changed++;
 
         // Меч и щит — две ячейки, свободна одна.
-        Assert.Equal(2, profile.ClassChangeSpaceNeeded(HeroClass.Mage));
-        Assert.Equal(ClassChangeResult.BackpackFull, profile.TryChangeClass(HeroClass.Mage, Catalog));
+        Assert.Equal(2, profile.ClassChangeSpaceNeeded(ClassIds.Mage));
+        Assert.Equal(ClassChangeResult.BackpackFull, profile.TryChangeClass(ClassIds.Mage, Catalog));
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
         Assert.Equal(slotsBefore, Enum.GetValues<EquipSlot>().Select(profile.Equipment.Get).ToArray());
         Assert.Equal(backpackBefore, profile.Backpack.Items);
         Assert.Equal(statsBefore, TestItems.Snapshot(profile.Stats));
         Assert.Equal(2, profile.HeroLevel.AllocatedTo(StatId.Strength));
-        Assert.Equal([HeroClass.Warrior], profile.StartingKitsGiven);
+        Assert.Equal([ClassIds.Warrior], profile.StartingKitsGiven);
         Assert.Equal(0, changed);
     }
 
     [Fact]
     public void ChangeClass_SameAndUnknown_Refused()
     {
-        HeroProfile profile = New(HeroClass.Mage);
+        HeroProfile profile = New(ClassIds.Mage);
 
-        Assert.Equal(ClassChangeResult.SameClass, profile.TryChangeClass(HeroClass.Mage, Catalog));
-        Assert.Equal(ClassChangeResult.UnknownClass, profile.TryChangeClass(HeroClass.None, Catalog));
-        Assert.Equal(ClassChangeResult.UnknownClass, profile.TryChangeClass((HeroClass)42, Catalog));
-        Assert.Equal(0, profile.ClassChangeSpaceNeeded(HeroClass.Mage));
-        Assert.Equal(0, profile.ClassChangeSpaceNeeded((HeroClass)42));
-        Assert.Throws<ArgumentNullException>(() => profile.TryChangeClass(HeroClass.Warrior, null!));
+        Assert.Equal(ClassChangeResult.SameClass, profile.TryChangeClass(ClassIds.Mage, Catalog));
+        Assert.Equal(ClassChangeResult.UnknownClass, profile.TryChangeClass(HeroClassId.None, Catalog));
+        Assert.Equal(ClassChangeResult.UnknownClass, profile.TryChangeClass("no_such_class", Catalog));
+        Assert.Equal(0, profile.ClassChangeSpaceNeeded(ClassIds.Mage));
+        Assert.Equal(0, profile.ClassChangeSpaceNeeded("no_such_class"));
+        Assert.Throws<ArgumentNullException>(() => profile.TryChangeClass(ClassIds.Warrior, null!));
 
         // Правила без классов: менять не на что.
         var classless = new HeroProfile(new ProfileRules(Stats, Levels, Difficulty));
-        Assert.Equal(ClassChangeResult.UnknownClass, classless.TryChangeClass(HeroClass.Warrior, Catalog));
+        Assert.Equal(ClassChangeResult.UnknownClass, classless.TryChangeClass(ClassIds.Warrior, Catalog));
     }
 
     [Fact]
     public void ChangeClass_KitBaseMissing_ThrowsNothingChanges()
     {
-        HeroProfile profile = New(HeroClass.Warrior);
+        HeroProfile profile = New(ClassIds.Warrior);
         var noStaff = new ItemCatalog([TestItems.Sword, TestItems.Shield, TestItems.Bow], []);
 
-        Assert.Throws<ArgumentException>(() => profile.TryChangeClass(HeroClass.Mage, noStaff));
+        Assert.Throws<ArgumentException>(() => profile.TryChangeClass(ClassIds.Mage, noStaff));
 
-        Assert.Equal(HeroClass.Warrior, profile.Class);
+        Assert.Equal(ClassIds.Warrior, profile.Class);
         Assert.NotNull(profile.Equipment.Get(EquipSlot.Weapon1));
         Assert.Equal(0, profile.Backpack.Count);
     }
@@ -228,9 +228,9 @@ public class HeroClassTests
     public void ChangeClass_ExactSpace_Works()
     {
         // Рюкзак на две ячейки: меч и щит помещаются ровно.
-        HeroProfile profile = New(HeroClass.Warrior, backpackCapacity: 2);
+        HeroProfile profile = New(ClassIds.Warrior, backpackCapacity: 2);
 
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Mage, Catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Mage, Catalog));
 
         Assert.True(profile.Backpack.IsFull);
         Assert.Equal("staff", profile.Equipment.Get(EquipSlot.Weapon1)!.Base.Id);
@@ -242,7 +242,7 @@ public class HeroClassTests
         var shop = new ShopRules(10, new Dictionary<Rarity, float> { [Rarity.Common] = 1f });
         var prices = new PriceRules(100, 0.25f, new Dictionary<Rarity, float>
             { [Rarity.Common] = 1f, [Rarity.Uncommon] = 1.5f, [Rarity.Rare] = 2f, [Rarity.Epic] = 3f }, 0.25f);
-        HeroProfile mage = HeroProfile.CreateNew(TestClasses.Rules(Stats, Levels, Difficulty, 5, shop, prices), Catalog, HeroClass.Mage);
+        HeroProfile mage = HeroProfile.CreateNew(TestClasses.Rules(Stats, Levels, Difficulty, 5, shop, prices), Catalog, ClassIds.Mage);
         var source = new ShopStockSource([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield, TestItems.Helmet], _ => []);
         var rng = new Random(11);
         int classed = 0;
@@ -250,10 +250,10 @@ public class HeroClassTests
         for (int i = 0; i < 300; i++)
         {
             mage.RestockShop(source, rng);
-            foreach (ItemInstance item in mage.Shop!.Stock.Where(item => item.HeroClass != HeroClass.None))
+            foreach (ItemInstance item in mage.Shop!.Stock.Where(item => item.HeroClass != HeroClassId.None))
             {
                 classed++;
-                if (item.HeroClass == HeroClass.Mage)
+                if (item.HeroClass == ClassIds.Mage)
                     own++;
             }
         }
@@ -282,7 +282,7 @@ public class HeroClassTests
     public void ClassSpec_BasePrimaries_CheckedAndCopied()
     {
         var bases = new Dictionary<StatId, float> { [StatId.Agility] = 10f };
-        var spec = new HeroClassSpec(HeroClass.Archer, false, [], bases);
+        var spec = new HeroClassSpec(ClassIds.Archer, false, [], bases);
         bases[StatId.Agility] = 99f;
         bases[StatId.Strength] = 5f;
 
@@ -297,19 +297,19 @@ public class HeroClassTests
         Assert.Null(TestClasses.Archer.BasePrimaries);
         Assert.Equal(1f, TestClasses.Archer.StartingPrimary(StatId.Strength, Levels));
 
-        Assert.Throws<ArgumentException>(() => new HeroClassSpec(HeroClass.Mage, false, [],
+        Assert.Throws<ArgumentException>(() => new HeroClassSpec(ClassIds.Mage, false, [],
             new Dictionary<StatId, float> { [StatId.MaxMana] = 10f }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(HeroClass.Mage, false, [],
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(ClassIds.Mage, false, [],
             new Dictionary<StatId, float> { [StatId.Intelligence] = -1f }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(HeroClass.Mage, false, [],
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HeroClassSpec(ClassIds.Mage, false, [],
             new Dictionary<StatId, float> { [StatId.Intelligence] = float.NaN }));
     }
 
     [Theory]
-    [InlineData(HeroClass.Warrior, 10f, 0f, 0f)]
-    [InlineData(HeroClass.Archer, 0f, 10f, 0f)]
-    [InlineData(HeroClass.Mage, 0f, 0f, 10f)]
-    public void CreateNew_BaseOfClass(HeroClass heroClass, float str, float agi, float intel)
+    [InlineData(ClassIds.Warrior, 10f, 0f, 0f)]
+    [InlineData(ClassIds.Archer, 0f, 10f, 0f)]
+    [InlineData(ClassIds.Mage, 0f, 0f, 10f)]
+    public void CreateNew_BaseOfClass(string heroClass, float str, float agi, float intel)
     {
         HeroProfile profile = HeroProfile.CreateNew(BaseRules(), Catalog, heroClass);
 
@@ -325,21 +325,21 @@ public class HeroClassTests
     [Fact]
     public void ChangeClass_BaseFollowsClass_PointsReturned()
     {
-        HeroProfile profile = HeroProfile.CreateNew(BaseRules(), Catalog, HeroClass.Warrior);
+        HeroProfile profile = HeroProfile.CreateNew(BaseRules(), Catalog, ClassIds.Warrior);
         ItemInstance helmet = TestItems.Make(TestItems.Helmet, strength: 2f);
         Assert.True(profile.Equipment.TryEquip(helmet, EquipSlot.Helmet, out _));
         profile.HeroLevel.AddExperience(100);
         Assert.True(profile.HeroLevel.TryAllocate(StatId.Strength, 3));
         Assert.Equal((15f, 0f, 0f, 0f), Primaries(profile.Stats)); // 10 база + 3 очка + 2 шлема
 
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Archer, Catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Archer, Catalog));
 
         Assert.Equal((2f, 10f, 0f, 0f), Primaries(profile.Stats)); // шлем остался, база лучника
         Assert.Equal(0.2f, profile.Stats.Get(StatId.RangedPower), 5);
         Assert.Equal(3, profile.HeroLevel.UnspentPoints);
 
         // Очков нет: база всё равно меняется вместе с классом.
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Mage, Catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Mage, Catalog));
         Assert.Equal((2f, 0f, 10f, 0f), Primaries(profile.Stats));
         Assert.Equal(100f, profile.Stats.Get(StatId.MaxMana));
 
@@ -347,7 +347,7 @@ public class HeroClassTests
         Assert.True(profile.HeroLevel.TryAllocate(StatId.Intelligence, 2));
         Assert.Equal(12f, profile.Stats.GetBase(StatId.Intelligence));
 
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Warrior, Catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Warrior, Catalog));
         Assert.Equal((12f, 0f, 0f, 0f), Primaries(profile.Stats));
         Assert.Equal(3, profile.HeroLevel.UnspentPoints);
     }
@@ -355,9 +355,9 @@ public class HeroClassTests
     [Fact]
     public void ChangeClass_Refused_BaseUnchanged()
     {
-        HeroProfile profile = HeroProfile.CreateNew(BaseRules(backpackCapacity: 1), Catalog, HeroClass.Warrior);
+        HeroProfile profile = HeroProfile.CreateNew(BaseRules(backpackCapacity: 1), Catalog, ClassIds.Warrior);
         // Меч и щит в рюкзак на одну ячейку не лягут.
-        Assert.Equal(ClassChangeResult.BackpackFull, profile.TryChangeClass(HeroClass.Archer, Catalog));
+        Assert.Equal(ClassChangeResult.BackpackFull, profile.TryChangeClass(ClassIds.Archer, Catalog));
         Assert.Equal((10f, 0f, 0f, 0f), Primaries(profile.Stats));
     }
 
@@ -365,11 +365,11 @@ public class HeroClassTests
     public void ClassWithoutBase_AndRulesWithoutClasses_UseLevelRules()
     {
         // Классы из TestClasses своей базы не задают: Сила 1 из правил уровней у любого класса.
-        HeroProfile archer = New(HeroClass.Archer);
+        HeroProfile archer = New(ClassIds.Archer);
         Assert.Equal((1f, 0f, 0f, 0f), Primaries(archer.Stats));
 
         var noClasses = new HeroProfile(new ProfileRules(BaseStats, Levels, Difficulty));
-        Assert.Equal(HeroClass.None, noClasses.Class);
+        Assert.Equal(HeroClassId.None, noClasses.Class);
         Assert.Equal((1f, 0f, 0f, 0f), Primaries(noClasses.Stats));
         Assert.Equal(1f, noClasses.StartingPrimary(StatId.Strength));
     }
