@@ -146,7 +146,11 @@ func run() -> void:
 	var next_btn: Button = hud.get_node("%NextWaveButton")
 
 	ok(rc.State == 1 and rc.CurrentWave == 1, "старт: State == WaveInProgress, волна 1")
-	ok(hero.global_position.distance_to(scene.get_node("Arena01/HeroStart").global_position) < 0.01, "герой в HeroStart")
+	# Шаг 14: арену уровня (LevelDef.Arena) Main ставит под узел Stage, точку старта даёт скрипт Arena.
+	var stage: Node3D = scene.get_node("Stage")
+	ok(stage.get_child_count() == 1 and stage.get_child(0).name == "Arena01" and rc.Level.Arena.resource_path == "res://features/arenas/arena_01.tscn",
+		"под Stage одна арена уровня: %s" % [stage.get_children()])
+	ok(hero.global_position.distance_to(stage.get_node("Arena01").HeroStart.global_position) < 0.01, "герой в HeroStart")
 	ok(wave_label.text == "Волна 1 / 10", "счётчик волны: " + wave_label.text)
 	ok(enemies_label.text == "Осталось: %d / %d" % [rc.EnemiesTotal, rc.EnemiesTotal], "счётчик врагов: " + enemies_label.text)
 	ok(scene.get_node("Enemies").get_child_count() == 0, "в кадре старта врагов ещё нет")

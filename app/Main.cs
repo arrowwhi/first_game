@@ -1,4 +1,5 @@
 using System;
+using Game.Arenas;
 using Game.Core.Items;
 using Game.Core.Progression;
 using Game.DevTools;
@@ -12,7 +13,9 @@ using Godot;
 namespace Game.App;
 
 /// <summary>
-/// Корень главной сцены: собирает заход шага 3. Ставит героя в точку старта арены, подключает HUD
+/// Корень главной сцены: собирает заход шага 3. Шаг 14: берёт уровень по выбору лагеря (Session.SelectedLevelId)
+/// из своего списка, ставит его арену (LevelDef.Arena) под узел Stage и отдаёт заходу уровень и точки появления арены.
+/// Ставит героя в точку старта арены, подключает HUD
 /// к здоровью, щиту и слотам оружия героя и к заходу, запускает заход и по просьбе HUD перезапускает его перезагрузкой сцены.
 /// Снаряды и удары по площади оружия героя кладутся в узел Projectiles.
 /// Врагов создаёт заход (RunController и его WaveSpawner), состоянием захода владеет он же.
@@ -41,8 +44,21 @@ public partial class Main : Node3D
     [Export] private RunController _run = null!;
     [Export] private DebugPanel _debugPanel = null!;
 
-    /// <summary>Точка, где встаёт герой. Узел из сцены арены.</summary>
-    [Export] private Node3D _heroStart = null!;
+    // ---------- Уровень и арена (шаг 14) ----------
+
+    /// <summary>Куда ставится арена уровня. Пустой Node3D главной сцены.</summary>
+    [Export] private Node3D _stage = null!;
+
+    /// <summary>
+    /// Уровни, которые может выбрать лагерь: уровень захода ищется здесь по Session.SelectedLevelId.
+    /// Явный список, а не сканирование папки (CLAUDE.md, «Данные», правило 5).
+    /// </summary>
+    [Export] private Godot.Collections.Array<LevelDef> _levels = new();
+
+    /// <summary>
+    /// Уровень сцены по умолчанию: когда Session нет, уровень в ней не выбран или выбранного Id нет в списке _levels.
+    /// </summary>
+    [Export] private LevelDef? _defaultLevel;
 
     /// <summary>Куда оружие героя кладёт снаряды и удары по площади: живёт столько же, сколько сцена, переживает смену оружия.</summary>
     [Export] private Node3D _projectilesRoot = null!;
@@ -82,9 +98,10 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
-        // Дети уже прошли _Ready (сначала дети, потом родитель): герой, арена, заход и HUD готовы.
+        // Дети уже прошли _Ready (сначала дети, потом родитель): герой, заход и HUD готовы.
         // Заход к этому моменту и в дереве: StartRun проверяет это.
-        _hero.GlobalPosition = _heroStart.GlobalPosition;
+        // Арена уровня — до всего остального: герою нужна точка старта, заходу — уровень и точки появления.
+        SetupLevel();
         _hero.ProjectileParent = _projectilesRoot;
 
         // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
@@ -191,6 +208,59 @@ public partial class Main : Node3D
         // ReloadCurrentScene сразу вынимает текущую сцену из дерева, а сигнал пришёл посреди обработки
         // нажатия кнопки HUD. CallDeferred откладывает вызов до конца кадра (в C++ — лямбда в очереди главного цикла).
         GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
+    }
+
+    // ---------- Уровень и арена (шаг 14) ----------
+
+    // Уровень по выбору лагеря, его арена под Stage, герой в точку старта арены. Уровень, которого нет в списке
+    // (или выбор без Session), — уровень сцены по умолчанию. Отдельного предупреждения о такой подмене нет:
+    // о несовпадении с выбором лагеря сообщают SetupTier («заход идёт на ступени 1») и OnRunWon («ступень не отмечена»).
+    private void SetupLevel()
+    {
+        LevelDef? level = ResolveLevel();
+        if (level == null)
+        {
+            // Пустое поле сцены: заход не начнётся — без арены у него нет точек появления, StartRun сообщит об этом.
+            GD.PushError($"{Name}: уровень не выбран и уровень сцены по умолчанию (_defaultLevel) не задан, арены нет.");
+            return;
+        }
+        _run.SetupLevel(level);
+
+        if (level.Arena == null)
+        {
+            GD.PushError($"{Name}: у уровня {level.Id} не задана сцена арены (LevelDef.Arena), арены нет.");
+            return;
+        }
+
+        Node instance = level.Arena.Instantiate();
+        // «is not Arena arena» — проверка типа с объявлением переменной, как dynamic_cast<Arena*> с проверкой на nullptr.
+        if (instance is not Arena arena)
+        {
+            // Корень не того класса: узел вне дерева удаляется сразу (Free, а не QueueFree — в дереве его нет).
+            instance.Free();
+            // Без арены заход не начнётся: StartRun сообщит, что у него нет точек появления.
+            GD.PushError($"{Name}: корень сцены арены {level.Arena.ResourcePath} уровня {level.Id} — не Arena, арены нет.");
+            return;
+        }
+
+        _stage.AddChild(arena);
+        _run.SetSpawnPoints(arena.SpawnPoints);
+        _hero.GlobalPosition = arena.HeroStart.GlobalPosition;
+    }
+
+    // null — только если _defaultLevel в сцене не задан.
+    private LevelDef? ResolveLevel()
+    {
+        string selectedId = GetNodeOrNull<Session>(Session.AutoloadPath)?.SelectedLevelId ?? "";
+        if (selectedId.Length > 0)
+        {
+            foreach (LevelDef level in _levels)
+            {
+                if (level != null && level.Id == selectedId)
+                    return level;
+            }
+        }
+        return _defaultLevel;
     }
 
     // ---------- Добыча (шаг 9) ----------

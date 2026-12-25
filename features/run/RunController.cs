@@ -50,6 +50,11 @@ namespace Game.Run;
 /// Без SetupTier заход идёт на ступени 1 с множителями 1. Откуда берутся числа (правила ступеней, выбор игрока),
 /// контроллер не знает.
 /// </para>
+/// <para>
+/// Уровень и точки появления (шаг 14). Корень захода Main до StartRun вызывает SetupLevel (уровень, выбранный в лагере)
+/// и SetSpawnPoints (точки появления арены этого уровня). Без этих вызовов работают [Export]-поля сцены: так настроены
+/// песочницы и тестовые сцены (run_sandbox.tscn и другие), где арена стоит в сцене прямо.
+/// </para>
 /// </remarks>
 public partial class RunController : Node
 {
@@ -120,6 +125,7 @@ public partial class RunController : Node
 
     // Зависимости. В открытый контракт не входят: менеджер волн может их поменять.
 
+    /// <summary>Уровень захода по умолчанию; SetupLevel до старта его заменяет.</summary>
     [Export] private LevelDef _level = null!;
 
     /// <summary>Цель врагов и источник поражения (Hero.Died).</summary>
@@ -128,7 +134,10 @@ public partial class RunController : Node
     /// <summary>Родитель созданных врагов.</summary>
     [Export] private Node3D _enemiesRoot = null!;
 
-    /// <summary>Узел, чьи дочерние Node3D — точки появления врагов (в arena_01.tscn это SpawnPoints).</summary>
+    /// <summary>
+    /// Узел, чьи дочерние Node3D — точки появления врагов (в arena_01.tscn это SpawnPoints). Умолчание сцены;
+    /// SetSpawnPoints до старта его заменяет.
+    /// </summary>
     [Export] private Node3D _spawnPoints = null!;
 
     /// <summary>
@@ -289,6 +298,37 @@ public partial class RunController : Node
         Tier = tier;
         EnemyHealthMultiplier = enemyHealthMultiplier;
         EnemyDamageMultiplier = enemyDamageMultiplier;
+    }
+
+    /// <summary>
+    /// Задаёт уровень захода вместо уровня из сцены (поле _level). Звать до StartRun: после старта уровень не меняется,
+    /// вызов пишет ошибку и ничего не делает. Данные уровня проверяет StartRun.
+    /// </summary>
+    public void SetupLevel(LevelDef level)
+    {
+        if (State != RunState.NotStarted)
+        {
+            GD.PushError($"{Name}: SetupLevel({level?.Id}) после начала захода, уровень не изменён.");
+            return;
+        }
+
+        _level = level;
+    }
+
+    /// <summary>
+    /// Задаёт узел точек появления врагов (его дочерние Node3D) вместо узла из сцены (поле _spawnPoints): так Main
+    /// передаёт точки арены, которую сам поставил. Звать до StartRun: после старта вызов пишет ошибку и ничего не делает.
+    /// Есть ли у узла точки, проверяет StartRun.
+    /// </summary>
+    public void SetSpawnPoints(Node3D spawnPoints)
+    {
+        if (State != RunState.NotStarted)
+        {
+            GD.PushError($"{Name}: SetSpawnPoints({spawnPoints?.Name}) после начала захода, точки появления не изменены.");
+            return;
+        }
+
+        _spawnPoints = spawnPoints;
     }
 
     /// <summary>
