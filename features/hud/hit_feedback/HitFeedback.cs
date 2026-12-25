@@ -394,7 +394,8 @@ public partial class HitFeedback : Node3D
 
     private void OnHealed(Target target, float amount)
     {
-        if (IsInstanceValid(target.Owner))
+        // Лечение меньше половины единицы (вампиризм с удара по толпе) не показывается: иначе «+1» на каждую цель.
+        if (amount >= 0.5f && IsInstanceValid(target.Owner))
             ShowNumber("+" + FormatAmount(amount), _healColor, _fontSize, target.Owner.GlobalPosition, target);
     }
 
