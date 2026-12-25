@@ -343,8 +343,22 @@ public partial class Session : Node
 
         SelectedLevelId = levelId;
         SelectedTier = tier;
+        _lastTierByLevel[levelId] = tier;
         return true;
     }
+
+    // ---------- Последняя ступень уровня (шаг 14) ----------
+
+    // Последняя выбранная ступень каждого уровня за этот запуск игры. Лагерь возвращает ступень арены, когда игрок
+    // уходит в бесконечный режим и потом снова выбирает арену. Только в памяти, формат сохранения не меняется.
+    private readonly Dictionary<string, int> _lastTierByLevel = new();
+
+    /// <summary>
+    /// Последняя ступень, выбранная на уровне через <see cref="TrySelectRun"/> за этот запуск игры; 0 — не выбиралась.
+    /// Новый профиль (<see cref="ProfileReplacedEventHandler">ProfileReplaced</see>) сбрасывает её вместе с выбором
+    /// захода.
+    /// </summary>
+    public int LastSelectedTier(string levelId) => _lastTierByLevel.GetValueOrDefault(levelId);
 
     private void ReplaceProfile(HeroProfile profile)
     {
@@ -352,6 +366,7 @@ public partial class Session : Node
         // Ступени открыты по профилю: выбор от старого профиля к новому не переносится.
         SelectedLevelId = "";
         SelectedTier = 1;
+        _lastTierByLevel.Clear();
         EmitSignal(SignalName.ProfileReplaced);
     }
 
