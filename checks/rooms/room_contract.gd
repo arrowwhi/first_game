@@ -212,15 +212,17 @@ func check_room(packed: PackedScene) -> void:
 				z1 = maxf(z1, a.end.z)
 		if top < 2.49:
 			low_shape.append(String(b.name))
-		# Посреди комнаты — форма не касается северной, западной и восточной стен: такое препятствие может закрыть
-		# героя от камеры. Южная стена ближе к камере: касание её (и южные углы) проверяется как середина комнаты.
+		# Камера смотрит с юга: препятствие закрывает от неё то, что лежит севернее. Выше 1,5 м (до 2,2 м) можно только
+		# вплотную к северной стене — за ним только стена. У западной и восточной стен севернее препятствия лежит пол,
+		# там может стоять герой, поэтому они, как и южная стена, проверяются как середина комнаты.
 		var at_south := z1 >= HALF_D - 0.05
-		var at_wall := not at_south and (x0 <= -HALF_W + 0.05 or x1 >= HALF_W - 0.05 or z0 <= -HALF_D + 0.05)
+		var at_north := not at_south and z0 <= -HALF_D + 0.05
+		var limit := 2.2 if at_north else 1.55
 		var visual := mesh_top(b)
-		if not at_wall and visual > 1.55:
+		if visual > limit:
 			high.append("%s %.2f" % [b.name, visual])
 	ok(low_shape.is_empty(), "%s: формы препятствий не ниже 2,5 м (перекрывают снаряды): %s" % [label, low_shape])
-	ok(high.is_empty(), "%s: препятствия посреди комнаты видны не выше 1,5 м: %s" % [label, high])
+	ok(high.is_empty(), "%s: препятствия видны не выше 1,5 м, у северной стены не выше 2,2 м: %s" % [label, high])
 
 	print("== Двери по серединам стен")
 	var door_ok := []
