@@ -15,6 +15,12 @@ extends SceneTree
 # Стили: stand — идёт к ближайшему врагу и бьёт (лук и посох — ближайшего видимого: колонны перекрывают снаряды);
 # с мечом поднимает щит, когда враг ближнего боя рядом в замахе
 # или рывке (MeleeAttackState, DashState) и меч не в замахе. kite — держит дистанцию 6–11 м, отходит от ближних.
+# skirmish (только меч, шаг 14) — как stand, но после каждого удара, если рядом (ближе 3,5 м) двое и больше врагов
+# или запас ниже 50%, 0,6 с отходит от толпы (как kite) и возвращается: «подход — удар — отход», щит тот же.
+# spacing (только меч, шаг 14) — держит цель на краю досягаемости меча (1,6–1,95 м; меч достаёт на 2,1 м, мелкий
+# скелет — на 1,4, воин — на 1,8) и бьёт; враг ближнего боя в замахе или ударе (фаза атаки Windup/Active, рывок)
+# ближе своей дальности + 0,7 м — щит, если он есть и меч свободен, иначе отход от толпы; трое и больше ближе 2,5 м —
+# тоже отход. Бьёт в восстановлении врага и между его ударами.
 # Застревание: если 8 с нет урона по врагам и убийств, бот 3 с идёт прямо к ближайшему врагу и бьёт его.
 # Волна дольше 240 с — оставшиеся враги добиваются и пишутся в timeout_left (тайм-аут — признак сбоя бота).
 # Способности: случайный выбор из предложенных (зерно --seed). Применяемые: огненный шар — враг ближе 15 м,
@@ -28,6 +34,22 @@ extends SceneTree
 #     --kit=sword_start --style=stand --tier=1 --seed=1 --out=/путь/result.json [--save=/путь/tmp_save.json]
 # С ключом --check это сценарий раннера checks/run.sh: заход доходит до победы, волны не упираются в предел времени.
 # Пачка прогонов — checks/balance/run_grid.sh. Результат — одна строка JSON в файле --out (дописывается).
+#
+# Режим --mode=endless (шаг 14, баланс бесконечного режима): заход «до смерти» в настоящей комнате игры. Набор ставит
+# та же проба, затем Session выбирает уровень endless (как лагерь: TrySelectRun("endless", 1)), сцена — main.tscn.
+# Здесь герой смертен по-настоящему: виртуального здоровья нет, подбор включён, дополнительные жизни работают, как
+# в игре. В бою бот идёт к зелью здоровья ближе 12 м, когда здоровья меньше 45%; после зачистки и выбора способности
+# собирает лежащие зелья (если здоровье не полное, не дольше 10 с) и идёт в ближайший открытый выход (через 20 с
+# без перехода — перенос к двери, счётчик teleports). Заход кончается смертью, пределом глубины (--max-depth,
+# по умолчанию 40 зачищенных комнат) или пределом игрового времени (--time-limit, по умолчанию 5400 с).
+# Комната дольше 240 с добивается, как волна (timeouts). По каждой комнате пишется время боя и перехода,
+# урон по герою до и после щита и по источникам, здоровье в начале и в конце, выпитые зелья, состав и убитое
+# здоровье врагов (вместе с призванными боссом: EnemySpawned приходит и о них); итог — глубина смерти (death_depth,
+# 0 — не умер) и число зачищенных комнат. Набор --kit — любой из kits.json; --tier в этом режиме не действует.
+#   HOME=/tmp/endless_home_1 godot-mono --headless --path . --fixed-fps 60 -s res://checks/balance/combat_bot.gd -- \
+#     --mode=endless --kit=bow_start --style=kite --seed=1 --max-depth=40 --out=/путь/result.jsonl
+# С ключом --check (--mode=endless --max-depth=3): сценарий раннера — три комнаты подряд с переходами через двери.
+# Пачка прогонов бесконечного режима — checks/balance/run_endless.sh, сводка — summarize_endless.gd.
 
 const SCENE := "res://app/main.tscn"
 const KITS := "res://checks/balance/kits.json"
@@ -44,6 +66,8 @@ var out_path := ""
 var save_path := ""
 # --check: сценарий раннера checks/run.sh (один заход, PASS/FAIL и строка ИТОГ).
 var check_mode := false
+# arena — заход на уровне арены с виртуальным здоровьем; endless — бесконечный режим до смерти.
+var mode := "arena"
 
 var rng := RandomNumberGenerator.new()
 var scene: Node
@@ -93,9 +117,46 @@ var blocking := false
 # Застревание: нет урона по врагам 8 с — 3 с идти прямо к ближайшему (стрелок за колонной, враг в углу).
 var frames_since_progress := 0
 var force_approach_frames := 0
+# skirmish: удар начат (ждём конца замаха) и оставшиеся кадры отхода.
+var swung := false
+var retreat_frames := 0
+const SKIRMISH_CROWD_RANGE := 3.5
+const SKIRMISH_RETREAT_FRAMES := 36
 var unstuck_count := 0
 var timeout_left: Array = []
 var started_msec := 0
+
+# ---------- Бесконечный режим (--mode=endless) ----------
+const ENDLESS_LEVEL := "endless"
+const POTION_FIGHT_HP := 0.45
+const POTION_FIGHT_RANGE := 12.0
+const POTION_GATHER_LIMIT := 10.0
+const EXIT_TELEPORT_AFTER := 20.0
+var max_depth := 40
+var time_limit := 5400.0
+var flow: Node
+var loot: Node
+var rooms: Array = []
+var room_active := false
+var room_depth := 0
+var room_frames := 0
+var gap_frames := 0
+var gather_frames := 0
+var exit_frames := 0
+var total_frames := 0
+var r_pre := 0.0
+var r_post := 0.0
+var r_heal := 0.0
+var r_potions := 0
+var r_src := {}
+var r_hp_start := 0.0
+var r_comp := {}
+var r_timeout := 0
+var potions_picked := 0
+var revives := 0
+var teleports := 0
+var rooms_entered := 0
+var end_reason := ""
 
 class Driver extends Node:
 	var bot
@@ -114,17 +175,24 @@ func _initialize() -> void:
 			"seed": seed_value = int(kv[1])
 			"out": out_path = kv[1]
 			"save": save_path = kv[1]
+			"mode": mode = kv[1]
+			"max-depth": max_depth = int(kv[1])
+			"time-limit": time_limit = float(kv[1])
 	check_mode = OS.get_cmdline_user_args().has("--check")
 	if kit.begins_with("bow"):
 		weapon_kind = "bow"
 	elif kit.begins_with("staff"):
 		weapon_kind = "staff"
 	rng.seed = seed_value * 7919 + tier
-	run.call_deferred()
+	if mode == "endless":
+		run_endless.call_deferred()
+	else:
+		run.call_deferred()
 
 func _physics_process(_delta: float) -> bool:
 	# Бессмертие: максимум 1e6, текущее около 9e5, чтобы лечение (Heal) проходило и было видно в сигнале Healed.
-	if hero != null and is_instance_valid(hero) and not hero.IsDead:
+	# В бесконечном режиме герой смертен.
+	if mode != "endless" and hero != null and is_instance_valid(hero) and not hero.IsDead:
 		var h = hero.Health
 		if h.MaxHealth < 1e5:
 			h.SetMaxHealth(1e6)
@@ -240,6 +308,13 @@ func nearest(list: Array) -> Node3D:
 # ---------- Измерения ----------
 
 func _on_hit(dealt: float, absorbed: float, _crit: bool, src: Vector3) -> void:
+	if mode == "endless":
+		var by := source_of(src)
+		r_pre += dealt + absorbed
+		r_post += dealt
+		r_src[by] = r_src.get(by, 0.0) + dealt
+		dmg_by_source[by] = dmg_by_source.get(by, 0.0) + dealt
+		return
 	w_pre += dealt + absorbed
 	w_post += dealt
 	var who := source_of(src)
@@ -277,6 +352,11 @@ func _on_pickup(node: Node) -> void:
 		v_hp2 = minf(v_max, v_hp2 + potion_fraction * v_max)
 
 func _on_healed(amount: float) -> void:
+	if mode == "endless":
+		if rc != null and rc.State == 1:
+			r_heal += amount
+			heal_total += amount
+		return
 	if rc == null or rc.State != 1:
 		return
 	sync_max()
@@ -292,6 +372,8 @@ func _on_dealt(_target, damage: float, _crit: bool) -> void:
 
 func _on_spawned(enemy) -> void:
 	enemy.Died.connect(_on_enemy_died.bind(enemy, rc.CurrentWave))
+	if mode == "endless":
+		r_comp[enemy.Def.Id] = r_comp.get(enemy.Def.Id, 0) + 1
 
 func _on_enemy_died(enemy, wave: int) -> void:
 	frames_since_progress = 0
@@ -453,6 +535,11 @@ func threatens(e: Node) -> bool:
 	return file == "MeleeAttackState.cs" or file == "DashState.cs"
 
 func drive() -> void:
+	if hero == null:
+		return
+	if mode == "endless" and rc != null and rc.State == 2 and not hero.IsDead:
+		drive_intermission()
+		return
 	if rc == null or rc.State != 1 or hero.IsDead:
 		steer(Vector3.ZERO)
 		set_block(false)
@@ -480,12 +567,17 @@ func drive() -> void:
 		steer(Vector3.ZERO if dist <= 1.5 else dir_to(t.global_position))
 		return
 
+	if mode == "endless" and drive_to_potion_in_fight(t, dist, aim_point):
+		return
 	if weapon_kind == "melee":
 		drive_melee(list, t, dist, aim_point)
 	else:
 		drive_ranged(list, t, dist, aim_point)
 
 func drive_melee(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> void:
+	if style == "spacing":
+		drive_spacing(list, t, dist, aim_point)
+		return
 	# Щит: враг ближнего боя рядом в замахе или рывке, меч свободен.
 	var threat := false
 	if hero.Shield.Available and not hero.Shield.IsBroken and not hero.Weapon.IsBusy:
@@ -498,10 +590,66 @@ func drive_melee(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> voi
 	if threat:
 		steer(Vector3.ZERO)
 		return
+	if style == "skirmish":
+		if swung and not hero.Weapon.IsBusy:
+			swung = false
+			var crowd := 0
+			for e in list:
+				if flat(e.global_position - hero.global_position).length() < SKIRMISH_CROWD_RANGE:
+					crowd += 1
+			var h = hero.Health
+			if crowd >= 2 or h.Current < 0.5 * h.MaxHealth:
+				retreat_frames = SKIRMISH_RETREAT_FRAMES
+		if retreat_frames > 0:
+			retreat_frames -= 1
+			steer(flee_dir(list))
+			return
+	hero.AimAtWorldPoint(aim_point)
+	if dist <= MELEE_REACH:
+		if hero.TryAttack() and style == "skirmish":
+			swung = true
+	steer(Vector3.ZERO if dist <= 1.5 else dir_to(t.global_position))
+
+const SPACING_MIN := 1.6
+const SPACING_MAX := 1.95
+const SPACING_DANGER_PAD := 0.7
+const SPACING_CROWD_RANGE := 2.5
+
+# Стиль spacing: см. шапку. Фаза атаки врага: 0 — замах, 1 — удар, 2 — восстановление (EnemyAttackState.Phase).
+func drive_spacing(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> void:
+	var danger: Node3D = null
+	var crowd := 0
+	for e in list:
+		var d: float = flat(e.global_position - hero.global_position).length()
+		if d < SPACING_CROWD_RANGE:
+			crowd += 1
+		if not threatens(e):
+			continue
+		var st = e.StateMachine.Current
+		var phase = st.get("Phase")
+		var reach: float = st.get("Range") if st.get("Range") != null else 2.5
+		if (phase == null or int(phase) != 2) and d < reach + SPACING_DANGER_PAD:
+			danger = e
+			break
+	if danger != null:
+		if hero.Shield.Available and not hero.Shield.IsBroken and not hero.Weapon.IsBusy:
+			set_block(true)
+			hero.AimAtWorldPoint(danger.global_position)
+			steer(Vector3.ZERO)
+		else:
+			set_block(false)
+			steer(flee_dir(list))
+		return
+	set_block(false)
 	hero.AimAtWorldPoint(aim_point)
 	if dist <= MELEE_REACH:
 		hero.TryAttack()
-	steer(Vector3.ZERO if dist <= 1.5 else dir_to(t.global_position))
+	if dist < SPACING_MIN or crowd >= 3:
+		steer(flee_dir(list))
+	elif dist > SPACING_MAX:
+		steer(dir_to(t.global_position))
+	else:
+		steer(Vector3.ZERO)
 
 # Прямая видимость на высоте груди: колонны и стены (слой world) перекрывают снаряды.
 func sees(e: Node3D) -> bool:
@@ -555,3 +703,248 @@ func use_abilities(list: Array, t: Node3D, dist: float) -> void:
 		if want:
 			hero.AimAtWorldPoint(t.global_position + Vector3(0, 1.0, 0))
 			ab.TryUseSlot(slot)
+
+# ---------- Бесконечный режим: заход до смерти ----------
+
+func run_endless() -> void:
+	started_msec = Time.get_ticks_msec()
+	var session = root.get_node("Session")
+	if save_path == "":
+		var tmp := OS.get_environment("CHECKS_TMP")
+		save_path = (tmp if tmp != "" else OS.get_cache_dir()).path_join("balance_endless_save.json")
+	session.SavePath = save_path
+	var setup = load("res://app/probes/BalanceKitProbe.cs").new()
+	if not setup.Apply(session, ProjectSettings.globalize_path(KITS), kit, 1):
+		push_error("набор не применился: " + setup.Error)
+		quit(2)
+		return
+	# Как лагерь: бесконечный режим выбран в Session, Main берёт уровень по SelectedLevelId.
+	if not session.TrySelectRun(ENDLESS_LEVEL, 1):
+		push_error("уровень %s не выбирается" % ENDLESS_LEVEL)
+		quit(2)
+		return
+	print("набор ", kit, ": ", setup.Describe(session))
+
+	var inst: Node = load(SCENE).instantiate()
+	inst.get_node("Run").set("_abilitySeed", seed_value)
+	inst.set("_lootSeed", seed_value)
+	inst.set("_endlessSeed", seed_value * 1009 + 17)
+	root.add_child(inst)
+	current_scene = inst
+	await physics_frame
+	await physics_frame
+	scene = inst
+	rc = scene.get_node("Run")
+	hero = scene.get_node("Hero")
+	flow = rc.get_node("RoomFlow")
+	loot = scene.get_node("LootController")
+	ab = rc.Abilities
+	enemies_root = scene.get_node("Enemies")
+	pickups_root = scene.get_node("Pickups")
+	nav_map = hero.get_world_3d().navigation_map
+	if not rc.IsEndless or not flow.IsSetUp:
+		push_error("заход не в бесконечном режиме: IsEndless %s, поток комнат %s" % [rc.IsEndless, flow.IsSetUp])
+		quit(2)
+		return
+
+	var driver := Driver.new()
+	driver.bot = self
+	hero.add_child(driver)
+
+	hero.get_node("HurtboxComponent").HitResolved.connect(_on_hit)
+	hero.Health.Healed.connect(_on_healed)
+	hero.DamageDealt.connect(_on_dealt)
+	hero.Revived.connect(_on_revived)
+	loot.HealthPotionPicked.connect(_on_potion_picked)
+	rc.EnemySpawned.connect(_on_spawned)
+	rc.WaveStarted.connect(_on_room_started)
+	rc.WaveCleared.connect(_on_room_cleared)
+	flow.RoomEntered.connect(_on_room_entered)
+	# Первая комната могла начаться до подписки: враги появляются не раньше предупреждения, поэтому они не потеряны.
+	if rc.State == 1 and not room_active:
+		_on_room_started(rc.CurrentWave, 0)
+	print("бесконечный режим: уровень %s, здоровье %.0f, броня %.1f, урон оружия %.1f" % [rc.Level.Id, real_max(),
+		hero.Stats.GetStat(14), hero.Weapon.Damage])
+
+	while true:
+		await physics_frame
+		total_frames += 1
+		if rc.State == 4:
+			end_reason = "death"
+			break
+		if rc.IsChoosingAbility:
+			await choose_all()
+			continue
+		if rc.State == 1:
+			room_frames += 1
+			if room_frames > WAVE_TIME_LIMIT * 60 and r_timeout == 0:
+				r_timeout = 1
+				timeouts += 1
+				for e in alive():
+					timeout_left.append("к%d:%s@%.0fм" % [room_depth, e.Def.Id, flat(e.global_position - hero.global_position).length()])
+				for e in alive():
+					e.Health.TakeDamage(1e9)
+		elif rc.State == 2:
+			gap_frames += 1
+			if flow.RoomsCleared >= max_depth:
+				end_reason = "max_depth"
+				break
+		if total_frames > time_limit * 60.0:
+			end_reason = "time_limit"
+			break
+	if end_reason == "death" and room_active:
+		close_room(true)
+	release_inputs()
+	finish_endless()
+
+func _on_revived(_lives_left: int) -> void:
+	revives += 1
+
+func _on_potion_picked(_fraction: float) -> void:
+	r_potions += 1
+	potions_picked += 1
+
+func _on_room_entered(_depth: int, _entry: int) -> void:
+	rooms_entered += 1
+
+func _on_room_started(wave: int, _total: int) -> void:
+	# Время между зачисткой прошлой комнаты и началом этой (выбор, путь к двери, затемнение, ожидание навигации).
+	if rooms.size() > 0:
+		rooms[rooms.size() - 1]["gap"] = snappedf(gap_frames / 60.0, 0.01)
+	room_active = true
+	room_depth = wave
+	room_frames = 0
+	gap_frames = 0
+	gather_frames = 0
+	exit_frames = 0
+	r_pre = 0.0
+	r_post = 0.0
+	r_heal = 0.0
+	r_potions = 0
+	r_src = {}
+	r_comp = {}
+	r_timeout = 0
+	r_hp_start = hero.Health.Current / hero.Health.MaxHealth
+
+func _on_room_cleared(_wave: int, _total: int) -> void:
+	close_room(false)
+
+func close_room(died: bool) -> void:
+	room_active = false
+	var t := room_frames / 60.0
+	var src := {}
+	for k in r_src:
+		src[k] = snappedf(r_src[k], 0.1)
+	rooms.append({
+		"depth": room_depth, "time": snappedf(t, 0.01), "gap": 0.0, "died": died,
+		"dmg_pre": snappedf(r_pre, 0.1), "dmg_post": snappedf(r_post, 0.1), "heal": snappedf(r_heal, 0.1),
+		"hp_start": snappedf(r_hp_start, 0.001), "hp_end": snappedf(maxf(hero.Health.Current, 0.0) / hero.Health.MaxHealth, 0.001),
+		"max_hp": snappedf(hero.Health.MaxHealth, 0.1), "potions": r_potions, "comp": r_comp.duplicate(),
+		"kills": kills_by_wave.get(room_depth, 0), "killed_hp": snappedf(killed_hp_by_wave.get(room_depth, 0.0), 0.1),
+		"hero_dps": snappedf(w_hero_dmg / maxf(t, 0.01), 0.01), "src": src, "timeout": r_timeout,
+	})
+	w_hero_dmg = 0.0
+
+func drive_intermission() -> void:
+	set_block(false)
+	if rc.IsChoosingAbility or flow.IsTransitioning or hero.IsInputLocked:
+		steer(Vector3.ZERO)
+		return
+	var exits: Array = flow.OpenExits
+	if exits.is_empty():
+		steer(Vector3.ZERO)
+		return
+	# Зелья здоровья: при полном здоровье они не подбираются и пропадают при выходе.
+	if hero.Health.Current < hero.Health.MaxHealth and gather_frames < POTION_GATHER_LIMIT * 60:
+		var p := nearest_potion(1e9)
+		if p != null:
+			gather_frames += 1
+			steer(dir_to(p.global_position))
+			return
+	exit_frames += 1
+	var door: Node3D = nearest(exits)
+	var center: Vector3 = flow.CurrentRoom.global_position
+	var inward := flat(center - door.global_position).normalized()
+	var inside: Vector3 = door.global_position + inward * 2.5
+	var target: Vector3 = door.global_position + inward * 0.3
+	if exit_frames > EXIT_TELEPORT_AFTER * 60:
+		hero.global_position = Vector3(target.x, hero.global_position.y, target.z)
+		teleports += 1
+		exit_frames = 0
+		return
+	if flat(inside - hero.global_position).length() > 1.0 and flat(target - hero.global_position).length() > 2.5:
+		steer(dir_to(inside))
+	else:
+		steer(target - hero.global_position)
+
+func nearest_potion(max_dist: float) -> Node3D:
+	var best: Node3D = null
+	var bd := max_dist
+	for p in pickups_root.get_children():
+		if p.get("Kind") != 2 or p.is_queued_for_deletion():
+			continue
+		var d: float = flat(p.global_position - hero.global_position).length()
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+# В бою: здоровья меньше 45% и зелье ближе 12 м — бот идёт к нему, целится и бьёт ближайшего, если тот в досягаемости.
+func drive_to_potion_in_fight(t: Node3D, dist: float, aim_point: Vector3) -> bool:
+	if hero.Health.Current >= POTION_FIGHT_HP * hero.Health.MaxHealth:
+		return false
+	var p := nearest_potion(POTION_FIGHT_RANGE)
+	if p == null:
+		return false
+	set_block(false)
+	hero.AimAtWorldPoint(aim_point)
+	if dist <= (MELEE_REACH if weapon_kind == "melee" else hero.Weapon.Range * 0.9):
+		hero.TryAttack()
+	steer(dir_to(p.global_position))
+	return true
+
+func finish_endless() -> void:
+	# Смерть последнего врага комнаты приходит уже после WaveCleared: убийства дописываются в конце.
+	for r in rooms:
+		r["kills"] = kills_by_wave.get(r["depth"], 0)
+		r["killed_hp"] = snappedf(killed_hp_by_wave.get(r["depth"], 0.0), 0.1)
+		r["hp_per_s"] = snappedf(r["killed_hp"] / maxf(r["time"], 0.01), 0.01)
+	var cleared: int = flow.RoomsCleared
+	var res := {
+		"mode": "endless", "kit": kit, "style": style, "seed": seed_value, "weapon": weapon_kind,
+		"death_depth": room_depth if end_reason == "death" else 0, "rooms_cleared": cleared, "end": end_reason,
+		"max_depth": max_depth, "revives": revives, "potions_picked": potions_picked, "heal_total": snappedf(heal_total, 0.1),
+		"extra_lives": int(hero.Stats.GetStat(22)), "abilities": taken, "rooms": rooms, "timeouts": timeouts,
+		"timeout_left": timeout_left, "unstuck": unstuck_count, "teleports": teleports, "dmg_by_source": dmg_by_source,
+		"game_s": snappedf(total_frames / 60.0, 0.1), "wall_s": snappedf((Time.get_ticks_msec() - started_msec) / 1000.0, 0.1),
+	}
+	var line := JSON.stringify(res)
+	print("РЕЗУЛЬТАТ ", line)
+	if out_path != "":
+		var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
+		f.seek_end()
+		f.store_line(line)
+		f.close()
+	if check_mode:
+		var all_kills := true
+		var got := 0.0
+		for r in rooms:
+			all_kills = all_kills and r["kills"] > 0
+			got += r["dmg_post"]
+		var checks := [
+			[end_reason == "max_depth" and cleared == max_depth,
+				"зачищено %d комнат из %d подряд (исход %s)" % [cleared, max_depth, end_reason]],
+			[rooms_entered >= max_depth - 1 and teleports == 0,
+				"герой сам прошёл в двери: переходов %d, переносов к двери %d" % [rooms_entered, teleports]],
+			[timeouts == 0, "ни одна комната не упёрлась в предел %d с (тайм-аутов %d)" % [WAVE_TIME_LIMIT, timeouts]],
+			[all_kills and rooms.size() == max_depth, "в каждой комнате есть убийства (комнат %d)" % rooms.size()],
+			[got > 0.0, "урон по герою учтён (%.0f)" % got],
+		]
+		var fails := 0
+		for c in checks:
+			print(("PASS " if c[0] else "FAIL ") + c[1])
+			if not c[0]:
+				fails += 1
+		print("ИТОГ: проверок %d, провалов %d" % [checks.size(), fails])
+	hero = null
+	quit(0)

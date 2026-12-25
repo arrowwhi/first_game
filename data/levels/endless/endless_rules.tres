@@ -47,7 +47,7 @@ Role = 2
 [sub_resource type="Resource" id="Resource_boss"]
 script = ExtResource("2_enemy")
 EnemyScene = ExtResource("8_boss")
-Cost = 12
+Cost = 60
 MinDepth = 1
 Role = 3
 
@@ -59,8 +59,8 @@ FirstRoomBudget = 4
 BudgetPerRoom = 2
 MaxEnemiesPerRoom = 14
 BossPeriod = 10
-EliteFromDepth = 5
-RoomsPerTier = 6
+EliteFromDepth = 8
+RoomsPerTier = 9
 HealthGrowthPastLastTier = 1.05
 DamageGrowthPastLastTier = 1.04
 GroupDelay = 2.0
