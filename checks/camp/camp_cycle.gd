@@ -2,6 +2,8 @@ extends SceneTree
 
 # Проверка цикла шага 10: меню → новая игра → лагерь → заход → исход → лагерь → меню → «Продолжить»;
 # повреждённый файл, файл новой версии, подтверждение новой игры, двойные нажатия.
+# Шаг 14: лагерь по умолчанию выбирает бесконечный режим; цикл шага 10 и ступени идут на арене (pick_arena),
+# заход раздела магазина — бесконечный. Выбор режима целиком — checks/camp/run_mode.gd.
 # Запуск из корня репозитория: godot-mono [--headless] --path . --fixed-fps 60 -s <этот файл> [-- --shots=<папка>]
 # Проба: app/probes/CampProbe.cs. Настоящий user://save.json не трогается: автозагрузке Session подменяется
 # путь на временную папку прогона (CHECKS_TMP).
@@ -157,6 +159,12 @@ func menu_btn(menu: Node, name: String) -> Button:
 func camp_btn(camp: Node, name: String) -> Button:
 	return camp.get_node("Layout/TopBar/Row/" + name)
 
+# Шаг 14: по умолчанию лагерь выбирает бесконечный режим; цикл шага 10 и ступени идут на арене, как щелчок по пункту.
+func pick_arena(camp: Node) -> void:
+	var modes: OptionButton = camp.ModeSelect
+	modes.select(modes.get_item_index(1))
+	modes.item_selected.emit(modes.get_item_index(1))
+
 func run() -> void:
 	root.size = Vector2i(1152, 648)
 	await process_frame
@@ -201,7 +209,10 @@ func run() -> void:
 	ok(saved_count == 1, "Save при входе один раз (%d)" % saved_count)
 	ok(camp.StatusText == "", "строка состояния пуста")
 	ok(describe_file(a_path) == probe.Describe(session), "файл = профиль в памяти: " + describe_file(a_path))
-	ok(session.SelectedLevelId == "level_01" and session.SelectedTier == 1, "выбран level_01, ступень 1")
+	ok(camp.SelectedMode == 0 and session.SelectedLevelId == "endless" and session.SelectedTier == 1,
+		"по умолчанию выбран бесконечный режим: %s, ступень %d" % [session.SelectedLevelId, session.SelectedTier])
+	pick_arena(camp)
+	ok(session.SelectedLevelId == "level_01" and session.SelectedTier == 1, "выбрана «Арена»: level_01, ступень 1")
 	ok(camp.TierCount == 1, "в списке одна ступень")
 	var tabs: TabContainer = camp.get_node("Layout/Tabs")
 	ok(tabs.get_tab_title(0) == "Снаряжение" and tabs.get_tab_title(1) == "Характеристики" and tabs.get_tab_title(2) == "Магазин",
@@ -350,6 +361,8 @@ func run() -> void:
 	camp = await go(router.GoToCamp)
 	ok(camp.name == "CampScreen", "назад в лагерь")
 	ok(root.find_child("AbilityChoiceScreen", true, false) == null and not paused, "в лагере нет экрана выбора, паузы нет")
+	ok(camp.SelectedMode == 0, "уровень не из лагеря — лагерь вернулся к бесконечному режиму")
+	pick_arena(camp)
 	select = camp_btn(camp, "TierSelect")
 	select.select(1)
 	select.item_selected.emit(1)
@@ -375,7 +388,8 @@ func run() -> void:
 	inv = camp.get_node("Layout/Tabs/InventoryScreen")
 	ok(inv.CellAt(Vector2i(0, 1)).HasItem, "ячейка оружия 1 показывает меч")
 	stats = camp.get_node("Layout/Tabs/StatsScreen")
-	ok(camp.TierCount == 2 and session.SelectedTier == 2, "после загрузки высшая ступень 2 выбрана по умолчанию")
+	ok(camp.TierCount == 2 and camp.SelectedArenaTier == 2 and camp.SelectedMode == 0,
+		"после загрузки бесконечный режим, в списке арены по умолчанию высшая ступень 2")
 
 	print("== 9. Новая игра при сохранении — подтверждение")
 	menu = await go(router.GoToMainMenu)
@@ -669,6 +683,7 @@ func cycle10() -> void:
 	menu_btn(menu, "NewGame").pressed.emit()
 	var camp: Node = await go(func(): pick_class(menu))
 	ok(camp.name == "CampScreen" and FileAccess.file_exists(g_path), "новая игра → воин → лагерь, файл записан")
+	pick_arena(camp)
 	var inv: Node = camp.get_node("Layout/Tabs/InventoryScreen")
 	ok(probe.Item(session, W1).begins_with("sword/L1/Common") and probe.Item(session, W2) == ""
 		and probe.Item(session, SHIELD).begins_with("wooden_shield/L1/Common"),
@@ -766,6 +781,7 @@ func cycle10() -> void:
 	ok(slot >= 0, "найденный предмет надет: место %d, %s" % [slot, probe.Item(session, slot) if slot >= 0 else ""])
 	ok(describe_file(g_path) == probe.Describe(session), "надевание сохранено")
 	var item_stats: Array = probe.ItemStats(session, slot) if slot >= 0 else []
+	pick_arena(camp)
 	main = await enter_run(camp)
 	hero = main.get_node("Hero")
 	ok(probe.StatsDiff(hero, session) == "", "следующий заход: характеристики героя = профиля: " + probe.StatsDiff(hero, session))

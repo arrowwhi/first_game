@@ -9,8 +9,9 @@
 [ext_resource type="PackedScene" path="res://features/camp/shop/shop_screen.tscn" id="7_shop"]
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="8_panel"]
 [ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="9_settings"]
+[ext_resource type="Resource" path="res://data/levels/endless/endless.tres" id="10_endless"]
 
-[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_shopHint", "_campHint")]
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_shopHint", "_campHint", "_modeSelect", "_recordLabel")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,6 +21,7 @@ grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_camp")
 _level = ExtResource("3_level")
+_endlessLevel = ExtResource("10_endless")
 _itemDatabase = ExtResource("4_items")
 _tabs = NodePath("Layout/Tabs")
 _inventory = NodePath("Layout/Tabs/InventoryScreen")
@@ -42,12 +44,21 @@ _inventoryHint = NodePath("Layout/Hints/Box/InventoryHint")
 _statsHint = NodePath("Layout/Hints/Box/StatsHint")
 _shopHint = NodePath("Layout/Hints/Box/ShopHint")
 _campHint = NodePath("Layout/Hints/Box/CampHint")
+_modeSelect = NodePath("Layout/TopBar/Row/ModeSelect")
+_recordLabel = NodePath("Layout/TopBar/Row/Record")
 _tierFormat = "Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}"
 _saveFailedFormat = "Игра не сохранена. {0}"
 _classConfirmFormat = "Сменить класс на «{0}»? Оружие и щит уйдут в рюкзак, очки характеристик вернутся."
 _classBackpackFullFormat = "Класс не сменён: нет места в рюкзаке. Нужно свободных ячеек: {0}."
 _classSameText = "Класс не сменён: герой уже этого класса."
 _classUnknownFormat = "Класс не сменён: класса «{0}» нет в данных игры."
+_endlessModeText = "Бесконечные комнаты"
+_arenaModeText = "Арена: 10 волн"
+_recordOneFormat = "Рекорд: {0} комната"
+_recordFewFormat = "Рекорд: {0} комнаты"
+_recordManyFormat = "Рекорд: {0} комнат"
+_campHintEndlessText = "Класс меняется бесплатно, очки характеристик при этом возвращаются. В бесконечном режиме враги сильнее с каждой комнатой."
+_campHintArenaText = "Класс меняется бесплатно, очки характеристик при этом возвращаются. Следующая ступень арены открывается победой на предыдущей."
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -80,7 +91,7 @@ theme_override_constants/margin_bottom = 6
 [node name="Row" type="HBoxContainer" parent="Layout/TopBar"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Layout/TopBar/Row"]
 layout_mode = 2
@@ -97,10 +108,10 @@ text = "Класс:"
 custom_minimum_size = Vector2(140, 40)
 layout_mode = 2
 
-[node name="TierLabel" type="Label" parent="Layout/TopBar/Row"]
+[node name="ModeSelect" type="OptionButton" parent="Layout/TopBar/Row"]
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-theme_type_variation = &"DimLabel"
-text = "Сложность:"
+fit_to_longest_item = false
 
 [node name="TierSelect" type="OptionButton" parent="Layout/TopBar/Row"]
 custom_minimum_size = Vector2(200, 40)
@@ -109,8 +120,14 @@ size_flags_horizontal = 3
 text_overrun_behavior = 3
 fit_to_longest_item = false
 
+[node name="Record" type="Label" parent="Layout/TopBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+text = "Рекорд: 0 комнат"
+
 [node name="Run" type="Button" parent="Layout/TopBar/Row"]
-custom_minimum_size = Vector2(160, 40)
+custom_minimum_size = Vector2(140, 40)
 layout_mode = 2
 text = "В заход"
 
@@ -182,7 +199,7 @@ autowrap_mode = 3
 [node name="CampHint" type="Label" parent="Layout/Hints/Box"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
-text = "Класс меняется бесплатно, очки характеристик при этом возвращаются. Следующая ступень сложности открывается победой на предыдущей."
+text = "Класс меняется бесплатно, очки характеристик при этом возвращаются. В бесконечном режиме враги сильнее с каждой комнатой."
 autowrap_mode = 3
 
 [node name="StatusBar" type="MarginContainer" parent="Layout"]
