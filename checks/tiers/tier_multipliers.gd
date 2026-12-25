@@ -182,7 +182,7 @@ func check_kinds(wave, limit: int, need: Array) -> void:
 	var sp = load("res://features/run/WaveSpawner.cs").new()
 	sp.name = "TierSpawner"
 	sc.add_child(sp)
-	sp.Setup(hero, sc.get_node("Enemies"), sc.get_node("Arena01/SpawnPoints"))
+	sp.Setup(hero, sc.get_node("Enemies"), sc.get_node("Stage/Arena01").SpawnPoints)
 	sp.SetDifficulty(run_spawner.EnemyHealthMultiplier, run_spawner.EnemyDamageMultiplier)
 	sp.MaxAliveSummoned = 6
 	sp.connect("EnemySpawned", func(e): on_spawned(sp, e))

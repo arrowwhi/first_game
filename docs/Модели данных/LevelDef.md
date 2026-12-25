@@ -13,6 +13,7 @@ tags: [модель, ресурс]
 | Поле | Тип, единицы | По умолчанию | Смысл |
 |---|---|---|---|
 | `Id` | строка | `""` | имя файла без `.tres` (`level_01`); после появления сохранений не меняется |
+| `Arena` | `PackedScene` | нет | сцена арены уровня (шаг 14); её корень — скрипт [[Arena]] с точкой старта героя и точками появления. Ставит её под `Stage` главной сцены [[Main]]; корень не `Arena` или сцены нет — ошибка `Main`, заход не начнётся. Тип поля — `PackedScene`: потребовать в инспекторе корень определённого класса нельзя |
 | `Waves` | `Array<WaveDef>` | пусто | волны по порядку ([[WaveDef]]). Явный список, а не сканирование папки (`CLAUDE.md`, раздел «Данные», правило 5) |
 | `SpawnWarningTime` | с | 1 | за сколько секунд до появления врага подсвечивается место (`DESIGN.md`, раздел 7) |
 | `MaxAliveSummoned` | целое | 6 | сколько призванных боссом врагов может быть одновременно (вместе с ещё не появившимися); лишние из просьбы о призыве не создаются. См. [[Призыв босса в заходе]] |
@@ -23,17 +24,18 @@ tags: [модель, ресурс]
 
 ## Экземпляры
 
-| Файл | `Id` | Волны | `SpawnWarningTime` | `MaxAliveSummoned` | `ActiveChoiceBeforeWaves` | `IntermissionHealFraction` |
-|---|---|---|---|---|---|---|
-| `data/levels/level_01/level_01.tres` | `level_01` | `wave_01` … `wave_10` из той же папки ([[Волны первого уровня]]) | 1 с | 6 | `[1, 4]` (не записан, умолчание из кода) | 0,3 |
+| Файл | `Id` | `Arena` | Волны | `SpawnWarningTime` | `MaxAliveSummoned` | `ActiveChoiceBeforeWaves` | `IntermissionHealFraction` |
+|---|---|---|---|---|---|---|---|
+| `data/levels/level_01/level_01.tres` | `level_01` | `features/arenas/arena_01.tscn` ([[Arena01]]) | `wave_01` … `wave_10` из той же папки ([[Волны первого уровня]]) | 1 с | 6 | `[1, 4]` (не записан, умолчание из кода) | 0,3 |
 
 ## Кто читает
 
-- [[RunController]] — получает уровень в поле `_level` (в `run.tscn` задан `level_01.tres`), проверяет его перед стартом захода, отдаёт наружу как `Level`, считает `TotalWaves = Waves.Count`, передаёт `SpawnWarningTime` и `MaxAliveSummoned` в [[WaveSpawner]], по `ActiveChoiceBeforeWaves` ставит выбор применяемой в очередь перерыва, по `IntermissionHealFraction` лечит героя в перерыве.
+- [[Main]] — держит список уровней `_levels` и уровень по умолчанию `_defaultLevel`, выбирает уровень по `Session.SelectedLevelId`, ставит его `Arena` под `Stage` и передаёт уровень заходу (`RunController.SetupLevel`).
+- [[RunController]] — получает уровень от `Main` через `SetupLevel` (без вызова — поле `_level`, в `run.tscn` задан `level_01.tres`: так идут песочницы), проверяет его перед стартом захода, отдаёт наружу как `Level`, считает `TotalWaves = Waves.Count`, передаёт `SpawnWarningTime` и `MaxAliveSummoned` в [[WaveSpawner]], по `ActiveChoiceBeforeWaves` ставит выбор применяемой в очередь перерыва, по `IntermissionHealFraction` лечит героя в перерыве.
 
 ## Планы
 
-- Арены в `LevelDef` нет: сцену арены пока ставит сборка шага. Возможное расширение — поле со сценой арены, чтобы уровень сам выбирал её (план, не решено).
+- Шаг 14 (план, `PLAN.md`): второй вид геометрии — набор комнат `LevelDef.Rooms` и правила бесконечного режима `LevelDef.Endless`.
 
 ## Связи
 

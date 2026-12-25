@@ -120,6 +120,6 @@ tags: [класс, сцена]
 - Читает ввод через [[InputActions]].
 - В главной сцене его характеристики, оружие и щит задаёт [[HeroProfileBinder]] из профиля; `WeaponsChanged` связка переводит в активное место экипировки профиля.
 - Не знает о [[FollowCamera]]: берёт активную камеру у окна.
-- Стоит в сценах [[Main]], [[MeleeTest]], [[ShieldTest]], [[RangedWeaponTest]] (лук и меч в слотах), [[MagicWeaponTest]] (два посоха в слотах) и в тестовой сцене арены `features/arenas/arena_01_test.tscn` (см. [[Arena01]]).
+- Стоит в сценах [[Main]], [[MeleeTest]], [[ShieldTest]], [[RangedWeaponTest]] (лук и меч в слотах), [[MagicWeaponTest]] (два посоха в слотах) и в тестовой сцене арены `features/dev_tools/arena_01_test.tscn` (см. [[Arena01]]).
 - `DamageDealt` слушает отладочная панель [[DebugPanel]] (строка «Последний удар»); в главной сцене её подключает [[Main]] через `Setup(hero.Stats, hero)`.
 - В главной сцене [[Main]] ставит героя в `HeroStart` арены, задаёт `ProjectileParent` (узел `Projectiles`) и подключает его `Health`, `Shield` и слоты оружия к [[HudRoot]], а заход ([[RunController]]) слушает его `Died`, и [[WaveSpawner]] передаёт его врагам целью (`Enemy.Setup`). Урон враги наносят через его `HurtboxComponent` (см. [[Урон через зоны]], [[Бой героя со скелетами]]).
