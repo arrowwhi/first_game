@@ -129,7 +129,8 @@ func world_snapshot() -> Dictionary:
 func on_fade(to_black: bool, seconds: float) -> void:
 	events.append({"kind": "fade", "to_black": to_black, "seconds": seconds, "frame": frame(), "locked": hero.IsInputLocked,
 		"transitioning": flow.IsTransitioning})
-	if kill_stage == "fade_in" and not to_black and flow.IsTransitioning:
+	# Переход сброшен до этого сигнала (IsTransitioning уже false): убиваем на первом снятии затемнения.
+	if kill_stage == "fade_in" and not to_black and not hero.IsDead:
 		kill_hero()
 
 func on_leaving(side: int) -> void:
@@ -493,7 +494,12 @@ func run_death() -> void:
 	var fades := of_kind("fade")
 	ok(rc.State == 4 and run_lost == 1 and hero.IsDead, "заход кончен смертью (State %d)" % rc.State)
 	ok(not flow.IsTransitioning and flow.TransitionPhaseId == 0, "переход сброшен")
-	ok(fades.size() >= 2 and fades[fades.size() - 1].to_black == false, "затемнение снято последним сигналом")
+	var unfades := 0
+	for f in fades:
+		if not f.to_black:
+			unfades += 1
+	ok(fades.size() == 2 and fades[0].to_black and not fades[1].to_black and unfades == 1,
+		"за переход одно затемнение и ровно одно его снятие, последним (снятий %d, всего %d)" % [unfades, fades.size()])
 	ok(hero.IsInputLocked, "блокировка ввода мёртвого героя осталась")
 	var expected_depth := 1 if stage_arg in ["fade", "leaving"] else 2
 	ok(flow.Depth == expected_depth and sc.get_node("Stage").get_child_count() == 1,

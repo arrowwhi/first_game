@@ -335,13 +335,19 @@ public partial class RoomFlowController : Node
     // Переход оборван: заход кончился посреди него. Этап сбрасывается, затемнение снимается, блокировка ввода остаётся.
     private void AbortTransition()
     {
-        Phase = TransitionPhase.None;
-        _transitionExit = 0;
-        if (IsTransitioning)
-        {
-            IsTransitioning = false;
+        bool wasTransitioning = IsTransitioning;
+        ResetTransition();
+        if (wasTransitioning)
             EmitSignalFadeRequested(false, _fadeInSeconds);
-        }
+    }
+
+    // Состояние перехода — в исходное: этапа нет, выход забыт, время этапа с нуля.
+    private void ResetTransition()
+    {
+        Phase = TransitionPhase.None;
+        IsTransitioning = false;
+        _transitionExit = 0;
+        _phaseTime = 0;
     }
 
     // Заход ещё идёт и переход не оборван: проверка после каждого сигнала и каждого ожидания перехода. Обработчик
@@ -391,10 +397,11 @@ public partial class RoomFlowController : Node
         if (room == null)
         {
             // Данные проверены в Setup, сюда не доходят; без новой комнаты остаёмся в старой с открытыми выходами.
-            Phase = TransitionPhase.None;
-            IsTransitioning = false;
+            // Переход сброшен до сигнала: RunLost из обработчика не пришлёт второго снятия затемнения.
+            ResetTransition();
             EmitSignalFadeRequested(false, _fadeInSeconds);
-            _hero!.SetInputLocked(false);
+            if (_run!.State == RunState.Intermission)
+                _hero!.SetInputLocked(false);
             return;
         }
 
@@ -424,17 +431,14 @@ public partial class RoomFlowController : Node
         if (!TransitionAlive())
             return;
 
-        Phase = TransitionPhase.None;
-        _transitionExit = 0;
+        // Переход кончен до сигнала: если обработчик убьёт героя, AbortTransition из RunLost увидит
+        // IsTransitioning == false и второго FadeRequested(false) не пошлёт.
+        ResetTransition();
         EmitSignalFadeRequested(false, _fadeInSeconds);
         // Обработчик снятия затемнения мог кончить заход: блокировку не снимаем, волну не начинаем.
         if (_run!.State != RunState.Intermission)
-        {
-            IsTransitioning = false;
             return;
-        }
 
-        IsTransitioning = false;
         _hero!.SetInputLocked(false);
         StartWaveInCurrentRoom();
     }
