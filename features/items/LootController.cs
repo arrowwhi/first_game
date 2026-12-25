@@ -28,6 +28,10 @@ namespace Game.Items;
 /// параметрами <see cref="TierSpec"/>: «пол» редкости (лучшая из броска по таблице врага и броска по весам ступени)
 /// и множитель золота. Автозагрузку контроллер не читает: ступень передаёт сборщик (<c>Main</c>).
 /// </para>
+/// <para>
+/// Шаг 14, комнаты: <see cref="SetLootTier"/> меняет уровень предметов и параметры ступени посреди захода (без
+/// очистки), <see cref="CollectRemaining"/> при выходе из комнаты подбирает разом лежащие золото и предметы.
+/// </para>
 /// </summary>
 public partial class LootController : Node
 {
@@ -125,6 +129,12 @@ public partial class LootController : Node
 
     /// <summary>Ступень сложности захода: уровень выпадающих предметов.</summary>
     public int Tier { get; private set; } = 1;
+
+    /// <summary>
+    /// Уровень предметов следующих бросков: то же число, что <see cref="Tier"/>. Имя для бесконечного режима, где уровень
+    /// предметов задаёт глубина комнаты (<see cref="SetLootTier"/>), а не номер ступени.
+    /// </summary>
+    public int ItemLevel => Tier;
 
     /// <summary>Класс героя этого захода: по нему база предмета выбирается «чаще своё». None — без предпочтения.</summary>
     public string HeroClass { get; private set; } = HeroClassId.None;
@@ -265,11 +275,7 @@ public partial class LootController : Node
         ClearBuffs();
         UnbindHealth();
 
-        if (tier < 1)
-        {
-            GD.PushError($"{Name}: ступень {tier} меньше 1, предметы будут уровня 1.");
-            tier = 1;
-        }
+        ApplyLootTier(tier, tierLoot, "ступень");
 
         _target = target;
         _heroHealth = heroHealth;
@@ -277,8 +283,6 @@ public partial class LootController : Node
         _pickupsRoot = pickupsRoot;
         _database = database;
         _lootMap = lootMap;
-        Tier = tier;
-        _tierLoot = tierLoot;
         LastDrop = null;
         Seed = seed;
         // System.Random принимает зерно int: смешиваем (XOR) две половины ulong, чтобы не терять старшие биты.
@@ -293,6 +297,43 @@ public partial class LootController : Node
         IsSetUp = ValidateSetup();
         BindHealth();
         EmitSignalGoldChanged(GoldCollected);
+    }
+
+    /// <summary>
+    /// Шаг 14: меняет уровень предметов, пол редкости и множитель золота для следующих бросков добычи, не начиная нового
+    /// захода. Лежащие объекты, добыча, которая уже выпала и появится в конце кадра, действующие усиления, золото
+    /// и предметы захода не меняются. Генератор и его зерно прежние. Новый <see cref="Setup"/> ставит свои параметры.
+    /// <para>
+    /// Видна только из C#: <see cref="TierSpec"/> — обычный класс C#, Godot такой метод скриптам не регистрирует
+    /// (как перегрузку <see cref="Setup"/> со ступенью). Сценарии зовут её через пробу
+    /// (<c>features/dev_tools/probes/LootTierProbe.cs</c>).
+    /// </para>
+    /// </summary>
+    /// <param name="itemLevel">Уровень следующих предметов, не меньше 1 (меньше — 1 и ошибка в журнале).</param>
+    /// <param name="tier">Параметры ступени: веса пола редкости и множитель золота. <c>null</c> — ошибка, ничего не меняется.</param>
+    public void SetLootTier(int itemLevel, TierSpec tier)
+    {
+        if (tier == null)
+        {
+            GD.PushError($"{Name}: SetLootTier без параметров ступени, добыча прежняя.");
+            return;
+        }
+
+        ApplyLootTier(itemLevel, tier, "уровень предметов");
+    }
+
+    // Общая часть Setup и SetLootTier: уровень предметов и параметры ступени следующих бросков.
+    // what — как назвать число в ошибке («ступень» у Setup, как до шага 14).
+    private void ApplyLootTier(int itemLevel, TierSpec? tierLoot, string what)
+    {
+        if (itemLevel < 1)
+        {
+            GD.PushError($"{Name}: {what} {itemLevel} меньше 1, предметы будут уровня 1.");
+            itemLevel = 1;
+        }
+
+        Tier = itemLevel;
+        _tierLoot = tierLoot;
     }
 
     /// <summary>
@@ -401,6 +442,57 @@ public partial class LootController : Node
                 pickup.QueueFree();
         }
         _pickups.Clear();
+    }
+
+    /// <summary>
+    /// Шаг 14, выход из комнаты: подбирает разом всё, что лежит на арене. Монеты и предметы уходят в добычу захода тем же
+    /// путём, что при касании (<see cref="GoldChanged"/> на каждую монету, <see cref="ItemPicked"/> на каждый предмет);
+    /// предмет, которому нет места в рюкзаке захода, пропадает с <see cref="BackpackFull"/>. Зелья и усиления пропадают
+    /// без эффекта и без сигналов. Добыча, которая выпала в этом кадре и ещё не появилась (см. <see cref="DropFor"/>),
+    /// не подбирается: она появится в конце кадра как обычно.
+    /// <para>
+    /// Можно звать из обработчика сигнала физики: объекты только убираются из списка и удаляются в конце кадра
+    /// (<c>QueueFree</c>), как при обычном подборе. Повторный вызов в том же кадре ничего не находит и возвращает ноль.
+    /// До <see cref="Setup"/>, при выключенной добыче и у мёртвого героя ничего не делает: мёртвый герой не подбирает.
+    /// </para>
+    /// </summary>
+    /// <returns>X — сколько золота подобрано (сумма монет), Y — сколько предметов попало в рюкзак захода.</returns>
+    public Vector2I CollectRemaining()
+    {
+        if (!IsSetUp || _heroHealth == null || !IsInstanceValid(_heroHealth) || _heroHealth.IsDead)
+            return Vector2I.Zero;
+
+        int gold = 0;
+        int items = 0;
+        // Копия списка: подбор убирает из него объекты.
+        foreach (Pickup pickup in _pickups.ToArray())
+        {
+            // Удалённый или ждущий удаления (кончился срок) объект уже не лежит: его уберёт TreeExiting.
+            if (!IsInstanceValid(pickup) || pickup.IsQueuedForDeletion())
+                continue;
+
+            switch (pickup.Kind)
+            {
+                case PickupKind.Coin:
+                    gold += pickup.Gold;
+                    PickCoin(pickup);
+                    break;
+
+                case PickupKind.Item:
+                    if (PickItem(pickup))
+                        items++;
+                    else if (_pickups.Contains(pickup))
+                        Take(pickup); // места нет: предмет пропадает, «рюкзак полон» уже отправлен
+                    break;
+
+                default:
+                    // Зелья и усиления при выходе из комнаты пропадают без эффекта.
+                    Take(pickup);
+                    break;
+            }
+        }
+
+        return new Vector2I(gold, items);
     }
 
     /// <summary>Снимает все действующие усиления: модификаторы уходят с характеристик героя, на каждое приходит <see cref="BuffEnded"/>.</summary>
@@ -535,10 +627,7 @@ public partial class LootController : Node
         switch (pickup.Kind)
         {
             case PickupKind.Coin:
-                Take(pickup);
-                _runLoot.AddGold(pickup.Gold);
-                GoldCollected += pickup.Gold;
-                EmitSignalGoldChanged(GoldCollected);
+                PickCoin(pickup);
                 break;
 
             case PickupKind.HealthPotion:
@@ -561,24 +650,41 @@ public partial class LootController : Node
                 break;
 
             case PickupKind.Item:
-                if (pickup.Item == null)
-                {
-                    GD.PushError($"{Name}: у предмета {pickup.Name} нет ItemInstance, убран.");
-                    Take(pickup);
-                    return;
-                }
-
                 // ЧЕРНОВИК: места нет — предмет лежит дальше, HUD показывает «Рюкзак полон».
-                if (!_runLoot.TryAddItem(pickup.Item))
-                {
-                    EmitSignalBackpackFull();
-                    return;
-                }
-
-                Take(pickup);
-                EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity, pickup.Item.IsNamed, _database?.IconFor(pickup.Item));
+                PickItem(pickup);
                 break;
         }
+    }
+
+    // Монета — в добычу захода: общий путь касания и CollectRemaining.
+    private void PickCoin(Pickup pickup)
+    {
+        Take(pickup);
+        _runLoot.AddGold(pickup.Gold);
+        GoldCollected += pickup.Gold;
+        EmitSignalGoldChanged(GoldCollected);
+    }
+
+    // Предмет — в рюкзак захода: общий путь касания и CollectRemaining. true — подобран и убран. Места нет — false,
+    // BackpackFull, объект остаётся в списке (решает вызывающий). Предмет без ItemInstance — ошибка, убран, false.
+    private bool PickItem(Pickup pickup)
+    {
+        if (pickup.Item == null)
+        {
+            GD.PushError($"{Name}: у предмета {pickup.Name} нет ItemInstance, убран.");
+            Take(pickup);
+            return false;
+        }
+
+        if (!_runLoot.TryAddItem(pickup.Item))
+        {
+            EmitSignalBackpackFull();
+            return false;
+        }
+
+        Take(pickup);
+        EmitSignalItemPicked(ItemName(pickup.Item), (int)pickup.Item.Rarity, pickup.Item.IsNamed, _database?.IconFor(pickup.Item));
+        return true;
     }
 
     // Убирает объект из списка до применения: лечение шлёт HealthChanged, и повторная проверка зелий

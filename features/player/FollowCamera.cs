@@ -7,6 +7,7 @@ namespace Game.Player;
 /// Шаг 12: тряска (<see cref="AddShake"/>) — только в отрисовке. Узел камеры не сдвигается, сдвигается картинка:
 /// поэтому луч прицела (ProjectRayOrigin/Normal), стрелки за кадром и все проекции считаются от спокойной камеры.
 /// Кто и когда трясёт, камера не решает: её зовут снаружи (отклик на попадание в HUD).
+/// Шаг 14: <see cref="SnapToTarget"/> ставит камеру на цель без доезда (переход между комнатами).
 /// </summary>
 public partial class FollowCamera : Camera3D
 {
@@ -78,6 +79,22 @@ public partial class FollowCamera : Camera3D
     {
         float weight = 1f - Mathf.Exp(-_followSmoothing * (float)delta);
         GlobalPosition = GlobalPosition.Lerp(DesiredPosition(), weight);
+    }
+
+    /// <summary>
+    /// Шаг 14: ставит камеру на цель сразу, без плавного доезда: после переноса героя в другую комнату камера не едет
+    /// к нему через весь уровень. Дальше камера следует за целью как обычно. Тряска не сбрасывается: если она шла,
+    /// продолжается с той же силой (сдвиг картинки считается от нового места в ближайшем обычном кадре).
+    /// Цели нет или она удалена — ничего не делает.
+    /// </summary>
+    public void SnapToTarget()
+    {
+        // IsInstanceValid — цель могла быть удалена движком (проверка висячего указателя, которой в C++ нет).
+        if (_target == null || !IsInstanceValid(_target))
+            return;
+        GlobalPosition = DesiredPosition();
+        // При включённой интерполяции физики картинка иначе доехала бы от прежнего места за один кадр; без неё — ничего.
+        ResetPhysicsInterpolation();
     }
 
     /// <summary>
