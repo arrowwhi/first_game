@@ -189,7 +189,14 @@ public partial class TalentsScreen : Control
         // Пока экрана не было в дереве, класс могли сменить.
         TakeClass();
         Subscribe();
-        Refresh();
+        // Дети войдут в дерево после этого вызова (CLAUDE.md, шаг 3): кнопки узлов берут цвета темы только в дереве.
+        Callable.From(RefreshInTree).CallDeferred();
+    }
+
+    private void RefreshInTree()
+    {
+        if (IsInstanceValid(this) && IsInsideTree())
+            Refresh();
     }
 
     public override void _ExitTree() => Unsubscribe();

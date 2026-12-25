@@ -214,12 +214,23 @@ func check_no_tree() -> void:
 	print("== Без дерева, повторный вход")
 	# Экран вне дерева сцены события не слушает, а при возврате показывает модель заново.
 	var index := screen.get_index()
+	var ids_before := Array(screen.ColumnIds)
 	t.remove_child(screen)
 	t.NextClass()
+	same(Array(screen.ColumnIds), ids_before, "экран вне дерева смену класса не слышит")
 	t.add_child(screen)
 	t.move_child(screen, index)
 	await frames(3)
 	same([screen.ColumnIds[0], screen.FreeText], ["archer_marksmanship", "Свободные очки: 7"], "класс сменили, пока экрана не было")
+	# Цвета подписей кнопки берут из темы: после повторного входа они не должны слиться в один цвет по умолчанию.
+	var colors := {}
+	for b in screen.find_children("*", "Button", true, false):
+		if b.has_node("Box/Name") and "Look" in b:
+			colors[b.Look] = b.get_node("Box/Name").get_theme_color("font_color")
+	var distinct := {}
+	for c in colors.values():
+		distinct[c] = true
+	ok(colors.size() >= 2 and distinct.size() >= 2, "после возврата подписи узлов разных видов разного цвета: %s" % [colors])
 	t.UseProfileWithoutTree()
 	await frames(3)
 	var stub: Control = screen.get_node("Margin/Stub")

@@ -177,8 +177,17 @@ func run() -> void:
 	await open_talents()
 	same([screen.FreeText, screen.SpentText], ["Свободные очки: 0", "Вложено: 0 из 0"], "уровень 1: очков нет")
 	var written := FileAccess.get_file_as_string(path)
+	# Метка вместо файла: запись при отказе её затёрла бы (тот же текст профиля от «не писали» не отличить).
+	var marker := "метка: файл не трогали"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(marker)
+	f.close()
 	await buy("bloodthirst")
-	ok(screen.DetailsStatus.begins_with("Не хватает очков") and FileAccess.get_file_as_string(path) == written,
+	var untouched: bool = FileAccess.get_file_as_string(path) == marker
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(written)
+	f.close()
+	ok(screen.DetailsStatus.begins_with("Не хватает очков") and untouched,
 		"отказ: «%s», файл не изменился" % screen.DetailsStatus)
 	var note: Label = screen.get_node("Margin/Content/EffectsNote")
 	ok(note.is_visible_in_tree() and note.text.contains("пока не действуют") and note.get_line_count() == 1,
