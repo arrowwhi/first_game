@@ -305,6 +305,20 @@ public class SaveClassTests
         Assert.Equal(SaveError.Corrupted, read.Error);
     }
 
+    // Повтор ключа в файле старой версии (правка руками): «повреждён», а не исключение наружу.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void OldVersion_DuplicateKey_Corrupted(int version)
+    {
+        string json = Version2Json("3", "[]")
+            .Replace("\"version\": 2", $"\"version\": {version}")
+            .Replace("\"gold\": 50,", "\"gold\": 50, \"gold\": 60,");
+        Assert.Contains("\"gold\": 60", json);
+        SaveResult<SaveData> read = SaveSerializer.TryFromJson(json);
+        Assert.Equal(SaveError.Corrupted, read.Error);
+    }
+
     // В версии 3 номеров нет: число на месте Id — неверный тип поля.
     [Fact]
     public void Version3_ClassNumber_Corrupted()

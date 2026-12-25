@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -76,6 +77,11 @@ public static class SaveSerializer
         catch (JsonException e)
         {
             return SaveResult<SaveData>.Failure(SaveError.Corrupted, $"Неверный тип поля: {e.Message}");
+        }
+        catch (ArgumentException e)
+        {
+            // JsonObject (путь старых версий) на повторе ключа бросает ArgumentException, а не JsonException.
+            return SaveResult<SaveData>.Failure(SaveError.Corrupted, $"Повторяющееся поле: {e.Message}");
         }
 
         // Корень уже проверен как объект, поэтому null здесь не бывает; проверка для компилятора.

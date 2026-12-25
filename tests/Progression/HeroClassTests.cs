@@ -27,6 +27,22 @@ public class HeroClassTests
     private static HeroProfile New(string heroClass, int backpackCapacity = 5) =>
         HeroProfile.CreateNew(Rules(backpackCapacity), Catalog, heroClass);
 
+    // Класс без стартовых предметов (копия в админке до своего оружия): пустой набор выданным не считается,
+    // иначе герой не получит оружие, когда его классу добавят.
+    [Fact]
+    public void EmptyStartingKit_IsNotMarkedGiven()
+    {
+        var bare = new HeroClassSpec("bare", hasShieldSlot: false, []);
+        var rules = new ProfileRules(Stats, Levels, Difficulty, 5, [.. TestClasses.All, bare], ClassIds.Warrior, TestClasses.OwnChance);
+
+        HeroProfile created = HeroProfile.CreateNew(rules, Catalog, "bare");
+        Assert.Empty(created.StartingKitsGiven);
+
+        HeroProfile changed = HeroProfile.CreateNew(rules, Catalog, ClassIds.Warrior);
+        Assert.Equal(ClassChangeResult.Changed, changed.TryChangeClass("bare", Catalog));
+        Assert.Equal([ClassIds.Warrior], changed.StartingKitsGiven);
+    }
+
     // ---------- Ограничение экипировки ----------
 
     [Fact]

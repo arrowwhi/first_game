@@ -55,7 +55,7 @@ public partial class StatsScreenProbe : RefCounted
 
     /// <summary>
     /// Отдаёт экрану новый профиль по правилам <paramref name="rules"/>, но без классов (<see cref="HeroClassId.None"/>),
-    /// как у профиля до классов. Возвращает Id класса профиля (0).
+    /// как у профиля до классов. Возвращает Id класса профиля (пустая строка).
     /// </summary>
     public string SetupClassless(StatsScreen screen, ProfileRulesDef rules)
     {

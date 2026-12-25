@@ -148,13 +148,16 @@ public sealed class HeroProfile
             ?? throw new ArgumentException($"Класса {heroClass} нет в правилах профиля.", nameof(heroClass));
 
         var profile = new HeroProfile(rules, NewHeroLevel(rules), new Wallet(), NewTiers(rules), heroClass: heroClass);
-        foreach ((EquipSlot slot, ItemInstance item) in BuildStartingKit(spec, catalog))
+        IReadOnlyList<(EquipSlot Slot, ItemInstance Item)> kit = BuildStartingKit(spec, catalog);
+        foreach ((EquipSlot slot, ItemInstance item) in kit)
         {
             if (!profile.Equipment.TryEquip(item, slot, out _))
                 throw new InvalidOperationException($"Стартовый предмет «{item.Base.Id}» не надет в место {slot} после проверки.");
         }
 
-        profile._startingKitsGiven.Add(heroClass);
+        // Пустой набор выданным не считается (см. TryChangeClass).
+        if (kit.Count > 0)
+            profile._startingKitsGiven.Add(heroClass);
         return profile;
     }
 
@@ -334,7 +337,9 @@ public sealed class HeroProfile
                     throw new InvalidOperationException($"Стартовый предмет {item.Base.Id} не встал ни в место {slot}, ни в рюкзак.");
             }
 
-            if (giveKit)
+            // Пустой набор выданным не считается: классу, скопированному в админке, оружие добавляют позже,
+            // и герой, уже ставший этим классом, должен получить набор при следующей смене на него.
+            if (giveKit && kit.Count > 0)
                 _startingKitsGiven.Add(target);
         });
 

@@ -39,7 +39,7 @@ public sealed class HeroProfile
 |---|---|
 | `Rules` | правила профиля, [[ProfileRules]] |
 | `Class` | класс героя ([[HeroClassId]], шаг 13); хранится в `Equipment.Class`. У правил без классов — `None` |
-| `StartingKitsGiven` | классы, которым стартовый набор уже выдан: второй раз набор не выдаётся |
+| `StartingKitsGiven` | классы, которым стартовый набор уже выдан: второй раз набор не выдаётся; класс с пустым набором сюда не попадает |
 | `ClassChanged` | класс сменён (`TryChangeClass`); приходит один раз в конце смены |
 | `ClassChangeSpaceNeeded(target)` | сколько свободных ячеек рюкзака нужно для смены класса; 0 — для текущего и неизвестного класса |
 | `TryChangeClass(target, catalog)` | сменить класс одной операцией ([[ClassChangeResult]], [[Классы героя]]) |
