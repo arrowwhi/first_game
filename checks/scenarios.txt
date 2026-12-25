@@ -126,6 +126,7 @@ items/item_icons:window               items/item_icons.gd                       
 admin/admin_window:1152x648           admin/admin_window.gd                      30      window 1152 648
 admin/admin_window:1280x960           admin/admin_window.gd                      30      window 1280 960
 rooms/room_shots:window               rooms/room_shots.gd                        40      window
+rooms/room_hud_shots:window           rooms/room_hud_shots.gd                    60      window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
