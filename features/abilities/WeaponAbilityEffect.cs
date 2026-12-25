@@ -49,7 +49,8 @@ public abstract class WeaponAbilityEffect : AbilityEffect
     /// Живой враг захода, чьи это характеристики (зона получения урона и зона атаки врага ссылаются на его
     /// StatsComponent). Ищет среди группы врагов; null — не враг, уже мёртв или удалён.
     /// </summary>
-    protected Enemy? FindEnemy(StatsComponent? stats)
+    // internal — видно всей сборке: «Сбить с ног» (эффект таланта) ищет врага так же.
+    internal static Enemy? FindEnemy(StatsComponent? stats)
     {
         if (stats == null || !GodotObject.IsInstanceValid(stats) || !stats.IsInsideTree())
             return null;

@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://shared/ui/talents/talent_tree_view.tscn" id="4_view"]
 [ext_resource type="PackedScene" path="res://shared/ui/talents/talent_effects_note.tscn" id="5_note"]
 
-[node name="RunTalentsScreen" type="Control" node_paths=PackedStringArray("_openButton", "_toast", "_window", "_freeLabel", "_progressLabel", "_closeButton", "_view")]
+[node name="RunTalentsScreen" type="Control" node_paths=PackedStringArray("_openButton", "_toast", "_window", "_freeLabel", "_progressLabel", "_closeButton", "_view", "_effectsNote")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,6 +22,7 @@ _freeLabel = NodePath("Window/Margin/Content/Header/Free")
 _progressLabel = NodePath("Window/Margin/Content/Header/Progress")
 _closeButton = NodePath("Window/Margin/Content/Header/Close")
 _view = NodePath("Window/Margin/Content/Tree")
+_effectsNote = NodePath("Window/Margin/Content/EffectsNote")
 _openFormat = "Таланты ({0})"
 _freeFormat = "Очки захода: {0}"
 _progressFormat = "Вложено за заход: {0} из {1} · опыт до следующего очка: {2} из {3}"

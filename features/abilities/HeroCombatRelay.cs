@@ -10,7 +10,8 @@ namespace Game.Abilities;
 /// <summary>
 /// Пересылка сигналов оружия и щита героя в события боя захода (<see cref="RunCombatEvents"/>):
 /// Weapon.HitLanded → «при попадании оружием», Weapon.ProjectileSpawned → «снаряд выпущен»,
-/// MagicWeapon.StrikePlaced → «удар по площади поставлен», Shield.Blocked → «при блоке»; шаг 13: DodgeRoll.Started →
+/// MagicWeapon.StrikePlaced и MeleeWeapon.StrikePlaced → «удар по площади поставлен», MeleeWeapon.SwingReleased →
+/// «взмах», Shield.Blocked → «при блоке»; шаг 13: DodgeRoll.Started →
 /// «перекат начался», Barrier.Raised / Absorbed / Ended(разбит) → «барьер поднят / поглотил / разбит».
 /// Обычный объект C#, не узел. Владеет им заход (RunController): подключает в _EnterTree рядом с подпиской
 /// на Hero.ShotFired и отключает в _ExitTree. Тестовые сцены без захода делают то же сами.
@@ -27,7 +28,9 @@ public sealed class HeroCombatRelay
     private sealed record WeaponHooks(
         Weapon.HitLandedEventHandler Hit,
         Weapon.ProjectileSpawnedEventHandler Spawned,
-        MagicWeapon.StrikePlacedEventHandler? Strike);
+        MagicWeapon.StrikePlacedEventHandler? Strike,
+        MeleeWeapon.StrikePlacedEventHandler? CircularStrike,
+        MeleeWeapon.SwingReleasedEventHandler? Swing);
 
     private readonly Dictionary<Weapon, WeaponHooks> _weaponHooks = new();
     private Hero? _hero;
@@ -122,7 +125,17 @@ public sealed class HeroCombatRelay
             strike = placed => events.RaiseStrikePlaced(weapon, placed);
             magic.StrikePlaced += strike;
         }
-        return new WeaponHooks(hit, spawned, strike);
+
+        MeleeWeapon.StrikePlacedEventHandler? circular = null;
+        MeleeWeapon.SwingReleasedEventHandler? swing = null;
+        if (weapon is MeleeWeapon melee)
+        {
+            circular = placed => events.RaiseStrikePlaced(weapon, placed);
+            swing = () => events.RaiseMeleeSwung(melee);
+            melee.StrikePlaced += circular;
+            melee.SwingReleased += swing;
+        }
+        return new WeaponHooks(hit, spawned, strike, circular, swing);
     }
 
     private static void Unhook(Weapon weapon, WeaponHooks hooks)
@@ -131,6 +144,11 @@ public sealed class HeroCombatRelay
         weapon.ProjectileSpawned -= hooks.Spawned;
         if (hooks.Strike != null && weapon is MagicWeapon magic)
             magic.StrikePlaced -= hooks.Strike;
+        if (weapon is MeleeWeapon melee)
+        {
+            melee.StrikePlaced -= hooks.CircularStrike;
+            melee.SwingReleased -= hooks.Swing;
+        }
     }
 
     private void OnDodgeStarted(Vector3 direction)

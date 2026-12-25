@@ -31,7 +31,8 @@ public sealed class RunCombatEvents
 | `RaiseEnemyKilled` | разослать «при убийстве»; зовёт [[RunController]] при смерти врага, сразу после своего сигнала `EnemyDied` |
 | `WeaponHit` | «при попадании оружием»: оружие героя, задетая зона, урон, крит. На каждое попадание удара или снаряда оружия (`Weapon.HitLanded`) |
 | `ProjectileLaunched` | «снаряд выпущен»: любой снаряд оружия героя сразу после запуска, в том числе дополнительный (`Weapon.ProjectileSpawned`) |
-| `StrikePlaced` | «удар по площади поставлен»: посох поставил [[AreaStrike]] (`MagicWeapon.StrikePlaced`) |
+| `StrikePlaced` | «удар по площади поставлен»: посох поставил [[AreaStrike]] (`MagicWeapon.StrikePlaced`) или меч воина — круговой удар (`MeleeWeapon.StrikePlaced`) |
+| `MeleeSwung` | «взмах»: удар ближнего боя пошёл, попал он или нет (`MeleeWeapon.SwingReleased`) |
 | `Blocked` | «при блоке»: щит героя принял удар — поглощено, откуда, характеристики атакующего, тип его оружия (`Shield.Blocked`) |
 | `DodgeStarted` | «перекат начался» (шаг 13): где стоял герой и направление длины 1 (`DodgeRoll.Started`, [[Перекат]]) |
 | `BarrierRaised` | «барьер поднят»: предел поглощения (`Barrier.Raised`, [[Барьер]]) |

@@ -163,6 +163,9 @@ public partial class Hero : CharacterBody3D
     // Свойство только для чтения через =>: снаружи можно взять компонент, но не подменить ссылку.
     public HealthComponent Health => _health;
 
+    /// <summary>Зона получения урона героя: множитель входящего урона ставят эффекты талантов.</summary>
+    public HurtboxComponent Hurtbox => _hurtbox;
+
     /// <summary>Характеристики героя: читать итог, менять базы основных, вешать модификаторы.</summary>
     public StatsComponent Stats => _stats;
 

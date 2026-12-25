@@ -52,10 +52,17 @@ public sealed class RunCombatEvents
     public event Action<Weapon, Projectile>? ProjectileLaunched;
 
     /// <summary>
-    /// Магическое оружие героя поставило удар по площади обычной атакой (MagicWeapon.StrikePlaced), до срабатывания.
-    /// Слушатель — цепная молния (одна цепь на удар).
+    /// Оружие героя поставило удар по площади, до срабатывания: посох обычной атакой (MagicWeapon.StrikePlaced) или
+    /// оружие ближнего боя — круговой удар таланта (MeleeWeapon.StrikePlaced). Слушатели — цепная молния (только
+    /// посох), «Сбить с ног» (только ближний бой), звук.
     /// </summary>
     public event Action<Weapon, AreaStrike>? StrikePlaced;
+
+    /// <summary>
+    /// Взмах оружием ближнего боя дошёл до удара (MeleeWeapon.SwingReleased), попал он или нет. Прерванный замах
+    /// не приходит. Слушатель — «Круговой удар».
+    /// </summary>
+    public event Action<MeleeWeapon>? MeleeSwung;
 
     /// <summary>
     /// Щит героя принял удар (Shield.Blocked): сколько поглощено, откуда удар, характеристики атакующего (null —
@@ -95,7 +102,10 @@ public sealed class RunCombatEvents
     /// <summary>Разослать «снаряд выпущен». Зовёт HeroCombatRelay по Weapon.ProjectileSpawned.</summary>
     public void RaiseProjectileLaunched(Weapon weapon, Projectile projectile) => ProjectileLaunched?.Invoke(weapon, projectile);
 
-    /// <summary>Разослать «удар по площади поставлен». Зовёт HeroCombatRelay по MagicWeapon.StrikePlaced.</summary>
+    /// <summary>Разослать «взмах». Зовёт HeroCombatRelay по MeleeWeapon.SwingReleased.</summary>
+    public void RaiseMeleeSwung(MeleeWeapon weapon) => MeleeSwung?.Invoke(weapon);
+
+    /// <summary>Разослать «удар по площади поставлен». Зовёт HeroCombatRelay по StrikePlaced оружия.</summary>
     public void RaiseStrikePlaced(Weapon weapon, AreaStrike strike) => StrikePlaced?.Invoke(weapon, strike);
 
     /// <summary>Разослать «при блоке». Зовёт HeroCombatRelay по Shield.Blocked.</summary>

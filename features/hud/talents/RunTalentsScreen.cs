@@ -35,6 +35,8 @@ public partial class RunTalentsScreen : Control
     [Export] private Label _progressLabel = null!;
     [Export] private Button _closeButton = null!;
     [Export] private TalentTreeView _view = null!;
+    /// <summary>Пометка «пока не действуют в бою»: видна, пока в дереве есть узлы без эффекта.</summary>
+    [Export] private Control _effectsNote = null!;
 
     // Тексты. Значения записаны в run_talents_screen.tscn.
     [ExportGroup("Тексты")]
@@ -91,6 +93,7 @@ public partial class RunTalentsScreen : Control
     {
         _tree = tree;
         _view.Setup(tree);
+        _effectsNote.Visible = tree?.HasNodesWithoutEffect ?? false;
         Refresh();
     }
 

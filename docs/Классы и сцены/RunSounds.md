@@ -25,7 +25,7 @@ tags: [класс, звук]
 | `HeroLevel.LeveledUp` (событие C#) | `level_up` | интерфейс |
 | `RunCombatEvents.WeaponHit` | крит — `hit_critical`; иначе по типу оружия `hit`, `arrow_hit`, `magic_hit` | мир, у цели |
 | `RunCombatEvents.ShotFired` | лук — `bow_shot`, посох — `magic_cast` | мир, у снаряда |
-| `RunCombatEvents.StrikePlaced` | `magic_cast` | мир, у героя |
+| `RunCombatEvents.StrikePlaced` | посох — `magic_cast`, круговой удар воина — `ability_cast` | мир, у героя |
 | `RunCombatEvents.Blocked`, `Shield.BrokenChanged(true)` | `shield_block`, `shield_break` | мир, у героя |
 | `RunCombatEvents.DodgeStarted` (шаг 13) | `dodge_roll` | мир, где начался перекат |
 | `RunCombatEvents.BarrierRaised`, `BarrierAbsorbed` (только остаток больше 0), `BarrierBroken` | `barrier_raise`, `barrier_hit`, `barrier_break` | мир, у героя. Удар, разбивший барьер, звучит только разбитием: один звук на удар |

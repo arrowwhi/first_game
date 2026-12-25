@@ -49,6 +49,9 @@ public partial class HitboxComponent : Area3D
     /// </summary>
     [Export] public bool Unblockable { get; set; }
 
+    /// <summary>Каждый удар зоны критический при любом шансе. Ставит талант «На краю» через оружие ближнего боя.</summary>
+    public bool AlwaysCritical { get; set; }
+
     /// <summary>Зерно генератора крита; 0 — случайное. Для воспроизводимых проверок.</summary>
     [Export] private int _critSeed;
 
@@ -216,7 +219,8 @@ public partial class HitboxComponent : Area3D
             AttackerStats?.Block ?? NeutralStats,
             hurtbox.Stats?.Block ?? NeutralStats,
             _rulesSpec,
-            _rng);
+            _rng,
+            AlwaysCritical);
         return (result.Amount, result.IsCritical);
     }
 }

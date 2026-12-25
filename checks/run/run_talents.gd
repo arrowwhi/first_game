@@ -364,7 +364,7 @@ func check_warrior() -> void:
 	same(probe.RankLog, "bloodthirst=2 bloodthirst=3 feast=1 circular_strike=1 circular_strike=2", "событие — на каждую покупку, отказы молчат")
 	ok(talents.IsOpen, "очки кончились — панель открыта, пока игрок её не закроет")
 	var note: Label = talents.get_node("Window/Margin/Content/EffectsNote")
-	ok(note.is_visible_in_tree() and note.text.contains("пока не действуют"), "пометка: " + note.text)
+	ok(not note.visible, "воин: таланты действуют, пометки нет")
 
 	print("== Клавиши и конец перерыва")
 	await press("ui_accept")
@@ -438,6 +438,8 @@ func check_mage() -> void:
 	await click(talents.OpenButton)
 	same(Array(view.ColumnIds), ["", "mage_sorcerer", "mage_overload"], "стихия не выбрана: на её месте выбор")
 	ok(view.ChoicePanel.MessageText.contains("только в лагере"), view.ChoicePanel.MessageText)
+	var note: Label = talents.get_node("Window/Margin/Content/EffectsNote")
+	ok(note.is_visible_in_tree() and note.text.contains("пока не действуют"), "у мага узлы без эффектов — пометка: " + note.text)
 	await buy("recoil")
 	same(probe.DescribeRun(rc), "exp=1400 free=3 branch= recoil=0+1", "общая ветка открыта и до выбора")
 	await hover(view.ChoicePanel.BranchButton("mage_fire"))

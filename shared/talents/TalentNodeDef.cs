@@ -41,6 +41,13 @@ public partial class TalentNodeDef : Resource
     /// </summary>
     [Export] public Godot.Collections.Dictionary<string, float[]> Values { get; set; } = new();
 
+    /// <summary>
+    /// Что узел делает в бою. Числа эффект берёт из <see cref="Values"/> этого же узла: те же, что в описании.
+    /// Пусто — узел ещё ничего не делает, интерфейс об этом предупреждает
+    /// (<see cref="TalentTreeDef.HasNodesWithoutEffect"/>).
+    /// </summary>
+    [Export] public TalentEffectDef? Effect { get; set; }
+
     /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
 

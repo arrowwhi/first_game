@@ -1,4 +1,5 @@
 using Game.Enemies;
+using Game.Player;
 using Game.Shared;
 using Game.Weapons;
 using Godot;
@@ -35,17 +36,26 @@ public sealed class KnockbackEffect : WeaponAbilityEffect
 
     private void OnWeaponHit(Weapon weapon, HurtboxComponent target, float damage, bool isCritical)
     {
-        if (!IsWielded(weapon) || !GodotObject.IsInstanceValid(target))
-            return;
+        if (IsWielded(weapon) && TryKnockBack(Context.Hero, target, _def.Speed, _def.Duration))
+            KnockCount++;
+    }
+
+    /// <summary>
+    /// Отбросить врага с этой зоной получения урона от героя; false — отбросить нельзя (<see cref="CanKnockBack"/>).
+    /// Общее для карточки «отбрасывание» и таланта «Сбить с ног».
+    /// </summary>
+    public static bool TryKnockBack(Hero hero, HurtboxComponent target, float speed, float duration)
+    {
+        if (!GodotObject.IsInstanceValid(hero) || !GodotObject.IsInstanceValid(target))
+            return false;
         // Убитый ударом враг уже не в группе врагов: FindEnemy вернёт null.
         if (FindEnemy(target.Stats) is not Enemy enemy || !CanKnockBack(enemy))
-            return;
+            return false;
 
-        Vector3 away = enemy.GlobalPosition - Context.Hero.GlobalPosition;
+        Vector3 away = enemy.GlobalPosition - hero.GlobalPosition;
         away.Y = 0f;
         // Враг ровно в центре героя: толкаем вперёд по взгляду героя (перед — локальная −Z).
-        Vector3 direction = away.LengthSquared() > 1e-4f ? away.Normalized() : -Context.Hero.GlobalBasis.Z;
-        if (KnockbackStatus.Apply(enemy, direction * _def.Speed, _def.Duration) != null)
-            KnockCount++;
+        Vector3 direction = away.LengthSquared() > 1e-4f ? away.Normalized() : -hero.GlobalBasis.Z;
+        return KnockbackStatus.Apply(enemy, direction * speed, duration) != null;
     }
 }

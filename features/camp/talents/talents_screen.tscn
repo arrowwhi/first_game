@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://shared/ui/talents/talent_tree_view.tscn" id="3_view"]
 [ext_resource type="PackedScene" path="res://shared/ui/talents/talent_effects_note.tscn" id="4_note"]
 
-[node name="TalentsScreen" type="Control" node_paths=PackedStringArray("_content", "_stub", "_freeLabel", "_spentLabel", "_changeButton", "_resetButton", "_view")]
+[node name="TalentsScreen" type="Control" node_paths=PackedStringArray("_content", "_stub", "_freeLabel", "_spentLabel", "_changeButton", "_resetButton", "_view", "_effectsNote")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,6 +22,7 @@ _spentLabel = NodePath("Margin/Content/Header/Spent")
 _changeButton = NodePath("Margin/Content/Header/Change")
 _resetButton = NodePath("Margin/Content/Header/Reset")
 _view = NodePath("Margin/Content/Body")
+_effectsNote = NodePath("Margin/Content/EffectsNote")
 _freeFormat = "Свободные очки: {0}"
 _spentFormat = "Вложено: {0} из {1}"
 _changeText = "Сменить стихию"

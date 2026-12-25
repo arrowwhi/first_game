@@ -39,6 +39,21 @@ public partial class HurtboxComponent : Area3D
     /// </summary>
     public IHitGuard? Guard { get; set; }
 
+    /// <summary>
+    /// Множитель урона, который прошёл мимо перехватчика: 0,8 — владелец получает на 20 % меньше. Щит при этом
+    /// тратит прочность на весь удар. Ставит талант «Толстая кожа».
+    /// </summary>
+    public float DamageTakenFactor { get; set; } = 1f;
+
+    /// <summary>
+    /// Сколько здоровья снял последний удар на деле: не больше остатка здоровья, 0 — удар поглощён или не принят
+    /// (неуязвимость). Читать сразу после удара, например в обработчике HitLanded: по нему лечит вампиризм.
+    /// </summary>
+    public float LastHealthLoss { get; private set; }
+
+    /// <summary>Владелец зоны мёртв. В обработчике HitLanded значит, что убил именно этот удар: мёртвых зона не бьёт.</summary>
+    public bool IsOwnerDead => _health.IsDead;
+
     public override void _Ready()
     {
         // Зона только «видна» другим и сама никого не ищет, поэтому маска пустая.
@@ -91,6 +106,7 @@ public partial class HurtboxComponent : Area3D
         bool react = true)
     {
         Vector3 sourcePosition = source.Position;
+        LastHealthLoss = 0f;
         if (damage <= 0f || _health.IsDead)
             return default;
 
@@ -118,8 +134,10 @@ public partial class HurtboxComponent : Area3D
             }
         }
 
+        damage *= Mathf.Max(DamageTakenFactor, 0f);
         float healthBefore = _health.Current;
         _health.TakeDamage(damage);
+        LastHealthLoss = Mathf.Max(healthBefore - _health.Current, 0f);
         if (react)
             EmitSignalHitTaken(damage, sourcePosition);
 

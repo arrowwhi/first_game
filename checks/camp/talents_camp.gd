@@ -190,8 +190,7 @@ func run() -> void:
 	ok(screen.View.DetailsStatus.begins_with("Не хватает очков") and untouched,
 		"отказ: «%s», файл не изменился" % screen.View.DetailsStatus)
 	var note: Label = screen.get_node("Margin/Content/EffectsNote")
-	ok(note.is_visible_in_tree() and note.text.contains("пока не действуют") and note.get_line_count() == 1,
-		"пометка об эффектах одной строкой: " + note.text)
+	ok(not note.visible, "воин: таланты действуют, пометки нет")
 
 	print("== Воин: покупка и сброс в файле")
 	probe.LevelUp(session, 11)
@@ -211,6 +210,8 @@ func run() -> void:
 	await change_class("mage")
 	same(Array(screen.View.ColumnIds), ["", "mage_sorcerer", "mage_overload"], "после смены класса вкладка мага, стихия не выбрана")
 	same(screen.FreeText, "Свободные очки: 11", "у мага свои очки")
+	ok(note.is_visible_in_tree() and note.text.contains("пока не действуют") and note.get_line_count() == 1,
+		"у мага узлы без эффектов — пометка одной строкой: " + note.text)
 	await hover(screen.View.ChoicePanel.BranchButton("mage_fire"))
 	await check_layout("маг, выбор стихии")
 	await hover(screen.View.ChoicePanel.BranchButton("mage_fire"))
@@ -243,7 +244,10 @@ func run() -> void:
 	same([screen.View.ColumnIds[0], screen.SpentText], ["warrior_blood", "Вложено: 10 из 11"], "воин: прежняя раскладка на экране")
 	await click(screen.ResetButton)
 	same(saved_talents().keys(), ["mage"], "сброс в файле: пустая раскладка воина не пишется")
+	note = screen.get_node("Margin/Content/EffectsNote")
+	ok(not note.visible, "снова воин — пометки нет")
 	await change_class("archer")
+	ok(note.is_visible_in_tree(), "лучник: пометка есть")
 	await hover(screen.View.NodeButton("second_skin"))
 	await check_layout("лучник")
 	await shot("archer")

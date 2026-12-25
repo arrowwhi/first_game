@@ -15,7 +15,7 @@ namespace Game.Abilities;
 /// (постоянный вместе с временным) сейчас и <see cref="RunTalents.RankChanged"/> при покупке в перерыве. <c>null</c> —
 /// у класса нет дерева или сцена без профиля. Объект Core живёт столько же, сколько заход, поэтому эффект отписывается
 /// от него в <see cref="AbilityEffect.OnDetached"/>, как от событий боя. Как узел становится эффектом —
-/// docs, «Дерево талантов».
+/// docs, «Дерево талантов». <see cref="FindTalent"/> — эффект узла (<see cref="TalentEffect"/>) по Id; <c>null</c> — нет.
 /// </para>
 /// </summary>
 // sealed record с позиционными параметрами — неизменяемый класс с конструктором и свойствами только для чтения,
@@ -27,7 +27,8 @@ public sealed record AbilityContext(
     Random Rng,
     Node Host,
     Func<string, AbilityEffect?> FindEffect,
-    RunTalents? Talents)
+    RunTalents? Talents,
+    Func<string, TalentEffect?> FindTalent)
 {
     /// <summary>
     /// Куда класть снаряды и взрывы способностей: туда же, куда оружие героя кладёт свои (узел мира, переживает смену

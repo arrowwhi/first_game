@@ -2,6 +2,14 @@
 
 [ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
 [ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+[ext_resource type="Script" path="res://features/abilities/talents/warrior/CircularStrikeTalentDef.cs" id="3_strike"]
+[ext_resource type="Script" path="res://features/abilities/talents/common/NodeValueTalentDef.cs" id="4_value"]
+[ext_resource type="Script" path="res://features/abilities/talents/warrior/StrikeKnockbackTalentDef.cs" id="5_knock"]
+[ext_resource type="PackedScene" path="res://features/abilities/talents/warrior/circular_strike.tscn" id="6_scene"]
+
+[sub_resource type="Resource" id="circular_strike_effect"]
+script = ExtResource("3_strike")
+StrikeScene = ExtResource("6_scene")
 
 [sub_resource type="Resource" id="circular_strike"]
 script = ExtResource("2_node")
@@ -17,6 +25,13 @@ Values = Dictionary[String, PackedFloat32Array]({
 "damage": PackedFloat32Array(0.5, 0.75, 1),
 "reset_time": PackedFloat32Array(2)
 })
+Effect = SubResource("circular_strike_effect")
+
+[sub_resource type="Resource" id="long_arm_effect"]
+script = ExtResource("4_value")
+TargetNode = "circular_strike"
+TargetValue = "radius"
+ValueName = "radius"
 
 [sub_resource type="Resource" id="long_arm"]
 script = ExtResource("2_node")
@@ -29,6 +44,10 @@ RankCost = 1
 Values = Dictionary[String, PackedFloat32Array]({
 "radius": PackedFloat32Array(0.2, 0.4)
 })
+Effect = SubResource("long_arm_effect")
+
+[sub_resource type="Resource" id="knock_down_effect"]
+script = ExtResource("5_knock")
 
 [sub_resource type="Resource" id="knock_down"]
 script = ExtResource("2_node")
@@ -41,6 +60,14 @@ RankCost = 2
 Values = Dictionary[String, PackedFloat32Array]({
 "distance": PackedFloat32Array(1.8)
 })
+Effect = SubResource("knock_down_effect")
+
+[sub_resource type="Resource" id="hurricane_effect"]
+script = ExtResource("4_value")
+TargetNode = "circular_strike"
+TargetValue = "every_swing"
+Change = 3
+ValueName = "every_swing"
 
 [sub_resource type="Resource" id="hurricane"]
 script = ExtResource("2_node")
@@ -53,6 +80,7 @@ RankCost = 3
 Values = Dictionary[String, PackedFloat32Array]({
 "every_swing": PackedFloat32Array(2)
 })
+Effect = SubResource("hurricane_effect")
 
 [resource]
 script = ExtResource("1_def")

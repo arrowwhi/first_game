@@ -15,6 +15,12 @@ namespace Game.Weapons;
 // : Weapon — наследование, как public-наследование в C++; override ниже реализует виртуальные члены базы.
 public partial class MeleeWeapon : Weapon
 {
+    /// <summary>Удар пошёл: замах кончился, зона атаки включена. Прерванный раньше замах его не даёт.</summary>
+    [Signal] public delegate void SwingReleasedEventHandler();
+
+    /// <summary>Поставлен круговой удар (<see cref="PlaceCircularStrike"/>), до первых попаданий.</summary>
+    [Signal] public delegate void StrikePlacedEventHandler(AreaStrike strike);
+
     // Допуск сравнения времени, с, как RangedWeapon.TimeEpsilon: сумма float-шагов delta не попадает в границу точно,
     // и без допуска цикл 0,6 с при скорости 0,8 длился 46 кадров вместо 45.
     private const float TimeEpsilon = 1e-4f;
@@ -46,6 +52,19 @@ public partial class MeleeWeapon : Weapon
     private BoxShape3D? _ownBox;
     private float _arcScale = 1f;
     private float _rangeScale = 1f;
+
+    private bool _alwaysCritical;
+
+    /// <summary>Каждый удар этого оружия критический при любом шансе. Действует сразу, и на уже начатый замах.</summary>
+    public bool AlwaysCritical
+    {
+        get => _alwaysCritical;
+        set
+        {
+            _alwaysCritical = value;
+            _hitbox.AlwaysCritical = value;
+        }
+    }
 
     /// <summary>Идёт замах. Задержка после замаха — «не готов», но не «занят».</summary>
     public override bool IsBusy => _swingElapsed >= 0f;
@@ -177,6 +196,7 @@ public partial class MeleeWeapon : Weapon
             _hitbox.Activate();
             _hitboxActivated = true;
             _hitboxOn = true;
+            EmitSignalSwingReleased();
         }
 
         if (_hitboxOn && _swingElapsed + TimeEpsilon >= _windupTime + _activeTime)
@@ -187,6 +207,32 @@ public partial class MeleeWeapon : Weapon
 
         if (_swingElapsed + TimeEpsilon >= _swingDuration)
             EndSwing();
+    }
+
+    /// <summary>
+    /// Ставит вокруг оружия удар по кругу этим же оружием (талант «Круговой удар»): урон Damage ×
+    /// <paramref name="damageFactor"/>, тип, характеристики и генератор крита свои. Попадания приходят в HitLanded
+    /// оружия, как у обычного удара. Замах и задержку не трогает.
+    /// </summary>
+    public AreaStrike PlaceCircularStrike(PackedScene scene, float radius, float damageFactor)
+    {
+        var strike = scene.Instantiate<AreaStrike>();
+        GetProjectileParent().AddChild(strike);
+        // Удар может пережить оружие: связь движковая, как у снаряда (см. Weapon.SpawnExtraProjectile).
+        strike.Connect(AreaStrike.SignalName.Hit, Callable.From<HurtboxComponent, float, bool>(RelayHit));
+        strike.Launch(new AreaStrikeLaunch
+        {
+            Position = GlobalPosition,
+            Radius = radius,
+            Damage = Damage * damageFactor,
+            WeaponType = Def?.Type,
+            TargetHurtboxMask = TargetHurtboxMask,
+            AttackerStats = Wielder,
+            CritRandom = CritRandom,
+            AlwaysCritical = AlwaysCritical,
+        });
+        EmitSignalStrikePlaced(strike);
+        return strike;
     }
 
     // Форма зоны под дальность оружия и текущие ArcScale и RangeScale. Зона в этот момент выключена: включится после замаха.

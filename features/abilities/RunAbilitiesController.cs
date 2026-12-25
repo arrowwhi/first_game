@@ -68,6 +68,9 @@ public partial class RunAbilitiesController : Node
     private readonly Dictionary<string, AbilityEffect> _effects = new();
     private readonly List<AbilityEffect> _effectOrder = new();
 
+    // Эффекты узлов дерева талантов: null — дерева нет.
+    private RunTalentEffects? _talentEffects;
+
     // Контекст захода для эффектов: создаётся в Setup.
     private AbilityContext? _context;
 
@@ -94,12 +97,14 @@ public partial class RunAbilitiesController : Node
     public AbilityPoolDef? Pool => _pool;
 
     /// <summary>
-    /// Подключает героя, события боя захода, генератор предложений и дерево талантов захода (null — его нет).
+    /// Подключает героя, события боя захода, генератор предложений и дерево талантов захода: ранги и ресурс дерева,
+    /// по которому создаются эффекты узлов (null — дерева нет).
     /// Звать один раз, до старта захода.
     /// Ошибка данных набора (повтор Id, неверный вид) — ошибка в журнале, способности не работают.
     /// </summary>
     // Random — System.Random с зерном (CLAUDE.md, «Слои и сборки», п. 6): его создаёт и передаёт заход.
-    public void Setup(Hero hero, RunCombatEvents events, Random rng, RunTalents? talents = null)
+    public void Setup(Hero hero, RunCombatEvents events, Random rng, RunTalents? talents = null,
+        TalentTreeDef? talentTree = null)
     {
         if (IsSetUp)
         {
@@ -135,12 +140,19 @@ public partial class RunAbilitiesController : Node
         _hero = hero;
         _rng = rng;
         // Поиск эффекта по Id — тот же GetEffect: усиление находит эффект своей применяемой, не зная контроллера.
-        _context = new AbilityContext(hero, events, rng, this, GetEffect, talents);
+        _context = new AbilityContext(hero, events, rng, this, GetEffect, talents, GetTalentEffect);
+        if (talents != null && talentTree != null)
+        {
+            _talentEffects = new RunTalentEffects(talentTree, talents, _context);
+            if (IsInsideTree())
+                _talentEffects.Attach();
+        }
     }
 
     public override void _EnterTree()
     {
         // Повторный вход в дерево: эффекты отключены в _ExitTree, подключаем снова. При первом входе эффектов ещё нет.
+        _talentEffects?.Attach();
         foreach (AbilityEffect effect in _effectOrder)
             effect.Attach();
     }
@@ -152,6 +164,7 @@ public partial class RunAbilitiesController : Node
         // деструкторы в C++: последним подключился — первым отключается.
         for (int i = _effectOrder.Count - 1; i >= 0; i--)
             _effectOrder[i].Detach();
+        _talentEffects?.Detach();
     }
 
     // ---------- Предложения и взятие ----------
@@ -175,6 +188,9 @@ public partial class RunAbilitiesController : Node
 
     /// <summary>Эффект взятой способности по Id; null — не взята или без эффекта. Для HUD, проверок и тестовых сцен.</summary>
     public AbilityEffect? GetEffect(string id) => _effects.GetValueOrDefault(id);
+
+    /// <summary>Эффект узла дерева талантов по Id, взят узел или нет; null — дерева, узла или эффекта у него нет.</summary>
+    public TalentEffect? GetTalentEffect(string nodeId) => _talentEffects?.Find(nodeId);
 
     /// <summary>Можно ли взять способность сейчас (предел, слоты, применяемая для усиления).</summary>
     public bool CanTake(string id) => _poolSpec != null && _poolSpec.TryGet(id, out AbilitySpec? spec) && _run.CanTake(spec);
@@ -287,6 +303,7 @@ public partial class RunAbilitiesController : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        _talentEffects?.Tick((float)delta);
         // Перезарядка — по физическим кадрам, как задержки оружия: ход зависит только от числа кадров.
         for (int i = 0; i < SlotCount; i++)
         {
