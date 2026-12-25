@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/talents/TalentChoicePanel.cs" id="1_choice"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="2_panel"]
+
+[node name="TalentChoicePanel" type="MarginContainer" node_paths=PackedStringArray("_message", "_buttonBox")]
+size_flags_horizontal = 3
+mouse_filter = 2
+script = ExtResource("1_choice")
+_message = NodePath("Panel/Box/Message")
+_buttonBox = NodePath("Panel/Box/Buttons")
+
+[node name="Panel" parent="." instance=ExtResource("2_panel")]
+layout_mode = 2
+Title = "Выбор стихии"
+
+[node name="Box" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="Message" type="Label" parent="Panel/Box"]
+custom_minimum_size = Vector2(246, 0)
+layout_mode = 2
+text = "Выберите стихию."
+autowrap_mode = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Panel/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10

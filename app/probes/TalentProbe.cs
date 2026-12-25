@@ -8,7 +8,7 @@ using Godot;
 namespace Game.App;
 
 /// <summary>
-/// Проба сценария checks/session/talents.gd: деревья талантов классов из правил <see cref="Session"/> и раскладки её
+/// Проба сценариев checks/session/talents.gd и checks/camp/talents_camp.gd: деревья талантов классов из правил <see cref="Session"/> и раскладки её
 /// профиля. GDScript не видит объектов Core (<c>TalentTreeSpec</c>, <c>TalentLoadout</c>), поэтому спрашивает их
 /// через этот класс. Классы, ветки и узлы передаются строковыми Id.
 /// Не автозагрузка и ни в одной сцене не стоит: сценарий создаёт её сам.
@@ -120,6 +120,9 @@ public partial class TalentProbe : RefCounted
 
     /// <summary>Раскладка текущего класса; пусто — у класса нет дерева.</summary>
     public string DescribeCurrent(Session s) => s.Profile.Talents is null ? "" : Describe(s, s.Profile.Class);
+
+    /// <summary>Загрузка файла сессии, как «Продолжить» в меню.</summary>
+    public bool Load(Session s) => s.Load().IsSuccess;
 
     public string LoadWarnings(Session s) => string.Join(",", s.LastLoadWarnings.Select(w => w.Kind));
 }

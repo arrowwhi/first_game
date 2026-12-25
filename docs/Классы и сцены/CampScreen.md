@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс]
 
 # CampScreen
 
-Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Магазин», смена класса героя (шаг 13), выбор режима захода и ступени сложности арены, рекорд бесконечного режима (шаг 14), переходы в заход и в главное меню, настройки поверх лагеря, подсказки вкладок, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp_screen.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
+Лагерь между заходами: вкладки «Снаряжение», «Характеристики», «Таланты», «Магазин», смена класса героя (шаг 13), выбор режима захода и ступени сложности арены, рекорд бесконечного режима (шаг 14), переходы в заход и в главное меню, настройки поверх лагеря, подсказки вкладок, строка состояния сохранения. Класс `Game.Camp.CampScreen : Control`, файлы `features/camp/CampScreen.cs` и `features/camp/camp_screen.tscn`. Замысел — `DESIGN.md`, разделы 9–10; место в цикле игры — [[Цикл игры]].
 
 Корневой скрипт экрана и его презентер (MVP, `CLAUDE.md`, «Интерфейс»). Модель — профиль героя ([[HeroProfile]]) из автозагрузки [[Session]]. Экраны вкладок получают его через `Setup` и сообщают об изменениях сигналами, а лагерь по каждому такому сигналу сохраняет игру. Сами экраны вкладок `Session` не читают (правило 6 зависимостей).
 
@@ -29,10 +29,12 @@ CampScreen (Control, тема ui_theme.tres)
    ├─ Tabs (TabContainer)
    │  ├─ InventoryScreen            вкладка «Снаряжение», features/camp/inventory/inventory_screen.tscn
    │  ├─ StatsScreen                вкладка «Характеристики», features/camp/stats/stats_screen.tscn
+   │  ├─ TalentsScreen              вкладка «Таланты», features/camp/talents/talents_screen.tscn
    │  └─ ShopScreen                 вкладка «Магазин», features/camp/shop/shop_screen.tscn
    ├─ Hints (MarginContainer) → Box (VBoxContainer)   подсказки новичку, приглушённый текст с переносом
    │  ├─ InventoryHint               «Оружие и щит другого класса не надеваются. Наведите мышь на предмет: …»
    │  ├─ StatsHint                   «Разложенные очки вступают в силу только после «Применить», …»
+   │  ├─ TalentsHint                 «Каждый уровень героя даёт одно очко талантов. Сброс бесплатный, …»
    │  ├─ ShopHint                    шаблон «Проданный предмет приносит {0} % цены покупки. Товары … меняются после каждого захода.»
    │  └─ CampHint                    «Класс меняется бесплатно, очки … возвращаются.» и строка режима: текст ставит лагерь
    └─ StatusBar (MarginContainer) → Status (Label)   ошибка сохранения или отказ смены класса, скрыта, если сообщать нечего
@@ -53,8 +55,8 @@ ClassConfirm (Control)             вопрос перед сменой клас
 | `_level` | `data/levels/level_01/level_01.tres` | уровень режима «Арена», у него ступени ([[LevelDef]]) |
 | `_endlessLevel` | `data/levels/endless/endless.tres` | уровень режима «Бесконечные комнаты» (шаг 14), заход на нём идёт со ступени 1 |
 | `_itemDatabase` | `data/items/item_database.tres` | названия баз и бонусов для подсказки предметов (`ItemDatabaseTexts`, [[IItemTextSource]]) |
-| узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_shop`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
-| узлы настроек и подсказок | `Layout/TopBar/Row/Settings`, `SettingsScreen`, `Layout`, `Layout/Hints/…` | `_settingsButton`, `_settings`, `_layout` (весь лагерь, прячется под настройками), `_hints`, `_inventoryHint`, `_statsHint`, `_shopHint`, `_campHint` |
+| узлы | `Layout/…` | `_tabs`, `_inventory`, `_stats`, `_talents`, `_shop`, `_tierSelect`, `_runButton`, `_menuButton`, `_status` |
+| узлы настроек и подсказок | `Layout/TopBar/Row/Settings`, `SettingsScreen`, `Layout`, `Layout/Hints/…` | `_settingsButton`, `_settings`, `_layout` (весь лагерь, прячется под настройками), `_hints`, `_inventoryHint`, `_statsHint`, `_talentsHint`, `_shopHint`, `_campHint` |
 | `_tierFormat` | «Ступень {0}: враги ×{1} здоровья, ×{2} урона, опыт ×{3}, золото ×{4}» | пункт списка ступеней: номер и множители из правил ступеней ([[TierSpec]]; золото — шаг 11, [[Ступень в добыче]]), числа до двух знаков после запятой без лишних нулей (`Multiplier`: 1,4; 1,25; 2). `ItemTextFormat.Number` не подходит: он округляет до одного знака |
 | `_saveFailedFormat` | «Игра не сохранена. {0}» | строка состояния, `{0}` — `Session.LastSaveError` |
 | узлы смены класса | `Layout/TopBar/Row/ClassSelect`, `ClassConfirm/…` | `_classSelect`, `_classConfirmPanel`, `_classConfirmQuestion`, `_classConfirmButton`, `_classCancelButton` |
@@ -72,7 +74,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 
 1. Берёт автозагрузки [[Session]] и [[SceneRouter]] по абсолютным путям (`Session.AutoloadPath`, `SceneRouter.AutoloadPath`).
 2. Обновляет ассортимент магазина, если пора (см. «Ассортимент магазина» ниже).
-3. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, texts)`, `StatsScreen.Setup(profile)` и `ShopScreen.Setup(profile, texts)`, где `texts = new ItemDatabaseTexts(_itemDatabase, Session.Classes)` (имена классов для подсказки, [[IItemTextSource]]).
+3. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, texts)`, `StatsScreen.Setup(profile)`, `TalentsScreen.Setup(profile, Session.Classes)` и `ShopScreen.Setup(profile, texts)`, где `texts = new ItemDatabaseTexts(_itemDatabase, Session.Classes)` (имена классов для подсказки, [[IItemTextSource]]).
 4. Заполняет список классов по `Session.Classes` (Id класса — в метаданных пункта: id пункта у `OptionButton` только число) и выбирает текущий класс профиля.
 5. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
 6. Заполняет список ступеней арены: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`; подпись пункта — номер и множители ступени из `profile.Tiers.Rules.Tier(t)` (шаг 11, [[Ступени в заходе]]). Выбранной становится прежняя ступень арены с последней замены профиля (`Session.LastSelectedTier`), если она открыта, иначе высшая открытая. Полный текст выбранного пункта — во всплывающей подсказке списка (`TooltipText`): узкий список обрезает его «…».
@@ -85,6 +87,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 |---|---|
 | `InventoryScreen.EquipmentChanged`, `BackpackChanged` | сохранение в конце кадра |
 | `StatsScreen.AllocationApplied(points)` | сохранение в конце кадра |
+| `TalentsScreen.LoadoutChanged` | сохранение в конце кадра. Отказ покупки сигнала не даёт |
 | `ShopScreen.ItemBought(price)`, `ItemSold(price)` | сохранение в конце кадра. Отказ покупки сигнала не даёт и не сохраняет |
 | выбор в `ModeSelect` | применяет режим, как при входе: видимость ступеней и рекорда, строка подсказки, `Session.TrySelectRun` |
 | выбор в `TierSelect` | у арены — `Session.TrySelectRun(level, tier)`; у бесконечного режима список скрыт, и выбор (скриптом) ничего не меняет |
@@ -106,7 +109,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 
 Подсказки новичку — строка о текущей вкладке и общая строка о классе и режиме захода под вкладками ([[Подсказки новичку]]). Тексты — в `.tscn`; доля продажи берётся из данных при входе: `profile.Shop.Prices.SellFraction` в процентах ([[PriceRules]], 25 % в `price_rules.tres`). Без магазина в профиле строка магазина не заполняется (вкладка и так скрыта). Видна строка текущей вкладки и общая, всего две строки на любой вкладке. Что даёт каждая основная характеристика, пишет сам [[StatsScreen]] в свободном столбце справа: под вкладками третья строка оставляла вкладке «Характеристики» на 1152 × 648 запас в 1,5 px. Всё вместе скрывает галочка «Подсказки управления» ([[GameSettings]] `ControlHints`): лагерь прячет блок `Hints` и зовёт `StatsScreen.SetEffectsHintVisible`; читает галочку сам при входе и по сигналам своего экрана настроек.
 
-Запас высоты при 1152 × 648 (область вкладки 505 px): «Снаряжение» — содержимому нужно 442, «Характеристики» — 462 (задаёт панель «Производные»), «Магазин» — 501. Поэтому выбор режима (шаг 14) встал в ту же верхнюю строку, а не второй строкой.
+Запас высоты при 1152 × 648 (область вкладки 505 px): «Снаряжение» — содержимому нужно 442, «Характеристики» — 462 (задаёт панель «Производные»), «Таланты» — 439 (по ширине 1142 из 1152), «Магазин» — 501. Поэтому выбор режима (шаг 14) встал в ту же верхнюю строку, а не второй строкой.
 
 Ширина верхней строки при холсте 1152 (доступно 1120 px без полей 16 + 16; отступ между узлами 10): у бесконечного режима минимум 1078 (список режимов 229, рекорд 122), у арены — 1091 (список режимов 164, ступени 200). Узлы, скрытые в режиме, места и отступа не занимают. Ради этого подпись «Сложность:» убрана, а кнопка «В заход» — 140 px вместо 160. Проверка — `checks/camp/run_mode.gd` (минимум строки и все её видимые узлы внутри холста, в обоих режимах и с рекордом из трёх цифр) и `checks/camp/camp_hints.gd`. Сценарий `checks/camp/camp_hints.gd` сверяет на каждой вкладке минимальный размер её содержимого (`Margin` экрана: у корня экрана, простого `Control`, минимум 0) с отведённой областью при 1152 × 648 и 1152 × 864.
 
@@ -156,7 +159,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 
 - Модель: [[Session]], [[HeroProfile]], [[DifficultyTiers]].
 - Режим захода и рекорд: [[Выбор режима захода]].
-- Экраны вкладок: [[InventoryScreen]], [[StatsScreen]], [[ShopScreen]].
+- Экраны вкладок: [[InventoryScreen]], [[StatsScreen]], [[TalentsScreen]], [[ShopScreen]].
 - Магазин: [[Магазин и цены]], [[Shop]], [[ShopStockSource]].
 - Переходы: [[SceneRouter]], [[MainMenu]], [[Main]].
 - Настройки и подсказки: [[SettingsScreen]], [[GameSettings]], [[Подсказки новичку]], [[StatRules]], [[PriceRules]].

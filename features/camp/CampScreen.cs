@@ -13,7 +13,7 @@ using Godot;
 namespace Game.Camp;
 
 /// <summary>
-/// Лагерь (PLAN.md, шаг 10; DESIGN.md, 9–10): вкладки «Снаряжение», «Характеристики», «Магазин», выбор ступени
+/// Лагерь (PLAN.md, шаг 10; DESIGN.md, 9–10): вкладки «Снаряжение», «Характеристики», «Таланты», «Магазин», выбор ступени
 /// сложности, переходы в заход и в главное меню, строка состояния сохранения.
 /// <para>
 /// Корневой скрипт экрана и его презентер (CLAUDE.md, «Интерфейс»). Модель — профиль героя из автозагрузки
@@ -63,6 +63,7 @@ public partial class CampScreen : Control
     [Export] private TabContainer _tabs = null!;
     [Export] private InventoryScreen _inventory = null!;
     [Export] private StatsScreen _stats = null!;
+    [Export] private TalentsScreen _talents = null!;
     [Export] private ShopScreen _shop = null!;
     [Export] private OptionButton _tierSelect = null!;
     [Export] private Button _runButton = null!;
@@ -81,6 +82,7 @@ public partial class CampScreen : Control
     [Export] private Control _hints = null!;
     [Export] private Label _inventoryHint = null!;
     [Export] private Label _statsHint = null!;
+    [Export] private Label _talentsHint = null!;
     /// <summary>Продажа и обновление магазина: {0} — доля цены продажи в процентах.</summary>
     [Export] private Label _shopHint = null!;
     [Export] private Label _campHint = null!;
@@ -221,6 +223,7 @@ public partial class CampScreen : Control
         var texts = new ItemDatabaseTexts(_itemDatabase, _session.Classes);
         _inventory.Setup(profile, texts);
         _stats.Setup(profile);
+        _talents.Setup(profile, _session.Classes);
         SetupShop(profile, texts);
 
         // Экраны вкладок и кнопки — дети лагеря и живут столько же: отписка не нужна.
@@ -229,6 +232,7 @@ public partial class CampScreen : Control
         _inventory.EquipmentChanged += PlayItemMoveSound;
         _inventory.BackpackChanged += PlayItemMoveSound;
         _stats.AllocationApplied += OnAllocationApplied;
+        _talents.LoadoutChanged += QueueSave;
         _tabs.TabChanged += OnTabChanged;
         _tierSelect.ItemSelected += OnTierSelected;
         _modeSelect.ItemSelected += OnModeSelected;
@@ -509,12 +513,13 @@ public partial class CampScreen : Control
         Control current = _tabs.GetCurrentTabControl();
         _inventoryHint.Visible = current == _inventory;
         _statsHint.Visible = current == _stats;
+        _talentsHint.Visible = current == _talents;
         _shopHint.Visible = current == _shop;
         _campHint.Visible = true;
         _stats.SetEffectsHintVisible(GameSettings.ControlHints);
     }
 
-    private Label[] HintLabels() => new[] { _inventoryHint, _statsHint, _shopHint, _campHint };
+    private Label[] HintLabels() => new[] { _inventoryHint, _statsHint, _talentsHint, _shopHint, _campHint };
 
     // ---------- Настройки ----------
 

@@ -10,8 +10,9 @@
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="8_panel"]
 [ext_resource type="PackedScene" path="res://features/menu/settings/settings_screen.tscn" id="9_settings"]
 [ext_resource type="Resource" path="res://data/levels/endless/endless.tres" id="10_endless"]
+[ext_resource type="PackedScene" path="res://features/camp/talents/talents_screen.tscn" id="11_talents"]
 
-[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_shopHint", "_campHint", "_modeSelect", "_recordLabel")]
+[node name="CampScreen" type="Control" node_paths=PackedStringArray("_tabs", "_inventory", "_stats", "_talents", "_shop", "_tierSelect", "_runButton", "_menuButton", "_status", "_classSelect", "_classConfirmPanel", "_classConfirmText", "_classConfirmButton", "_classCancelButton", "_settingsButton", "_settings", "_layout", "_hints", "_inventoryHint", "_statsHint", "_talentsHint", "_shopHint", "_campHint", "_modeSelect", "_recordLabel")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -26,6 +27,7 @@ _itemDatabase = ExtResource("4_items")
 _tabs = NodePath("Layout/Tabs")
 _inventory = NodePath("Layout/Tabs/InventoryScreen")
 _stats = NodePath("Layout/Tabs/StatsScreen")
+_talents = NodePath("Layout/Tabs/TalentsScreen")
 _shop = NodePath("Layout/Tabs/ShopScreen")
 _tierSelect = NodePath("Layout/TopBar/Row/TierSelect")
 _runButton = NodePath("Layout/TopBar/Row/Run")
@@ -42,6 +44,7 @@ _layout = NodePath("Layout")
 _hints = NodePath("Layout/Hints")
 _inventoryHint = NodePath("Layout/Hints/Box/InventoryHint")
 _statsHint = NodePath("Layout/Hints/Box/StatsHint")
+_talentsHint = NodePath("Layout/Hints/Box/TalentsHint")
 _shopHint = NodePath("Layout/Hints/Box/ShopHint")
 _campHint = NodePath("Layout/Hints/Box/CampHint")
 _modeSelect = NodePath("Layout/TopBar/Row/ModeSelect")
@@ -157,10 +160,16 @@ layout_mode = 2
 metadata/_tab_index = 1
 metadata/_tab_name = "Характеристики"
 
-[node name="ShopScreen" parent="Layout/Tabs" instance=ExtResource("7_shop")]
+[node name="TalentsScreen" parent="Layout/Tabs" instance=ExtResource("11_talents")]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
+metadata/_tab_name = "Таланты"
+
+[node name="ShopScreen" parent="Layout/Tabs" instance=ExtResource("7_shop")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 3
 metadata/_tab_name = "Магазин"
 
 [node name="Hints" type="MarginContainer" parent="Layout"]
@@ -187,6 +196,13 @@ visible = false
 layout_mode = 2
 theme_type_variation = &"DimLabel"
 text = "Разложенные очки вступают в силу только после «Применить», до этого «Сбросить» их вернёт."
+autowrap_mode = 3
+
+[node name="TalentsHint" type="Label" parent="Layout/Hints/Box"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Каждый уровень героя даёт одно очко талантов. Сброс бесплатный, раскладка у каждого класса своя и при смене класса не теряется."
 autowrap_mode = 3
 
 [node name="ShopHint" type="Label" parent="Layout/Hints/Box"]

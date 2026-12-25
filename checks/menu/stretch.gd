@@ -217,7 +217,7 @@ func run() -> void:
 	tabs.current_tab = 1
 	await frames(3)
 	await shot("06_camp_stats")
-	tabs.current_tab = 2
+	tabs.current_tab = 3  # «Магазин»
 	await frames(3)
 	await shot("07_camp_shop")
 	tabs.current_tab = 0

@@ -215,8 +215,9 @@ func run() -> void:
 	ok(session.SelectedLevelId == "level_01" and session.SelectedTier == 1, "выбрана «Арена»: level_01, ступень 1")
 	ok(camp.TierCount == 1, "в списке одна ступень")
 	var tabs: TabContainer = camp.get_node("Layout/Tabs")
-	ok(tabs.get_tab_title(0) == "Снаряжение" and tabs.get_tab_title(1) == "Характеристики" and tabs.get_tab_title(2) == "Магазин",
-		"вкладки: %s, %s, %s" % [tabs.get_tab_title(0), tabs.get_tab_title(1), tabs.get_tab_title(2)])
+	ok(tabs.get_tab_title(0) == "Снаряжение" and tabs.get_tab_title(1) == "Характеристики" and tabs.get_tab_title(2) == "Таланты"
+		and tabs.get_tab_title(3) == "Магазин",
+		"вкладки: %s, %s, %s, %s" % [tabs.get_tab_title(0), tabs.get_tab_title(1), tabs.get_tab_title(2), tabs.get_tab_title(3)])
 	ok(tabs.current_tab == 0, "открыта вкладка «Снаряжение»")
 	ok(camp_btn(camp, "Run").has_focus(), "фокус на «В заход»")
 
@@ -258,7 +259,7 @@ func run() -> void:
 	stats.PrimaryRow(STR).PlusClicked.emit(STR)
 	ok(stats.PendingTo(STR) == 1, "черновик: +1")
 	var json_alloc := read(a_path)
-	tabs.current_tab = 2
+	tabs.current_tab = 3
 	await frames(2)
 	ok(stats.PendingTo(STR) == 0, "после перехода на «Магазин» черновик пуст")
 	ok(read(a_path) == json_alloc and probe.Describe(session) == desc, "профиль и файл не изменились")
@@ -513,10 +514,10 @@ func run() -> void:
 	var shop: Control = camp.get_node("Layout/Tabs/ShopScreen")
 	inv = camp.get_node("Layout/Tabs/InventoryScreen")
 	tabs = camp.get_node("Layout/Tabs")
-	ok(tabs.get_tab_title(2) == "Магазин" and tabs.get_tab_control(2) == shop, "вкладка «Магазин» — экран магазина")
+	ok(tabs.get_tab_title(3) == "Магазин" and tabs.get_tab_control(3) == shop, "вкладка «Магазин» — экран магазина")
 	ok(probe.StockCount(session) == 6 and shop.StockCellCount == 6, "пустой ассортимент новой игры заполнен при входе (%d)" % probe.StockCount(session))
 	ok(describe_file(f_path) == probe.Describe(session), "ассортимент записан в файл при входе")
-	tabs.current_tab = 2
+	tabs.current_tab = 3
 	await frames(2)
 	await shot("14_camp_shop")
 	var stock_entry: String = probe.StockPrint(session)

@@ -190,6 +190,13 @@ func run() -> void:
 	tabs.current_tab = 2
 	await frames(2)
 	t = camp.HintsText
+	print("  таланты: ", t.replace("\n", " | "))
+	ok(t.contains("одно очко талантов") and t.contains("Сброс бесплатный") and t.contains(camp_line)
+		and t.split("\n").size() == 2, "таланты: откуда очки, бесплатный сброс и строка о классе и режиме")
+	await shot("camp_hints_talents")
+	tabs.current_tab = 3
+	await frames(2)
+	t = camp.HintsText
 	print("  магазин: ", t.replace("\n", " | "))
 	var prices: Resource = load("res://data/progression/price_rules.tres")
 	var percent := "%d %%" % roundi(prices.SellFraction * 100.0)
