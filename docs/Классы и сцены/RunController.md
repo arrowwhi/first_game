@@ -43,7 +43,7 @@ tags: [класс]
 | `EnemiesRemainingChanged(int remaining, int total)` | сразу после `WaveStarted` (`remaining == total`) и после каждой смерти врага | `WaveInProgress` (после поражения — `Lost`) |
 | `WaveCleared(int wave, int totalWaves)` | убит последний враг волны, после `EnemiesRemainingChanged(0, total)` | уже `Intermission` или, если волна последняя, `Won` |
 | `IntermissionStarted(int nextWave, int totalWaves)` | после `WaveCleared`, если волна не последняя | `Intermission`, `CurrentWave == nextWave - 1` |
-| `RunWon()` | после `WaveCleared` последней волны | `Won` |
+| `RunWon()` | после `WaveCleared` последней волны. В бесконечном режиме (`IsEndless`) не приходит никогда | `Won` |
 | `RunLost()` | герой погиб и дополнительных жизней не осталось: смертельный удар, перехваченный жизнью, `Hero.Died` не шлёт ([[Дополнительная жизнь и воскрешение]]) | `Lost` |
 | `AbilityChoiceRequested(int kind)` | начался выбор способности ([[AbilityChoiceKind]] числом): после `IntermissionStarted` и после `ChooseAbility`, если в очереди есть следующий | `Intermission`, `IsChoosingAbility`, варианты в `CurrentChoice` |
 | `AbilityChoicesFinished()` | очередь выборов перерыва кончилась после последнего `ChooseAbility`. Если выборов в перерыве не было, не приходит | `Intermission`, `IsChoosingAbility == false` |
@@ -66,12 +66,15 @@ tags: [класс]
 |---|---|---|
 | `State` | `RunState` | текущее состояние |
 | `CurrentWave` | `int` | 0 до старта; во время волны — номер идущей; в перерыве и после победы — номер последней пройденной; после поражения — волна, на которой погиб герой |
-| `TotalWaves` | `int` | `Level.Waves.Count` |
+| `TotalWaves` | `int` | `Level.Waves.Count`; в бесконечном режиме 0 (последней волны нет) |
+| `IsEndless` | `bool` | уровень бесконечный: у него задан `LevelDef.Endless` (шаг 14) |
+| `WavesStartedByRoomFlow` | `bool` | волну начинает поток комнат ([[RoomFlowController]]), а не `StartNextWave` (шаг 14) |
+| `EndlessRules` | `EndlessRules?` | правила по глубине ([[EndlessRules]]), построенные `SetupEndless`; `null` — не бесконечный заход или данные с ошибкой. Только C# |
 | `EnemiesRemaining` | `int` | враги текущей волны, ещё не убитые, включая ещё не появившихся. В перерыве и после победы 0 |
 | `EnemiesTotal` | `int` | всего врагов в текущей волне (`WaveDef.TotalEnemies()`) плюс уже появившиеся призванные |
 | `Level` | `LevelDef` | уровень захода ([[LevelDef]]) |
 | `Tier` | `int` | ступень сложности захода, с 1 (шаг 11); по умолчанию 1 |
-| `EnemyHealthMultiplier`, `EnemyDamageMultiplier` | `float` | множители здоровья и урона врагов ступени; по умолчанию 1 |
+| `EnemyHealthMultiplier`, `EnemyDamageMultiplier` | `float` | множители здоровья и урона врагов ступени; по умолчанию 1. В бесконечном режиме — множители глубины текущей волны, ставятся на её старте |
 | `AliveEnemies` | `IReadOnlyList<Node3D>` | враги для стрелок интерфейса, см. ниже |
 | `Abilities` | `RunAbilitiesController?` | способности захода ([[RunAbilitiesController]]); `null` — выборов нет |
 | `CombatEvents` | `RunCombatEvents` | события боя захода ([[RunCombatEvents]]) |
@@ -89,8 +92,12 @@ tags: [класс]
 - `SetupLevel(LevelDef level)` (шаг 14) — уровень захода вместо поля `_level` сцены. Только до `StartRun`: после старта — ошибка в журнале, уровень не меняется. Данные уровня проверяет `StartRun`. Зовёт [[Main]] с уровнем, выбранным в лагере.
 - `SetSpawnPoints(Node3D spawnPoints)` (шаг 14) — узел точек появления (его дочерние `Node3D`) вместо поля `_spawnPoints` сцены: так [[Main]] отдаёт точки арены, которую сам поставил ([[Arena]]). Только до `StartRun`, как `SetupLevel`. Тип параметра — узел Godot, поэтому метод доступен и из GDScript.
 - `SetupTier(int tier, float enemyHealthMultiplier, float enemyDamageMultiplier)` (шаг 11) — ступень сложности захода: номер (для интерфейса) и множители врагов. Только до `StartRun`: после старта — ошибка в журнале, ступень не меняется. Ступень меньше 1, множитель не больше нуля или не конечный — тоже ошибка, остаётся прежняя. Без вызова заход идёт на ступени 1 с множителями 1. Числа берёт сборщик захода ([[Main]]), откуда они — контроллер не знает.
+- `SetupEndless(DifficultyRules difficulty, int seed)` (шаг 14) — правила ступеней и зерно бесконечного режима: из них и из `LevelDef.Endless` строятся правила по глубине ([[EndlessRules]]), сцены врагов режима держатся загруженными весь заход. Только до `StartRun`. Нужен бесконечному уровню: без него такой заход не начнётся (ошибка проверки). Зерно 0 — случайное; из этого генератора — состав комнат.
+- `SetupEndlessFromData(DifficultyRulesDef difficulty, int seed)` (шаг 14) — то же со ступенями ресурсом, для сценариев GDScript ([[DifficultyRules]] им не виден). Своё имя: перегрузки из GDScript не видны.
+- `SetupRoomFlow()` (шаг 14) — включает `WavesStartedByRoomFlow`. Только до `StartRun`. Зовёт [[RoomFlowController]] в своём `Setup`.
+- `bool StartRoomWave(Node3D spawnPoints)` (шаг 14) — следующая волна от потока комнат в новой комнате: заменяет точки появления и начинает волну `CurrentWave + 1`. Только при `WavesStartedByRoomFlow`, в перерыве и не во время выбора, иначе `false`. Узел без точек — ошибка и `false`.
 - `StartRun()` — только из `NotStarted`: зовёт `Setup` у способностей, затем открывает перерыв перед волной 1, если перед ней есть выбор, иначе сразу волна 1. В другом состоянии ничего не делает. Перед стартом проверяет данные и узлы (список ниже). При ошибке пишет всё найденное одной строкой в `GD.PushError`, и заход не начинается: `State` остаётся `NotStarted`, сигналов нет.
-- `StartNextWave()` — только из `Intermission` и когда выбор способности не идёт: волна `CurrentWave + 1`. Иначе ничего не делает, поэтому двойное нажатие «дальше» безопасно. Вызывает презентер интерфейса по кнопке «дальше».
+- `StartNextWave()` — только из `Intermission` и когда выбор способности не идёт: волна `CurrentWave + 1`. Иначе ничего не делает, поэтому двойное нажатие «дальше» безопасно. Вызывает презентер интерфейса по кнопке «дальше». При `WavesStartedByRoomFlow` ничего не делает: волну начинает поток комнат.
 - `bool ChooseAbility(string id)` — ответ на выбор: берёт вариант (эффект сразу) и открывает следующий выбор или шлёт `AbilityChoicesFinished`. Вне выбора или с `id` не из вариантов — `false` и предупреждение. Вызывает [[AbilityChoiceScreen]]. Как устроена очередь — [[Выбор способности]].
 
 ### Проверка при старте
@@ -102,6 +109,7 @@ tags: [класс]
 - у спаунера есть сцена маркера, её корень — `Node3D` (`WaveSpawner.CheckMarkerScene()`);
 - в уровне есть волны, ни одна ячейка `Waves` не пуста;
 - у каждой группы задана сцена врага, её корень — [[Enemy]], и у врага задан `EnemyDef` (`Enemy.Def != null`). Без `EnemyDef` враг стоит на месте и не шлёт `Died`, и волна не закончилась бы никогда. `Def` заполнен сразу после `Instantiate()`, поэтому копия сцены в дерево не добавляется: создаётся, проверяется и сразу удаляется (`Free`). Каждая сцена проверяется один раз;
+- бесконечный уровень (шаг 14): волн и `Endless` одновременно быть не может (два источника волн), `SetupEndless` вызван, правила верны (`EndlessRules.Validate`, сцены врагов с `Enemy` и `EnemyDef`); волны уровня тогда не нужны;
 - `Count >= 0`, `StartDelay >= 0`, `SpawnInterval >= 0` у групп, `SpawnWarningTime >= 0` и `IntermissionHealFraction >= 0` у уровня.
 
 ## Зависимости (`[Export]`)
@@ -135,6 +143,10 @@ Run            Node, скрипт RunController.cs; _level = level_01.tres, _spa
 Корень называется `Run`, а скрипт `RunController`: класса `Run` быть не может, потому что `Run` — последний сегмент пространства имён `Game.Run` (`CLAUDE.md`, «Имена», правило 4). Это исключение из правила «сцена и скрипт корня совпадают».
 
 Героя, родителя врагов и точки появления сцена не содержит: их задаёт сцена-владелец, переопределяя `[Export]` у экземпляра (`_hero`, `_enemiesRoot`, `_spawnPoints`). Так сделано в [[RunSandbox]] и [[RunHudTest]]. В `app/main.tscn` (с шага 14) экземпляр получает так только героя и `Enemies`, а уровень и точки появления арены — от [[Main]] через `SetupLevel` и `SetSpawnPoints` ([[Заход в главной сцене]]).
+
+## Бесконечный режим (шаг 14)
+
+Источник волн один: волны уровня (`LevelDef.Waves`) или правила по глубине (`LevelDef.Endless`). Волна N бесконечного захода — комната на глубине N ([[Сложность по глубине]]): на старте волны контроллер берёт ступень глубины (`Tier`), множители (`EnemyHealthMultiplier`, `EnemyDamageMultiplier`, их же получает спаунер через `SetDifficulty`) и состав (`EndlessRules.EncounterAt`), который отдаёт спаунеру `StartEncounter` ([[WaveSpawner]]). `SetupTier` для этого не нужен. После любой зачищенной волны — перерыв: последней волны нет, `RunWon` не приходит, заход кончает только `RunLost`. Как идут комнаты — [[Переход между комнатами]].
 
 ## Как создаются враги
 

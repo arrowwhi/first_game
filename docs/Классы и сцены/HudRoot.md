@@ -77,6 +77,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 | кнопка «В лагерь» | `[Export] _campAvailable` (по умолчанию `false`) | `SetCampAvailable(bool)` (так [[Main]]) |
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
 | уровень героя | — | `SetupProgress(HeroLevel heroLevel)` (так [[Main]]; объект Core из профиля) |
+| поток комнат | — | `SetupRooms(RoomFlowController flow)` (шаг 14, так [[Main]] на бесконечном уровне): пока заготовка — поток только запоминается; затемнение, «Двери открыты» и стрелки к выходам добавит линия HUD фазы 3 |
+| рекорд бесконечного режима | — | `SetupRecord(int best)` (шаг 14, так [[Main]]): рекорд профиля на начало захода, для панели исхода |
 | отклик на попадание | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя в `HitFeedback.SetupHero`; враги — по `EnemySpawned` захода |
 | приём героя для подсказки управления | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя в `ControlsTip.Setup` — строка ПКМ по `Hero.SecondaryMove` |
 
@@ -118,13 +120,15 @@ HudRoot (CanvasLayer, process_mode = Always)
 |---|---|
 | `HealthChanged(current, max)` | полоска и текст; при `current > 0` закрывает панель «Вы погибли» (на случай `Restore`). Поражение и победу не закрывает |
 | `HealthComponent.Died()` | **заход идёт** (привязан, жив и не в `NotStarted`) — ничего, исход решает заход; **иначе** — панель исхода с «Вы погибли» |
-| `WaveStarted(wave, total)` | прячет перерыв, показывает счётчик «Волна N / M» и строку врагов; подсказке управления — отсчёт на волне 1, скрыть с волны 2 |
+| `WaveStarted(wave, total)` | прячет перерыв, показывает счётчик «Волна N / M» (в бесконечном режиме — «Комната N», шаблон `_roomFormat`) и строку врагов; подсказке управления — отсчёт на волне 1, скрыть с волны 2 |
 | `EnemiesRemainingChanged(remaining, total)` | «Осталось: R / T» |
 | `IntermissionStarted(nextWave, total)` | прячет строку врагов, показывает перерыв «Следующая волна: N из M», фокус на «Дальше»; если идёт выбор способности, перерыв скрыт. Подсказка управления видна перед волной 1, перед остальными скрыта |
 | `AbilityChoicesFinished()` | то же, что `IntermissionStarted`: показывает перерыв с «Дальше» |
-| `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели) |
+| `RunLost()` | панель исхода с «Поражение» и «Волна N из M» (волна гибели); в бесконечном режиме — «Пройдено комнат: N, рекорд: M» (шаблон `_roomsOutcomeFormat`; рекорд — наибольшее из `SetupRecord` и пройденных) |
 | `RunWon()` | панель исхода с «Победа» и «Волна M из M» |
 | `EnemySpawned(enemy)` захода | шаг 12: `HitFeedback.TrackEnemy(enemy)` — цифры и вспышки на этом враге ([[Отклик на попадание]]); `EnemyHealthBars.TrackEnemy(enemy)` — полоска над ним после первого урона ([[EnemyHealthBars]]); если `enemy.Def.IsBoss` — `BossHealthBar.Setup(enemy.Health, def.DisplayName)`: полоска босса появляется (шаг 7). При `SetupRun` посреди волны то же делается для уже живых `AliveEnemies` |
+
+Бесконечный режим (шаг 14, `run.IsEndless`): подписи ступени нет (ступень меняется с глубиной), панель перерыва с «Дальше» не показывается, если волны начинает поток комнат (`run.WavesStartedByRoomFlow`): игрок идёт в открытую дверь ([[Переход между комнатами]]).
 
 Стрелки: в `_Process`, пока `State == WaveInProgress`, HUD отдаёт виджету [[OffscreenArrows]] список `AliveEnemies` и текущую камеру (`GetViewport().GetCamera3D()`); в остальных состояниях и без захода стрелки убираются. Подробно — [[Стрелки на врагов за кадром]].
 
