@@ -31,6 +31,10 @@ namespace Game.Hud;
 /// Полоски здоровья над ранеными врагами (EnemyHealthBars, один рисовальщик на весь экран) получают каждого врага
 /// по тому же EnemySpawned, что отклик на попадание; ссылок на врагов дольше кадра не держат. Галочку «Полоски здоровья
 /// врагов» ставит корень захода (EnemyHealthBars.Enabled).
+/// Шаг 14 (заготовка для линии HUD комнат): в бесконечном режиме (RunController.IsEndless) вместо «Волна N / M» —
+/// «Комната N», ступени нет, на панели исхода — число пройденных комнат и рекорд. Если волну начинает поток комнат
+/// (RunController.WavesStartedByRoomFlow), панели «Дальше» нет: дальше герой уходит через дверь. Поток и рекорд
+/// подключаются SetupRooms и SetupRecord.
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -135,6 +139,22 @@ public partial class HudRoot : CanvasLayer
 
     private Outcome _outcome = Outcome.None;
 
+    // ---------- Комнаты (шаг 14): поля заготовки ----------
+
+    /// <summary>Строка номера комнаты бесконечного режима вместо «Волна N / M»: {0} — номер комнаты.</summary>
+    [Export] private string _roomFormat = "Комната {0}";
+
+    /// <summary>Строка исхода бесконечного режима: {0} — пройдено комнат, {1} — рекорд.</summary>
+    [Export] private string _roomsOutcomeFormat = "Пройдено комнат: {0}, рекорд: {1}";
+
+    // Поток комнат захода; null — заход на арене или поток не подключён.
+    private RoomFlowController? _roomFlow;
+    // Рекорд бесконечного режима на начало захода (SetupRecord).
+    private int _endlessRecord;
+    // Пройдено комнат бесконечного захода по сигналам самого захода — на случай, когда поток не подключён (SetupRooms).
+    // Определение то же, что у RoomFlowController.RoomsCleared: номер последней зачищенной волны (волна N — комната N).
+    private int _runRoomsCleared;
+
     // ---------- Добыча (шаг 9): поля ----------
     [Export] private LootController? _loot;
     private LootController? _boundLoot;
@@ -151,6 +171,25 @@ public partial class HudRoot : CanvasLayer
         // _Ready привяжет его сам. После _Ready привязываем сразу.
         if (IsNodeReady())
             BindHealth(health);
+    }
+
+    /// <summary>
+    /// Шаг 14 (заготовка): подключает поток комнат захода. Сейчас HUD берёт у него только число пройденных комнат для
+    /// панели исхода; подсказка «Двери открыты», стрелки к выходам и затемнение — работа линии HUD комнат.
+    /// Можно вызывать до добавления в дерево и после.
+    /// </summary>
+    public void SetupRooms(RoomFlowController flow)
+    {
+        _roomFlow = flow;
+    }
+
+    /// <summary>
+    /// Шаг 14 (заготовка): рекорд бесконечного режима на начало захода (HeroProfile.EndlessBest). Панель исхода
+    /// показывает наибольшее из него и числа пройденных комнат этого захода.
+    /// </summary>
+    public void SetupRecord(int best)
+    {
+        _endlessRecord = best;
     }
 
     /// <summary>
@@ -452,7 +491,10 @@ public partial class HudRoot : CanvasLayer
         }
 
         _boundRun = run;
-        // WaveCleared не нужен: за ним всегда приходит IntermissionStarted или RunWon, они и рисуют.
+        // Рисуют IntermissionStarted и RunWon (они всегда приходят за WaveCleared); WaveCleared нужен только для счёта
+        // пройденных комнат бесконечного захода.
+        _runRoomsCleared = RoomsClearedByState(run);
+        _boundRun.WaveCleared += OnWaveClearedCount;
         _boundRun.WaveStarted += OnWaveStarted;
         _boundRun.EnemiesRemainingChanged += OnEnemiesRemainingChanged;
         _boundRun.IntermissionStarted += OnIntermissionStarted;
@@ -463,6 +505,8 @@ public partial class HudRoot : CanvasLayer
         _abilityChoiceScreen.Setup(run);
         // Ступень за заход не меняется: подпись ставится один раз при подключении.
         _tierLabel.Text = string.Format(_tierFormat, run.Tier);
+        // Шаг 14: у бесконечного режима ступень меняется с глубиной; подписи ступени пока нет.
+        _tierLabel.Visible = !run.IsEndless;
 
         // Прежний исход больше не действует: панель «Вы погибли» принадлежит режиму без захода,
         // а исход этого захода (если он уже есть) ShowRunState покажет заново.
@@ -480,6 +524,7 @@ public partial class HudRoot : CanvasLayer
     {
         if (_boundRun != null && IsInstanceValid(_boundRun))
         {
+            _boundRun.WaveCleared -= OnWaveClearedCount;
             _boundRun.WaveStarted -= OnWaveStarted;
             _boundRun.EnemiesRemainingChanged -= OnEnemiesRemainingChanged;
             _boundRun.IntermissionStarted -= OnIntermissionStarted;
@@ -491,6 +536,21 @@ public partial class HudRoot : CanvasLayer
 
         _boundRun = null;
     }
+
+    private void OnWaveClearedCount(int wave, int totalWaves) => _runRoomsCleared = wave;
+
+    // Последняя зачищенная волна по состоянию захода: для подключения посреди захода, до первого WaveCleared.
+    // В перерыве CurrentWave — пройденная, во время волны — идущая. После поражения CurrentWave — волна гибели:
+    // она зачищена, только если герой погиб в перерыве (тогда EnemiesRemaining == 0). Враги, умершие уже после
+    // поражения, могут довести EnemiesRemaining до нуля без зачистки: при подключении после такого исхода число
+    // выйдет на единицу больше. HUD, подписанный с начала захода, считает по WaveCleared и этой ошибки не делает.
+    private static int RoomsClearedByState(RunController run) => run.State switch
+    {
+        RunState.Intermission or RunState.Won => run.CurrentWave,
+        RunState.WaveInProgress => run.CurrentWave - 1,
+        RunState.Lost => run.EnemiesRemaining == 0 ? run.CurrentWave : run.CurrentWave - 1,
+        _ => 0,
+    };
 
     // Рисует заход по его свойствам: подключение после StartRun(), в перерыве или после исхода даёт ту же картинку,
     // что и сигналы. switch по enum — как в C++.
@@ -576,7 +636,8 @@ public partial class HudRoot : CanvasLayer
             _controlsTip.HideTip();
 
         // Пока идёт выбор способности, «Дальше» не показываем: панель откроет AbilityChoicesFinished.
-        if (_boundRun != null && _boundRun.IsChoosingAbility)
+        // Шаг 14: при потоке комнат «Дальше» нет совсем — волну начинает вход героя в дверь.
+        if (_boundRun != null && (_boundRun.IsChoosingAbility || _boundRun.WavesStartedByRoomFlow))
         {
             _intermissionPanel.Visible = false;
             return;
@@ -609,7 +670,9 @@ public partial class HudRoot : CanvasLayer
     private void ShowWaveLine(int wave, int totalWaves)
     {
         _waveLabel.Visible = wave >= 1;
-        _waveLabel.Text = string.Format(_waveFormat, wave, totalWaves);
+        _waveLabel.Text = _boundRun is { IsEndless: true }
+            ? string.Format(_roomFormat, wave)
+            : string.Format(_waveFormat, wave, totalWaves);
     }
 
     private void SetEnemiesText(int remaining, int total)
@@ -635,6 +698,11 @@ public partial class HudRoot : CanvasLayer
         // Номер волны есть только у исхода захода.
         _outcomeWaveLabel.Visible = outcome != Outcome.Death;
         _outcomeWaveLabel.Text = string.Format(_outcomeWaveFormat, wave, totalWaves);
+        if (_boundRun is { IsEndless: true })
+        {
+            int cleared = _roomFlow != null && IsInstanceValid(_roomFlow) ? _roomFlow.RoomsCleared : _runRoomsCleared;
+            _outcomeWaveLabel.Text = string.Format(_roomsOutcomeFormat, cleared, Mathf.Max(cleared, _endlessRecord));
+        }
 
         _outcomePanel.Visible = true;
         Focus(_restartButton);

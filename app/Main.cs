@@ -36,6 +36,13 @@ namespace Game.App;
 /// Подсказка управления в HUD: галочку «Подсказки управления» из настроек передаёт вместе с галочками отклика.
 /// Шаг 12: подключает слушатель звука боя (RunSounds) к автозагрузке Sound и меняет музыку: бой при входе, трек босса
 /// при его появлении, после победы или поражения — спокойный фон меню и лагеря.
+/// Шаг 14: путь по уровню. У уровня с набором комнат (LevelDef.Rooms) Stage отдаётся потоку комнат (RoomFlowController):
+/// он ставит первую комнату и героя, дальше меняет комнаты сам. Заходу передаются правила ступеней и зерно бесконечного
+/// режима (SetupEndless) вместо SetupTier. Перед каждой волной бесконечного режима опыт и добыча переходят на ступень
+/// глубины (EndlessRules.TierAt, LootController.SetLootTier), на каждой зачистке рекорд пишется в профиль
+/// (HeroProfile.RecordEndlessDepth; на диск его пишет лагерь, как всё остальное). При выходе героя через дверь лежащая
+/// добыча подбирается сама (LootController.CollectRemaining), после переноса героя камера встаёт на него без доезда
+/// (FollowCamera.SnapToTarget). Уровень без комнат идёт на арене, как раньше.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -59,6 +66,15 @@ public partial class Main : Node3D
     /// Уровень сцены по умолчанию: когда Session нет, уровень в ней не выбран или выбранного Id нет в списке _levels.
     /// </summary>
     [Export] private LevelDef? _defaultLevel;
+
+    /// <summary>Поток комнат захода (узел RoomFlow сцены run.tscn). Настраивается только у уровня с комнатами.</summary>
+    [Export] private RoomFlowController _roomFlow = null!;
+
+    /// <summary>
+    /// Зерно бесконечного режима: 0 — случайное при каждом запуске; не 0 — одна и та же цепочка комнат (это зерно)
+    /// и один и тот же состав врагов (зерно + 1) для проверок.
+    /// </summary>
+    [Export] private int _endlessSeed;
 
     /// <summary>Куда оружие героя кладёт снаряды и удары по площади: живёт столько же, сколько сцена, переживает смену оружия.</summary>
     [Export] private Node3D _projectilesRoot = null!;
@@ -100,12 +116,13 @@ public partial class Main : Node3D
     {
         // Дети уже прошли _Ready (сначала дети, потом родитель): герой, заход и HUD готовы.
         // Заход к этому моменту и в дереве: StartRun проверяет это.
-        // Арена уровня — до всего остального: герою нужна точка старта, заходу — уровень и точки появления.
+        // Профиль — первым: бесконечному режиму нужны правила ступеней профиля ещё при постановке первой комнаты.
+        // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
+        _profile = ResolveProfile();
+        // Арена или первая комната уровня — до всего остального: герою нужна точка старта, заходу — уровень и точки появления.
         SetupLevel();
         _hero.ProjectileParent = _projectilesRoot;
 
-        // Профиль до HUD и панели: связка меняет оружие и щит героя, а они читают уже итог.
-        _profile = ResolveProfile();
         HeroClassDef? heroClass = FindHeroClass();
         // Модель класса — до связки с профилем: оружие профиля сразу садится в руку новой модели.
         _hero.SetupModel(heroClass?.Model);
@@ -130,6 +147,10 @@ public partial class Main : Node3D
         _hud.SetCampAvailable(true);
         SetupDebugPanel();
         _hud.SetupProgress(_profile.HeroLevel);
+        // Шаг 14: поток комнат и рекорд бесконечного режима (заготовки HUD комнат).
+        if (_roomFlow.IsSetUp)
+            _hud.SetupRooms(_roomFlow);
+        _hud.SetupRecord(_profile.EndlessBest);
         // HUD и заход — дочерние узлы и живут столько же, сколько Main. Отписка в _ExitTree — для симметрии
         // с подпиской: если Main когда-нибудь вынут из дерева, они не позовут его зря.
         _hud.RestartRequested += OnRestartRequested;
@@ -137,6 +158,8 @@ public partial class Main : Node3D
         _run.RunWon += OnRunWon;
 
         SetupLoot();
+        // Шаг 14: ступень глубины, рекорд, подбор при выходе и камера — после добычи, до StartRun (волна 1 — внутри него).
+        SetupEndlessRun();
         // Шаг 8: зелье маны из добычи пополняет ману героя (группа метода, сигнатура совпадает: float).
         _loot.ManaPotionPicked += _hero.Mana.RestoreFraction;
 
@@ -166,6 +189,16 @@ public partial class Main : Node3D
         _run.RunWon -= TransferLoot;
         _run.RunLost -= TransferLoot;
         _loot.ManaPotionPicked -= _hero.Mana.RestoreFraction;
+        if (_run.IsEndless)
+        {
+            _run.WaveStarted -= OnEndlessWaveStarted;
+            _run.WaveCleared -= OnEndlessWaveCleared;
+        }
+        if (_roomFlow.IsSetUp)
+        {
+            _roomFlow.RoomLeaving -= OnRoomLeaving;
+            _roomFlow.RoomEntered -= OnRoomEntered;
+        }
         // Подписки музыки есть, только если SetupSound нашёл автозагрузку: отписка от неподключённого сигнала — ошибка.
         if (_sound != null)
         {
@@ -226,6 +259,13 @@ public partial class Main : Node3D
         }
         _run.SetupLevel(level);
 
+        // Шаг 14: уровень из комнат — Stage отдаётся потоку комнат, он сам ставит первую комнату и героя.
+        if (level.Rooms != null)
+        {
+            SetupRooms(level, level.Rooms);
+            return;
+        }
+
         if (level.Arena == null)
         {
             GD.PushError($"{Name}: у уровня {level.Id} не задана сцена арены (LevelDef.Arena), арены нет.");
@@ -246,6 +286,17 @@ public partial class Main : Node3D
         _stage.AddChild(arena);
         _run.SetSpawnPoints(arena.SpawnPoints);
         _hero.GlobalPosition = arena.HeroStart.GlobalPosition;
+    }
+
+    // Бесконечный режим на комнатах: правила ступеней профиля и зерно — заходу, Stage и набор комнат — потоку.
+    // Ошибки данных пишут сами SetupEndless/StartRun и RoomFlowController.Setup: без комнаты у захода нет точек
+    // появления, и StartRun его не начнёт.
+    private void SetupRooms(LevelDef level, RoomPoolDef pool)
+    {
+        int seed = _endlessSeed != 0 ? _endlessSeed : Random.Shared.Next(1, int.MaxValue - 1);
+        if (level.Endless != null)
+            _run.SetupEndless(_profile.Tiers.Rules, seed + 1);
+        _roomFlow.Setup(_run, _hero, _stage, pool, seed);
     }
 
     // null — только если _defaultLevel в сцене не задан.
@@ -355,6 +406,14 @@ public partial class Main : Node3D
     private void SetupTier()
     {
         DifficultyRules rules = _profile.Tiers.Rules;
+        // Шаг 14: у бесконечного режима ступень не выбирается, а растёт с глубиной (OnEndlessWaveStarted).
+        // До первой волны — ступень глубины 1.
+        if (_run.IsEndless)
+        {
+            _tier = _run.EndlessRules?.TierAt(1) ?? rules.Tier(1);
+            return;
+        }
+
         Session? session = GetNodeOrNull<Session>(Session.AutoloadPath);
         string runLevelId = _run.Level?.Id ?? "";
         int tier = session != null && session.SelectedLevelId == runLevelId ? session.SelectedTier : 1;
@@ -400,6 +459,55 @@ public partial class Main : Node3D
         int experience = _tier.ScaleExperience(_loot.ExperienceFor(enemyId));
         if (experience > 0)
             _profile.HeroLevel.AddExperience(experience);
+    }
+
+    // ---------- Бесконечный режим (шаг 14) ----------
+
+    private void SetupEndlessRun()
+    {
+        if (_run.IsEndless)
+        {
+            _run.WaveStarted += OnEndlessWaveStarted;
+            _run.WaveCleared += OnEndlessWaveCleared;
+        }
+
+        if (_roomFlow.IsSetUp)
+        {
+            _roomFlow.RoomLeaving += OnRoomLeaving;
+            _roomFlow.RoomEntered += OnRoomEntered;
+        }
+    }
+
+    // Волна N — комната на глубине N: опыт и добыча этой комнаты — по ступени глубины (множитель опыта, пол редкости,
+    // множитель золота, уровень предметов). До смертей врагов: WaveStarted приходит раньше первого появления.
+    private void OnEndlessWaveStarted(int wave, int totalWaves)
+    {
+        if (_run.EndlessRules is not { } rules)
+            return;
+        _tier = rules.TierAt(wave);
+        _loot.SetLootTier(rules.ItemLevelAt(wave), _tier);
+    }
+
+    // Зачищена комната N: пройдено N комнат. Рекорд — в профиль сразу, чтобы не потерять его при выходе через паузу;
+    // на диск его запишет лагерь.
+    private void OnEndlessWaveCleared(int wave, int totalWaves)
+    {
+        if (_profile.RecordEndlessDepth(wave))
+            GD.Print($"{Name}: новый рекорд бесконечного режима — {wave} комнат.");
+    }
+
+    // Герой уходит через дверь: лежащие золото и предметы подбираются сами (зелья и усиления пропадают). Добыча последнего
+    // врага к этому кадру уже появилась, даже если выходы открылись в кадре его смерти (пул способностей исчерпан,
+    // выбора нет): зона двери включается отложенно и ловит героя не раньше следующего кадра физики.
+    private void OnRoomLeaving(int exitSide)
+    {
+        _loot.CollectRemaining();
+    }
+
+    // Герой перенесён на точку входа новой комнаты (тот же кадр физики): камера встаёт над ним без доезда.
+    private void OnRoomEntered(int depth, int entrySide)
+    {
+        _camera.SnapToTarget();
     }
 
     // ---------- Пауза (шаг 12) ----------

@@ -209,10 +209,11 @@ public partial class RunSounds : Node
 
     private void OnWaveStarted(int wave, int totalWaves) => _sink?.Play(SoundIds.WaveStart);
 
-    // Последняя волна звучит победой, а не зачисткой: RunWon приходит следом.
+    // Последняя волна звучит победой, а не зачисткой: RunWon приходит следом. В бесконечном режиме (шаг 14) последней
+    // волны нет (totalWaves == 0, RunWon не приходит): зачистка звучит на каждой комнате.
     private void OnWaveCleared(int wave, int totalWaves)
     {
-        if (wave < totalWaves)
+        if (_run!.IsEndless || wave < totalWaves)
             _sink?.Play(SoundIds.WaveCleared);
     }
 

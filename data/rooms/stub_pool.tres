@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="RoomPoolDef" format=3]
+
+[ext_resource type="Script" path="res://features/arenas/RoomPoolDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://features/arenas/RoomDef.cs" id="2_room_def"]
+[ext_resource type="Resource" path="res://data/rooms/room_stub.tres" id="3_stub"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "stub_pool"
+Rooms = Array[ExtResource("2_room_def")]([ExtResource("3_stub")])

@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://features/run/run.tscn" id="6_run"]
 [ext_resource type="Resource" path="res://data/levels/level_01/level_01.tres" id="7_level"]
 [ext_resource type="Script" path="res://features/run/LevelDef.cs" id="7_level_def"]
+[ext_resource type="Resource" path="res://data/levels/endless/endless.tres" id="22_endless"]
+[ext_resource type="Resource" path="res://data/levels/endless/endless_stub.tres" id="23_endless_stub"]
 [ext_resource type="PackedScene" path="res://features/dev_tools/debug_panel.tscn" id="8_debug_panel"]
 [ext_resource type="PackedScene" path="res://features/items/loot_controller.tscn" id="9_loot"]
 [ext_resource type="Resource" path="res://data/items/item_database.tres" id="10_item_database"]
@@ -16,7 +18,7 @@
 [ext_resource type="PackedScene" path="res://features/menu/pause/pause_menu.tscn" id="20_pause_menu"]
 [ext_resource type="Script" path="res://features/run/RunSounds.cs" id="21_run_sounds"]
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_stage", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot", "_profileBinder", "_pauseMenu", "_camera", "_sounds")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("_hero", "_hud", "_run", "_stage", "_projectilesRoot", "_debugPanel", "_loot", "_pickupsRoot", "_profileBinder", "_pauseMenu", "_camera", "_sounds", "_roomFlow")]
 script = ExtResource("1_main")
 _hero = NodePath("Hero")
 _hud = NodePath("HudRoot")
@@ -33,7 +35,8 @@ _pauseMenu = NodePath("PauseMenu")
 _camera = NodePath("FollowCamera")
 _defaultProfileRules = ExtResource("13_profile_rules")
 _sounds = NodePath("RunSounds")
-_levels = Array[ExtResource("7_level_def")]([ExtResource("7_level")])
+_roomFlow = NodePath("Run/RoomFlow")
+_levels = Array[ExtResource("7_level_def")]([ExtResource("7_level"), ExtResource("22_endless"), ExtResource("23_endless_stub")])
 _defaultLevel = ExtResource("7_level")
 
 [node name="Stage" type="Node3D" parent="."]
