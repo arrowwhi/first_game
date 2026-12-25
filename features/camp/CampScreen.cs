@@ -39,7 +39,8 @@ namespace Game.Camp;
 /// Шаг 14 (DESIGN.md, 3.1): список режимов захода в верхней строке — «Бесконечные комнаты» (по умолчанию) и арена.
 /// Список ступеней виден и действует только у арены; у бесконечного режима ступень растёт с глубиной, а на месте
 /// ступеней стоит рекорд (<see cref="HeroProfile.EndlessBest"/>). Выбор режима и ступени арены держит
-/// <see cref="Session"/> до конца запуска игры; строка подсказки о ступенях — своя у каждого режима.
+/// <see cref="Session"/>, пока профиль не заменён (новая игра, загрузка — в том числе «Продолжить» в меню); строка
+/// подсказки о ступенях — своя у каждого режима.
 /// </para>
 /// <para>
 /// Кнопка «Настройки» открывает тот же экран настроек (<see cref="SettingsScreen"/>), что в меню и в паузе, поверх
@@ -172,7 +173,6 @@ public partial class CampScreen : Control
     /// <summary>Видны ли подсказки под вкладками. Для проверок скриптом.</summary>
     public bool AreHintsVisible => _hints.Visible;
 
-    /// <summary>Видимые строки подсказок через перевод строки; пусто — подсказки скрыты. Для проверок скриптом.</summary>
     /// <summary>Список режимов захода: id пункта — число <see cref="RunMode"/>. Для проверок скриптом.</summary>
     public OptionButton ModeSelect => _modeSelect;
 
@@ -188,6 +188,7 @@ public partial class CampScreen : Control
     /// <summary>Строка рекорда бесконечного режима; пусто, если она скрыта (выбрана арена). Для проверок скриптом.</summary>
     public string RecordText => _recordLabel.Visible ? _recordLabel.Text : "";
 
+    /// <summary>Видимые строки подсказок через перевод строки; пусто — подсказки скрыты. Для проверок скриптом.</summary>
     public string HintsText
     {
         get
@@ -289,8 +290,8 @@ public partial class CampScreen : Control
         => MathF.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)
             .Replace('.', ',');
 
-    // Список открытых ступеней арены. Выбранной становится прежний выбор ступени арены за этот запуск игры,
-    // иначе высшая открытая ступень. В Session выбор ставит режим (ApplyMode), а не список.
+    // Список открытых ступеней арены. Выбранной становится прежний выбор ступени арены (Session помнит его, пока
+    // профиль не заменён), иначе высшая открытая ступень. В Session выбор ставит режим (ApplyMode), а не список.
     private void FillTiers(HeroProfile profile)
     {
         int highest = profile.Tiers.HighestUnlocked(_level.Id);
@@ -306,11 +307,17 @@ public partial class CampScreen : Control
         int wanted = profile.Tiers.IsUnlocked(_level.Id, last) ? last : highest;
         // Select не шлёт ItemSelected: выбор в Session ставит режим.
         _tierSelect.Select(_tierSelect.GetItemIndex(wanted));
+        UpdateTierTooltip();
     }
+
+    // Список ступеней узкий, и выбранный пункт обрезается «…»: полный текст — во всплывающей подсказке.
+    private void UpdateTierTooltip() =>
+        _tierSelect.TooltipText = _tierSelect.Selected >= 0 ? _tierSelect.GetItemText(_tierSelect.Selected) : "";
 
     // Скрытый список (бесконечный режим) выбор не меняет, даже если пункт выбрали скриптом.
     private void OnTierSelected(long index)
     {
+        UpdateTierTooltip();
         if (SelectedMode == (int)RunMode.Arena)
             SelectTier(_tierSelect.GetItemId((int)index));
     }
@@ -323,8 +330,9 @@ public partial class CampScreen : Control
 
     // ---------- Режим захода (шаг 14) ----------
 
-    // Режимы и рекорд. Выбран прежний режим этого запуска игры: арена, если в Session выбрана она, иначе — первый
-    // вход в лагерь, новый профиль или уровень не из лагеря — бесконечный режим (DESIGN.md, 3.1).
+    // Режимы и рекорд. Выбран прежний режим: арена, если в Session выбрана она, иначе — первый вход в лагерь,
+    // новая игра или загрузка профиля (они сбрасывают выбор) или уровень не из лагеря — бесконечный режим
+    // (DESIGN.md, 3.1).
     private void FillModes(HeroProfile profile)
     {
         _modeSelect.Clear();

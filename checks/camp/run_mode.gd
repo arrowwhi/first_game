@@ -321,8 +321,13 @@ func run() -> void:
 	problems = row_problems(camp)
 	ok(problems.is_empty(), "арена: верхняя строка влезает в 1152 %s" % [problems])
 	await shot("camp_arena_1152")
+	var tiers: OptionButton = camp.get_node(ROW + "/TierSelect")
+	var tip2 := tiers.tooltip_text
 	await pick_tier(camp, 1)
 	ok(session.SelectedLevelId == ARENA_LEVEL and session.SelectedTier == 1, "выбрана ступень 1 арены")
+	ok(tip2 == tiers.get_item_text(tiers.get_item_index(2)) and tiers.tooltip_text == tiers.get_item_text(tiers.get_item_index(1))
+		and tiers.tooltip_text.begins_with("Ступень 1: ") and tiers.tooltip_text.ends_with("золото ×1"),
+		"подсказка списка ступеней — полный текст выбранной: «%s» → «%s»" % [tip2, tiers.tooltip_text])
 	main = await go(camp.get_node(ROW + "/Run").pressed.emit)
 	rc = main.get_node("Run")
 	ok(rc.Level.Id == ARENA_LEVEL and not rc.IsEndless and rc.Tier == 1 and rc.TotalWaves == 10,
