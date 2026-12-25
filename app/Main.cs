@@ -35,7 +35,8 @@ namespace Game.App;
 /// модель героя — тоже из данных класса (HeroClassDef.Model: рыцарь, разбойник, маг).
 /// Подсказка управления в HUD: галочку «Подсказки управления» из настроек передаёт вместе с галочками отклика.
 /// Шаг 12: подключает слушатель звука боя (RunSounds) к автозагрузке Sound и меняет музыку: бой при входе, трек босса
-/// при его появлении, после победы или поражения — спокойный фон меню и лагеря.
+/// при его появлении, после победы или поражения — спокойный фон меню и лагеря. Шаг 14: слушателю звука передаётся и поток
+/// комнат (звуки дверей и перехода), а в бесконечном режиме каждая новая комната возвращает боевой трек после босса.
 /// Шаг 14: путь по уровню. У уровня с набором комнат (LevelDef.Rooms) Stage отдаётся потоку комнат (RoomFlowController):
 /// он ставит первую комнату и героя, дальше меняет комнаты сам. Заходу передаются правила ступеней и зерно бесконечного
 /// режима (SetupEndless) вместо SetupTier. Перед каждой волной бесконечного режима опыт и добыча переходят на ступень
@@ -205,6 +206,8 @@ public partial class Main : Node3D
             _run.EnemySpawned -= OnEnemySpawnedForMusic;
             _run.RunWon -= OnRunEndedForMusic;
             _run.RunLost -= OnRunEndedForMusic;
+            if (_roomFlow.IsSetUp)
+                _roomFlow.RoomEntered -= OnRoomEnteredForMusic;
         }
     }
 
@@ -582,12 +585,24 @@ public partial class Main : Node3D
             return;
 
         // Слушатель — фича run и автозагрузку видеть не может: получает её интерфейсом ISoundSink.
-        _sounds.Setup(_run, _loot, _hero, _profile.HeroLevel, _sound);
+        // Поток комнат — только у уровня с комнатами; на арене слушатель его не получает.
+        _sounds.Setup(_run, _roomFlow.IsSetUp ? _roomFlow : null, _loot, _hero, _profile.HeroLevel, _sound);
 
         _sound.PlayMusic(SoundIds.MusicBattle);
         _run.EnemySpawned += OnEnemySpawnedForMusic;
         _run.RunWon += OnRunEndedForMusic;
         _run.RunLost += OnRunEndedForMusic;
+        if (_roomFlow.IsSetUp)
+            _roomFlow.RoomEntered += OnRoomEnteredForMusic;
+    }
+
+    // Шаг 14: в бесконечном режиме после комнаты босса заход идёт дальше, а победы, которая сменила бы трек, нет.
+    // Боевой трек возвращает вход в следующую комнату: смена идёт под чёрным экраном, вместе со сменой комнаты, а трек
+    // босса доигрывает зачистку и выбор способности. Вход в обычную комнату после обычной ничего не меняет: тот же
+    // трек не перезапускается (Sound.PlayMusic).
+    private void OnRoomEnteredForMusic(int depth, int entrySide)
+    {
+        _sound?.PlayMusic(SoundIds.MusicBattle);
     }
 
     // Босс появился (EnemyDef.IsBoss, как полоска босса в HUD) — его трек. Обычные враги музыку не меняют.

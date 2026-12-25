@@ -90,6 +90,17 @@ public static class SoundIds
     /// <summary>Новый уровень героя.</summary>
     public static readonly StringName LevelUp = "level_up";
 
+    // ---------- Комнаты бесконечного режима (шаг 14, звуки интерфейса, Play) ----------
+
+    /// <summary>Выходы комнаты открылись (после зачистки и выбора способности); звучит с задержкой после зачистки.</summary>
+    public static readonly StringName DoorsOpen = "doors_open";
+
+    /// <summary>Герой в новой комнате, двери за ним закрылись.</summary>
+    public static readonly StringName DoorsClose = "doors_close";
+
+    /// <summary>Герой шагнул в открытую дверь: начался переход, экран уходит в черноту.</summary>
+    public static readonly StringName RoomTransition = "room_transition";
+
     // ---------- Интерфейс ----------
 
     /// <summary>Нажатие кнопки; пример громкости ползунка «Звуки».</summary>

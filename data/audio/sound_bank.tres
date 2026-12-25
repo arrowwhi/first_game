@@ -28,6 +28,9 @@
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/ability_chosen.wav" id="sfx_ability_chosen"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/wave_start.wav" id="sfx_wave_start"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/wave_cleared.wav" id="sfx_wave_cleared"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/doors_open.wav" id="sfx_doors_open"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/doors_close.wav" id="sfx_doors_close"]
+[ext_resource type="AudioStream" path="res://assets/own/audio/sfx/room_transition.wav" id="sfx_room_transition"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/victory.wav" id="sfx_victory"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/defeat.wav" id="sfx_defeat"]
 [ext_resource type="AudioStream" path="res://assets/own/audio/sfx/ui_click.wav" id="sfx_ui_click"]
@@ -256,6 +259,30 @@ VolumeDb = -2.0
 MaxPolyphony = 1
 MinInterval = 0.3
 
+[sub_resource type="Resource" id="s_doors_open"]
+script = ExtResource("2_sound")
+Id = &"doors_open"
+Streams = Array[AudioStream]([ExtResource("sfx_doors_open")])
+VolumeDb = -6.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_doors_close"]
+script = ExtResource("2_sound")
+Id = &"doors_close"
+Streams = Array[AudioStream]([ExtResource("sfx_doors_close")])
+VolumeDb = -5.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
+[sub_resource type="Resource" id="s_room_transition"]
+script = ExtResource("2_sound")
+Id = &"room_transition"
+Streams = Array[AudioStream]([ExtResource("sfx_room_transition")])
+VolumeDb = -7.0
+MaxPolyphony = 1
+MinInterval = 0.3
+
 [sub_resource type="Resource" id="s_victory"]
 script = ExtResource("2_sound")
 Id = &"victory"
@@ -334,5 +361,5 @@ VolumeDb = -9.0
 [resource]
 script = ExtResource("1_bank")
 Id = "sound_bank"
-Sounds = Array[ExtResource("2_sound")]([SubResource("s_hit"), SubResource("s_hit_critical"), SubResource("s_arrow_hit"), SubResource("s_magic_hit"), SubResource("s_bow_shot"), SubResource("s_magic_cast"), SubResource("s_shield_block"), SubResource("s_shield_break"), SubResource("s_dodge_roll"), SubResource("s_barrier_raise"), SubResource("s_barrier_hit"), SubResource("s_barrier_break"), SubResource("s_hero_hurt"), SubResource("s_hero_death"), SubResource("s_hero_revive"), SubResource("s_enemy_death"), SubResource("s_enemy_dash"), SubResource("s_ability_cast"), SubResource("s_coin"), SubResource("s_potion"), SubResource("s_buff"), SubResource("s_item_pickup"), SubResource("s_level_up"), SubResource("s_ability_chosen"), SubResource("s_wave_start"), SubResource("s_wave_cleared"), SubResource("s_victory"), SubResource("s_defeat"), SubResource("s_ui_click"), SubResource("s_ui_hover"), SubResource("s_shop_buy"), SubResource("s_shop_sell"), SubResource("s_item_move")])
+Sounds = Array[ExtResource("2_sound")]([SubResource("s_hit"), SubResource("s_hit_critical"), SubResource("s_arrow_hit"), SubResource("s_magic_hit"), SubResource("s_bow_shot"), SubResource("s_magic_cast"), SubResource("s_shield_block"), SubResource("s_shield_break"), SubResource("s_dodge_roll"), SubResource("s_barrier_raise"), SubResource("s_barrier_hit"), SubResource("s_barrier_break"), SubResource("s_hero_hurt"), SubResource("s_hero_death"), SubResource("s_hero_revive"), SubResource("s_enemy_death"), SubResource("s_enemy_dash"), SubResource("s_ability_cast"), SubResource("s_coin"), SubResource("s_potion"), SubResource("s_buff"), SubResource("s_item_pickup"), SubResource("s_level_up"), SubResource("s_ability_chosen"), SubResource("s_wave_start"), SubResource("s_wave_cleared"), SubResource("s_doors_open"), SubResource("s_doors_close"), SubResource("s_room_transition"), SubResource("s_victory"), SubResource("s_defeat"), SubResource("s_ui_click"), SubResource("s_ui_hover"), SubResource("s_shop_buy"), SubResource("s_shop_sell"), SubResource("s_item_move")])
 Music = Array[ExtResource("2_sound")]([SubResource("m_music_menu"), SubResource("m_music_battle"), SubResource("m_music_boss")])
