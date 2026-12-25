@@ -393,7 +393,8 @@ func run() -> void:
 		"к RoomLeaving экран чёрный, подсказки и стрелок нет: %s" % [at_leaving])
 	ok(at_entered.get("depth", 0) == 2 and at_entered.label == "Комната 2" and at_entered.counter and not at_entered.enemies and at_entered.alpha == 1.0,
 		"к RoomEntered — «%s» под затемнением, без счётчика врагов" % at_entered.get("label", ""))
-	await pframes(2)
+	# Поток снимает затемнение за FadeInSeconds уже в бою (линия захода, 14.C): ждём его конца.
+	await wait_until(func(): return hud.Fade.Alpha == 0.0 and not hud.Fade.IsFading, int(flow.FadeInSeconds * 60.0) + 10)
 	ok(rc.State == 1 and hud.Fade.Alpha == 0.0 and not hud.Fade.visible and label("%WaveLabel").text == "Комната 2" and label("%EnemiesLabel").text == enemies_text(),
 		"волна 2: затемнение снято, «%s», «%s»" % [label("%WaveLabel").text, label("%EnemiesLabel").text])
 	ok(not hud.DoorsHintVisible and hud.ExitArrows.VisibleArrowCount + hud.ExitArrows.VisibleMarkerCount == 0, "в новой комнате подсказки и стрелок выходов нет")

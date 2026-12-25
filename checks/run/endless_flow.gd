@@ -66,6 +66,9 @@ var at_entered := {}      # что лежит в мире в кадре вход
 var kill_stage := ""      # на каком этапе убить героя (режим death)
 var corpse = null         # свежий труп (режим rooms): лежит ли он в кадре ухода
 var corpse_at_leaving := false
+var hud: Node = null       # настоящий HUD главной сцены: затемнение ScreenFade (HudRoot.Fade)
+var alpha_log := {}       # кадр физики → непрозрачность затемнения в конце кадра отрисовки
+var death_alpha := -1.0   # непрозрачность в момент смерти (режим death)
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -179,7 +182,20 @@ func scene(path: String) -> PackedScene:
 	return _scenes[path]
 
 func kill_hero() -> void:
+	if hud != null:
+		death_alpha = hud.Fade.Alpha
 	hero.Health.TakeDamage(100000000.0)
+
+func log_alpha() -> void:
+	if hud != null and is_instance_valid(hud):
+		alpha_log[frame()] = hud.Fade.Alpha
+
+# Непрозрачность затемнения через n кадров физики после кадра f (последняя записанная к тому кадру).
+func alpha_at(f: int) -> float:
+	for back in 4:
+		if alpha_log.has(f - back):
+			return alpha_log[f - back]
+	return -1.0
 
 # ---------- Помощники ----------
 
@@ -254,6 +270,9 @@ func bind_nodes() -> void:
 	hero = sc.get_node("Hero")
 	loot = sc.get_node("LootController")
 	spawner = rc.get_node("WaveSpawner")
+	hud = sc.get_node_or_null("HudRoot")
+	if not process_frame.is_connected(log_alpha):
+		process_frame.connect(log_alpha)
 
 func save_path(name: String) -> void:
 	var tmp := OS.get_environment("CHECKS_TMP")
@@ -325,6 +344,20 @@ func check_transition(depth: int, side: int, old_room) -> void:
 	ok(l.locked and en.locked and fi.locked, "  ввод заблокирован от затемнения до его снятия")
 	ok(en.frame == l.frame and l.phase == 1, "  RoomLeaving и RoomEntered в одном кадре физики (%d)" % l.frame)
 	ok(en.hero_at_entry < 0.05, "  герой на точке входа (%.3f м)" % en.hero_at_entry)
+	# Настоящий HUD: затемнение растёт к смене, к смене почти чёрное; со снятием падает к 0 уже в бою.
+	var a_start := alpha_at(fo.frame)
+	var a_mid := alpha_at(fo.frame + out_frames / 2)
+	var a_change := alpha_at(l.frame)
+	var in_frames := int(round(t_in * 60.0))
+	# Снятие затемнения идёт уже в бою: ждём его конца (переход в этот момент только что кончился).
+	while frame() < fi.frame + in_frames + 4:
+		await physics_frame
+	var a_in_mid := alpha_at(fi.frame + in_frames / 2)
+	var a_after := alpha_at(fi.frame + in_frames + 2)
+	ok(a_start < 0.2 and a_mid > a_start and a_mid < a_change and a_change >= 0.9,
+		"  HUD: затемнение растёт %.2f → %.2f → %.2f к смене" % [a_start, a_mid, a_change])
+	ok(a_in_mid > 0.05 and a_in_mid < a_change and a_after <= 0.02,
+		"  HUD: со снятием и волной падает %.2f → %.2f → %.2f" % [a_change, a_in_mid, a_after])
 	ok(fi.frame > en.frame and w.iteration > l.iteration, "  снятие затемнения после роста итерации карты: %d → %d" % [l.iteration, w.iteration])
 	ok(w.frame == fi.frame and w.wave == depth and not w.locked and not w.transitioning,
 		"  в том же кадре блокировка снята и началась волна %d" % w.wave)
@@ -380,7 +413,7 @@ func run_rooms() -> void:
 	hero.global_position = door_point(side, 1.0)
 	var moved := await wait_until(func(): return flow.Depth == 2 and rc.State == 1 and not flow.IsTransitioning, 240)
 	ok(moved, "герой вошёл в зону двери: комната 2")
-	check_transition(2, side, room)
+	await check_transition(2, side, room)
 
 	print("== Враги второй комнаты доходят до героя")
 	var hp: float = hero.Health.Current
@@ -403,7 +436,7 @@ func run_rooms() -> void:
 	moved = await wait_until(func(): return flow.Depth == 3 and rc.State == 1 and not flow.IsTransitioning, 240)
 	var fo: Dictionary = of_kind("fade")[fades_before] if of_kind("fade").size() > fades_before else {"to_black": false, "frame": 99999}
 	ok(moved and fo.to_black and fo.frame - opened_at <= 5, "переход начался через %d кадров после открытия" % (fo.frame - opened_at))
-	check_transition(3, side, room)
+	await check_transition(3, side, room)
 
 	print("== Комната 3 → 4: очистка мира")
 	room = flow.CurrentRoom
@@ -446,7 +479,7 @@ func run_rooms() -> void:
 	for e in extras:
 		freed = freed and not is_instance_valid(e)
 	ok(freed and not is_instance_valid(potion), "лучник, маг, труп и зелье освобождены")
-	check_transition(4, side, room)
+	await check_transition(4, side, room)
 
 	print("== Комната 4 → 5")
 	room = flow.CurrentRoom
@@ -455,7 +488,7 @@ func run_rooms() -> void:
 	side = room.Exits[0]
 	moved = await go_next()
 	ok(moved, "комната 5")
-	check_transition(5, side, room)
+	await check_transition(5, side, room)
 	ok(of_kind("leaving").size() == 4 and of_kind("entered").size() == 4 and of_kind("wave").size() == 5,
 		"пять комнат подряд: уходов %d, входов %d, волн %d" % [of_kind("leaving").size(), of_kind("entered").size(), of_kind("wave").size()])
 
@@ -507,6 +540,12 @@ func run_death() -> void:
 		"за переход одно затемнение и ровно одно его снятие, последним (снятий %d, всего %d)" % [unfades, fades.size()])
 	# Смерть снимает затемнение сразу (0 с); в обработчике снятия затемнения она уже ничего не шлёт.
 	var expected_seconds: float = flow.FadeInSeconds if stage_arg == "fade_in" else 0.0
+	# Настоящий HUD: смерть снимает затемнение; посреди плавного затемнения экран не чёрный и не прозрачный.
+	var a_end: float = hud.Fade.Alpha if hud != null else -1.0
+	if stage_arg == "fade":
+		ok(death_alpha > 0.05 and death_alpha < 0.95 and a_end == 0.0,
+			"HUD: смерть посреди затемнения (%.2f) — экран сразу прозрачный (%.2f)" % [death_alpha, a_end])
+
 	ok(fades.size() == 2 and fades[1].seconds == expected_seconds and fades[0].seconds == flow.FadeOutSeconds,
 		"затемнение %.2f с, снятие %.2f с (ждали %.2f)" % [fades[0].seconds if fades.size() > 0 else -1.0,
 			fades[1].seconds if fades.size() > 1 else -1.0, expected_seconds])
@@ -519,6 +558,9 @@ func run_death() -> void:
 	else:
 		ok(flow.CurrentRoom != old_room and of_kind("entered").size() == 1, "смена прошла, новая комната стоит")
 	await frames(180)
+	if stage_arg != "fade":
+		a_end = hud.Fade.Alpha if hud != null else -1.0
+		ok(a_end <= 0.02, "HUD: после смерти затемнения нет (%.2f, в момент смерти %.2f)" % [a_end, death_alpha])
 	ok(of_kind("wave").size() == 1 and rc.CurrentWave == 1 and spawner.PendingCount == 0,
 		"волна новой комнаты не началась (волн %d, ждут появления %d)" % [of_kind("wave").size(), spawner.PendingCount])
 	ok(of_kind("leaving").size() <= 1 and flow.Depth == expected_depth and rc.State == 4, "после смерти новых переходов нет")
