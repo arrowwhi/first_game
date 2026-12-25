@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="discharge"]
+script = ExtResource("2_node")
+Id = "discharge"
+DisplayName = "Разряд"
+Description = "Стихия молнии: попадание посохов перескакивает на ближайшего врага в {range} м на {damage%}% урона."
+Tier = 1
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"range": PackedFloat32Array(5),
+"damage": PackedFloat32Array(0.5)
+})
+
+[sub_resource type="Resource" id="arc_chain"]
+script = ExtResource("2_node")
+Id = "arc_chain"
+DisplayName = "Цепь"
+Description = "Дополнительных перескоков: +{jumps}."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"jumps": PackedFloat32Array(1, 2)
+})
+
+[sub_resource type="Resource" id="conductor"]
+script = ExtResource("2_node")
+Id = "conductor"
+DisplayName = "Проводник"
+Description = "Скорость атаки магическим оружием +{attack_speed%}%."
+Tier = 2
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"attack_speed": PackedFloat32Array(0.05, 0.1, 0.15)
+})
+
+[sub_resource type="Resource" id="thunderstorm"]
+script = ExtResource("2_node")
+Id = "thunderstorm"
+DisplayName = "Гроза"
+Description = "Каждое {every_hit}-е попадание атакой стихии бьёт цель молнией с неба: {damage%}% урона оружия в радиусе {radius} м."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"every_hit": PackedFloat32Array(5),
+"damage": PackedFloat32Array(1.5),
+"radius": PackedFloat32Array(2)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "mage_lightning"
+DisplayName = "Молния"
+ChoiceGroup = "element"
+Root = SubResource("discharge")
+MiddleA = SubResource("arc_chain")
+MiddleB = SubResource("conductor")
+Keystone = SubResource("thunderstorm")

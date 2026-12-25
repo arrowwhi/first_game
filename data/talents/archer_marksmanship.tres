@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="sharp_eye"]
+script = ExtResource("2_node")
+Id = "sharp_eye"
+DisplayName = "Острый глаз"
+Description = "Шанс крита +{crit_chance%}%."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"crit_chance": PackedFloat32Array(0.04, 0.08, 0.12)
+})
+
+[sub_resource type="Resource" id="heavy_tip"]
+script = ExtResource("2_node")
+Id = "heavy_tip"
+DisplayName = "Тяжёлый наконечник"
+Description = "Множитель крита +{crit_multiplier}."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"crit_multiplier": PackedFloat32Array(0.15, 0.3)
+})
+
+[sub_resource type="Resource" id="rolling_shot"]
+script = ExtResource("2_node")
+Id = "rolling_shot"
+DisplayName = "Выстрел из переката"
+Description = "Первый выстрел в течение {window} с после переката всегда критический."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"window": PackedFloat32Array(2)
+})
+
+[sub_resource type="Resource" id="piercing_crit"]
+script = ExtResource("2_node")
+Id = "piercing_crit"
+DisplayName = "Сквозной крит"
+Description = "Критическая стрела пробивает цель и по следующей тоже бьёт критом."
+Tier = 3
+Ranks = 1
+RankCost = 3
+
+[resource]
+script = ExtResource("1_def")
+Id = "archer_marksmanship"
+DisplayName = "Меткость"
+Root = SubResource("sharp_eye")
+MiddleA = SubResource("heavy_tip")
+MiddleB = SubResource("rolling_shot")
+Keystone = SubResource("piercing_crit")

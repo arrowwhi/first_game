@@ -28,6 +28,8 @@ public static class SaveMapper
 
 Рекорд бесконечного режима (шаг 14): нет поля `endlessBest` — 0 без предупреждения; отрицательное число — 0 с `EndlessBestInvalid`. Рекорд не стоит того, чтобы отказать во всей загрузке, поэтому это предупреждение, а не `Corrupted`, как у отрицательного золота. В профиль он приходит параметром `endlessBest` конструктора [[HeroProfile]].
 
+Таланты ([[Дерево талантов]]): `Capture` пишет в `hero.talents` непустые раскладки по Id класса. `Restore` пропускает исчезнувшие классы, ветки и узлы (`TalentClassUnknown`, `TalentMissing`), остальное отдаёт `TalentLoadout.Restore` ([[TalentLoadout]]), и снятые ранги записывает как `TalentInvalid`. Тесты — `tests/Save/SaveTalentsTests.cs`.
+
 Именной предмет (шаг 11): `namedId` пустой или его нет в справочнике (`IItemCatalog.TryGetNamed`) — предмет пропускается с `NamedItemMissing`; иначе он собирается как обычный, с бонусами и их значениями из файла, и получает `NamedId`. `Capture` пишет `NamedId` предмета.
 
 > [!note] Известное ограничение

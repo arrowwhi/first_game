@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="recoil"]
+script = ExtResource("2_node")
+Id = "recoil"
+DisplayName = "Отдача"
+Description = "Попадание обычной атаки посоха сокращает идущую перезарядку Q и E на {cooldown_cut} с."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"cooldown_cut": PackedFloat32Array(0.1, 0.2, 0.3)
+})
+
+[sub_resource type="Resource" id="deep_reserve"]
+script = ExtResource("2_node")
+Id = "deep_reserve"
+DisplayName = "Глубокий запас"
+Description = "Запас маны +{max_mana%}%."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"max_mana": PackedFloat32Array(0.1, 0.2)
+})
+
+[sub_resource type="Resource" id="quick_mind"]
+script = ExtResource("2_node")
+Id = "quick_mind"
+DisplayName = "Быстрый ум"
+Description = "После заклинания скорость атаки посохами +{attack_speed%}% на {duration} с."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"attack_speed": PackedFloat32Array(0.2),
+"duration": PackedFloat32Array(3)
+})
+
+[sub_resource type="Resource" id="second_charge"]
+script = ExtResource("2_node")
+Id = "second_charge"
+DisplayName = "Второй заряд"
+Description = "У Q и E зарядов: {charges}. Восстанавливаются по одному, перезарядка идёт, пока заряд не полон."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"charges": PackedFloat32Array(2)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "mage_sorcerer"
+DisplayName = "Чародей"
+Root = SubResource("recoil")
+MiddleA = SubResource("deep_reserve")
+MiddleB = SubResource("quick_mind")
+Keystone = SubResource("second_charge")

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://shared/HeroClassDef.cs" id="1_def"]
 [ext_resource type="Resource" path="res://data/moves/dodge_roll.tres" id="2_move"]
 [ext_resource type="PackedScene" path="res://features/player/models/rogue_model.tscn" id="3_model"]
+[ext_resource type="Resource" path="res://data/talents/archer_talents.tres" id="4_talents"]
 
 [resource]
 script = ExtResource("1_def")
@@ -18,3 +19,4 @@ BaseStrength = 0.0
 BaseAgility = 10.0
 BaseIntelligence = 0.0
 BaseEndurance = 0.0
+Talents = ExtResource("4_talents")

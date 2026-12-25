@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="sturdy_barrier"]
+script = ExtResource("2_node")
+Id = "sturdy_barrier"
+DisplayName = "Прочный барьер"
+Description = "Предел барьера +{capacity%}%."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"capacity": PackedFloat32Array(0.1, 0.2, 0.3)
+})
+
+[sub_resource type="Resource" id="barrier_blast"]
+script = ExtResource("2_node")
+Id = "barrier_blast"
+DisplayName = "Взрыв барьера"
+Description = "Разбитый барьер взрывается радиусом {radius} м, урон — {damage%}% его предела. Догоревший по времени не взрывается."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"radius": PackedFloat32Array(3),
+"damage": PackedFloat32Array(1)
+})
+
+[sub_resource type="Resource" id="refund"]
+script = ExtResource("2_node")
+Id = "refund"
+DisplayName = "Возврат"
+Description = "Барьер, догоревший неразбитым, возвращает {mana%}% своей цены маны."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"mana": PackedFloat32Array(0.5, 1)
+})
+
+[sub_resource type="Resource" id="fifth_spell"]
+script = ExtResource("2_node")
+Id = "fifth_spell"
+DisplayName = "Пятое заклинание"
+Description = "Каждое {every_spell}-е заклинание бесплатно и сильнее на {power%}% (урон или лечение). Счёт общий для Q и E и идёт весь заход."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"every_spell": PackedFloat32Array(5),
+"power": PackedFloat32Array(0.5)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "mage_overload"
+DisplayName = "Перегрузка"
+Root = SubResource("sturdy_barrier")
+MiddleA = SubResource("barrier_blast")
+MiddleB = SubResource("refund")
+Keystone = SubResource("fifth_spell")

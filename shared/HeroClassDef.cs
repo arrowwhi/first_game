@@ -8,7 +8,7 @@ namespace Game.Shared;
 
 /// <summary>
 /// Класс героя (DESIGN.md, 6.6): Id, имя для интерфейса, слот щита, стартовое оружие, стартовая база основных
-/// характеристик, приём на ПКМ и модель героя. Экземпляры лежат
+/// характеристик, приём на ПКМ, модель героя и дерево талантов. Экземпляры лежат
 /// в data/classes/, список классов — в <see cref="ProfileRulesDef.Classes"/>. В Core уходит через <see cref="ToSpec"/>
 /// как <see cref="HeroClassSpec"/>. Во время игры только читается.
 /// Перечисления классов в коде нет: новый класс — новый файл и строка в списке.
@@ -73,6 +73,12 @@ public partial class HeroClassDef : Resource
     /// <summary>Стартовая Выносливость класса.</summary>
     [Export] public float BaseEndurance { get; set; }
 
+    /// <summary>
+    /// Дерево талантов класса (DESIGN.md, 6.7; data/talents/). Пусто — дерева у класса нет, очки талантов ему не нужны.
+    /// </summary>
+    [ExportGroup("Таланты")]
+    [Export] public TalentTreeDef? Talents { get; set; }
+
     /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
 
@@ -100,6 +106,7 @@ public partial class HeroClassDef : Resource
             [StatId.Intelligence] = BaseIntelligence,
             [StatId.Endurance] = BaseEndurance,
         };
-        return new HeroClassSpec(Id, HasShieldSlot, items, basePrimaries, SecondaryMove?.UsedStats);
+        return new HeroClassSpec(Id, HasShieldSlot, items, basePrimaries, SecondaryMove?.UsedStats,
+            Talents?.ToSpec(Id));
     }
 }

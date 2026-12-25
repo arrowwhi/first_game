@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="bouncing_arrow"]
+script = ExtResource("2_node")
+Id = "bouncing_arrow"
+DisplayName = "Рикошет"
+Description = "Стрела после попадания отскакивает в ближайшего другого врага в {range} м на {damage%}% урона."
+Tier = 1
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"range": PackedFloat32Array(6),
+"damage": PackedFloat32Array(0.6)
+})
+
+[sub_resource type="Resource" id="bounce_chain"]
+script = ExtResource("2_node")
+Id = "bounce_chain"
+DisplayName = "Цепочка"
+Description = "Дополнительных отскоков: +{bounces}."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"bounces": PackedFloat32Array(1, 2)
+})
+
+[sub_resource type="Resource" id="springy_string"]
+script = ExtResource("2_node")
+Id = "springy_string"
+DisplayName = "Упругая тетива"
+Description = "Урон отскока {damage%}%."
+Tier = 2
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"damage": PackedFloat32Array(0.7, 0.8, 0.9)
+})
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("2_node")
+Id = "fork"
+DisplayName = "Развилка"
+Description = "На первом отскоке стрела делится на {arrows}, в разных врагов."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"arrows": PackedFloat32Array(2)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "archer_ricochet"
+DisplayName = "Рикошет"
+Root = SubResource("bouncing_arrow")
+MiddleA = SubResource("bounce_chain")
+MiddleB = SubResource("springy_string")
+Keystone = SubResource("fork")
