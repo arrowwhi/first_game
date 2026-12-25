@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Game.Abilities;
+using Game.Core.Progression;
 using Game.Enemies;
 using Game.Player;
+using Game.Shared;
 using Game.Weapons;
 using Godot;
 
@@ -54,6 +56,18 @@ namespace Game.Run;
 /// Уровень и точки появления (шаг 14). Корень захода Main до StartRun вызывает SetupLevel (уровень, выбранный в лагере)
 /// и SetSpawnPoints (точки появления арены этого уровня). Без этих вызовов работают [Export]-поля сцены: так настроены
 /// песочницы и тестовые сцены (run_sandbox.tscn и другие), где арена стоит в сцене прямо.
+/// </para>
+/// <para>
+/// Бесконечный режим (шаг 14). Источник волн у захода один: список Level.Waves либо правила Level.Endless. У бесконечного
+/// уровня IsEndless == true, TotalWaves == 0, волна N — комната на глубине N: состав, множители врагов и номер ступени
+/// считает EndlessRules (Core) перед каждой волной, спаунер получает состав через StartEncounter. RunWon не приходит,
+/// заход кончается только RunLost. Правила ступеней и зерно задаёт SetupEndless до StartRun. Сцены врагов из правил
+/// контроллер держит у себя загруженными на весь заход.
+/// </para>
+/// <para>
+/// Поток комнат (шаг 14). Если заходом правит RoomFlowController, он до StartRun зовёт SetupRoomFlow: тогда
+/// WavesStartedByRoomFlow == true, внешний StartNextWave() ничего не делает (кнопки «Дальше» нет), а следующую волну
+/// начинает поток вызовом StartRoomWave с точками появления новой комнаты.
 /// </para>
 /// </remarks>
 public partial class RunController : Node
@@ -169,6 +183,20 @@ public partial class RunController : Node
     private readonly Queue<AbilityChoiceKind> _pendingChoices = new();
     private IReadOnlyList<AbilityDef> _currentChoice = System.Array.Empty<AbilityDef>();
 
+    // ---------- Бесконечный режим (шаг 14) ----------
+
+    // Ступени сложности и зерно из SetupEndless; null — SetupEndless не звали.
+    private DifficultyRules? _endlessDifficulty;
+    private int _endlessSeed;
+    // Правила по глубине и генератор состава комнат. Строятся, когда известны и уровень, и ступени.
+    private EndlessRules? _endlessRules;
+    private System.Random? _endlessRandom;
+    // Сцены врагов правил по Id врага. Сильные ссылки на весь заход: сцена не выгружается между комнатами,
+    // и спаунер не ловит «Handle is not initialized» на сцене, которую успели освободить.
+    private readonly Dictionary<string, PackedScene> _endlessScenes = new();
+    // Ошибки данных бесконечного режима, найденные при постройке правил; их показывает ValidateSetup.
+    private readonly List<string> _endlessErrors = new();
+
     public RunController()
     {
         _aliveView = _alive.AsReadOnly();
@@ -184,8 +212,29 @@ public partial class RunController : Node
     /// </summary>
     public int CurrentWave { get; private set; }
 
-    /// <summary>Сколько волн в уровне: Level.Waves.Count. До проверки данных 0, если уровень не задан.</summary>
-    public int TotalWaves => _level == null ? 0 : _level.Waves.Count;
+    /// <summary>
+    /// Сколько волн в уровне: Level.Waves.Count. До проверки данных 0, если уровень не задан.
+    /// В бесконечном режиме (IsEndless) всегда 0: волнам нет конца.
+    /// </summary>
+    public int TotalWaves => _level == null || IsEndless ? 0 : _level.Waves.Count;
+
+    /// <summary>
+    /// Шаг 14: бесконечный режим — у уровня заданы правила Level.Endless. Волна N — комната на глубине N,
+    /// победы нет, TotalWaves == 0.
+    /// </summary>
+    public bool IsEndless => _level?.Endless != null;
+
+    /// <summary>
+    /// Шаг 14: волну начинает поток комнат (SetupRoomFlow): внешний StartNextWave() ничего не делает, следующую волну
+    /// начинает StartRoomWave. По нему HUD не показывает панель «Дальше».
+    /// </summary>
+    public bool WavesStartedByRoomFlow { get; private set; }
+
+    /// <summary>
+    /// Шаг 14: правила бесконечного режима по глубине (уровень предметов, ступень, комната босса). null — уровень
+    /// не бесконечный, SetupEndless ещё не звали или данные не построились (ошибки покажет StartRun).
+    /// </summary>
+    public EndlessRules? EndlessRules => _endlessRules;
 
     /// <summary>
     /// Враги текущей волны, ещё не убитые, включая ещё не появившихся. В перерыве и после победы 0.
@@ -198,13 +247,19 @@ public partial class RunController : Node
     /// <summary>Уровень захода.</summary>
     public LevelDef Level => _level;
 
-    /// <summary>Ступень сложности захода, с 1. Задаёт SetupTier; по умолчанию 1.</summary>
+    /// <summary>
+    /// Ступень сложности захода, с 1. Задаёт SetupTier; по умолчанию 1. В бесконечном режиме — номер ступени
+    /// глубины текущей волны (EndlessRules.TierNumberAt), меняется перед каждой волной.
+    /// </summary>
     public int Tier { get; private set; } = 1;
 
-    /// <summary>Множитель здоровья врагов ступени. Задаёт SetupTier; по умолчанию 1.</summary>
+    /// <summary>
+    /// Множитель здоровья врагов ступени. Задаёт SetupTier; по умолчанию 1. В бесконечном режиме меняется перед
+    /// каждой волной: множитель глубины из EndlessRules.
+    /// </summary>
     public float EnemyHealthMultiplier { get; private set; } = 1f;
 
-    /// <summary>Множитель урона врагов ступени. Задаёт SetupTier; по умолчанию 1.</summary>
+    /// <summary>Множитель урона врагов ступени. Задаёт SetupTier; по умолчанию 1. В бесконечном режиме — как здоровье.</summary>
     public float EnemyDamageMultiplier { get; private set; } = 1f;
 
     /// <summary>
@@ -313,6 +368,107 @@ public partial class RunController : Node
         }
 
         _level = level;
+        BuildEndless();
+    }
+
+    /// <summary>
+    /// Шаг 14: правила ступеней и зерно бесконечного режима. Звать до StartRun: после старта вызов пишет ошибку
+    /// и ничего не делает. Нужен, только если уровень бесконечный (Level.Endless); без него такой заход не начнётся.
+    /// Зерно 0 — случайное. Из этого генератора берётся состав комнат; выбор комнат и дверей — у потока комнат.
+    /// </summary>
+    public void SetupEndless(DifficultyRules difficulty, int seed)
+    {
+        if (State != RunState.NotStarted)
+        {
+            GD.PushError($"{Name}: SetupEndless после начала захода, правила не изменены.");
+            return;
+        }
+
+        _endlessDifficulty = difficulty;
+        _endlessSeed = seed;
+        BuildEndless();
+    }
+
+    /// <summary>
+    /// То же, что SetupEndless, но ступени — ресурсом (DifficultyRulesDef): путь для сценариев GDScript, которым
+    /// тип Core DifficultyRules не виден. Своё имя, а не перегрузка: из GDScript перегрузки не видны.
+    /// </summary>
+    public void SetupEndlessFromData(DifficultyRulesDef difficulty, int seed)
+    {
+        SetupEndless(difficulty.ToSpec(), seed);
+    }
+
+    /// <summary>
+    /// Шаг 14: волну начинает поток комнат (WavesStartedByRoomFlow). Звать до StartRun: после старта вызов пишет ошибку
+    /// и ничего не делает. Зовёт сам RoomFlowController в своём Setup.
+    /// </summary>
+    public void SetupRoomFlow()
+    {
+        if (State != RunState.NotStarted)
+        {
+            GD.PushError($"{Name}: SetupRoomFlow после начала захода, признак не изменён.");
+            return;
+        }
+
+        WavesStartedByRoomFlow = true;
+    }
+
+    /// <summary>
+    /// Шаг 14: следующая волна от потока комнат — в новой комнате с точками появления <paramref name="spawnPoints"/>
+    /// (дочерние Node3D). Работает только при WavesStartedByRoomFlow, в перерыве и после выбора способностей, как
+    /// StartNextWave; иначе возвращает false и ничего не делает. Узел без точек — ошибка в журнал и false.
+    /// </summary>
+    public bool StartRoomWave(Node3D spawnPoints)
+    {
+        if (!WavesStartedByRoomFlow || State != RunState.Intermission || IsChoosingAbility)
+            return false;
+
+        if (spawnPoints == null || !IsInstanceValid(spawnPoints) || !HasSpawnPoint(spawnPoints))
+        {
+            GD.PushError($"{Name}: StartRoomWave без точек появления, волна не начата.");
+            return false;
+        }
+
+        _spawnPoints = spawnPoints;
+        _spawner.Setup(_hero, _enemiesRoot, _spawnPoints);
+        BeginWave(CurrentWave + 1);
+        return true;
+    }
+
+    // Правила по глубине и сцены врагов. Строятся, когда известны и уровень, и ступени; при смене уровня или ступеней —
+    // заново. Ошибки данных копятся в _endlessErrors, их выводит ValidateSetup.
+    private void BuildEndless()
+    {
+        _endlessRules = null;
+        _endlessRandom = null;
+        _endlessScenes.Clear();
+        _endlessErrors.Clear();
+        if (_level?.Endless is not { } def || _endlessDifficulty == null)
+            return;
+
+        // ToSpec читает Id врагов из сцен (копия каждой сцены создаётся и сразу удаляется).
+        EndlessRulesSpec spec = def.ToSpec();
+        var rules = new EndlessRules(spec, _endlessDifficulty);
+        foreach (string error in rules.Validate())
+            _endlessErrors.Add($"{def.Id}: {error}");
+
+        for (int i = 0; i < def.Enemies.Count; i++)
+        {
+            EndlessEnemyDef? enemy = def.Enemies[i];
+            string id = spec.Enemies[i].EnemyId;
+            if (enemy?.EnemyScene == null)
+                _endlessErrors.Add($"{def.Id}: у врага {i} не задана сцена (EnemyScene)");
+            else if (id.Length == 0)
+                _endlessErrors.Add($"{def.Id}: корень сцены {enemy.EnemyScene.ResourcePath} не Enemy или у него не задан EnemyDef");
+            else
+                _endlessScenes[id] = enemy.EnemyScene;
+        }
+
+        if (_endlessErrors.Count > 0)
+            return;
+
+        _endlessRules = rules;
+        _endlessRandom = new System.Random(_endlessSeed != 0 ? _endlessSeed : System.Random.Shared.Next(1, int.MaxValue));
     }
 
     /// <summary>
@@ -404,7 +560,8 @@ public partial class RunController : Node
     public void StartNextWave()
     {
         // Пока идёт выбор способности, волну не начинаем: «дальше» только после выбора.
-        if (State != RunState.Intermission || IsChoosingAbility)
+        // Шаг 14: при потоке комнат волну начинает он (StartRoomWave), внешний вызов ничего не делает.
+        if (State != RunState.Intermission || IsChoosingAbility || WavesStartedByRoomFlow)
             return;
 
         BeginWave(CurrentWave + 1);
@@ -412,11 +569,26 @@ public partial class RunController : Node
 
     private void BeginWave(int wave)
     {
-        WaveDef waveDef = _level.Waves[wave - 1];
+        // Шаг 14: волна бесконечного режима — состав комнаты на глубине wave. Множители и ступень глубины ставятся
+        // до сигналов: обработчик WaveStarted уже видит числа новой комнаты.
+        WaveDef? waveDef = null;
+        EncounterSpec? encounter = null;
+        if (IsEndless)
+        {
+            encounter = _endlessRules!.EncounterAt(wave, _endlessRandom!);
+            Tier = _endlessRules.TierNumberAt(wave);
+            EnemyHealthMultiplier = encounter.HealthMultiplier;
+            EnemyDamageMultiplier = encounter.DamageMultiplier;
+            _spawner.SetDifficulty(EnemyHealthMultiplier, EnemyDamageMultiplier);
+        }
+        else
+        {
+            waveDef = _level.Waves[wave - 1];
+        }
 
         State = RunState.WaveInProgress;
         CurrentWave = wave;
-        EnemiesTotal = waveDef.TotalEnemies();
+        EnemiesTotal = waveDef?.TotalEnemies() ?? CountEnemies(encounter!);
         EnemiesRemaining = EnemiesTotal;
         _alive.Clear();
 
@@ -438,13 +610,27 @@ public partial class RunController : Node
 
         // Враги появятся позже, в кадрах физики: спаунер только строит расписание.
         if (State == RunState.WaveInProgress && CurrentWave == wave)
-            _spawner.StartWave(waveDef, _level.SpawnWarningTime);
+        {
+            if (encounter != null)
+                _spawner.StartEncounter(encounter, _endlessScenes, _level.SpawnWarningTime);
+            else
+                _spawner.StartWave(waveDef!, _level.SpawnWarningTime);
+        }
+    }
+
+    private static int CountEnemies(EncounterSpec encounter)
+    {
+        int total = 0;
+        foreach (EncounterGroup group in encounter.Groups)
+            total += group.Count;
+        return total;
     }
 
     private void CompleteWave()
     {
         int wave = CurrentWave;
-        bool last = wave >= TotalWaves;
+        // Шаг 14: у бесконечного режима последней волны нет.
+        bool last = !IsEndless && wave >= TotalWaves;
         State = last ? RunState.Won : RunState.Intermission;
 
         EmitSignalWaveCleared(wave, TotalWaves);
@@ -624,15 +810,14 @@ public partial class RunController : Node
 
     private static bool IsValidMultiplier(float value) => value > 0f && float.IsFinite(value);
 
-    private List<Node3D> CollectSpawnPoints()
+    private static bool HasSpawnPoint(Node3D spawnPoints)
     {
-        var points = new List<Node3D>();
-        foreach (Node child in _spawnPoints.GetChildren())
+        foreach (Node child in spawnPoints.GetChildren())
         {
-            if (child is Node3D point)
-                points.Add(point);
+            if (child is Node3D)
+                return true;
         }
-        return points;
+        return false;
     }
 
     // Проверка данных и узлов до старта: ошибка в .tres видна сразу, а не на волне 7.
@@ -646,7 +831,7 @@ public partial class RunController : Node
             errors.Add("не задан родитель врагов (_enemiesRoot)");
         if (_spawnPoints == null)
             errors.Add("не задан узел точек появления (_spawnPoints)");
-        else if (CollectSpawnPoints().Count == 0)
+        else if (!HasSpawnPoint(_spawnPoints))
             errors.Add($"у {_spawnPoints.Name} нет дочерних точек появления");
 
         // Спаунер голого контроллера создаётся в _EnterTree, а враги появляются в кадрах физики:
@@ -667,6 +852,15 @@ public partial class RunController : Node
         if (_level == null)
         {
             errors.Add("не задан уровень (_level)");
+        }
+        else if (IsEndless)
+        {
+            // Шаг 14: один источник волн. Правила проверены при постройке (BuildEndless).
+            if (_level.Waves.Count > 0)
+                errors.Add($"у уровня {_level.Id} два источника волн: список Waves и правила Endless");
+            if (_endlessDifficulty == null)
+                errors.Add($"уровень {_level.Id} бесконечный, а SetupEndless (ступени и зерно) не вызван");
+            errors.AddRange(_endlessErrors);
         }
         else if (_level.Waves.Count == 0)
         {

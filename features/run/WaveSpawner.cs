@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Game.Core.Progression;
 using Game.Enemies;
 using Godot;
 
@@ -28,6 +29,10 @@ namespace Game.Run;
 /// волны, затем появляется призванный враг и приходит EnemySpawned. Место ставится отложенно (CallDeferred): просьба
 /// приходит из кадра физики самого врага. Одновременно живых призванных (вместе с ещё не появившимися) не больше
 /// <see cref="MaxAliveSummoned"/>, лишние из просьбы не создаются. Призванного отличает <see cref="IsSummoned"/>.
+/// </para>
+/// <para>
+/// Шаг 14: волна бесконечного режима приходит не ресурсом WaveDef, а составом Core (<see cref="StartEncounter"/>):
+/// группы с Id врага, числом, задержкой и шагом. Расписание то же, что у <see cref="StartWave"/>.
 /// </para>
 /// <para>
 /// Ступень сложности (шаг 11). Каждому созданному врагу — по расписанию и призванному — до добавления в дерево
@@ -235,6 +240,38 @@ public partial class WaveSpawner : Node3D
 
         // OrderBy из LINQ — устойчивая сортировка, как std::stable_sort: при равном времени раньше идёт группа,
         // стоящая в списке раньше. List.Sort в .NET неустойчив, поэтому здесь не он.
+        var sorted = _pending.OrderBy(p => p.WarnAt).ToList();
+        _pending.Clear();
+        _pending.AddRange(sorted);
+    }
+
+    /// <summary>
+    /// Шаг 14: начинает волну по составу Core (бесконечный режим) вместо <see cref="WaveDef"/>. Правила те же, что
+    /// у <see cref="StartWave"/>: маркер i-го врага группы — через StartDelay + i * SpawnInterval, враг — через
+    /// <paramref name="warningTime"/> после маркера, прежнее расписание отменяется, никто не появляется синхронно.
+    /// Сцену группы ищет по Id врага в <paramref name="enemyScenes"/>; Id, которого там нет, — ошибка в журнал,
+    /// группа пропускается. Множители врагов не трогает: их ставит заход (<see cref="SetDifficulty"/>).
+    /// </summary>
+    // Своё имя, а не перегрузка StartWave: Godot регистрирует для вызова по имени только одну перегрузку.
+    public void StartEncounter(EncounterSpec encounter, IReadOnlyDictionary<string, PackedScene> enemyScenes, float warningTime)
+    {
+        Stop();
+        _elapsed = 0;
+        _warningTime = warningTime;
+        _lastSpawnAt.Clear();
+
+        foreach (EncounterGroup group in encounter.Groups)
+        {
+            if (!enemyScenes.TryGetValue(group.EnemyId, out PackedScene? scene) || scene == null)
+            {
+                GD.PushError($"{Name}: нет сцены врага {group.EnemyId}, группа из {group.Count} пропущена.");
+                continue;
+            }
+
+            for (int i = 0; i < group.Count; i++)
+                _pending.Add(new PendingWarning(group.StartDelay + (double)i * group.SpawnInterval, scene));
+        }
+
         var sorted = _pending.OrderBy(p => p.WarnAt).ToList();
         _pending.Clear();
         _pending.AddRange(sorted);
@@ -462,7 +499,9 @@ public partial class WaveSpawner : Node3D
     }
 
     // Свободная точка: нет ждущего маркера и враг появлялся в ней не позже чем _pointCooldown назад.
-    // Сначала среди дальних от цели, потом среди ближних. null — свободных нет.
+    // Сначала случайная среди дальних от цели. Дальних свободных нет — запасной выбор: самая дальняя от цели
+    // из ближних (шаг 14, «Правила комнат»), а не случайная: в тесной комнате враг не появится у героя под ногами.
+    // null — свободных нет.
     private Node3D? PickFreePoint()
     {
         if (_spawnPoints == null)
@@ -488,11 +527,24 @@ public partial class WaveSpawner : Node3D
                 _nearFree.Add(point);
         }
 
-        List<Node3D> pool = _farFree.Count > 0 ? _farFree : _nearFree;
-        if (pool.Count == 0)
+        if (_farFree.Count > 0)
+            return _farFree[_rng.RandiRange(0, _farFree.Count - 1)];
+        if (_nearFree.Count == 0)
             return null;
 
-        return pool[_rng.RandiRange(0, pool.Count - 1)];
+        Node3D farthest = _nearFree[0];
+        float farthestSquared = -1f;
+        foreach (Node3D point in _nearFree)
+        {
+            Vector3 offset = point.GlobalPosition - targetPosition;
+            offset.Y = 0f;
+            if (offset.LengthSquared() > farthestSquared)
+            {
+                farthestSquared = offset.LengthSquared();
+                farthest = point;
+            }
+        }
+        return farthest;
     }
 
     private bool IsPointFree(Node3D point)
