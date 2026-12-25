@@ -34,7 +34,7 @@ tags: [модель, ресурс]
 
 ## Экземпляр
 
-`data/levels/endless/endless_rules.tres` (черновые числа, баланс правит фаза 4):
+`data/levels/endless/endless_rules.tres` (черновые числа; подобраны ботом в фазе 4 — [[Баланс бесконечного режима]]):
 
 | Враг | Цена | Глубина | Роль |
 |---|---|---|---|
@@ -43,9 +43,9 @@ tags: [модель, ресурс]
 | `skeleton_archer` | 2 | 3 | обычный |
 | `skeleton_mage` | 3 | 4 | обычный |
 | `elite_warrior` | 6 | 1 (элита — с `EliteFromDepth`) | элита |
-| `skeleton_boss` | 12 | 1 | босс |
+| `skeleton_boss` | 60 | 1 | босс |
 
-`FirstRoomBudget` 4, `BudgetPerRoom` 2, `MaxEnemiesPerRoom` 14, `BossPeriod` 10, `EliteFromDepth` 5, `RoomsPerTier` 6 (пять ступеней — последняя с 25-й комнаты), рост 1,05 (здоровье) и 1,04 (урон), `GroupDelay` 2 с, `SpawnInterval` 0,6 с, веса выходов `[1, 2, 1]`. На него ссылаются оба бесконечных уровня, `endless` и `endless_stub`.
+`FirstRoomBudget` 4, `BudgetPerRoom` 2, `MaxEnemiesPerRoom` 14, `BossPeriod` 10, `EliteFromDepth` 8, `RoomsPerTier` 9 (пять ступеней — с комнат 1, 10, 19, 28, 37), рост 1,05 (здоровье) и 1,04 (урон), `GroupDelay` 2 с, `SpawnInterval` 0,6 с, веса выходов `[1, 2, 1]`. Цена босса 60 больше бюджета до 29-й комнаты: до неё босс приходит один, на 30-й с ним остаток 2, на 40-й — 22. До правки фазы 4 были цена босса 12, элита с 5-й и 6 комнат на ступень. На него ссылаются оба бесконечных уровня, `endless` и `endless_stub`.
 
 Для сценариев (шаг 14, линия 14.C; `checks/run/endless_flow.gd`) рядом лежат два набора по тому же образцу:
 
@@ -60,3 +60,4 @@ tags: [модель, ресурс]
 
 - Враг режима: [[EndlessEnemyDef]]. Запись и правила Core: [[EndlessRulesSpec]], [[EndlessRules]].
 - Уровень: [[LevelDef]]. Заход: [[RunController]]. Общий список моделей: [[Модели данных]].
+- Числа в снимке баланса (раздел `endless`) и как они подобраны: [[BalanceSnapshot]], [[Баланс бесконечного режима]].
