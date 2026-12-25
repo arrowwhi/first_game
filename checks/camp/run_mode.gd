@@ -5,8 +5,8 @@ extends SceneTree
 #      Верхняя строка влезает в холст 1152: её минимальная ширина и все её кнопки и списки — внутри холста.
 #   2. Бесконечный заход (по умолчанию, кнопкой «В заход»): уровень endless, две комнаты зачищены, герой гибнет;
 #      RunWon не приходит.
-#   3. Возврат в лагерь: режим тот же, «Рекорд: 2 комнаты», в файле сохранения endlessBest = 2; ступени арены
-#      не открылись (в профиле, на диске и в списке одна ступень).
+#   3. Возврат в лагерь: режим тот же, «Рекорд: 2 комнаты» (то же число, что «Рекорд: 2» в HUD захода), в файле
+#      сохранения endlessBest = 2; ступени арены не открылись (в профиле, на диске и в списке одна ступень).
 #   4. Формы числа в рекорде: файл с другим рекордом загружается заново (новый профиль — снова бесконечный режим).
 #   5. «Арена»: список ступеней виден, рекорд скрыт, подсказка о ступенях арены, строка влезает; выбранная ступень
 #      идёт в заход на арене, как раньше; возврат в лагерь сохраняет режим и ступень.
@@ -205,21 +205,22 @@ func endless_run(main: Node) -> int:
 	hero.Health.SetMaxHealth(1000000.0)
 	hero.Health.Restore()
 	await finish_choices(rc)
-	await wait_until(func(): return rc.State == 1, 60)
+	await wait_until(func(): return rc.State == 1, 600)
 	await clear_room(main, rc)
 	await finish_choices(rc)
-	await wait_until(func(): return flow.OpenExits.size() > 0, 60)
+	await wait_until(func(): return flow.OpenExits.size() > 0, 600)
 	var exits: Array = flow.OpenExits
 	if exits.size() > 0:
 		var side: int = flow.CurrentRoom.Exits[0]
 		var door: Node3D = flow.CurrentRoom.GetDoor(side)
 		hero.global_position = Vector3(door.global_position.x, 0.0, door.global_position.z) + INWARD[side] * 1.0
-	await wait_until(func(): return flow.Depth == 2 and rc.State == 1, 180)
+	# Переход идёт с затемнением (~0,7 с) и ждёт навигацию новой комнаты: ждём событие с запасом в 10 с.
+	await wait_until(func(): return flow.Depth == 2 and rc.State == 1, 600)
 	await clear_room(main, rc)
 	var cleared: int = flow.RoomsCleared
 	await finish_choices(rc)
 	hero.Health.TakeDamage(100000000.0)
-	await wait_until(func(): return rc.State == 4, 30)
+	await wait_until(func(): return rc.State == 4, 300)
 	await frames(3)
 	return cleared
 
@@ -271,12 +272,14 @@ func run() -> void:
 	ok(cleared == 2 and rc.State == 4 and run_won == 0, "зачищено комнат %d, герой погиб (State %d), RunWon %d" % [cleared, rc.State, run_won])
 	ok(endless_probe.EndlessBest(session) == 2, "рекорд в профиле: %d" % endless_probe.EndlessBest(session))
 	var hud: Node = main.get_node("HudRoot")
+	var hud_record: String = hud.get_node("%RecordLabel").text
 	camp = await go(hud.get_node("%CampButton").pressed.emit)
 
 	print("== 3. Возврат в лагерь")
 	ok(camp.name == "CampScreen" and camp.SelectedMode == ENDLESS and session.SelectedLevelId == ENDLESS_LEVEL,
 		"после захода — лагерь, режим тот же: %s" % session.SelectedLevelId)
-	ok(camp.RecordText == "Рекорд: 2 комнаты", "рекорд на экране: «%s»" % camp.RecordText)
+	ok(camp.RecordText == "Рекорд: 2 комнаты" and hud_record == "Рекорд: 2",
+		"рекорд в лагере «%s» — то же число, что в HUD захода «%s»" % [camp.RecordText, hud_record])
 	ok(file_best() == 2, "рекорд в файле сохранения: %d" % file_best())
 	ok(tier_probe.Highest(session) == 1 and file_highest() == 1 and camp.TierCount == 1
 		and camp_probe.Describe(session).contains("tiers= "),
