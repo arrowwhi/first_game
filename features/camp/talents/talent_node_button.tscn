@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/talents/TalentNodeButton.cs" id="1_button"]
+
+[node name="TalentNodeButton" type="Button" node_paths=PackedStringArray("_nameLabel", "_rankLabel")]
+custom_minimum_size = Vector2(118, 78)
+focus_mode = 0
+theme_type_variation = &"TalentLocked"
+script = ExtResource("1_button")
+_nameLabel = NodePath("Box/Name")
+_rankLabel = NodePath("Box/Rank")
+_rankFormat = "{0} / {1} · цена {2}"
+_maxedFormat = "{0} / {1} · взят"
+
+[node name="Box" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+offset_bottom = -5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="Name" type="Label" parent="Box"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/line_spacing = 0
+theme_override_font_sizes/font_size = 14
+text = "Талант"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Rank" type="Label" parent="Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "0 / 3 · цена 1"
+horizontal_alignment = 1

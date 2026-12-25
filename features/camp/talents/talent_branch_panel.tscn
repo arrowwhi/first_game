@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/camp/talents/TalentBranchPanel.cs" id="1_branch"]
+[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="2_panel"]
+[ext_resource type="PackedScene" path="res://features/camp/talents/talent_node_button.tscn" id="3_node"]
+
+[node name="TalentBranchPanel" type="MarginContainer" node_paths=PackedStringArray("_panel", "_links", "_tiers", "_middle", "_root", "_middleA", "_middleB", "_keystone")]
+size_flags_horizontal = 3
+mouse_filter = 2
+script = ExtResource("1_branch")
+_panel = NodePath("Panel")
+_links = NodePath("Panel/Links")
+_tiers = NodePath("Panel/Tiers")
+_middle = NodePath("Panel/Tiers/Middle")
+_root = NodePath("Panel/Tiers/Root")
+_middleA = NodePath("Panel/Tiers/Middle/MiddleA")
+_middleB = NodePath("Panel/Tiers/Middle/MiddleB")
+_keystone = NodePath("Panel/Tiers/Keystone")
+_titleFormat = "{0}: {1} из {2}"
+
+[node name="Panel" parent="." instance=ExtResource("2_panel")]
+layout_mode = 2
+Title = "Ветка: 0 из 10"
+
+[node name="Links" type="Control" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Tiers" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 30
+alignment = 1
+
+[node name="Root" parent="Panel/Tiers" instance=ExtResource("3_node")]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="Middle" type="HBoxContainer" parent="Panel/Tiers"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="MiddleA" parent="Panel/Tiers/Middle" instance=ExtResource("3_node")]
+layout_mode = 2
+
+[node name="MiddleB" parent="Panel/Tiers/Middle" instance=ExtResource("3_node")]
+layout_mode = 2
+
+[node name="Keystone" parent="Panel/Tiers" instance=ExtResource("3_node")]
+layout_mode = 2
+size_flags_horizontal = 4

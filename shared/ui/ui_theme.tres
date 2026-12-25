@@ -141,6 +141,102 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_locked_normal"]
+bg_color = Color(0.11, 0.11, 0.13, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.21, 0.21, 0.24, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_locked_hover"]
+bg_color = Color(0.16, 0.16, 0.18, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.31, 0.34, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_unaffordable_normal"]
+bg_color = Color(0.17, 0.16, 0.2, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.38, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_unaffordable_hover"]
+bg_color = Color(0.22, 0.21, 0.25, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.52, 0.48, 0.4, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_available_normal"]
+bg_color = Color(0.14, 0.24, 0.15, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.88, 0.4, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_available_hover"]
+bg_color = Color(0.19, 0.29, 0.2, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.98, 0.5, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_maxed_normal"]
+bg_color = Color(0.29, 0.23, 0.1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.8, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_talent_maxed_hover"]
+bg_color = Color(0.34, 0.28, 0.15, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.9, 0.4, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [resource]
 default_font_size = 16
 Button/colors/font_color = Color(0.9, 0.88, 0.82, 1)
@@ -180,6 +276,26 @@ ItemColors/colors/uncommon = Color(0.35, 0.82, 0.38, 1)
 ItemColors/colors/worse = Color(0.95, 0.38, 0.33, 1)
 Label/colors/font_color = Color(0.9, 0.88, 0.84, 1)
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
+TalentAvailable/base_type = &"Button"
+TalentAvailable/colors/font_color = Color(1, 1, 0.94, 1)
+TalentAvailable/styles/hover = SubResource("StyleBoxFlat_talent_available_hover")
+TalentAvailable/styles/normal = SubResource("StyleBoxFlat_talent_available_normal")
+TalentAvailable/styles/pressed = SubResource("StyleBoxFlat_talent_available_hover")
+TalentLocked/base_type = &"Button"
+TalentLocked/colors/font_color = Color(0.55, 0.55, 0.59, 1)
+TalentLocked/styles/hover = SubResource("StyleBoxFlat_talent_locked_hover")
+TalentLocked/styles/normal = SubResource("StyleBoxFlat_talent_locked_normal")
+TalentLocked/styles/pressed = SubResource("StyleBoxFlat_talent_locked_hover")
+TalentMaxed/base_type = &"Button"
+TalentMaxed/colors/font_color = Color(1, 0.92, 0.7, 1)
+TalentMaxed/styles/hover = SubResource("StyleBoxFlat_talent_maxed_hover")
+TalentMaxed/styles/normal = SubResource("StyleBoxFlat_talent_maxed_normal")
+TalentMaxed/styles/pressed = SubResource("StyleBoxFlat_talent_maxed_hover")
+TalentUnaffordable/base_type = &"Button"
+TalentUnaffordable/colors/font_color = Color(0.8, 0.78, 0.74, 1)
+TalentUnaffordable/styles/hover = SubResource("StyleBoxFlat_talent_unaffordable_hover")
+TalentUnaffordable/styles/normal = SubResource("StyleBoxFlat_talent_unaffordable_normal")
+TalentUnaffordable/styles/pressed = SubResource("StyleBoxFlat_talent_unaffordable_hover")
 TitledPanel/colors/title_color = Color(0.95, 0.82, 0.55, 1)
 TitledPanel/constants/title_separation = 8
 TitledPanel/font_sizes/title_font_size = 18
