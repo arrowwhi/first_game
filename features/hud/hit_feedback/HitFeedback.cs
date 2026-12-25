@@ -16,6 +16,8 @@ namespace Game.Hud;
 /// об отклике не знают. Камеру трясёт через FollowCamera.AddShake текущей камеры окна.
 /// Узлы надписей и частиц лежат внутри этого узла; их число ограничено (_maxNumbers, _maxEffects): сверх предела
 /// самая старая надпись переиспользуется, а новая вспышка пропускается. Надписи и вспышки удаляются сами.
+/// Шаг 14: при смене комнаты HudRoot убирает их все сразу (<see cref="ClearAll"/>): комнаты стоят в одном начале
+/// координат, и цифры прошлой комнаты висели бы в мире новой.
 /// </summary>
 public partial class HitFeedback : Node3D
 {
@@ -184,6 +186,18 @@ public partial class HitFeedback : Node3D
 
     /// <summary>На сколько целей отклик подписан сейчас. Для проверок.</summary>
     public int TrackedCount => _targets.Count;
+
+    /// <summary>
+    /// Убирает все надписи и вспышки сразу: узлы вынимаются из дерева в этом же вызове и удаляются в конце кадра.
+    /// Подписки на цели и переключатели не меняются, следующий удар снова показывает цифру и вспышку. Пределы после
+    /// очистки считаются с нуля: вынутые узлы уже не в дереве, поэтому в этом же кадре вместе с новыми их не больше
+    /// <c>_maxNumbers</c> и <c>_maxEffects</c>. Зовёт HudRoot при смене комнаты бесконечного режима.
+    /// </summary>
+    public void ClearAll()
+    {
+        ClearNumbers();
+        ClearEffects();
+    }
 
     /// <summary>
     /// Подключает героя: красные цифры урона по нему, «Блок» щита и «Барьер» барьера, зелёные цифры лечения, тряска при уроне
@@ -476,23 +490,32 @@ public partial class HitFeedback : Node3D
         _effects.RemoveAll(e => !IsInstanceValid(e));
     }
 
+    // В списках — все надписи и вспышки в дереве, кроме надписей, которые удалили себя сами и уже выброшены из списка
+    // (PruneDead): такие удаляются в конце этого же кадра и не рисуются. Вспышка, ждущая удаления, остаётся в списке
+    // до настоящего удаления, поэтому вынимается из дерева вместе с живыми. Повторный QueueFree безопасен.
     private void ClearNumbers()
     {
         foreach (DamageNumber number in _numbers)
-        {
-            if (IsInstanceValid(number))
-                number.QueueFree();
-        }
+            Discard(number);
         _numbers.Clear();
     }
 
     private void ClearEffects()
     {
         foreach (Node3D effect in _effects)
-        {
-            if (IsInstanceValid(effect))
-                effect.QueueFree();
-        }
+            Discard(effect);
         _effects.Clear();
+    }
+
+    // Узел вынимается из дерева сразу (RemoveChild) и удаляется в конце кадра (QueueFree), как в очистке мира потока
+    // комнат. Только QueueFree оставил бы его в дереве до конца кадра: списки уже пусты, предел вспышек считает с нуля,
+    // и в одном кадре узлов вспышек было бы до двух пределов. Все надписи и вспышки — дети этого узла (AddChild в
+    // ShowNumber и SpawnEffect).
+    private void Discard(Node node)
+    {
+        if (!IsInstanceValid(node))
+            return;
+        RemoveChild(node);
+        node.QueueFree();
     }
 }
