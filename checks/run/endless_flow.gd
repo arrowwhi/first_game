@@ -12,8 +12,9 @@ extends SceneTree
 #             гибнет: подписки убранных врагов на его смерть сняты (ошибок нет).
 #   death   — смерть героя на этапе перехода (второй аргумент): fade — посреди затемнения, leaving — в обработчике
 #             RoomLeaving (до смены), entered — в обработчике RoomEntered (кадр смены), nav — при ожидании навигации,
-#             fade_in — в обработчике снятия затемнения. Заход кончен, переход сброшен, затемнение снято, блокировка
-#             ввода осталась, волна новой комнаты не началась, ошибок («волна комнаты не началась») нет.
+#             fade_in — в обработчике снятия затемнения. Заход кончен, переход сброшен, затемнение снято ровно одним
+#             FadeRequested(false) (смерть — сразу, 0 с), блокировка ввода осталась, волна новой комнаты не началась,
+#             ошибок («волна комнаты не началась») нет.
 #   pool    — исчерпанный пул способностей: набор из одной обычной способности с одним взятием. Когда выбора нет,
 #             выходы открываются в кадре зачистки, заход идёт дальше.
 #   boss    — комната босса (уровень endless_stub_boss, период босса 2): призванные держат волну, пока живы; после
@@ -317,6 +318,9 @@ func check_transition(depth: int, side: int, old_room) -> void:
 	ok(fo.seconds == t_out and fi.seconds == t_in and t_out > 0.0 and t_in > 0.0,
 		"  затемнение %.2f с и снятие %.2f с — из данных потока" % [fo.seconds, fi.seconds])
 	ok(fo.transitioning and not fo.locked, "  FadeRequested(true) — первым, до блокировки ввода")
+	# HUD темнеет за t секунд: смена раньше — комната сменится на глазах. Допуск — кадр.
+	ok(l.frame - fo.frame >= out_frames - 1 and en.frame - fo.frame >= out_frames - 1,
+		"  смена не раньше %.2f с после FadeRequested(true): %d кадров, не меньше %d" % [t_out, l.frame - fo.frame, out_frames - 1])
 	ok(l.frame - fo.frame == out_frames, "  смена через %.2f с затемнения: %d кадров (ждали %d)" % [t_out, l.frame - fo.frame, out_frames])
 	ok(l.locked and en.locked and fi.locked, "  ввод заблокирован от затемнения до его снятия")
 	ok(en.frame == l.frame and l.phase == 1, "  RoomLeaving и RoomEntered в одном кадре физики (%d)" % l.frame)
@@ -481,7 +485,8 @@ func run_death() -> void:
 		"fade":
 			await wait_until(func(): return flow.TransitionPhaseId == 1, 60)
 			await frames(5)
-			ok(flow.TransitionPhaseId == 1 and of_kind("leaving").is_empty(), "посреди затемнения: смены ещё не было")
+			ok(flow.TransitionPhaseId == 1 and of_kind("leaving").is_empty() and of_kind("fade").size() == 1,
+				"посреди плавного затемнения: смены ещё не было, снятия тоже")
 			kill_hero()
 		"nav":
 			# Сигнал physics_frame приходит до _physics_process узлов: поток ещё ждёт карту в этом кадре.
@@ -500,6 +505,11 @@ func run_death() -> void:
 			unfades += 1
 	ok(fades.size() == 2 and fades[0].to_black and not fades[1].to_black and unfades == 1,
 		"за переход одно затемнение и ровно одно его снятие, последним (снятий %d, всего %d)" % [unfades, fades.size()])
+	# Смерть снимает затемнение сразу (0 с); в обработчике снятия затемнения она уже ничего не шлёт.
+	var expected_seconds: float = flow.FadeInSeconds if stage_arg == "fade_in" else 0.0
+	ok(fades.size() == 2 and fades[1].seconds == expected_seconds and fades[0].seconds == flow.FadeOutSeconds,
+		"затемнение %.2f с, снятие %.2f с (ждали %.2f)" % [fades[0].seconds if fades.size() > 0 else -1.0,
+			fades[1].seconds if fades.size() > 1 else -1.0, expected_seconds])
 	ok(hero.IsInputLocked, "блокировка ввода мёртвого героя осталась")
 	var expected_depth := 1 if stage_arg in ["fade", "leaving"] else 2
 	ok(flow.Depth == expected_depth and sc.get_node("Stage").get_child_count() == 1,

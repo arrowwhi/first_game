@@ -324,7 +324,7 @@ public partial class RoomFlowController : Node
 
     // Смерть кончает и переход на любом этапе: волна новой комнаты не начинается (StartRoomWave из Lost отказал бы
     // с ошибкой). Блокировку ввода смерть не меняет: мёртвому герою управление не нужно, заход конечен, новый —
-    // перезагрузка сцены. Затемнение снимается, чтобы панель исхода не осталась под чёрным экраном.
+    // перезагрузка сцены. Затемнение снимается сразу (0 с), чтобы панель исхода не осталась под чёрным экраном.
     private void OnRunLost()
     {
         _pendingExit = 0;
@@ -332,13 +332,15 @@ public partial class RoomFlowController : Node
         AbortTransition();
     }
 
-    // Переход оборван: заход кончился посреди него. Этап сбрасывается, затемнение снимается, блокировка ввода остаётся.
+    // Переход оборван: заход кончился посреди него. Этап сбрасывается, затемнение снимается сразу, блокировка ввода
+    // остаётся. Каждый ранний выход после FadeRequested(true) сюда и приходит (через RunLost), поэтому снятие
+    // затемнения за переход одно на любом пути.
     private void AbortTransition()
     {
         bool wasTransitioning = IsTransitioning;
         ResetTransition();
         if (wasTransitioning)
-            EmitSignalFadeRequested(false, _fadeInSeconds);
+            EmitSignalFadeRequested(false, 0f);
     }
 
     // Состояние перехода — в исходное: этапа нет, выход забыт, время этапа с нуля.
@@ -372,7 +374,11 @@ public partial class RoomFlowController : Node
         _phaseTime = 0;
         EmitSignalFadeRequested(true, _fadeOutSeconds);
         if (!TransitionAlive())
+        {
+            // Обычно переход уже оборвал RunLost; если нет — оборвать здесь, затемнение снимется ровно раз.
+            AbortTransition();
             return;
+        }
 
         _hero!.SetInputLocked(true);
         if (_fadeOutSeconds <= TimeEpsilon)
@@ -384,12 +390,20 @@ public partial class RoomFlowController : Node
     {
         // Заход кончился за время затемнения (OnRunLost уже сбросил переход): менять нечего.
         if (!TransitionAlive())
+        {
+            // Обычно переход уже оборвал RunLost; если нет — оборвать здесь, затемнение снимется ровно раз.
+            AbortTransition();
             return;
+        }
 
         EmitSignalRoomLeaving(exitSide);
         // Обработчик ухода мог кончить заход: старая комната остаётся, новой нет.
         if (!TransitionAlive())
+        {
+            // Обычно переход уже оборвал RunLost; если нет — оборвать здесь, затемнение снимется ровно раз.
+            AbortTransition();
             return;
+        }
 
         int depth = Depth + 1;
         RoomPlan next = _planner!.Next(_plan!, (DoorSide)exitSide, depth, KindAt(depth), KindAt(depth + 1));
@@ -399,7 +413,7 @@ public partial class RoomFlowController : Node
             // Данные проверены в Setup, сюда не доходят; без новой комнаты остаёмся в старой с открытыми выходами.
             // Переход сброшен до сигнала: RunLost из обработчика не пришлёт второго снятия затемнения.
             ResetTransition();
-            EmitSignalFadeRequested(false, _fadeInSeconds);
+            EmitSignalFadeRequested(false, 0f);
             if (_run!.State == RunState.Intermission)
                 _hero!.SetInputLocked(false);
             return;
@@ -429,7 +443,11 @@ public partial class RoomFlowController : Node
     private void FinishTransition()
     {
         if (!TransitionAlive())
+        {
+            // Обычно переход уже оборвал RunLost; если нет — оборвать здесь, затемнение снимется ровно раз.
+            AbortTransition();
             return;
+        }
 
         // Переход кончен до сигнала: если обработчик убьёт героя, AbortTransition из RunLost увидит
         // IsTransitioning == false и второго FadeRequested(false) не пошлёт.
