@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="Script" path="res://features/arenas/RoomDef.cs" id="1_def"]
+[ext_resource type="PackedScene" path="res://features/arenas/crypt_hall.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+Id = "crypt_hall"
+Scene = ExtResource("2_scene")
+Kind = 1
+Weight = 1.0
+MinDepth = 1

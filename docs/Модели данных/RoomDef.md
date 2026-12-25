@@ -23,6 +23,7 @@ Def ссылается на сцену, сцена своего def не зна�
 | Файл | `Id` | Сцена | Вид | Вес | Глубина |
 |---|---|---|---|---|---|
 | `data/rooms/room_stub.tres` | `room_stub` | `features/arenas/room_stub.tscn` (заглушка, [[Room]]) | 1 | 1 | 1 |
+| `data/rooms/crypt_hall.tres` | `crypt_hall` | `features/arenas/crypt_hall.tscn` («Зал склепа», [[CryptHall]]) | 1 | 1 | 1 |
 
 ## Связи
 
