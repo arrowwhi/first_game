@@ -95,6 +95,25 @@ func mouse_button(canvas_pos: Vector2, pressed: bool) -> void:
 	if pressed: e.button_mask = MOUSE_BUTTON_MASK_LEFT
 	Input.parse_input_event(e)
 
+# Перетаскивание мышью от центра ячейки src к центру ячейки dst в восемь шагов (события в координатах окна).
+# shot_name — снимок посреди переноса, пусто — без снимка. Возвращает, началось ли перетаскивание Godot.
+func drag_cell(src: Control, dst: Control, shot_name: String) -> bool:
+	var a: Vector2 = src.get_global_rect().get_center()
+	var b: Vector2 = dst.get_global_rect().get_center()
+	mouse_move(a, false)
+	await frames(2)
+	mouse_button(a, true)
+	await frames(2)
+	var dragging := false
+	for i in range(1, 9):
+		mouse_move(a.lerp(b, i / 8.0), true)
+		await frames(1)
+		if root.gui_is_dragging(): dragging = true
+	if shot_name != "": await shot(shot_name)
+	mouse_button(b, false)
+	await frames(4)
+	return dragging
+
 func enemies_of(scene: Node) -> Array:
 	var r := []
 	for e in scene.get_node("Enemies").get_children():
@@ -169,25 +188,30 @@ func run() -> void:
 	ok(vis.encloses(tip.get_global_rect()) and tip.get_global_rect().position.distance_to(sword.get_global_rect().end) < 400,
 		"подсказка рядом с ячейкой и в пределах холста: %s, ячейка %s" % [tip.get_global_rect(), sword.get_global_rect()])
 	await shot("04_camp_tooltip")
-	# Перетаскивание лука из места 2 в ячейку рюкзака 0; снимок посреди переноса.
-	var bow = inv.CellAt(Vector2i(0, 2))
-	var dst = inv.CellAt(Vector2i(1, 0))
-	var a: Vector2 = bow.get_global_rect().get_center()
-	var b: Vector2 = dst.get_global_rect().get_center()
-	mouse_move(a, false)
-	await frames(2)
-	mouse_button(a, true)
-	await frames(2)
-	var dragging := false
-	for i in range(1, 9):
-		mouse_move(a.lerp(b, i / 8.0), true)
-		await frames(1)
-		if root.gui_is_dragging(): dragging = true
-	ok(dragging, "перетаскивание началось")
-	await shot("05_camp_drag")
-	mouse_button(b, false)
-	await frames(4)
-	ok(inv.CellAt(Vector2i(1, 0)).HasItem and not inv.CellAt(Vector2i(0, 2)).HasItem, "отпускание в координатах окна: лук в ячейке рюкзака 0")
+	# Перетаскивание надетого предмета в пустую ячейку рюкзака и обратно; снимок посреди переноса. Предмет и ячейка
+	# ищутся по содержимому, а не зашитыми адресами: стартовый набор зависит от класса (у воина — меч и щит, без
+	# второго оружия), а пустая ячейка перетаскивание не начинает. Меч в месте 1 не трогаем: он в руках.
+	var from_addr := Vector2i(-1, -1)
+	for slot in range(2, 8):  # EquipSlot: Weapon2 = 2 … Amulet = 7
+		var c = inv.CellAt(Vector2i(0, slot))
+		if c != null and c.HasItem:
+			from_addr = Vector2i(0, slot)
+			break
+	var to_addr := Vector2i(-1, -1)
+	for i in 100:
+		var c = inv.CellAt(Vector2i(1, i))
+		if c == null: break
+		if not c.HasItem:
+			to_addr = Vector2i(1, i)
+			break
+	# Число проверок постоянно: без предмета или пустой ячейки проверки переноса просто проваливаются.
+	var can_drag := from_addr.x == 0 and to_addr.x == 1
+	ok(can_drag, "есть что перетащить: предмет в месте снаряжения %d, пустая ячейка рюкзака %d" % [from_addr.y, to_addr.y])
+	var started := false
+	if can_drag: started = await drag_cell(inv.CellAt(from_addr), inv.CellAt(to_addr), "05_camp_drag")
+	ok(started, "перетаскивание началось")
+	ok(can_drag and inv.CellAt(to_addr).HasItem and not inv.CellAt(from_addr).HasItem,
+		"отпускание в координатах окна: предмет из места %d в ячейке рюкзака %d" % [from_addr.y, to_addr.y])
 	mouse_move(Vector2(vis.size.x - 20, 30), false)
 	await frames(2)
 	tabs.current_tab = 1
@@ -198,20 +222,11 @@ func run() -> void:
 	await shot("07_camp_shop")
 	tabs.current_tab = 0
 	await frames(2)
-	# Лук обратно: заход ниже — с двумя оружиями, как обычно.
-	var bow2 = inv.CellAt(Vector2i(1, 0))
-	a = bow2.get_global_rect().get_center()
-	b = inv.CellAt(Vector2i(0, 2)).get_global_rect().get_center()
-	mouse_move(a, false)
-	await frames(2)
-	mouse_button(a, true)
-	await frames(2)
-	for i in range(1, 9):
-		mouse_move(a.lerp(b, i / 8.0), true)
-		await frames(1)
-	mouse_button(b, false)
-	await frames(4)
-	ok(inv.CellAt(Vector2i(0, 2)).HasItem, "лук вернулся в место 2")
+	# Предмет обратно: заход ниже — со стартовым набором класса, как обычно.
+	started = false
+	if can_drag: started = await drag_cell(inv.CellAt(to_addr), inv.CellAt(from_addr), "")
+	ok(started, "обратное перетаскивание началось")
+	ok(can_drag and inv.CellAt(from_addr).HasItem and not inv.CellAt(to_addr).HasItem, "предмет вернулся в место снаряжения %d" % from_addr.y)
 
 	print("== Заход")
 	ok(session.TrySelectRun("level_01", 1), "уровень выбран")
@@ -387,6 +402,19 @@ func run() -> void:
 	ok(not FileAccess.file_exists(tmp + "/settings.cfg"), "файл настроек не создан")
 	for f in ["settings.cfg", "save.json"]:
 		if FileAccess.file_exists(tmp + "/" + f): DirAccess.remove_absolute(tmp + "/" + f)
+	await drain_sound()
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
 	probe.queue_free()
 	quit(1 if failures > 0 else 0)
+
+# Перед выходом звук останавливается заранее и поток звука получает время убрать его со своего списка.
+# В конце сценария играют музыка меню и звуки поражения. Sound._ExitTree сам останавливает плееры и ждёт 100 мс
+# (docs: «Звук», «Выход из игры»), но в окне при четырёх таких запусках разом поток звука иногда не успевает,
+# и при выходе остаются «8 ObjectDB instances were leaked» и «4 resources still in use» (AudioStreamWAV
+# hero_death, defeat, music_menu и их AudioStreamPlaybackWAV; видно с --verbose).
+func drain_sound() -> void:
+	for p in root.get_node("Sound").get_children():
+		if p is AudioStreamPlayer or p is AudioStreamPlayer3D: p.stop()
+	for i in 10:
+		OS.delay_msec(30)
+		await process_frame
