@@ -39,6 +39,7 @@ run/endless_flow:many                 run/endless_flow.gd                       
 run/full_path                         run/full_path.gd                           5       -
 
 run/run_talents                       run/run_talents.gd                         25      -
+run/warrior_talents                   run/warrior_talents.gd                     20      -
 abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
 abilities/ability_choice              abilities/ability_choice.gd                95      long
 abilities/passives_and_extra_life     abilities/passives_and_extra_life.gd       19      -
@@ -152,6 +153,7 @@ admin/admin_window:1280x960           admin/admin_window.gd                     
 rooms/room_shots:window               rooms/room_shots.gd                        40      window
 rooms/room_hud_shots:window           rooms/room_hud_shots.gd                    60      window
 run/run_talents:window                run/run_talents.gd                         40      window window
+run/warrior_talents:window            run/warrior_talents.gd                     130     window window
 run/full_path:window                  run/full_path.gd                           75      window window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
