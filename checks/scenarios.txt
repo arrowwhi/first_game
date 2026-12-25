@@ -111,6 +111,9 @@ menu/settings                         menu/settings.gd                          
 menu/gameplay_settings                menu/gameplay_settings.gd                  40      -
 
 audio/sound                           audio/sound.gd                             30      -
+audio/room_sounds                     audio/room_sounds.gd                       15      -
+# Сторож выхода сразу после конца затухания музыки: утечку при выходе ловит раннер по журналу (ObjectDB, ERROR).
+audio/exit_after_fade                 audio/exit_after_fade.gd                   5       -
 
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
