@@ -318,6 +318,10 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - Из GDScript не читаются свойства узла C# с типом `IReadOnlyList<T>` и с типом объекта Core (`LootController.RunItems`, `Session.Profile`): `SCRIPT ERROR: Invalid access to property`. Сценарий считает сигналы (`ItemPicked`) или читает через пробу (`EndlessProbe`).
 - Освобождённый узел, переданный в типизированный параметр функции GDScript (`old_room: Node`), даёт `SCRIPT ERROR` ещё до тела функции; параметр без типа принимает его, и `is_instance_valid` отвечает `false`.
 
+Проверено на шаге 14 (выбор режима в лагере):
+
+- `OptionButton` с `fit_to_longest_item = false` и без обрезки текста не уже выбранного пункта: его минимальная ширина меняется со сменой выбора («Бесконечные комнаты» — 229 px, «Арена: 10 волн» — 164 px при шрифте 16). Ширину верхней строки лагеря поэтому проверять в каждом режиме, а скрытые в режиме узлы `HBoxContainer` места и отступа не занимают.
+
 ## Архитектура
 
 ### Дерево проекта
