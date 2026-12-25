@@ -402,6 +402,19 @@ func run() -> void:
 	ok(not FileAccess.file_exists(tmp + "/settings.cfg"), "файл настроек не создан")
 	for f in ["settings.cfg", "save.json"]:
 		if FileAccess.file_exists(tmp + "/" + f): DirAccess.remove_absolute(tmp + "/" + f)
+	await drain_sound()
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
 	probe.queue_free()
 	quit(1 if failures > 0 else 0)
+
+# Перед выходом звук останавливается заранее и поток звука получает время убрать его со своего списка.
+# В конце сценария играют музыка меню и звуки поражения. Sound._ExitTree сам останавливает плееры и ждёт 100 мс
+# (docs: «Звук», «Выход из игры»), но в окне при четырёх таких запусках разом поток звука иногда не успевает,
+# и при выходе остаются «8 ObjectDB instances were leaked» и «4 resources still in use» (AudioStreamWAV
+# hero_death, defeat, music_menu и их AudioStreamPlaybackWAV; видно с --verbose).
+func drain_sound() -> void:
+	for p in root.get_node("Sound").get_children():
+		if p is AudioStreamPlayer or p is AudioStreamPlayer3D: p.stop()
+	for i in 10:
+		OS.delay_msec(30)
+		await process_frame
