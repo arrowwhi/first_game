@@ -12,7 +12,7 @@ namespace Game.Core.Talents;
 /// </para>
 /// Отказ в покупке возвращается причиной и ничего не меняет. Исключения — только на ошибки вызова.
 /// </summary>
-public sealed class TalentLoadout
+public sealed class TalentLoadout : ITalentState
 {
     private readonly HeroLevel _heroLevel;
 
@@ -58,9 +58,12 @@ public sealed class TalentLoadout
     /// <summary>Постоянный ранг узла; 0 — не взят или узла нет в дереве.</summary>
     public int Rank(string nodeId) => _ranks.GetValueOrDefault(nodeId);
 
+    // Явная реализация интерфейса: видна только через ITalentState, самой раскладке временные ранги ни к чему.
+    int ITalentState.RunRank(string nodeId) => 0;
+
     /// <summary>Сколько постоянных очков вложено в ветку.</summary>
     /// <exception cref="ArgumentException">Ветки нет в дереве.</exception>
-    public int PointsIn(string branchId) => TalentRules.PointsIn(RequireBranch(branchId), Rank);
+    public int PointsIn(string branchId) => TalentRules.PointsIn(Tree.RequireBranch(branchId), Rank);
 
     /// <summary>Можно ли купить следующий ранг узла; <see cref="TalentRefusal.None"/> — можно. Ничего не меняет.</summary>
     public TalentRefusal CheckBuy(string nodeId) => TalentRules.Check(Tree, ChosenBranch, Rank, FreePoints, nodeId);
@@ -98,7 +101,7 @@ public sealed class TalentLoadout
     /// <exception cref="ArgumentException">Ветки нет в дереве или она не на выбор.</exception>
     public int ChooseBranch(string branchId)
     {
-        TalentBranchSpec chosen = RequireBranch(branchId);
+        TalentBranchSpec chosen = Tree.RequireBranch(branchId);
         if (chosen.ChoiceGroup is null)
             throw new ArgumentException($"Ветка {branchId} доступна всегда, её не выбирают.", nameof(branchId));
         if (branchId == ChosenBranch)
@@ -108,7 +111,7 @@ public sealed class TalentLoadout
         if (ChosenBranch is { } previous)
         {
             returned = PointsIn(previous);
-            foreach (TalentNodeSpec node in RequireBranch(previous).Nodes)
+            foreach (TalentNodeSpec node in Tree.RequireBranch(previous).Nodes)
                 _ranks.Remove(node.Id);
         }
 
@@ -145,8 +148,4 @@ public sealed class TalentLoadout
         return wanted.Where(pair => pair.Value > Rank(pair.Key))
             .ToDictionary(pair => pair.Key, pair => pair.Value - Rank(pair.Key), StringComparer.Ordinal);
     }
-
-    private TalentBranchSpec RequireBranch(string branchId) =>
-        Tree.FindBranch(branchId)
-        ?? throw new ArgumentException($"Ветки {branchId} нет в дереве класса {Tree.HeroClass}.", nameof(branchId));
 }

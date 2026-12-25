@@ -79,6 +79,11 @@ public sealed class TalentTreeSpec
     /// <summary>Ветка по Id; <c>null</c> — такой нет.</summary>
     public TalentBranchSpec? FindBranch(string branchId) => _branches.FirstOrDefault(branch => branch.Id == branchId);
 
+    /// <summary>Ветка по Id, которая обязана быть в дереве.</summary>
+    /// <exception cref="ArgumentException">Ветки нет в дереве.</exception>
+    internal TalentBranchSpec RequireBranch(string branchId) =>
+        FindBranch(branchId) ?? throw new ArgumentException($"Ветки {branchId} нет в дереве класса {HeroClass}.", nameof(branchId));
+
     /// <summary>Узел по Id; <c>null</c> — такого нет.</summary>
     public TalentNodeSpec? FindNode(string nodeId) => _nodes.TryGetValue(nodeId, out var found) ? found.Node : null;
 
