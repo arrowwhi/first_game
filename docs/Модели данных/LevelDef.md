@@ -30,6 +30,10 @@ tags: [модель, ресурс]
 |---|---|---|---|---|---|---|---|
 | `data/levels/endless/endless.tres` | `endless` | нет (`Rooms` = `data/rooms/room_pool.tres`) | нет (`Endless` = `endless_rules.tres`, [[EndlessRulesDef]]) | 1 с | 6 | `[1, 4]` | 0,3 |
 | `data/levels/endless/endless_stub.tres` | `endless_stub` | нет (`Rooms` = `data/rooms/stub_pool.tres`, только заглушка) | нет (те же правила) | 1 с | 6 | `[1, 4]` | 0,3 |
+| `data/levels/endless/endless_stub_quick.tres` | `endless_stub_quick` | нет (`stub_pool.tres`) | нет (`stub_quick_rules.tres`: два скелета на комнату, без босса) | 0,2 с | 6 | `[1, 4]` | 0,3 |
+| `data/levels/endless/endless_stub_boss.tres` | `endless_stub_boss` | нет (`stub_pool.tres`) | нет (`stub_boss_rules.tres`: босс каждую 2-ю комнату, [[Комната босса]]) | 0,2 с | 6 | `[1, 4]` | 0,3 |
+
+`endless_stub_quick` и `endless_stub_boss` — только для сценариев `checks/run/endless_flow.gd` (шаг 14, линия 14.C): быстрые комнаты на заглушке. В список уровней [[Main]] они не входят, сценарий ставит их уровнем сцены по умолчанию (`_defaultLevel`).
 | `data/levels/level_01/level_01.tres` | `level_01` | `features/arenas/arena_01.tscn` ([[Arena01]]) | `wave_01` … `wave_10` из той же папки ([[Волны первого уровня]]) | 1 с | 6 | `[1, 4]` (не записан, умолчание из кода) | 0,3 |
 
 ## Кто читает
