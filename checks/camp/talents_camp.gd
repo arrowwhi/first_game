@@ -162,6 +162,10 @@ func run() -> void:
 	path = dir + "/save.json"
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
+	# Настоящий курсор над окном не должен вмешиваться: его движение между нажатием и отпусканием сорвало бы щелчок.
+	# Окно пропускает мышь системы, а события Input.parse_input_event приходят по-прежнему.
+	if window:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH, true)
 	await set_canvas(Vector2i(1152, 648))
 	probe = load("res://app/probes/TalentProbe.cs").new()
 	session = root.get_node("Session")

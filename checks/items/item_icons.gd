@@ -295,7 +295,7 @@ func run() -> void:
 	await check_drag(inv, src, dst)
 	await check_tooltip(inv, inv.CellAt(Vector2i(1, 12)), "1152x648")
 
-	tabs.current_tab = 2
+	tabs.current_tab = 3  # «Магазин»
 	await frames(3)
 	var stock := 0
 	for c in cells_under(shop):
@@ -312,7 +312,7 @@ func run() -> void:
 		var real := DisplayServer.window_get_size()
 		print("  крупное окно: запрошено %s, экран %s, окно %s, масштаб %s" % [big, screen, real, root.get_final_transform().get_scale()])
 		var tag := "%dx%d" % [real.x, real.y]
-		tabs.current_tab = 2
+		tabs.current_tab = 3  # «Магазин»
 		await frames(3)
 		await shot("shop_" + tag)
 		tabs.current_tab = 0
