@@ -11,8 +11,10 @@ extends SceneTree
 #      после роста итерации навигационной карты.
 #   4. Враги второй комнаты доходят до героя (навигация новой комнаты работает), множители растут с глубиной.
 #   5. Комната 2 → 3: герой входит в зону после открытия; лежащие золото и предметы подобраны при выходе.
-#   6. Смерть героя кончает заход (RunLost, панель исхода с числом комнат и рекордом, рекорд в профиле), переходов
-#      больше нет, RunWon не приходит ни разу.
+#   6. Комната 3 → 4: герой гибнет в кадре смены (обработчик RoomEntered, до роста итерации карты). Заход кончен
+#      (RunLost, панель исхода с числом комнат и рекордом, рекорд в профиле), переход сброшен и затемнение снято,
+#      блокировка ввода осталась, ни волны новой комнаты, ни переходов, ни ошибки «волна не началась»; RunWon не
+#      приходит ни разу. Звук зачистки (запрос wave_cleared к Sound) — на каждой комнате.
 # Число проверок не зависит от случая (стороны выходов, состав комнат).
 # Запуск: HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --fixed-fps 60 -s "$PWD/checks/run/endless_rooms.gd"
 
@@ -44,6 +46,9 @@ var leaving := []        # [{side, frame, iteration, locked, transitioning}]
 var entered := []        # [{depth, entry, frame, camera_offset, locked}]
 var waves := []          # [{wave, iteration, locked, transitioning}]
 var actives_used := 0
+var cleared_sounds := 0  # запросы wave_cleared к Sound (Played + Dropped)
+var fades := []         # toBlack каждого FadeRequested
+var kill_on_enter := false
 var items_picked := 0
 var camera_offset := Vector3.ZERO
 
@@ -94,6 +99,9 @@ func on_entered(depth: int, entry: int) -> void:
 	entered.append({"depth": depth, "entry": entry, "frame": Engine.get_physics_frames(),
 		"camera_offset": camera.global_position - hero.global_position, "locked": hero.IsInputLocked,
 		"hero_at_entry": flat(hero.global_position).distance_to(flat(flow.CurrentRoom.GetEntryPoint(entry).global_position))})
+	# Смерть в кадре смены: между переносом героя и ростом итерации карты.
+	if kill_on_enter:
+		hero.Health.TakeDamage(10000000.0)
 
 func on_wave_started(wave: int, total: int) -> void:
 	waves.append({"wave": wave, "total": total, "iteration": nav_iteration(), "locked": hero.IsInputLocked,
@@ -101,6 +109,13 @@ func on_wave_started(wave: int, total: int) -> void:
 
 func on_active_used(slot: int, id: String) -> void:
 	actives_used += 1
+
+func on_sound(id: StringName) -> void:
+	if String(id) == "wave_cleared":
+		cleared_sounds += 1
+
+func on_fade(to_black: bool, seconds: float) -> void:
+	fades.append(to_black)
 
 func on_item_picked(name: String, rarity: int, named: bool, icon: Texture2D) -> void:
 	items_picked += 1
@@ -216,6 +231,10 @@ func run() -> void:
 	flow.RoomEntered.connect(on_entered)
 	rc.Abilities.ActiveUsed.connect(on_active_used)
 	loot.ItemPicked.connect(on_item_picked)
+	flow.FadeRequested.connect(on_fade)
+	var snd: Node = root.get_node("Sound")
+	snd.Played.connect(on_sound)
+	snd.Dropped.connect(on_sound)
 
 	print("== Старт")
 	ok(rc.Level.Id == LEVEL and rc.IsEndless and rc.TotalWaves == 0 and rc.WavesStartedByRoomFlow,
@@ -302,18 +321,32 @@ func run() -> void:
 	await check_transition(3, side2, room2)
 	ok(rc.EnemyHealthMultiplier > mult2, "множитель растёт дальше: %s → %s" % [mult2, rc.EnemyHealthMultiplier])
 
-	print("== Смерть героя")
-	await wait_until(func(): return alive_enemies().size() > 0, 300)
-	hero.Health.TakeDamage(10000000.0)
-	await wait_until(func(): return rc.State == 4, 30)
-	ok(rc.State == 4 and run_lost == 1 and hero.IsDead, "смерть героя кончает заход: State %d" % rc.State)
+	print("== Комната 3 → 4: смерть героя в кадре смены")
+	var room3: Node = flow.CurrentRoom
+	await clear_room()
+	await finish_choices()
+	await wait_until(func(): return exits_opened == 3, 30)
+	ok(exits_opened == 3 and flow.RoomsCleared == 3, "комната 3 зачищена, выходы открыты")
+	ok(cleared_sounds == 3, "звук зачистки на каждой комнате (запросов wave_cleared: %d)" % cleared_sounds)
+	var side3: int = room3.Exits[0]
+	var waves_before := waves.size()
+	kill_on_enter = true
+	hero.global_position = zone_point(side3)
+	await wait_until(func(): return rc.State == 4, 120)
+	ok(rc.State == 4 and run_lost == 1 and hero.IsDead and flow.Depth == 4 and entered.size() == 3,
+		"смерть в обработчике RoomEntered кончает заход: State %d, Depth %d" % [rc.State, flow.Depth])
+	ok(not flow.IsTransitioning and fades.size() > 0 and fades[fades.size() - 1] == false,
+		"переход сброшен, затемнение снято: %s" % [fades.slice(-2)])
+	ok(hero.IsInputLocked, "блокировка ввода мёртвого героя осталась")
 	var outcome: Control = hud.get_node("%OutcomePanel")
 	var outcome_text: String = hud.get_node("%OutcomeWaveLabel").text
-	ok(outcome.visible and hud.get_node("%DefeatTitle").visible and outcome_text == "Пройдено комнат: 2, рекорд: 2",
+	ok(outcome.visible and hud.get_node("%DefeatTitle").visible and outcome_text == "Пройдено комнат: 3, рекорд: 3",
 		"панель исхода: %s" % outcome_text)
-	ok(flow.RoomsCleared == 2 and probe.EndlessBest(session) == 2, "пройдено 2 комнаты, рекорд в профиле %d" % probe.EndlessBest(session))
+	ok(flow.RoomsCleared == 3 and probe.EndlessBest(session) == 3, "пройдено 3 комнаты, рекорд в профиле %d" % probe.EndlessBest(session))
 	await frames(180)
-	ok(flow.Depth == 3 and not flow.IsTransitioning and rc.State == 4 and leaving.size() == 2, "после смерти переходов нет")
+	ok(waves.size() == waves_before and leaving.size() == 3 and flow.Depth == 4 and rc.State == 4,
+		"после смерти нет ни волны новой комнаты, ни нового перехода (волн %d, уходов %d)" % [waves.size(), leaving.size()])
+	ok(cleared_sounds == 3, "после смерти звуков зачистки не прибавилось: %d" % cleared_sounds)
 	ok(run_won == 0, "RunWon не пришёл ни разу")
 
 	print("ИТОГ: проверок %d, провалов %d" % [checks, failures])
