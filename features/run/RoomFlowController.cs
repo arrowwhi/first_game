@@ -237,10 +237,20 @@ public partial class RoomFlowController : Node
         EmitSignalExitsOpened();
     }
 
+    // Смерть кончает и переход: если герой погиб между сменой комнаты и ростом итерации карты, волна новой комнаты
+    // не начинается (StartRoomWave из Lost отказал бы с ошибкой). Блокировку ввода смерть не меняет: мёртвому герою
+    // управление не нужно, заход конечен, новый — перезагрузка сцены. Затемнение снимается, чтобы панель исхода
+    // не осталась под чёрным экраном.
     private void OnRunLost()
     {
         _pendingExit = 0;
         _firstWavePending = false;
+        _waitingNavigation = false;
+        if (IsTransitioning)
+        {
+            IsTransitioning = false;
+            EmitSignalFadeRequested(false, 0f);
+        }
     }
 
     private void OnExitEntered(int side)
