@@ -104,8 +104,8 @@ audio/sound                           audio/sound.gd                            
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
 
-# Шаг 14: комнаты. room_contract — контракт постоянной заглушки room_stub.tscn (линия 14.B добавит контракт комнат набора).
-rooms/room_contract                   rooms/room_contract.gd                     10      -
+# Шаг 14: комнаты. room_contract — контракт каждой комнаты набора игры и постоянной заглушки room_stub.tscn.
+rooms/room_contract                   rooms/room_contract.gd                     25      -
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
@@ -123,6 +123,7 @@ player/hero_models:window             player/hero_models.gd                     
 items/item_icons:window               items/item_icons.gd                        45      window window
 admin/admin_window:1152x648           admin/admin_window.gd                      30      window 1152 648
 admin/admin_window:1280x960           admin/admin_window.gd                      30      window 1280 960
+rooms/room_shots:window               rooms/room_shots.gd                        40      window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
