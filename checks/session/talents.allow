@@ -1,4 +1,4 @@
 # Сценарий загружает испорченный файл: удалённые класс, узел и стихия, лишние ранги и ключевой узел без очков.
-^WARNING: Session: .*/broken\.json: TalentClassUnknown: Таланты класса «removed_class»: 
-^WARNING: Session: .*/broken\.json: TalentMissing: Таланты класса mage: (ветки на выбор «mage_void»|узла «removed_node») нет в дереве, 
-^WARNING: Session: .*/broken\.json: TalentInvalid: Таланты класса mage: узел (recoil, снято рангов 4|second_charge, снято рангов 1) — 
+^WARNING: Session: .*/broken\.json: TalentClassUnknown: Таланты класса «removed_class»:
+^WARNING: Session: .*/broken\.json: TalentMissing: Таланты класса mage: (ветки на выбор «mage_void»|узла «removed_node») нет в дереве,
+^WARNING: Session: .*/broken\.json: TalentInvalid: Таланты класса mage: узел (recoil, снято рангов 4|second_charge, снято рангов 1) —
