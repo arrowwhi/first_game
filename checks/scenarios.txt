@@ -144,3 +144,5 @@ rooms/room_hud_shots:window           rooms/room_hud_shots.gd                   
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
 balance/summarize_combat              balance/summarize_combat.gd                10      -
+balance/combat_bot:endless            balance/combat_bot.gd                      15      -      --mode=endless --check --kit=sword_n5 --style=stand --seed=1 --max-depth=3
+balance/summarize_endless             balance/summarize_endless.gd               10      -
