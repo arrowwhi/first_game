@@ -1,6 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://features/arenas/RoomDoor.cs" id="1_door"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/wall.gltf.glb" id="2_wall"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/wall_gated.gltf.glb" id="3_gated"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/pillar.gltf.glb" id="4_pillar"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/barrier_column.gltf.glb" id="5_barrier"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/column.gltf.glb" id="6_column"]
+[ext_resource type="Material" path="res://assets/own/materials/door_bars.tres" id="7_bars"]
+[ext_resource type="Material" path="res://assets/own/materials/door_open_glow.tres" id="8_glow"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_blocker"]
 size = Vector3(3, 4, 1)
@@ -11,26 +18,27 @@ size = Vector3(3, 4, 0.2)
 [sub_resource type="BoxShape3D" id="BoxShape3D_zone"]
 size = Vector3(3, 2.5, 2)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
-albedo_color = Color(0.42, 0.4, 0.38, 1)
+[sub_resource type="BoxMesh" id="BoxMesh_bar"]
+material = ExtResource("7_bars")
+size = Vector3(0.07, 1.3, 0.07)
 
-[sub_resource type="BoxMesh" id="BoxMesh_wall"]
-material = SubResource("StandardMaterial3D_wall")
-size = Vector3(3, 2, 1)
+[sub_resource type="BoxMesh" id="BoxMesh_rail"]
+material = ExtResource("7_bars")
+size = Vector3(3.1, 0.09, 0.09)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_door"]
-albedo_color = Color(0.45, 0.27, 0.12, 1)
+[sub_resource type="PlaneMesh" id="PlaneMesh_glow"]
+material = ExtResource("8_glow")
+size = Vector2(3, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_door"]
-material = SubResource("StandardMaterial3D_door")
-size = Vector3(3, 2.4, 0.6)
-
-[node name="RoomDoor" type="Node3D" node_paths=PackedStringArray("_blockerShape", "_wallMesh", "_doorMesh", "_zone")]
+[node name="RoomDoor" type="Node3D" node_paths=PackedStringArray("_blockerShape", "_wallMesh", "_doorMesh", "_openMesh", "_zone", "_highParts", "_lowParts")]
 script = ExtResource("1_door")
 _blockerShape = NodePath("Blocker/CollisionShape3D")
 _wallMesh = NodePath("WallMesh")
 _doorMesh = NodePath("DoorMesh")
+_openMesh = NodePath("OpenMesh")
 _zone = NodePath("Zone")
+_highParts = [NodePath("WallMesh/High"), NodePath("DoorMesh/High"), NodePath("OpenMesh/High")]
+_lowParts = [NodePath("WallMesh/Low"), NodePath("DoorMesh/Low"), NodePath("OpenMesh/Low")]
 
 [node name="Blocker" type="StaticBody3D" parent="."]
 collision_mask = 0
@@ -46,13 +54,116 @@ collision_mask = 0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -0.6)
 shape = SubResource("BoxShape3D_outer")
 
-[node name="WallMesh" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("BoxMesh_wall")
+[node name="WallMesh" type="Node3D" parent="."]
 
-[node name="DoorMesh" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
-mesh = SubResource("BoxMesh_door")
+[node name="High" parent="WallMesh" instance=ExtResource("2_wall")]
+
+[node name="Low" parent="WallMesh" instance=ExtResource("5_barrier")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.15)
+
+[node name="DoorMesh" type="Node3D" parent="."]
+
+[node name="High" type="Node3D" parent="DoorMesh"]
+
+[node name="Gate" parent="DoorMesh/High" instance=ExtResource("3_gated")]
+
+[node name="PillarLeft" parent="DoorMesh/High" instance=ExtResource("4_pillar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.8, -2.25, 0, 0)
+
+[node name="PillarRight" parent="DoorMesh/High" instance=ExtResource("4_pillar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.8, 2.25, 0, 0)
+
+[node name="Low" type="Node3D" parent="DoorMesh"]
+
+[node name="ColumnLeft" parent="DoorMesh/Low" instance=ExtResource("6_column")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.85, 0, 0.15)
+
+[node name="ColumnRight" parent="DoorMesh/Low" instance=ExtResource("6_column")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0, 0.15)
+
+[node name="Bars" type="Node3D" parent="DoorMesh/Low"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.15)
+
+[node name="Bar01" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.25, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar02" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar03" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar04" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar05" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar06" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar07" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar08" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar09" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar10" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="Bar11" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 0.7, 0)
+mesh = SubResource("BoxMesh_bar")
+
+[node name="RailBottom" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("BoxMesh_rail")
+
+[node name="RailTop" type="MeshInstance3D" parent="DoorMesh/Low/Bars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+mesh = SubResource("BoxMesh_rail")
+
+[node name="OpenMesh" type="Node3D" parent="."]
+
+[node name="High" type="Node3D" parent="OpenMesh"]
+
+[node name="PillarLeft" parent="OpenMesh/High" instance=ExtResource("4_pillar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.8, -2.25, 0, 0)
+
+[node name="PillarRight" parent="OpenMesh/High" instance=ExtResource("4_pillar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.8, 2.25, 0, 0)
+
+[node name="Low" type="Node3D" parent="OpenMesh"]
+
+[node name="ColumnLeft" parent="OpenMesh/Low" instance=ExtResource("6_column")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.85, 0, 0.15)
+
+[node name="ColumnRight" parent="OpenMesh/Low" instance=ExtResource("6_column")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0, 0.15)
+
+[node name="Glow" type="MeshInstance3D" parent="OpenMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0.9)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_glow")
+
+[node name="Light" type="OmniLight3D" parent="OpenMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 1.4)
+light_color = Color(0.45, 0.85, 1, 1)
+light_energy = 1.5
+omni_range = 5.0
 
 [node name="Zone" type="Area3D" parent="."]
 collision_layer = 0

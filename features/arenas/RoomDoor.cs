@@ -25,6 +25,11 @@ namespace Game.Arenas;
 /// когда она включилась» не зависит от того, шлёт ли движок вход для тела, которое было там до включения.
 /// </para>
 /// <para>
+/// Вид трёх состояний — узлы <c>WallMesh</c>, <c>DoorMesh</c> и <c>OpenMesh</c>, у каждого высокий и низкий вариант
+/// (<see cref="Low"/>). Низкий вариант нужен южному гнезду: камера смотрит с юга, и высокая стена у южной двери
+/// закрыла бы героя. Вид столкновений не имеет: двери держат заслонка и коробки стен комнаты.
+/// </para>
+/// <para>
 /// Героя дверь видит телом на слое hero (маска зоны — только этот слой), классов героя не знает: фича arenas
 /// в порядке фич левее player.
 /// </para>
@@ -59,6 +64,17 @@ public partial class RoomDoor : Node3D
     /// <summary>Вид закрытой двери.</summary>
     [Export] private Node3D _doorMesh = null!;
 
+    /// <summary>Вид открытой двери: свободный проём и метка на полу. Не задан — у открытой двери не видно ничего.</summary>
+    [Export] private Node3D? _openMesh;
+
+    /// <summary>Высокий вариант вида всех трёх состояний: виден, если <see cref="Low"/> выключен.</summary>
+    [Export] private Godot.Collections.Array<Node3D> _highParts = new();
+
+    /// <summary>Низкий вариант вида всех трёх состояний: виден, если <see cref="Low"/> включён.</summary>
+    [Export] private Godot.Collections.Array<Node3D> _lowParts = new();
+
+    private bool _low;
+
     /// <summary>Зона проёма; маска — слой hero.</summary>
     [Export] private Area3D _zone = null!;
 
@@ -80,6 +96,23 @@ public partial class RoomDoor : Node3D
     /// <summary>Форма заслонки проёма: для проверок (<c>disabled</c>).</summary>
     public CollisionShape3D BlockerShape => _blockerShape;
 
+    /// <summary>
+    /// Низкое гнездо: вид всех состояний не выше балюстрады (около 1,4 м), чтобы не закрывать героя от камеры.
+    /// Так стоит южное гнездо базовой комнаты. Заслонка и зона от этого не меняются.
+    /// </summary>
+    [Export]
+    public bool Low
+    {
+        get => _low;
+        set
+        {
+            _low = value;
+            // Во время загрузки сцены свойства ставятся раньше _Ready: тогда вид поставит _Ready.
+            if (IsNodeReady())
+                ApplyHeight();
+        }
+    }
+
     public override void _Ready()
     {
         // Состояние из сцены не читается: в сцене всё включено (так печётся сетка — с закрытым проёмом),
@@ -88,6 +121,7 @@ public partial class RoomDoor : Node3D
         _zone.CollisionLayer = 0;
         _zone.CollisionMask = Layers.Hero;
         _zone.Monitorable = false;
+        ApplyHeight();
         Apply(State);
     }
 
@@ -121,9 +155,19 @@ public partial class RoomDoor : Node3D
 
         _wallMesh.Visible = state == DoorState.Wall;
         _doorMesh.Visible = state == DoorState.Closed;
+        if (_openMesh != null)
+            _openMesh.Visible = open;
         // SetDeferred — присвоить свойство в конце кадра, когда физика уже не считает шаг
         // (в C++ — поставить присваивание в очередь главного цикла).
         _blockerShape.SetDeferred(CollisionShape3D.PropertyName.Disabled, open);
         _zone.SetDeferred(Area3D.PropertyName.Monitoring, open);
+    }
+
+    private void ApplyHeight()
+    {
+        foreach (Node3D part in _highParts)
+            part.Visible = !_low;
+        foreach (Node3D part in _lowParts)
+            part.Visible = _low;
     }
 }
