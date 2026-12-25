@@ -105,6 +105,7 @@ hud/run_hud_spawner                   hud/run_hud_spawner.gd                    
 hud/controls_tip                      hud/controls_tip.gd                        60      -
 hud/enemy_health_bars                 hud/enemy_health_bars.gd                   40      -
 hud/rooms_hud                         hud/rooms_hud.gd                           30      -
+hud/rooms_hit_feedback                hud/rooms_hit_feedback.gd                  30      -
 
 menu/pause:camp                       menu/pause.gd                              90      -      camp
 menu/pause:direct                     menu/pause.gd                              30      -      direct
