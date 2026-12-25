@@ -221,7 +221,7 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - Без окна звуковой драйвер — Dummy: плееры работают (`Playing`, `GetPlaybackPosition()` растут по часам), но звука нет. Проверки звука — по сигналам `Sound.Played` / `Sound.Dropped` и состоянию плееров. Пределы `MinInterval` считаются по часам (`Time.GetTicksMsec`), а `--fixed-fps 60` без окна гонит кадры быстрее реального времени: сценарий перед каждым проверяемым запросом ждёт `OS.delay_msec(110)`.
 - Зацикливание WAV задаётся в `.import`: `edit/loop_mode=2` (Forward), `loop_end=-1` — до конца. Повторный `--import` это значение сохраняет. При `compress/mode=2` (QOA) трек 1 МБ импортируется в 210 КБ.
 - Звук попадает в сборку macOS без правок пресета (`export_filter = all_resources`): в pck 32 импортированных `.sample`, `sound_bank` и `sound.tscn`; `tools/gen_audio.py` исключён `tools/*`. Собранное приложение `--headless --audio-driver Dummy --quit-after 300 --verbose` грузит все 32 потока без ошибок.
-- Раннер `checks/run.sh` не звучит: сцены и сценарии без окна идут с `--headless` (драйвер Dummy), оконным сценариям (метка `window`) он ставит `--audio-driver Dummy`. Сценарий звука — `checks/audio/sound.gd`, проба `SoundProbe` в `app/probes/`; путь `settings.cfg` он подменяет через `SettingsProbe` (ползунки громкости пишут настройки), иначе раннер видит записанный `user://settings.cfg`. Проверки паузы идут только при боссе: если он не появился, сценарий засчитывает столько же проваленных проверок (ИТОГ всегда 104; ключ `-- --no-boss` это проверяет).
+- Раннер `checks/run.sh` не звучит: сцены и сценарии без окна идут с `--headless` (драйвер Dummy), оконным сценариям (метка `window`) он ставит `--audio-driver Dummy`. Сценарий звука — `checks/audio/sound.gd`, проба `SoundProbe` в `app/probes/`; путь `settings.cfg` он подменяет через `SettingsProbe` (ползунки громкости пишут настройки), иначе раннер видит записанный `user://settings.cfg`. Проверки паузы идут только при боссе: если он не появился, сценарий засчитывает столько же проваленных проверок (ИТОГ всегда 105; ключ `-- --no-boss` это проверяет).
 - Шаг `float` у 1e9 — 64: проверка, которая держит героя бессмертным `SetMaxHealth(1e9)`, не увидит урон 3 (здоровье не изменится, `HitResolved` не придёт). Бить надо уроном больше шага.
 
 Проверено на админке данных:
@@ -361,6 +361,12 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - В обработчике `SceneTree.node_added` для корня `main.tscn` дети упакованной сцены уже есть: `node.get_node("Run").set("_abilitySeed", …)` работает до `_Ready`, как и поля самого `Main`.
 - Цепочка комнат зависит не только от зерна, но и от выхода, через который ушёл герой: вход следующей комнаты напротив выхода, с входа с юга свободны три стороны под выходы, с других — две, и от числа выходов зависит, сколько чисел планировщик возьмёт из генератора. Поэтому `RoomPathProbe` предсказывает двери только для заданного правила выбора выхода (у бота `full_path` — первый выход плана), а сценарий сверяет предсказание с заходом.
 
+Проверено на шаге 14 (звук комнат):
+
+- `AudioStreamPlayer`, чей звук доиграл сам, держит `HasStreamPlayback() == true` до следующего `Play`/`Stop`, поэтому одно наведение на кнопку меню заставляет `Sound._ExitTree` ждать смешивания при любом выходе. Сторож `checks/audio/exit_after_fade.gd` идёт без сцены и проверяет, что, кроме музыки, ни один плеер не звучал; утечку при закрытии ловит раннер по журналу (она печатается после `quit()`). Мутация «ожидание без учёта недавней остановки» даёт утечку 16 из 16.
+- `RoomFlowController.RoomLeaving` приходит после затемнения, в одном кадре с `RoomEntered`; момент шага в дверь — `FadeRequested(true, …)`. По нему `RunSounds` играет звук перехода; поток комнат слушатель получает через `Setup` (на арене — `null`).
+- Звук «двери открылись» играет через 0,6 с после `ExitsOpened` (`RunSounds._exitsOpenedSoundDelay`): выходы открываются в кадре выбора способности или зачистки, и без задержки он лёг бы на их звуки. Отсчёт стоит на паузе, его снимают шаг в дверь и поражение.
+
 ## Архитектура
 
 ### Дерево проекта
@@ -428,7 +434,7 @@ game/
 │  └─ audio/                            [12] sound_bank.tres (набор звуков и музыки, SoundBankDef)
 └─ assets/
    ├─ third_party/  [0] kaykit_adventurers/ (персонажи Knight.glb, с моделей классов Rogue.glb и Mage.glb), kaykit_skeletons/, kaykit_dungeon/, CREDITS.md; game_icons/ (исходники значков предметов game-icons.net, CC BY 3.0, <автор>/<имя>.svg и license.txt; в папке .gdignore — в игру не импортируются)
-   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [12] materials/hit_spark.tres, vfx/ (hit_spark.tscn, crit_spark.tscn, block_spark.tscn); [2+] ui/; [12] ui/icon.png (иконка приложения); [13] materials/barrier.tres (сфера барьера); [14] materials/door_open_glow.tres (метка открытой двери комнаты), materials/door_bars.tres (решётка низкой двери); ui/item_icons/ (значки предметов: белый рисунок без фона, делает tools/gen_item_icons.py); [12] audio/sfx/ (33 звука .wav), audio/music/ (3 зацикленных трека .wav, loop_mode в .import)
+   └─ own/          [2] materials/hit_flash.tres; [9] materials/pickup_*.tres; [12] materials/hit_spark.tres, vfx/ (hit_spark.tscn, crit_spark.tscn, block_spark.tscn); [2+] ui/; [12] ui/icon.png (иконка приложения); [13] materials/barrier.tres (сфера барьера); [14] materials/door_open_glow.tres (метка открытой двери комнаты), materials/door_bars.tres (решётка низкой двери); ui/item_icons/ (значки предметов: белый рисунок без фона, делает tools/gen_item_icons.py); [12] audio/sfx/ (36 звуков .wav), audio/music/ (3 зацикленных трека .wav, loop_mode в .import)
 ```
 
 ### Слои и сборки
