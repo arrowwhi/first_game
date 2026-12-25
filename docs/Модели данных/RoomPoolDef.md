@@ -22,7 +22,7 @@ tags: [модель, ресурс]
 
 | Файл | Комнаты | Кто ссылается |
 |---|---|---|
-| `data/rooms/room_pool.tres` | `room_stub` | `data/levels/endless/endless.tres` — набор игры; линия комнат заменит заглушку настоящими комнатами |
+| `data/rooms/room_pool.tres` | `crypt_hall` ([[CryptHall]]) | `data/levels/endless/endless.tres` — набор игры; новая комната добавляется сюда строкой ([[Как добавить комнату]]). Комнаты вида «босс» нет: на глубине босса (каждая `BossPeriod` = 10-я) планировщик берёт боевую ([[Планировщик комнат]]) |
 | `data/rooms/stub_pool.tres` | `room_stub` | `data/levels/endless/endless_stub.tres` — постоянный набор сценариев, от комнат игры не зависит |
 
 ## Связи
