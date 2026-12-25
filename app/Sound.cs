@@ -51,8 +51,11 @@ public partial class Sound : Node, ISoundSink
     /// <summary>Метаданные кнопки: щелчок и наведение для неё не звучат.</summary>
     public const string NoUiSoundMeta = "no_ui_sound";
 
-    // Сколько ждать при выходе из игры, пока поток звука уберёт остановленные звуки, мс: несколько шагов смешивания.
-    private const int ExitDrainMsec = 100;
+    // Выход из игры: самое долгое ожидание, пока поток звука уберёт остановленные звуки, и шаг опроса, мс.
+    private const int ExitDrainMaxMsec = 300;
+    private const int ExitDrainStepMsec = 1;
+    // Запас на округление при сравнении двух чтений часов, с (часы микросекундные, double округляет меньше).
+    private const double MixClockSlackSec = 0.0001;
 
     /// <summary>Звук начал играть (или сменилась музыка). Для проверок скриптом.</summary>
     [Signal] public delegate void PlayedEventHandler(StringName id);
@@ -155,16 +158,54 @@ public partial class Sound : Node, ISoundSink
         // ставит на паузу и снимает его с аудиосервера лишь при удалении, а снятый звук уходит из списка сервера
         // на следующем шаге смешивания в потоке звука. Удаление автозагрузки идёт перед самым закрытием аудиосервера:
         // шаг смешивания может не успеть, и звук с его файлом останутся неосвобождёнными («ObjectDB instances were
-        // leaked», «resources still in use»; проверено на меню с музыкой). Поэтому все
-        // плееры останавливаются здесь (Stop работает и вне дерева), и главный поток ждёт несколько шагов смешивания.
+        // leaked», «resources still in use»; проверено на меню с музыкой). Поэтому все плееры останавливаются здесь
+        // (Stop работает и вне дерева), и главный поток ждёт, пока поток звука не начнёт смешивание после Stop.
+        bool hadPlayback = false;
         foreach (Node child in GetChildren())
         {
             if (child is AudioStreamPlayer player)
+            {
+                hadPlayback |= player.HasStreamPlayback();
                 player.Stop();
+            }
             else if (child is AudioStreamPlayer3D player3D)
+            {
+                hadPlayback |= player3D.HasStreamPlayback();
                 player3D.Stop();
+            }
         }
-        OS.DelayMsec(ExitDrainMsec);
+        if (hadPlayback)
+            WaitForMixAfterStop();
+    }
+
+    // Ждёт, пока поток звука начнёт смешивание после остановки плееров: на первом же его шаге аудиосервер убирает
+    // остановленные звуки из своего списка. Признак — время последнего смешивания: драйвер отмечает его в начале
+    // каждого вызова, до шагов смешивания, и AudioServer.GetTimeSinceLastMix отдаёт время с этой отметки. Если оно
+    // меньше времени с остановки, вызов начался после Stop, и звуки уже сняты (вызов драйвера — не меньше одного
+    // внутреннего буфера сервера, 512 кадров, а значит хотя бы один шаг). Фиксированная пауза не годится: драйвер
+    // Dummy (без окна и в оконных проверках) смешивает раз в ~0,1 с, под нагрузкой реже, и прежних 100 мс не хватало.
+    // Ждать приходится до следующего вызова драйвера: с Dummy в среднем ~50 мс, с настоящим выводом звука драйвер
+    // зовётся чаще, и ждать меньше. Предел ExitDrainMaxMsec — если поток звука стоит, выход не зависает.
+    private static void WaitForMixAfterStop()
+    {
+        ulong stopUsec = Time.GetTicksUsec();
+        while (true)
+        {
+            // Сначала время с остановки, потом время с последнего смешивания: часы читаются дважды, и при таком
+            // порядке «смешивание началось после Stop» не может показаться раньше, чем это правда.
+            double sinceStop = (Time.GetTicksUsec() - stopUsec) / 1e6;
+            double sinceMix = AudioServer.GetTimeSinceLastMix();
+            bool mixed = sinceMix + MixClockSlackSec < sinceStop;
+            if (mixed || sinceStop * 1000.0 >= ExitDrainMaxMsec)
+            {
+                // Только с --verbose: время выхода видно в журнале, без него журнал не засоряется.
+                // $"…{x:F1}…" — интерполированная строка, как std::format("…{:.1f}…", x) в C++.
+                if (OS.IsStdOutVerbose())
+                    GD.Print($"Sound: выход, ждали смешивания {sinceStop * 1000.0:F1} мс, {(mixed ? "дождались" : "предел")}");
+                return;
+            }
+            OS.DelayMsec(ExitDrainStepMsec);
+        }
     }
 
     public override void _Process(double delta)
