@@ -355,6 +355,8 @@ HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono --headless --path . --f
 - `BalanceKitProbe.Apply` выбирает в Session уровень `level_01` (ступени арены), а выбор Session важнее уровня сцены по умолчанию: бот бесконечного режима после пробы зовёт `session.TrySelectRun("endless", 1)`, иначе `main.tscn` и даже `main_endless.tscn` начинают арену. Ступень 1 открыта у любого уровня.
 - Заход ботом без окна (`--headless --fixed-fps 60`) идёт в 10–35 раз быстрее реального времени: 27 заходов бесконечного режима до смерти (до 50 комнат) на 9 процессах — 1–4 минуты. Сетку баланса режима поэтому гонять пятью и больше зёрнами, а не тремя.
 - В свежей рабочей копии (`git worktree`) нет `.godot/imported`: сценарий, который грузит модели, падает на `Cannot open file 'res://.godot/imported/Knight.glb-…'`. Первый запуск — `godot-mono --headless --path . --import` (около минуты), `checks/run.sh` делает импорт сам.
+- Проба `BalanceKitProbe` создаёт героя через `Session.NewGame(класс)`, поэтому стартовые базы класса берутся из текущего `data/classes/*.tres`, а из `kits.json` — только раскладка очков и предметы (поле `stats` справочное). Правку базы класса бот видит без перегенерации наборов: `BaseEndurance` 10 у воина дал `sword_start` здоровье 200 вместо 100, `sword_t5` — 517 вместо 417.
+- Стрелы и удары по площади врагов лежат детьми `current_scene`; свои от вражеских отличаются маской по биту `Layers.HeroHurtbox` (у `Projectile` — `TargetHurtboxMask`, у `AreaStrike` — `collision_mask` дочернего `HitboxComponent`). `AreaStrike` отдаёт `Delay` и `HasStruck`, но не прошедшее время, а `DashState` — `Phase` и `DashPoint`, но не время фазы: сценарий считает их от кадра, когда впервые увидел круг или замах.
 
 Проверено на шаге 14 (полный путь):
 

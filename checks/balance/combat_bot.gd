@@ -20,7 +20,13 @@ extends SceneTree
 # spacing (только меч, шаг 14) — держит цель на краю досягаемости меча (1,6–1,95 м; меч достаёт на 2,1 м, мелкий
 # скелет — на 1,4, воин — на 1,8) и бьёт; враг ближнего боя в замахе или ударе (фаза атаки Windup/Active, рывок)
 # ближе своей дальности + 0,7 м — щит, если он есть и меч свободен, иначе отход от толпы; трое и больше ближе 2,5 м —
-# тоже отход. Бьёт в восстановлении врага и между его ударами.
+# тоже отход. Бьёт в восстановлении врага и между его ударами. Кроме того (шаг 14, воин в бесконечном режиме):
+# снаряд врага (Projectile с маской зоны героя), который пройдёт ближе 1,1 м и долетит быстрее 0,6 с, — щит лицом
+# к снаряду; удар по площади (AreaStrike врага, щит его не принимает) — выход из круга сразу, а если рядом враг
+# в замахе — сначала щит, из круга со щитом, когда до удара остаётся чуть больше времени на выход; рывок элиты
+# и босса (DashState) — за 0,3 с до конца замаха и весь бросок: --dash=block (по умолчанию) — щит лицом к врагу,
+# --dash=side — шаг вбок с линии броска (щит пробит — шаг вбок; вбок некуда — щит или отход). Замер выбрал block.
+# Герой в ещё не ударившем круге — сначала выход из круга, рывок ждёт. Другие значения --dash — ошибка.
 # Застревание: если 8 с нет урона по врагам и убийств, бот 3 с идёт прямо к ближайшему врагу и бьёт его.
 # Волна дольше 240 с — оставшиеся враги добиваются и пишутся в timeout_left (тайм-аут — признак сбоя бота).
 # Способности: случайный выбор из предложенных (зерно --seed). Применяемые: огненный шар — враг ближе 15 м,
@@ -45,7 +51,11 @@ extends SceneTree
 # Комната дольше 240 с добивается, как волна (timeouts). По каждой комнате пишется время боя и перехода,
 # урон по герою до и после щита и по источникам, здоровье в начале и в конце, выпитые зелья, состав и убитое
 # здоровье врагов (вместе с призванными боссом: EnemySpawned приходит и о них); итог — глубина смерти (death_depth,
-# 0 — не умер) и число зачищенных комнат. Набор --kit — любой из kits.json; --tier в этом режиме не действует.
+# 0 — не умер) и число зачищенных комнат. Ещё пишется урон по источнику и его состоянию (dmg_by_state:
+# «elite_warrior:DashState», «снаряд:area» — удар по площади, «снаряд:arrow» — стрела) и по положению щита в момент
+# удара (dmg_by_guard: area — удар по площади, щит его не принимает; break — удар, который сам пробил поднятый щит
+# (урон сверх прочности); broken — щит уже пробит; raised — щит поднят, удар сбоку или сзади; down — щит опущен);
+# у spacing — счётчики ответов (spacing). Набор --kit — любой из kits.json; --tier в этом режиме не действует.
 #   HOME=/tmp/endless_home_1 godot-mono --headless --path . --fixed-fps 60 -s res://checks/balance/combat_bot.gd -- \
 #     --mode=endless --kit=bow_start --style=kite --seed=1 --max-depth=40 --out=/путь/result.jsonl
 # С ключом --check (--mode=endless --max-depth=3): сценарий раннера — три комнаты подряд с переходами через двери.
@@ -98,6 +108,11 @@ var w_post := 0.0
 var w_hero_dmg := 0.0
 # Урон по герою (после щита) по источнику за весь заход.
 var dmg_by_source := {}
+# Бесконечный режим: урон по источнику и его состоянию («elite_warrior:DashState»).
+var dmg_by_state := {}
+# Бесконечный режим: урон по положению щита в момент удара (raised — прошёл сквозь поднятый, broken — щит пробит,
+# down — опущен).
+var dmg_by_guard := {}
 # Убитые по волне появления: смерть последнего врага приходит уже после WaveCleared.
 var killed_hp_by_wave := {}
 var kills_by_wave := {}
@@ -178,7 +193,12 @@ func _initialize() -> void:
 			"mode": mode = kv[1]
 			"max-depth": max_depth = int(kv[1])
 			"time-limit": time_limit = float(kv[1])
+			"dash": dash_mode = kv[1]
 	check_mode = OS.get_cmdline_user_args().has("--check")
+	if dash_mode != "block" and dash_mode != "side":
+		push_error("--dash=%s: допустимы только block и side" % dash_mode)
+		quit(2)
+		return
 	if kit.begins_with("bow"):
 		weapon_kind = "bow"
 	elif kit.begins_with("staff"):
@@ -310,6 +330,10 @@ func nearest(list: Array) -> Node3D:
 func _on_hit(dealt: float, absorbed: float, _crit: bool, src: Vector3) -> void:
 	if mode == "endless":
 		var by := source_of(src)
+		var how := "снаряд:area" if is_area_src(src) else by + ":" + source_state(src)
+		dmg_by_state[how] = dmg_by_state.get(how, 0.0) + dealt
+		var guard := guard_bucket(src, absorbed)
+		dmg_by_guard[guard] = dmg_by_guard.get(guard, 0.0) + dealt
 		r_pre += dealt + absorbed
 		r_post += dealt
 		r_src[by] = r_src.get(by, 0.0) + dealt
@@ -344,6 +368,47 @@ func source_of(src: Vector3) -> String:
 		if d < best_d:
 			best_d = d
 			best = e.Def.Id
+	return best
+
+# Удар по площади врага: в точке удара стоит ударивший круг врага (AreaStrike кладёт зону в центр круга); круги
+# героя (способности) отсекаются по маске, иначе удар врага, стоящего в своём круге героя, сошёл бы за площадной.
+func is_area_src(src: Vector3) -> bool:
+	for n in current_scene.get_children():
+		if n.get("HasStruck") == null or not n.HasStruck or flat(n.global_position - src).length() >= 0.3:
+			continue
+		var hb := n.get_node_or_null("HitboxComponent")
+		if hb != null and (hb.collision_mask & layer_hero_hurtbox) != 0:
+			return true
+	return false
+
+# Положение щита в момент удара. HitResolved приходит после щита: удар, который сам пробил поднятый щит, видит его
+# уже пробитым и опущенным, поэтому он отдельно — щит что-то поглотил и теперь пробит (пробитый щит не поглощает).
+# area — удар по площади (Unblockable, щит его не принимает при любом положении), break — пробил поднятый щит,
+# broken — щит уже был пробит, raised — щит поднят, а удар сбоку или сзади, down — щит опущен.
+func guard_bucket(src: Vector3, absorbed: float) -> String:
+	if is_area_src(src):
+		return "area"
+	if absorbed > 0.0 and hero.Shield.IsBroken:
+		return "break"
+	if hero.Shield.IsBroken:
+		return "broken"
+	return "raised" if hero.Shield.IsRaised else "down"
+
+# Состояние врага-источника удара (для разбивки урона: рывок или обычный удар элиты).
+func source_state(src: Vector3) -> String:
+	var best := ""
+	var best_d := 2.5
+	for e in alive():
+		var d: float = flat(e.global_position - src).length()
+		if d < best_d:
+			best_d = d
+			var st = e.StateMachine.Current
+			best = st.get_script().resource_path.get_file().get_basename() if st != null else "?"
+	if best == "":
+		best = "arrow"
+		for n in current_scene.get_children():
+			if n.get("HasStruck") != null and flat(n.global_position - src).length() < 0.3:
+				best = "area"
 	return best
 
 func _on_pickup(node: Node) -> void:
@@ -430,6 +495,9 @@ func finish() -> void:
 		"unstuck": unstuck_count, "timeout_left": timeout_left, "dmg_by_source": dmg_by_source,
 		"wall_s": snappedf((Time.get_ticks_msec() - started_msec) / 1000.0, 0.1),
 	}
+	if style == "spacing":
+		res["spacing"] = spacing_counts
+		res["dash_mode"] = dash_mode
 	var line := JSON.stringify(res)
 	print("РЕЗУЛЬТАТ ", line)
 	if out_path != "":
@@ -614,16 +682,47 @@ const SPACING_MIN := 1.6
 const SPACING_MAX := 1.95
 const SPACING_DANGER_PAD := 0.7
 const SPACING_CROWD_RANGE := 2.5
+# Удар по площади (AreaStrike): герой ближе радиуса + запас к центру ещё не ударившего круга — уходит из него,
+# когда до удара осталось не больше времени на выход + SPACING_AREA_MARGIN с.
+const SPACING_AREA_PAD := 0.8
+const SPACING_AREA_MARGIN := 0.25
+# Снаряд (Projectile с маской зоны героя): летит мимо героя ближе этого (по перпендикуляру к полёту, м)
+# и долетит быстрее SPACING_ARROW_TIME с — щит лицом к снаряду.
+const SPACING_ARROW_WIDTH := 1.1
+const SPACING_ARROW_TIME := 0.6
+# Рывок (DashState): ответ начинается за столько секунд до конца замаха и идёт весь бросок.
+const SPACING_DASH_LEAD := 0.3
+# Шаг в сторону от рывка: бросок прошёл мимо, если герой дальше этого от линии броска (полширины зоны 0,9 + тело).
+const SPACING_DASH_CLEAR := 1.7
+# Ответ на рывок: block — щит лицом к врагу, side — шаг в сторону с линии броска (--dash=…, только spacing).
+# По замеру (5 зёрен, бесконечный режим и арена) block лучше: рывок даёт 15–16% урона против 26% у side.
+var dash_mode := "block"
+# Замах рывка: id врага → кадр физики, когда бот впервые увидел фазу Windup.
+var dash_windup_seen := {}
+# Удар по площади: id круга → кадр физики, когда бот его увидел (задержка удара отсчитывается от появления).
+var strike_seen := {}
+# Шаг в сторону: от какого врага и куда; щит против рывка — от какого врага (для счётчика).
+var block_from := 0
+var dodge_from := 0
+var dodge_dir := Vector3.ZERO
+var layer_hero_hurtbox := 1 << 3  # Layers.HeroHurtbox
+# Счётчики ответов spacing за заход (пишутся в результат).
+var spacing_counts := {"area": 0, "arrow": 0, "dash_side": 0, "dash_block": 0}
+var spacing_flags := {}
 
 # Стиль spacing: см. шапку. Фаза атаки врага: 0 — замах, 1 — удар, 2 — восстановление (EnemyAttackState.Phase).
 func drive_spacing(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> void:
+	var strikes := hostile_strikes()
+	# Рывок элиты и босса.
+	if drive_dash_response(list, strikes, not inside_strike(hero.global_position, strikes, SPACING_AREA_PAD)):
+		return
 	var danger: Node3D = null
 	var crowd := 0
 	for e in list:
 		var d: float = flat(e.global_position - hero.global_position).length()
 		if d < SPACING_CROWD_RANGE:
 			crowd += 1
-		if not threatens(e):
+		if not threatens(e) or is_dash(e):
 			continue
 		var st = e.StateMachine.Current
 		var phase = st.get("Phase")
@@ -631,14 +730,37 @@ func drive_spacing(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> v
 		if (phase == null or int(phase) != 2) and d < reach + SPACING_DANGER_PAD:
 			danger = e
 			break
+	var can_block: bool = shield_ready() and not hero.Weapon.IsBusy
+	# Удар по площади щит не принимает: из круга герой уходит сразу. Если рядом враг в замахе и щит готов — сначала
+	# щит, а из круга со щитом лицом к врагу (вдвое медленнее), когда до удара осталось чуть больше, чем нужно на выход.
+	var shielded: bool = danger != null and can_block
+	if (not shielded and inside_strike(hero.global_position, strikes, SPACING_AREA_PAD)) or strike_escape_due(strikes, shielded):
+		count_once("area", strikes)
+		if danger != null and can_block:
+			set_block(true)
+			hero.AimAtWorldPoint(danger.global_position)
+		else:
+			set_block(false)
+		steer(area_escape_dir(strikes, list))
+		return
 	if danger != null:
-		if hero.Shield.Available and not hero.Shield.IsBroken and not hero.Weapon.IsBusy:
+		if can_block:
 			set_block(true)
 			hero.AimAtWorldPoint(danger.global_position)
 			steer(Vector3.ZERO)
 		else:
 			set_block(false)
 			steer(flee_dir(list))
+		return
+	# 3. Снаряд, который скоро попадёт: щит лицом к нему (щит принимает любой удар спереди).
+	var arrow := incoming_projectile()
+	if arrow != null and hero.Shield.Available and not hero.Shield.IsBroken and not hero.Weapon.IsBusy:
+		if not spacing_flags.has(arrow.get_instance_id()):
+			spacing_flags[arrow.get_instance_id()] = true
+			spacing_counts["arrow"] += 1
+		set_block(true)
+		hero.AimAtWorldPoint(arrow.global_position)
+		steer(Vector3.ZERO)
 		return
 	set_block(false)
 	hero.AimAtWorldPoint(aim_point)
@@ -650,6 +772,214 @@ func drive_spacing(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> v
 		steer(dir_to(t.global_position))
 	else:
 		steer(Vector3.ZERO)
+
+func is_dash(e: Node) -> bool:
+	var st = e.StateMachine.Current
+	return st != null and st.get_script().resource_path.get_file() == "DashState.cs"
+
+func shield_ready() -> bool:
+	return hero.Shield.Available and not hero.Shield.IsBroken
+
+# Удары по площади врагов, которые ещё не ударили: враги кладут их в текущую сцену (Enemy.AddToWorld),
+# свои удары героя отсекаются по маске зоны (зона героя — слой 4).
+func hostile_strikes() -> Array:
+	var res := []
+	for n in current_scene.get_children():
+		if n.get("HasStruck") == null or n.HasStruck or n.is_queued_for_deletion():
+			continue
+		var hb := n.get_node_or_null("HitboxComponent")
+		if hb != null and (hb.collision_mask & layer_hero_hurtbox) != 0:
+			res.append(n)
+			if not strike_seen.has(n.get_instance_id()):
+				strike_seen[n.get_instance_id()] = Engine.get_physics_frames()
+	return res
+
+func inside_strike(p: Vector3, strikes: Array, pad: float) -> bool:
+	for s in strikes:
+		if flat(p - s.global_position).length() < float(s.Radius) + pad:
+			return true
+	return false
+
+# Пора выходить из круга: герой в круге (с запасом), и до удара осталось не больше времени на выход + запас.
+func strike_escape_due(strikes: Array, shielded: bool) -> bool:
+	var now := Engine.get_physics_frames()
+	var tps := float(Engine.physics_ticks_per_second)
+	var speed := maxf(hero.Stats.GetStat(15), 1.0)  # StatId.MoveSpeed
+	if shielded:
+		speed *= hero.Shield.MoveSpeedFactor
+	var due := false
+	for s in strikes:
+		var id: int = s.get_instance_id()
+		var gap: float = float(s.Radius) + SPACING_AREA_PAD - flat(hero.global_position - s.global_position).length()
+		if gap <= 0.0:
+			continue
+		var left: float = float(s.Delay) - (now - strike_seen[id]) / tps
+		if left <= gap / speed + SPACING_AREA_MARGIN:
+			due = true
+	return due
+
+func count_once(kind: String, nodes: Array) -> void:
+	for n in nodes:
+		var key := "%s:%d" % [kind, n.get_instance_id()]
+		if not spacing_flags.has(key):
+			spacing_flags[key] = true
+			spacing_counts[kind] += 1
+
+# Куда выйти из кругов: ближайшая точка сетки (16 направлений, 1,5–4,5 м) вне всех кругов, не вплотную к врагу.
+func area_escape_dir(strikes: Array, list: Array) -> Vector3:
+	var best := Vector3.ZERO
+	var best_cost := 1e9
+	for i in 16:
+		var a := TAU * i / 16.0
+		var dv := Vector3(cos(a), 0, sin(a))
+		for r in [1.5, 2.5, 3.5, 4.5]:
+			var p: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, hero.global_position + dv * r)
+			var moved := flat(p - hero.global_position).length()
+			if moved < r * 0.7:
+				break  # стена или край сетки
+			if inside_strike(p, strikes, SPACING_AREA_PAD + 0.2):
+				continue
+			var cost := moved
+			for e in list:
+				if flat(p - e.global_position).length() < 1.5:
+					cost += 2.0
+			if cost < best_cost:
+				best_cost = cost
+				best = p
+			break
+	if best == Vector3.ZERO:
+		return flee_dir(list)
+	return flat(best - hero.global_position)
+
+# Снаряд врага, который попадёт в героя быстрее SPACING_ARROW_TIME: летит к нему и проходит ближе SPACING_ARROW_WIDTH.
+func incoming_projectile() -> Node3D:
+	var best: Node3D = null
+	var best_t := SPACING_ARROW_TIME
+	for n in current_scene.get_children():
+		var mask = n.get("TargetHurtboxMask")
+		if mask == null or (int(mask) & layer_hero_hurtbox) == 0 or n.IsFinished:
+			continue
+		var dir := flat(n.Direction)
+		var speed: float = n.Speed
+		if dir.length() < 0.01 or speed <= 0.0:
+			continue
+		dir = dir.normalized()
+		var to_hero := flat(hero.global_position - n.global_position)
+		var along := to_hero.dot(dir)
+		if along <= 0.0:
+			continue
+		var lateral := (to_hero - dir * along).length()
+		var t := along / speed
+		if lateral < SPACING_ARROW_WIDTH and t < best_t:
+			best_t = t
+			best = n
+	return best
+
+func dist_to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var l2 := ab.length_squared()
+	if l2 < 1e-6:
+		return (p - a).length()
+	var k := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+	return (p - (a + ab * k)).length()
+
+# Рывок элиты и босса (DashState: замах, бросок, пауза). Направление броска фиксируется в конце замаха — в точку,
+# где тогда стоит герой. Ответ — за SPACING_DASH_LEAD с до конца замаха и весь бросок, пока герой у линии броска:
+# side — шаг в сторону (бросок уходит в пустую точку), block — щит лицом к врагу. Возвращает true, если управлял.
+func drive_dash_response(list: Array, strikes: Array, may_act: bool) -> bool:
+	var now := Engine.get_physics_frames()
+	var tps := float(Engine.physics_ticks_per_second)
+	var threat: Node3D = null
+	var line_from := Vector3.ZERO
+	var line_to := Vector3.ZERO
+	for e in list:
+		var id: int = e.get_instance_id()
+		if not is_dash(e):
+			dash_windup_seen.erase(id)
+			continue
+		var st = e.StateMachine.Current
+		var phase := int(st.Phase)
+		if phase == 0:
+			if not dash_windup_seen.has(id):
+				dash_windup_seen[id] = now
+			var left: float = float(e.Def.DashWindup) - (now - dash_windup_seen[id]) / tps
+			if left <= SPACING_DASH_LEAD:
+				threat = e
+				line_from = flat(e.global_position)
+				line_to = flat(hero.global_position)
+				break
+		else:
+			dash_windup_seen.erase(id)
+			if phase == 1:
+				var a := flat(e.global_position)
+				var b := flat(st.DashPoint)
+				if dist_to_segment(flat(hero.global_position), a, b) < SPACING_DASH_CLEAR:
+					threat = e
+					line_from = a
+					line_to = b
+					break
+	if threat == null:
+		dodge_from = 0
+		block_from = 0
+		return false
+	# Герой в ещё не ударившем круге: замах учтён (отсчёт выше), но управляет выход из круга.
+	if not may_act:
+		return false
+	if dash_mode == "block" and shield_ready():
+		if block_from != threat.get_instance_id():
+			block_from = threat.get_instance_id()
+			spacing_counts["dash_block"] += 1
+		# Шаг вбок от этого рывка ещё не выбран: если щит пробьётся, направление считается заново по текущей линии.
+		dodge_from = 0
+		set_block(true)
+		hero.AimAtWorldPoint(threat.global_position)
+		steer(Vector3.ZERO)
+		return true
+	if dodge_from != threat.get_instance_id():
+		dodge_from = threat.get_instance_id()
+		dodge_dir = pick_dodge_dir(line_from, line_to, list, strikes)
+		spacing_counts["dash_side"] += 1
+	if dodge_dir == Vector3.ZERO:
+		# Вбок некуда (стена с обеих сторон): щит, если есть, иначе прочь от врага.
+		if shield_ready():
+			set_block(true)
+			hero.AimAtWorldPoint(threat.global_position)
+			steer(Vector3.ZERO)
+		else:
+			set_block(false)
+			steer(flee_dir(list))
+		return true
+	set_block(false)
+	steer(dodge_dir)
+	return true
+
+# Перпендикуляр к линии броска в ту сторону, где сетка пускает дальше и меньше врагов и кругов.
+func pick_dodge_dir(a: Vector3, b: Vector3, list: Array, strikes: Array) -> Vector3:
+	var u := flat(b - a)
+	if u.length() < 0.01:
+		u = flat(hero.global_position - a)
+	if u.length() < 0.01:
+		u = Vector3.FORWARD
+	u = u.normalized()
+	var best := Vector3.ZERO
+	var best_score := -1e9
+	for side in [1.0, -1.0]:
+		var perp: Vector3 = Vector3(u.z, 0.0, -u.x) * float(side)
+		var p: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, hero.global_position + perp * 3.0)
+		var moved := flat(p - hero.global_position)
+		var lateral := absf(moved.dot(perp))
+		if lateral < 1.2:
+			continue
+		var score := lateral
+		for e in list:
+			if flat(p - e.global_position).length() < 1.8:
+				score -= 1.5
+		if inside_strike(p, strikes, SPACING_AREA_PAD):
+			score -= 3.0
+		if score > best_score:
+			best_score = score
+			best = perp
+	return best
 
 # Прямая видимость на высоте груди: колонны и стены (слой world) перекрывают снаряды.
 func sees(e: Node3D) -> bool:
@@ -916,8 +1246,12 @@ func finish_endless() -> void:
 		"max_depth": max_depth, "revives": revives, "potions_picked": potions_picked, "heal_total": snappedf(heal_total, 0.1),
 		"extra_lives": int(hero.Stats.GetStat(22)), "abilities": taken, "rooms": rooms, "timeouts": timeouts,
 		"timeout_left": timeout_left, "unstuck": unstuck_count, "teleports": teleports, "dmg_by_source": dmg_by_source,
+		"dmg_by_state": dmg_by_state, "dmg_by_guard": dmg_by_guard,
 		"game_s": snappedf(total_frames / 60.0, 0.1), "wall_s": snappedf((Time.get_ticks_msec() - started_msec) / 1000.0, 0.1),
 	}
+	if style == "spacing":
+		res["spacing"] = spacing_counts
+		res["dash_mode"] = dash_mode
 	var line := JSON.stringify(res)
 	print("РЕЗУЛЬТАТ ", line)
 	if out_path != "":
