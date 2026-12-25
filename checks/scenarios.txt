@@ -114,8 +114,10 @@ audio/sound                           audio/sound.gd                            
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
 
-# Шаг 14: комнаты. room_contract — контракт каждой комнаты набора игры и постоянной заглушки room_stub.tscn.
-rooms/room_contract                   rooms/room_contract.gd                     25      -
+# Шаг 14: комнаты. room_contract — контракт каждой комнаты набора игры и постоянной заглушки room_stub.tscn;
+# room_boss — бой с боссом в комнате набора игры: босс и призванные доходят до героя.
+rooms/room_contract                   rooms/room_contract.gd                     12      -
+rooms/room_boss                       rooms/room_boss.gd                         60      -
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
