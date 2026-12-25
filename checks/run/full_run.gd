@@ -188,15 +188,22 @@ func boss_wave(hud: Node, bar: Control, pickups: Node) -> void:
 	for m in markers_seen:
 		if m[2] != min(3, 6 - m[1]): markers_ok = false
 	ok(markers_ok and markers_seen.size() >= 3, "маркеры у кольца по каждой просьбе [просьба, живых до, маркеров]: %s" % [markers_seen])
+	# Призванный идёт к герою, если он гонится за героем или бьёт его (Chase, MeleeAttack, HitStun) и либо подошёл
+	# на 0,5 м ближе места появления, либо уже стоит у героя — в первом или втором ряду толпы. Кольцо призыва
+	# (радиус 3 м) лежит вокруг босса, а босс стоит у героя, поэтому призванный может появиться прямо во втором ряду
+	# (2,5–3 м) и подойти ближе ему не дают соседи. Порог «у героя» — дальность удара скелета (1,4 м) и два диаметра
+	# тела (по 1 м) с запасом: 3,5 м. Прежний порог 2,5 м лежал на втором ряду, и примерно раз на 15 прогонов
+	# один призванный оставался за ним («5 из 6»).
 	var moved := 0
-	var chasing := 0
+	var details := []
 	for e in alive(summoned_list):
 		var d0: float = (first_seen[e] - hero.global_position).length()
 		var d1: float = (e.global_position - hero.global_position).length()
-		if d1 < d0 - 0.5 or d1 < 2.5: moved += 1
 		var st: String = e.StateMachine.Current.name
-		if st in ["Chase", "MeleeAttack", "HitStun"]: chasing += 1
-	ok(moved == alive(summoned_list).size() and moved > 0, "призванные идут к герою: %d из %d" % [moved, alive(summoned_list).size()])
+		var engaged: bool = st in ["Chase", "MeleeAttack", "HitStun"]
+		if engaged and (d1 < d0 - 0.5 or d1 < 3.5): moved += 1
+		details.append("%s %.2f→%.2f %s" % [e.name, d0, d1, st])
+	ok(moved == alive(summoned_list).size() and moved > 0, "призванные идут к герою: %d из %d (появился → сейчас, м; состояние: %s)" % [moved, alive(summoned_list).size(), details])
 	ok(rc.EnemiesTotal == 5 + summoned_list.size(), "призванные входят в волну: всего %d" % rc.EnemiesTotal)
 	# Убиваем босса при живых призванных: волна не кончается.
 	var died_before := died_ids.size()
