@@ -289,6 +289,7 @@ script = ExtResource("2_arrows")
 _shape = 1
 _markOnScreen = true
 _targetHeight = 1.5
+_topMargin = 160.0
 _color = Color(0.35, 0.95, 0.55, 0.95)
 
 [node name="DoorsHint" type="Label" parent="."]
