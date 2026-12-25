@@ -64,7 +64,7 @@ HUD получает поток (`SetupRooms`, если он настроен) �
 |---|---|
 | `RunController.WaveStarted(wave, …)` | ступень глубины `wave` — для опыта (`_tier`) и добычи: `_loot.SetLootTier(rules.ItemLevelAt(wave), rules.TierAt(wave))` ([[LootController]], [[Сложность по глубине]]) |
 | `RunController.WaveCleared(wave, …)` | рекорд в профиль: `profile.RecordEndlessDepth(wave)` ([[HeroProfile]]); на диск его пишет лагерь |
-| `RoomFlowController.RoomLeaving` | лежащие золото и предметы подбираются: `_loot.CollectRemaining()` |
+| `RoomFlowController.RoomLeaving` | лежащие золото и предметы подбираются: `_loot.CollectRemaining()`. Добыча последнего врага к этому кадру уже лежит, даже если выходы открылись в кадре его смерти (выбора способности нет): зона двери включается отложенно и ловит героя не раньше следующего кадра физики |
 | `RoomFlowController.RoomEntered` | камера над героем без доезда: `_camera.SnapToTarget()` ([[FollowCamera]]); тот же кадр физики, что перенос героя |
 
 Отписка — в `_ExitTree`. Механизм целиком — [[Переход между комнатами]].
