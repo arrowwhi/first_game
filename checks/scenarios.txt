@@ -26,6 +26,7 @@ run/defeat_in_main                    run/defeat_in_main.gd                     
 run/run_and_restart                   run/run_and_restart.gd                     111     long
 run/summon_victory                    run/summon_victory.gd                      83      -
 run/combat_events_relay               run/combat_events_relay.gd                 20      -
+run/endless_rooms                     run/endless_rooms.gd                       20      -
 
 abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
 abilities/ability_choice              abilities/ability_choice.gd                95      long
@@ -103,7 +104,8 @@ audio/sound                           audio/sound.gd                            
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
 
-# Шаг 14: комнаты (линия 14.B — контракт комнат набора). Пока сценариев нет.
+# Шаг 14: комнаты. room_contract — контракт постоянной заглушки room_stub.tscn (линия 14.B добавит контракт комнат набора).
+rooms/room_contract                   rooms/room_contract.gd                     10      -
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
