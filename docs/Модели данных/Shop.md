@@ -21,7 +21,7 @@ public sealed class Shop
 
     public void Restock(int itemLevel, ShopStockSource source, Random rng);
     public void Restock(int itemLevel, IReadOnlyDictionary<Rarity, float> rarityFloor,
-        ShopStockSource source, Random rng, HeroClass heroClass = HeroClass.None, float ownClassChance = 0f);
+        ShopStockSource source, Random rng, string heroClass = HeroClassId.None, float ownClassChance = 0f);
     public void Restock(int itemLevel, IReadOnlyList<ItemBaseSpec> bases,
         IReadOnlyDictionary<ItemSlot, IReadOnlyList<AffixSpec>> affixPools, Random rng);
     public PurchaseResult TryBuy(ItemInstance item, Wallet wallet, Backpack backpack);

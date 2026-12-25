@@ -21,7 +21,7 @@ tags: [класс, сцена]
 Две перегрузки:
 
 - `Setup(Node3D target, HealthComponent heroHealth, StatsComponent heroStats, Node3D pickupsRoot, ItemDatabaseDef database, LootTableMapDef lootMap, int tier, ulong seed, int freeBackpackSlots)` — без параметров ступени: пол редкости «только обычный», золото ×1, добыча как до шага 11. Так зовут тестовые сцены и скрипты GDScript.
-- `Setup(..., int tier, TierSpec tierLoot, ulong seed, int freeBackpackSlots, HeroClass heroClass = None, float ownClassChance = 0)` (шаг 11, класс — шаг 13) — с параметрами той же ступени ([[TierSpec]]): пол редкости и множитель золота ([[Ступень в добыче]]); класс героя и шанс своего класса для выбора базы предмета ([[Классы героя]]). Так зовёт [[Main]]. Первая перегрузка класса не знает: `HeroClass = None`, шанс 0, выбор базы как до шага 13. Godot регистрирует для скриптов только методы с типами, которые умеет передавать, поэтому эта перегрузка видна только из C#, а скриптам остаётся первая.
+- `Setup(..., int tier, TierSpec tierLoot, ulong seed, int freeBackpackSlots, string heroClass = None, float ownClassChance = 0)` (шаг 11, класс — шаг 13) — с параметрами той же ступени ([[TierSpec]]): пол редкости и множитель золота ([[Ступень в добыче]]); класс героя и шанс своего класса для выбора базы предмета ([[Классы героя]]). Так зовёт [[Main]]. Первая перегрузка класса не знает: `HeroClass = None`, шанс 0, выбор базы как до шага 13. Godot регистрирует для скриптов только методы с типами, которые умеет передавать, поэтому эта перегрузка видна только из C#, а скриптам остаётся первая.
 
 | Параметр | Смысл |
 |---|---|

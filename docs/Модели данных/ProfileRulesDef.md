@@ -20,7 +20,7 @@ tags: [модель, ресурс]
 | `Shop` | [[ShopRulesDef]]: размер ассортимента и веса редкостей магазина |
 | `Prices` | [[PriceRulesDef]]: цены магазина |
 | `Classes` | классы героя ([[HeroClassDef]]) в порядке показа в меню и лагере (шаг 13) |
-| `DefaultClass` | класс по умолчанию ([[HeroClass]] числом): прямой запуск захода, запасной профиль, старые сохранения без оружия и щита |
+| `DefaultClass` | класс по умолчанию (Id из `Classes`, [[HeroClassId]]): прямой запуск захода, запасной профиль, старые сохранения без оружия и щита |
 | `OwnClassItemChance` | шанс своего класса среди классовых баз в добыче и магазине, 0–1 |
 | `StartingRarity` | группа «Стартовые предметы»: редкость стартовых предметов всех классов ([[Rarity]] числом), по умолчанию Common |
 | `StartingItemLevel` | уровень стартовых предметов, по умолчанию 1 |
@@ -42,7 +42,7 @@ Id баз стартового набора лежат в самих класс�
 | `Shop` | `data/progression/shop_rules.tres` |
 | `Prices` | `data/progression/price_rules.tres` |
 | `Classes` | `data/classes/warrior.tres`, `archer.tres`, `mage.tres` |
-| `DefaultClass` | 1 (воин) |
+| `DefaultClass` | `warrior` |
 | `OwnClassItemChance` | 0,7 (`DESIGN.md`, раздел 6.6) |
 | `StartingRarity`, `StartingItemLevel` | 1 (Common), 1 |
 

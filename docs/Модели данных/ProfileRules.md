@@ -13,7 +13,7 @@ public sealed class ProfileRules
         int backpackCapacity = Backpack.DefaultCapacity,
         ShopRules? shop = null, PriceRules? prices = null);
     public ProfileRules(StatRules stats, LevelRules levels, DifficultyRules difficulty,
-        int backpackCapacity, IEnumerable<HeroClassSpec> classes, HeroClass defaultClass, float ownClassItemChance,
+        int backpackCapacity, IEnumerable<HeroClassSpec> classes, string defaultClass, float ownClassItemChance,
         ShopRules? shop = null, PriceRules? prices = null);
 
     public StatRules Stats { get; }
@@ -24,10 +24,10 @@ public sealed class ProfileRules
     public PriceRules? Prices { get; }
     public bool HasShop { get; }
     public IReadOnlyList<HeroClassSpec> Classes { get; }
-    public HeroClass DefaultClass { get; }
+    public string DefaultClass { get; }
     public float OwnClassItemChance { get; }
     public bool HasClasses { get; }
-    public HeroClassSpec? FindClass(HeroClass heroClass);
+    public HeroClassSpec? FindClass(string heroClass);
 }
 ```
 

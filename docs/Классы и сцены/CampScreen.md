@@ -66,7 +66,7 @@ ClassConfirm (Control)             вопрос перед сменой клас
 1. Берёт автозагрузки [[Session]] и [[SceneRouter]] по абсолютным путям (`Session.AutoloadPath`, `SceneRouter.AutoloadPath`).
 2. Обновляет ассортимент магазина, если пора (см. «Ассортимент магазина» ниже).
 3. Отдаёт профиль экранам: `InventoryScreen.Setup(profile, texts)`, `StatsScreen.Setup(profile)` и `ShopScreen.Setup(profile, texts)`, где `texts = new ItemDatabaseTexts(_itemDatabase, Session.Classes)` (имена классов для подсказки, [[IItemTextSource]]).
-4. Заполняет список классов по `Session.Classes` (id пункта — число [[HeroClass]]) и выбирает текущий класс профиля.
+4. Заполняет список классов по `Session.Classes` (Id класса — в метаданных пункта: id пункта у `OptionButton` только число) и выбирает текущий класс профиля.
 5. Подписывается на сигналы экранов и кнопок. Все они — дети лагеря, отписка не нужна.
 6. Заполняет список ступеней: от 1 до `profile.Tiers.HighestUnlocked(_level.Id)`; подпись пункта — номер и множители ступени из `profile.Tiers.Rules.Tier(t)` (шаг 11, [[Ступени в заходе]]). Выбранной становится прежний выбор `Session`, если он был на этом уровне и ступень открыта, иначе высшая открытая. Выбор передаётся в `Session.TrySelectRun(_level.Id, tier)`.
 7. Читает настройки (`GameSettings.EnsureLoaded()`, первым делом: лагерь могут открыть в обход меню), заполняет подсказки по данным и показывает их по галочке (см. «Подсказки и настройки» ниже).
