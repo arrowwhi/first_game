@@ -297,6 +297,8 @@ public partial class Main : Node3D
         if (level.Endless != null)
             _run.SetupEndless(_profile.Tiers.Rules, seed + 1);
         _roomFlow.Setup(_run, _hero, _stage, pool, seed);
+        // При смене комнаты поток убирает детей Projectiles и Pickups, а снаряды врагов — из корня сцены (Enemy.AddToWorld).
+        _roomFlow.SetCleanupRoots(new Godot.Collections.Array<Node> { _projectilesRoot, _pickupsRoot }, this);
     }
 
     // null — только если _defaultLevel в сцене не задан.

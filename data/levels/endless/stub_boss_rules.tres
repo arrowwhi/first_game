@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EndlessRulesDef" format=3]
+
+[ext_resource type="Script" path="res://features/run/EndlessRulesDef.cs" id="1_rules"]
+[ext_resource type="Script" path="res://features/run/EndlessEnemyDef.cs" id="2_enemy"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="3_minion"]
+[ext_resource type="PackedScene" path="res://features/enemies/boss/skeleton_boss.tscn" id="4_boss"]
+
+[sub_resource type="Resource" id="Resource_minion"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("3_minion")
+Cost = 1
+MinDepth = 1
+Role = 1
+
+[sub_resource type="Resource" id="Resource_boss"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("4_boss")
+Cost = 12
+MinDepth = 1
+Role = 3
+
+[resource]
+script = ExtResource("1_rules")
+Id = "stub_boss_rules"
+Enemies = Array[ExtResource("2_enemy")]([SubResource("Resource_minion"), SubResource("Resource_boss")])
+FirstRoomBudget = 2
+BudgetPerRoom = 0
+MaxEnemiesPerRoom = 2
+BossPeriod = 2
+EliteFromDepth = 1
+RoomsPerTier = 6
+HealthGrowthPastLastTier = 1.05
+DamageGrowthPastLastTier = 1.04
+GroupDelay = 0.5
+SpawnInterval = 0.2
+ExitCountWeights = Array[float]([1.0, 2.0, 1.0])

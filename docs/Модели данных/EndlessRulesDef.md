@@ -47,6 +47,15 @@ tags: [модель, ресурс]
 
 `FirstRoomBudget` 4, `BudgetPerRoom` 2, `MaxEnemiesPerRoom` 14, `BossPeriod` 10, `EliteFromDepth` 5, `RoomsPerTier` 6 (пять ступеней — последняя с 25-й комнаты), рост 1,05 (здоровье) и 1,04 (урон), `GroupDelay` 2 с, `SpawnInterval` 0,6 с, веса выходов `[1, 2, 1]`. На него ссылаются оба бесконечных уровня, `endless` и `endless_stub`.
 
+Для сценариев (шаг 14, линия 14.C; `checks/run/endless_flow.gd`) рядом лежат два набора по тому же образцу:
+
+| Файл | Враги | Бюджет | Предел | `BossPeriod` | Прочее |
+|---|---|---|---|---|---|
+| `stub_quick_rules.tres` | `skeleton_minion` (цена 1) | 2, прирост 0 | 2 | 0 (без босса) | `EliteFromDepth` 1, `RoomsPerTier` 6, `GroupDelay` 0,5 с, `SpawnInterval` 0,2 с, веса `[1, 2, 1]` |
+| `stub_boss_rules.tres` | `skeleton_minion` (1) и `skeleton_boss` (12, глубина 1, босс) | 2, прирост 0 | 2 | 2 | как у `stub_quick_rules` |
+
+В комнате босса бюджет меньше цены босса, поэтому там один босс ([[Комната босса]]).
+
 ## Связи
 
 - Враг режима: [[EndlessEnemyDef]]. Запись и правила Core: [[EndlessRulesSpec]], [[EndlessRules]].
