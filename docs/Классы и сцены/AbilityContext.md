@@ -24,7 +24,8 @@ public sealed record AbilityContext(
 | `Rng` | генератор захода (`System.Random`), общий с предложениями выбора |
 | `Host` | узел-владелец эффектов — [[RunAbilitiesController]]: доступ к дереву сцены |
 | `FindEffect` | поиск эффекта другой взятой способности по Id; `null` — не взята или без эффекта. Это `RunAbilitiesController.GetEffect`, переданный как функция (`Func` — как `std::function`): усиление находит эффект своей применяемой, не зная контроллера ([[Усиления применяемых]]) |
-| `Talents` | таланты захода ([[RunTalents]]): `Rank(id)` — итоговый ранг узла, `RankChanged` — его смена. `null` — у класса нет дерева. Эффектов узлов ещё нет, порядок их добавления — [[Дерево талантов]], «Как узел станет эффектом» |
+| `Talents` | таланты захода ([[RunTalents]]): `Rank(id)` — итоговый ранг узла, `RankChanged` — его смена. `null` — у класса нет дерева. Эффекты узлов получают ранг готовым ([[TalentEffect]]) |
+| `FindTalent` | поиск эффекта узла талантов по Id: узел, который меняет числа другого ([[NodeValueTalentDef]]) |
 | `ProjectileParent` | куда класть снаряды способностей: `Hero.ProjectileParent`, иначе текущая сцена, иначе корень дерева |
 
 Создаёт [[RunAbilitiesController]] в `Setup` и отдаёт каждому эффекту через `AbilityEffect.Bind` ([[AbilityEffect]]). Схема: [[Схема способностей]].

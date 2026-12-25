@@ -16,7 +16,7 @@ RunTalentsScreen (Control, весь экран, щелчков не ловит)
       ├─ Header             «Очки захода: N», сколько вложено, опыт до очка, «Готово (Enter)»
       ├─ BurnNote           временные сгорят, вернуть нельзя
       ├─ Tree               TalentTreeView
-      └─ EffectsNote        таланты пока не действуют в бою
+      └─ EffectsNote        таланты пока не действуют в бою (только если в дереве есть узлы без эффекта)
 ```
 
 Это презентер. Модель — [[RunController]]: ранги и очки в `Talents` ([[RunTalents]]), покупка — `TryBuyTalent`, стихия — `ChooseTalentBranch`. Вид — [[TalentTreeView]]. Сброса и смены стихии здесь нет.

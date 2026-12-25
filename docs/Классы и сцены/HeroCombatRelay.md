@@ -11,6 +11,8 @@ tags: [класс]
 | `Weapon.HitLanded` | `WeaponHit` («при попадании оружием») |
 | `Weapon.ProjectileSpawned` | `ProjectileLaunched` («снаряд выпущен») |
 | `MagicWeapon.StrikePlaced` | `StrikePlaced` («удар по площади поставлен») |
+| `MeleeWeapon.StrikePlaced` | `StrikePlaced` (круговой удар воина) |
+| `MeleeWeapon.SwingReleased` | `MeleeSwung` («взмах») |
 | `Shield.Blocked` | `Blocked` («при блоке»; тип оружия 0 → null) |
 | `DodgeRoll.Started` | `DodgeStarted` (шаг 13; место — позиция героя в момент рывка) |
 | `Barrier.Raised` | `BarrierRaised` |

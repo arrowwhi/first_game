@@ -22,6 +22,7 @@ tags: [класс, компонент]
 - `IsDead` — истина, когда `Current <= 0`. До `_Ready` ложь.
 - `IsInvulnerable` — идёт неуязвимость; `InvulnerableTimeLeft` — сколько секунд её осталось.
 - `DeathGuard` — перехватчик смертельного урона, `Func<bool>?` (как `std::function<bool()>`); задаёт владелец из кода.
+- `HealingFactor` — множитель любого `Heal`, по умолчанию 1: талант «Густая кровь» ([[Эффекты талантов воина]]).
 
 Внутри хранится `float? _current` (как `std::optional<float>` в C++): пока он пуст, `Current` отдаёт `MaxHealth`. В `_Ready` в него записывается `MaxHealth`.
 
@@ -66,6 +67,7 @@ tags: [класс, компонент]
 | `HealthChanged(float current, float max)` | после каждого изменения `Current` |
 | `Died()` | при переходе в ноль; один раз до следующего `Restore()` |
 | `Healed(float amount)` | шаг 12: после `HealthChanged` из `Heal`, на сколько выросло здоровье. `Restore`, `SetMaxHealth` и перехват смерти его не шлют: по нему [[HitFeedback]] показывает зелёные цифры только настоящего лечения ([[Отклик на попадание]]) |
+| `HealOverflowed(float amount)` | лечение не поместилось: сколько осталось сверх полного здоровья, уже с `HealingFactor`. Приходит и при полном здоровье, когда `Healed` нет |
 
 При смертельном ударе порядок такой: `HealthChanged(0, max)`, затем `Died`. Перехваченный смертельный удар не даёт ни того, ни другого; перехватчик обычно зовёт `Restore` (`HealthChanged(max, max)`).
 
