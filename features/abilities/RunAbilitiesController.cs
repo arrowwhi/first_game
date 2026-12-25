@@ -292,11 +292,12 @@ public partial class RunAbilitiesController : Node
 
     /// <summary>
     /// Применяет способность слота (0 — Q, 1 — E): тот же путь, что клавиша. Возвращает false и ничего не тратит,
-    /// если слот пуст, идёт перезарядка, не хватает маны, герой мёртв или заход окончен (Enabled == false).
+    /// если слот пуст, идёт перезарядка, не хватает маны, герой мёртв, заход окончен (Enabled == false) или ввод героя
+    /// заблокирован (шаг 14, Hero.IsInputLocked: переход между комнатами).
     /// </summary>
     public bool TryUseSlot(int slot)
     {
-        if (!Enabled || _hero == null || !IsInstanceValid(_hero) || _hero.IsDead)
+        if (!Enabled || _hero == null || !IsInstanceValid(_hero) || _hero.IsDead || _hero.IsInputLocked)
             return false;
         if (GetSlotEffect(slot) is not ActiveAbilityEffect effect || _cooldownLeft[slot] > 0f)
             return false;

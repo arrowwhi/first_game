@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://app/main.tscn" id="1_main"]
+[ext_resource type="Resource" path="res://data/levels/endless/endless.tres" id="2_endless"]
+
+[node name="Main" instance=ExtResource("1_main")]
+_defaultLevel = ExtResource("2_endless")
