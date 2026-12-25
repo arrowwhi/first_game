@@ -17,6 +17,10 @@ extends SceneTree
 # или рывке (MeleeAttackState, DashState) и меч не в замахе. kite — держит дистанцию 6–11 м, отходит от ближних.
 # skirmish (только меч, шаг 14) — как stand, но после каждого удара, если рядом (ближе 3,5 м) двое и больше врагов
 # или запас ниже 50%, 0,6 с отходит от толпы (как kite) и возвращается: «подход — удар — отход», щит тот же.
+# spacing (только меч, шаг 14) — держит цель на краю досягаемости меча (1,6–1,95 м; меч достаёт на 2,1 м, мелкий
+# скелет — на 1,4, воин — на 1,8) и бьёт; враг ближнего боя в замахе или ударе (фаза атаки Windup/Active, рывок)
+# ближе своей дальности + 0,7 м — щит, если он есть и меч свободен, иначе отход от толпы; трое и больше ближе 2,5 м —
+# тоже отход. Бьёт в восстановлении врага и между его ударами.
 # Застревание: если 8 с нет урона по врагам и убийств, бот 3 с идёт прямо к ближайшему врагу и бьёт его.
 # Волна дольше 240 с — оставшиеся враги добиваются и пишутся в timeout_left (тайм-аут — признак сбоя бота).
 # Способности: случайный выбор из предложенных (зерно --seed). Применяемые: огненный шар — враг ближе 15 м,
@@ -571,6 +575,9 @@ func drive() -> void:
 		drive_ranged(list, t, dist, aim_point)
 
 func drive_melee(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> void:
+	if style == "spacing":
+		drive_spacing(list, t, dist, aim_point)
+		return
 	# Щит: враг ближнего боя рядом в замахе или рывке, меч свободен.
 	var threat := false
 	if hero.Shield.Available and not hero.Shield.IsBroken and not hero.Weapon.IsBusy:
@@ -602,6 +609,47 @@ func drive_melee(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> voi
 		if hero.TryAttack() and style == "skirmish":
 			swung = true
 	steer(Vector3.ZERO if dist <= 1.5 else dir_to(t.global_position))
+
+const SPACING_MIN := 1.6
+const SPACING_MAX := 1.95
+const SPACING_DANGER_PAD := 0.7
+const SPACING_CROWD_RANGE := 2.5
+
+# Стиль spacing: см. шапку. Фаза атаки врага: 0 — замах, 1 — удар, 2 — восстановление (EnemyAttackState.Phase).
+func drive_spacing(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> void:
+	var danger: Node3D = null
+	var crowd := 0
+	for e in list:
+		var d: float = flat(e.global_position - hero.global_position).length()
+		if d < SPACING_CROWD_RANGE:
+			crowd += 1
+		if not threatens(e):
+			continue
+		var st = e.StateMachine.Current
+		var phase = st.get("Phase")
+		var reach: float = st.get("Range") if st.get("Range") != null else 2.5
+		if (phase == null or int(phase) != 2) and d < reach + SPACING_DANGER_PAD:
+			danger = e
+			break
+	if danger != null:
+		if hero.Shield.Available and not hero.Shield.IsBroken and not hero.Weapon.IsBusy:
+			set_block(true)
+			hero.AimAtWorldPoint(danger.global_position)
+			steer(Vector3.ZERO)
+		else:
+			set_block(false)
+			steer(flee_dir(list))
+		return
+	set_block(false)
+	hero.AimAtWorldPoint(aim_point)
+	if dist <= MELEE_REACH:
+		hero.TryAttack()
+	if dist < SPACING_MIN or crowd >= 3:
+		steer(flee_dir(list))
+	elif dist > SPACING_MAX:
+		steer(dir_to(t.global_position))
+	else:
+		steer(Vector3.ZERO)
 
 # Прямая видимость на высоте груди: колонны и стены (слой world) перекрывают снаряды.
 func sees(e: Node3D) -> bool:
