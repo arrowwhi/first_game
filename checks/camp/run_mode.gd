@@ -244,7 +244,7 @@ func run() -> void:
 	session = root.get_node("Session")
 	router = root.get_node("SceneRouter")
 	session.SavePath = save_path()
-	session.NewGame(1)  # воин
+	session.NewGame("warrior")
 
 	print("== 1. Первый вход: бесконечный режим по умолчанию")
 	var camp: Node = await go(router.GoToCamp)
