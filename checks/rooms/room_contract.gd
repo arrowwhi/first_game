@@ -134,8 +134,6 @@ func mesh_top(n: Node) -> float:
 
 func check_room(packed: PackedScene) -> void:
 	var room: Node3D = packed.instantiate()
-	# Карта навигации общая: прошлая комната уже дала итерацию больше 0, поэтому ждём её роста после добавления.
-	var iteration_before := NavigationServer3D.map_get_iteration_id(root.world_3d.navigation_map)
 	root.add_child(room)
 	await frames(3)
 	var label := String(room.name)
@@ -155,11 +153,17 @@ func check_room(packed: PackedScene) -> void:
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(copy, source, region)
 	NavigationServer3D.bake_from_source_geometry_data(copy, source)
-	var area_scene := mesh_area(mesh)
-	var area_fresh := mesh_area(copy)
-	ok(area_scene > 0.0 and absf(area_scene - area_fresh) <= maxf(0.5, area_scene * 0.005),
-		"%s: сетка в сцене совпадает с перезапечённой: площадь %.2f и %.2f м², многоугольников %d и %d"
-		% [label, area_scene, area_fresh, mesh.get_polygon_count(), copy.get_polygon_count()])
+	# Сравниваются сами вершины (в ячейках сетки: по горизонтали cell_size, по высоте cell_height) и число
+	# многоугольников: сдвиг препятствия меняет их, даже когда площадь почти та же.
+	var keys_scene := vertex_keys(mesh)
+	var keys_fresh := vertex_keys(copy)
+	var differ := 0
+	for i in mini(keys_scene.size(), keys_fresh.size()):
+		if keys_scene[i] != keys_fresh[i]:
+			differ += 1
+	ok(mesh.get_polygon_count() > 0 and keys_scene == keys_fresh and mesh.get_polygon_count() == copy.get_polygon_count(),
+		"%s: сетка в сцене совпадает с перезапечённой: вершин %d и %d (несовпавших по ячейке %d), многоугольников %d и %d, площадь %.2f и %.2f м²"
+		% [label, keys_scene.size(), keys_fresh.size(), differ, mesh.get_polygon_count(), copy.get_polygon_count(), mesh_area(mesh), mesh_area(copy)])
 
 	print("== Корень, размеры, тела")
 	ok(room.has_method("Configure") and room.has_signal("ExitEntered") and room.SpawnPoints != null, "%s: корень — Room" % label)
@@ -208,8 +212,10 @@ func check_room(packed: PackedScene) -> void:
 				z1 = maxf(z1, a.end.z)
 		if top < 2.49:
 			low_shape.append(String(b.name))
-		# Посреди комнаты — форма не касается стен: такое препятствие может закрыть героя от камеры.
-		var at_wall := x0 <= -HALF_W + 0.05 or x1 >= HALF_W - 0.05 or z0 <= -HALF_D + 0.05 or z1 >= HALF_D - 0.05
+		# Посреди комнаты — форма не касается северной, западной и восточной стен: такое препятствие может закрыть
+		# героя от камеры. Южная стена ближе к камере: касание её (и южные углы) проверяется как середина комнаты.
+		var at_south := z1 >= HALF_D - 0.05
+		var at_wall := not at_south and (x0 <= -HALF_W + 0.05 or x1 >= HALF_W - 0.05 or z0 <= -HALF_D + 0.05)
 		var visual := mesh_top(b)
 		if not at_wall and visual > 1.55:
 			high.append("%s %.2f" % [b.name, visual])
@@ -258,12 +264,12 @@ func check_room(packed: PackedScene) -> void:
 	cyl.radius = 2.95
 	cyl.height = 2.0
 	var front := BoxShape3D.new()
+	front.size = Vector3(3.9, 2.0, 3.9)
 	for side in SIDES:
 		var door: Node3D = room.GetDoor(side)
 		var entry: Node3D = room.GetEntryPoint(side)
 		var inward: Vector3 = INWARD[side]
 		free_entry.append(overlaps(room, cyl, entry.global_position + Vector3(0, 1.2, 0)).size())
-		front.size = Vector3(3.9, 2.0, 3.9) if side in [1, 3] else Vector3(3.9, 2.0, 3.9)
 		var centre := flat(door.global_position) + inward * (WALL / 2.0 + 2.0) + Vector3(0, 1.2, 0)
 		free_front.append(overlaps(room, front, centre).size())
 	ok(free_entry.max() == 0, "%s: вокруг каждой точки входа свободно 3 м (тел в круге, с, в, ю, з): %s" % [label, free_entry])
@@ -290,11 +296,9 @@ func check_room(packed: PackedScene) -> void:
 	ok(mesh != null and is_equal_approx(mesh.agent_radius, 0.75) and mesh.get_polygon_count() > 0,
 		"%s: сетка запечена под радиус 0,75 м: радиус %s, многоугольников %d" % [label, mesh.agent_radius, mesh.get_polygon_count()])
 	var map := room.get_world_3d().navigation_map
-	for i in 120:
-		if NavigationServer3D.map_get_iteration_id(map) > iteration_before:
-			break
-		await physics_frame
-	await frames(2)
+	var waited := await wait_room_in_map(map, region, room.GetEntryPoint(3).global_position)
+	ok(waited >= 0, "%s: сетка комнаты попала в карту навигации (в карте только её регион, итерация после него, точка входа юг на сетке): кадров %d из %d"
+		% [label, waited, MAP_WAIT_FRAMES])
 	var spawn_off := []
 	for p in spawns:
 		var c := NavigationServer3D.map_get_closest_point(map, p.global_position)
@@ -462,6 +466,31 @@ func door_looks(room: Node3D) -> Array:
 		var vis := [d.get_node("WallMesh").visible, d.get_node("DoorMesh").visible, d.get_node("OpenMesh").visible]
 		r.append(vis.find(true) if vis.count(true) == 1 else -1)
 	return r
+
+# Ждёт, пока в общей карте навигации останется только регион этой комнаты, карта пересчитается после его
+# появления и точка-проба окажется на сетке. Итерации карты мало: удаление прошлой комнаты тоже её поднимает,
+# и рост мог прийти раньше, чем в карту попала сетка новой. Возвращает число кадров или −1.
+const MAP_WAIT_FRAMES := 300
+func wait_room_in_map(map: RID, region: NavigationRegion3D, probe: Vector3) -> int:
+	var seen_iteration := -1
+	for i in MAP_WAIT_FRAMES:
+		var regions := NavigationServer3D.map_get_regions(map)
+		if regions.size() == 1 and regions[0] == region.get_rid():
+			var iteration := NavigationServer3D.map_get_iteration_id(map)
+			if seen_iteration < 0:
+				seen_iteration = iteration
+			elif iteration > seen_iteration and hdist(NavigationServer3D.map_get_closest_point(map, probe), probe) < 0.1:
+				return i
+		await physics_frame
+	return -1
+
+# Вершины сетки в ячейках (x и z — в cell_size, y — в cell_height), по возрастанию.
+func vertex_keys(m: NavigationMesh) -> Array:
+	var keys := []
+	for v in m.get_vertices():
+		keys.append(Vector3i(roundi(v.x / m.cell_size), roundi(v.y / m.cell_height), roundi(v.z / m.cell_size)))
+	keys.sort()
+	return keys
 
 func mesh_area(m: NavigationMesh) -> float:
 	var verts := m.get_vertices()
