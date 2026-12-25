@@ -56,6 +56,7 @@ public static class SaveMapper
             Backpack = profile.Backpack.Items.Select(CaptureItem).ToList(),
             // Профиль без магазина пишет пустой список: поле есть всегда, как у рюкзака.
             ShopStock = (profile.Shop?.Stock ?? []).Select(CaptureItem).ToList(),
+            EndlessBest = profile.EndlessBest,
         };
     }
 
@@ -82,6 +83,8 @@ public static class SaveMapper
     /// У правил без классов класс и наборы из файла не читаются: профиль без класса.</item>
     /// <item>Оружие или щит, которые класс не принимает (лук у воина после перевода версии 1, щит у лучника), — в конец
     /// рюкзака с <see cref="SaveWarningKind.ForeignItemUnequipped"/>.</item>
+    /// <item>Рекорд бесконечного режима: нет поля — 0 без предупреждения; отрицательный — 0
+    /// с <see cref="SaveWarningKind.EndlessBestInvalid"/>. Рекорд не стоит того, чтобы отказать во всей загрузке.</item>
     /// </list>
     /// Опыт сверх стоимости уровня не ошибка: он поднимает уровень так же, как начисление в игре.
     /// Сначала раскладывается рюкзак, затем экипировка: предметы, не вставшие на место, оказываются после рюкзачных.
@@ -149,7 +152,8 @@ public static class SaveMapper
         DifficultyTiers tiers = new(rules.Difficulty, RestoreTiers(data.Tiers, rules.Difficulty, warnings));
         List<ItemInstance> shopStock = RestoreShopStock(data.ShopStock, rules, catalog, warnings);
         HeroClass heroClass = RestoreClass(heroSave, data.Equipment, rules, catalog, warnings, out HashSet<HeroClass> kitsGiven);
-        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers, shopStock, heroClass, kitsGiven);
+        int endlessBest = RestoreEndlessBest(data.EndlessBest, warnings);
+        var profile = new HeroProfile(rules, heroLevel, new Wallet(gold), tiers, shopStock, heroClass, kitsGiven, endlessBest);
 
         // IReadOnlyList<T> ковариантен: список ItemSave читается как список ItemSave?, элемент в JSON может быть null.
         IReadOnlyList<ItemSave?> backpack = data.Backpack ?? [];
@@ -163,6 +167,18 @@ public static class SaveMapper
         RestoreEquipment(data.Equipment, profile, catalog, warnings);
 
         return SaveResult<HeroProfile>.Success(profile, warnings);
+    }
+
+    // Нет поля (файл до бесконечного режима) — 0 молча; отрицательное — 0 с предупреждением, как неверная ступень.
+    private static int RestoreEndlessBest(int? saved, List<SaveWarning> warnings)
+    {
+        if (saved is not { } best)
+            return 0;
+        if (best >= 0)
+            return best;
+
+        warnings.Add(new SaveWarning(SaveWarningKind.EndlessBestInvalid, $"Рекорд бесконечного режима {best} меньше нуля: взят 0."));
+        return 0;
     }
 
     private static SaveResult<HeroProfile> Corrupted(string message) =>
