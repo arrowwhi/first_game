@@ -21,8 +21,9 @@ public static class SaveSerializer
 
 1. Синтаксис JSON, корень — объект. Иначе `Corrupted`.
 2. Поле `version`: нет или `null` — `MissingField`; не целое число или меньше 1 — `Corrupted`; больше `SaveData.CurrentVersion` — `UnsupportedVersion`. Версия читается **до** разбора остального: у более новой версии схема может отличаться, и поле другого типа не должно превращать её в `Corrupted`.
-3. Разбор в `SaveData`: неверный тип поля (строка вместо числа, дробное вместо целого, объект вместо списка) — `Corrupted`.
-4. Обязательные поля (`SaveData.FindMissingRequired`) — `MissingField` с путём поля в тексте.
+3. Файл версии меньше 3: номера классов героя (`hero.class`, `hero.startingKitsGiven`) заменяются строковыми Id прямо в дереве JSON по постоянной таблице `LegacyHeroClasses` (1 — `warrior`, 2 — `archer`, 3 — `mage`; другой номер становится своим текстом, и [[SaveMapper]] ответит `UnknownClass`). Класс не целым числом — `Corrupted`.
+4. Разбор в `SaveData`: неверный тип поля (строка вместо числа, дробное вместо целого, объект вместо списка) — `Corrupted`.
+5. Обязательные поля (`SaveData.FindMissingRequired`) — `MissingField` с путём поля в тексте.
 
 Неизвестные поля пропускаются. Имена сравниваются точно: `"Version"` — не `"version"`.
 

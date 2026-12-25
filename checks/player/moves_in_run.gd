@@ -8,9 +8,9 @@ extends SceneTree
 #   Способности на блок щитом (shield_thorns) лучнику и магу не предлагаются ни в одном из 60 выборов.
 # Пробы: features/dev_tools/probes/MoveProbe.cs, AbilityProbe.cs. Настоящий user://save.json не трогается.
 # Запуск: HOME="$(mktemp -d)" godot-mono --headless --path . --fixed-fps 60 -s "$PWD/checks/player/moves_in_run.gd"
-const WARRIOR := 1
-const ARCHER := 2
-const MAGE := 3
+const WARRIOR := "warrior"
+const ARCHER := "archer"
+const MAGE := "mage"
 const OFFER_ROLLS := 60
 
 var checks := 0
@@ -82,9 +82,9 @@ func run() -> void:
 	await pframes(5)
 	quit(1 if failures > 0 else 0)
 
-func run_as_class(cls: int) -> void:
+func run_as_class(cls: String) -> void:
 	print("== Класс ", cls)
-	var path := checks_tmp("moves").path_join("run_%d.json" % cls)
+	var path := checks_tmp("moves").path_join("run_%s.json" % cls)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	session.SavePath = path
@@ -111,11 +111,11 @@ func run_as_class(cls: int) -> void:
 
 	var move_id := {WARRIOR: "shield_block", ARCHER: "dodge_roll", MAGE: "barrier"}
 	var move: Resource = hero.SecondaryMove
-	ok(move != null and move.Id == move_id[cls], "класс %d: приём на ПКМ %s" % [cls, move.Id if move != null else "нет"])
+	ok(move != null and move.Id == move_id[cls], "класс %s: приём на ПКМ %s" % [cls, move.Id if move != null else "нет"])
 	ok(hero.Shield.Available == (cls == WARRIOR) and hero.DodgeRoll.Available == (cls == ARCHER) and hero.Barrier.Available == (cls == MAGE),
-		"класс %d: включён только свой приём (щит %s, перекат %s, барьер %s)" % [cls, hero.Shield.Available, hero.DodgeRoll.Available, hero.Barrier.Available])
+		"класс %s: включён только свой приём (щит %s, перекат %s, барьер %s)" % [cls, hero.Shield.Available, hero.DodgeRoll.Available, hero.Barrier.Available])
 	ok(hud.get_node("%ShieldBar").visible == (cls == WARRIOR) and hud.get_node("%DodgeRollBar").visible == (cls == ARCHER) and hud.get_node("%BarrierBar").visible == (cls == MAGE),
-		"класс %d: HUD показывает только полоску своего приёма" % cls)
+		"класс %s: HUD показывает только полоску своего приёма" % cls)
 
 	requests.clear()
 	match cls:
@@ -171,7 +171,7 @@ func run_as_class(cls: int) -> void:
 	if cls == WARRIOR:
 		print("  INFO воин: shield_thorns в %d выборах из %d" % [thorns_seen, OFFER_ROLLS])
 	else:
-		ok(thorns_seen == 0, "класс %d: shield_thorns не предложена ни в одном из %d выборов" % [cls, OFFER_ROLLS])
+		ok(thorns_seen == 0, "класс %s: shield_thorns не предложена ни в одном из %d выборов" % [cls, OFFER_ROLLS])
 	router.GoToMainMenu()
 	for i in 4:
 		await process_frame

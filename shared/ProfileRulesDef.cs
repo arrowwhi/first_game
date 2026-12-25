@@ -44,9 +44,9 @@ public partial class ProfileRulesDef : Resource
 
     /// <summary>
     /// Класс по умолчанию: им открывается сохранение до классов и он же у профиля при прямом запуске сцены без
-    /// <c>Session</c>. В .tres хранится числом (<see cref="HeroClass"/>).
+    /// <c>Session</c>. Id из <see cref="Classes"/>.
     /// </summary>
-    [Export] public HeroClass DefaultClass { get; set; } = HeroClass.Warrior;
+    [Export] public string DefaultClass { get; set; } = HeroClassId.None;
 
     /// <summary>Доля своего класса среди классовых предметов добычи и магазина, в [0, 1] (ЧЕРНОВИК: 0,7).</summary>
     [Export] public float OwnClassItemChance { get; set; } = 0.7f;
@@ -81,12 +81,12 @@ public partial class ProfileRulesDef : Resource
             DefaultClass, OwnClassItemChance, Shop.ToSpec(), Prices.ToSpec());
     }
 
-    /// <summary>Класс из списка по номеру; <c>null</c> — такого нет. Имя класса для интерфейса берут отсюда.</summary>
-    public HeroClassDef? FindClass(HeroClass heroClass)
+    /// <summary>Класс из списка по Id; <c>null</c> — такого нет. Имя класса для интерфейса берут отсюда.</summary>
+    public HeroClassDef? FindClass(string heroClass)
     {
         foreach (HeroClassDef def in Classes)
         {
-            if (def != null && def.Class == heroClass)
+            if (def != null && def.Id == heroClass)
                 return def;
         }
 

@@ -77,8 +77,8 @@ public partial class Session : Node
     /// </summary>
     public IReadOnlyList<HeroClassDef> Classes => _profileRules.Classes;
 
-    /// <summary>Ресурс класса по номеру; <c>null</c> — такого класса нет в правилах.</summary>
-    public HeroClassDef? FindClass(HeroClass heroClass) => _profileRules.FindClass(heroClass);
+    /// <summary>Ресурс класса по Id; <c>null</c> — такого класса нет в правилах.</summary>
+    public HeroClassDef? FindClass(string heroClass) => _profileRules.FindClass(heroClass);
 
     /// <summary>Справочник баз и бонусов предметов для загрузки. Не <c>null</c> после <c>_Ready</c>.</summary>
     public IItemCatalog Catalog { get; private set; } = null!;
@@ -201,7 +201,7 @@ public partial class Session : Node
     /// </summary>
     /// <param name="heroClass">Класс героя; есть в правилах профиля.</param>
     /// <exception cref="ArgumentException">Класса нет в правилах профиля.</exception>
-    public void NewGame(HeroClass heroClass)
+    public void NewGame(string heroClass)
     {
         if (ProfileRules.FindClass(heroClass) is null)
             throw new ArgumentException($"Session: класса {heroClass} нет в правилах профиля.", nameof(heroClass));

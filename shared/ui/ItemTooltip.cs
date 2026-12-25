@@ -58,9 +58,9 @@ public partial class ItemTooltip : PanelContainer
 
     /// <summary>
     /// Класс героя, для которого показывается подсказка: предмет другого класса подсвечивается. Ставит экран
-    /// (по профилю и по <c>HeroProfile.ClassChanged</c>). <see cref="HeroClass.None"/> — без подсветки.
+    /// (по профилю и по <c>HeroProfile.ClassChanged</c>). <see cref="HeroClassId.None"/> — без подсветки.
     /// </summary>
-    public HeroClass HeroClass { get; set; } = HeroClass.None;
+    public string HeroClass { get; set; } = HeroClassId.None;
 
     /// <summary>Текст строки класса; пусто — строки нет. Для проверок скриптом.</summary>
     public string HeroClassText => _heroClass.Visible ? _heroClass.Text : "";
@@ -136,12 +136,12 @@ public partial class ItemTooltip : PanelContainer
     // Класс есть только у оружия и щита. Свой — обычным цветом подписи, чужой — цветом «хуже».
     private void ShowHeroClass(ItemInstance item)
     {
-        _heroClass.Visible = item.HeroClass != HeroClass.None;
+        _heroClass.Visible = item.HeroClass != HeroClassId.None;
         if (!_heroClass.Visible)
             return;
 
         _heroClass.Text = string.Format(_heroClassFormat, ItemTextFormat.ClassName(item.HeroClass, _texts));
-        if (HeroClass != HeroClass.None && item.HeroClass != HeroClass)
+        if (HeroClass != HeroClassId.None && item.HeroClass != HeroClass)
             _heroClass.AddThemeColorOverride("font_color", UiColors.Delta(this, -1));
         else
             _heroClass.RemoveThemeColorOverride("font_color");

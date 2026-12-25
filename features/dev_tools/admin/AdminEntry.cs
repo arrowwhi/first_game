@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Shared;
 using Godot;
 
 namespace Game.DevTools;
@@ -9,6 +10,7 @@ public enum AdminTab
     Items = 0,
     Abilities = 1,
     Enemies = 2,
+    Classes = 3,
 }
 
 /// <summary>
@@ -21,7 +23,7 @@ public sealed class AdminEntry
     {
         Tab = tab;
         Resource = resource;
-        Kind = kind;
+        _kind = kind;
         KindText = kindText;
     }
 
@@ -46,7 +48,10 @@ public sealed class AdminEntry
     }
 
     /// <summary>Номер вида в фильтре вкладки (1 и дальше; 0 в фильтре — «все»).</summary>
-    public int Kind { get; }
+    /// У класса вид зависит от правимого поля «Слот щита», поэтому считается при чтении, а не при создании строки.
+    public int Kind => Resource is HeroClassDef heroClass ? (heroClass.HasShieldSlot ? 1 : 2) : _kind;
+
+    private readonly int _kind;
 
     /// <summary>Вид для человека: «база: оружие», «применяемая», «босс».</summary>
     public string KindText { get; }

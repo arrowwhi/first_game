@@ -44,9 +44,9 @@ public partial class NamedItemProbe : RefCounted
     }
 
     public string BagNamedId(Session s, int index) => s.Profile.Backpack.Items[index].NamedId ?? "";
-    // Шаг 13: класс предмета рюкзака и класс героя числом HeroClass (0 — без класса).
-    public int BagItemClass(Session s, int index) => (int)s.Profile.Backpack.Items[index].HeroClass;
-    public int ProfileClass(Session s) => (int)s.Profile.Class;
+    // Шаг 13: класс предмета рюкзака и класс героя строковым Id (пусто — без класса).
+    public string BagItemClass(Session s, int index) => s.Profile.Backpack.Items[index].HeroClass;
+    public string ProfileClass(Session s) => s.Profile.Class;
     public string BagItem(Session s, int index) => Item(s.Profile.Backpack.Items[index]);
     public int BagCount(Session s) => s.Profile.Backpack.Count;
     public int ShopNamedCount(Session s) => s.Profile.Shop?.Stock.Count(i => i.IsNamed) ?? -1;

@@ -7,16 +7,17 @@ extends SceneTree
 #               воин → лучник → маг → воин;
 #   вёрстка   — при каждом классе содержимое вкладки «Характеристики» (минимум её Margin) влезает в отведённую
 #               область на холстах 1152×648 и 1152×864, подсказки на вкладку не заходят;
-#   без класса — профиль без классов (HeroClass.None) показывает все производные и полный столбец, как до классов;
+#   без класса — профиль без классов (Id пуст) показывает все производные и полный столбец, как до классов;
 #   данные    — правило по данным класса: три класса из data/classes/ и класс, собранный в памяти со слотом щита
 #               и барьером, — путь HeroClassDef → ToSpec → правило; у нового класса обе строки.
 # С ключом window — снимки вкладки для воина и мага в CHECKS_TMP/class_stats/shots.
 # Пробы: features/dev_tools/probes/StatsScreenProbe.cs. Сохранение — в CHECKS_TMP (путь Session подменён).
 # Запуск: godot-mono [--headless] --path . --fixed-fps 60 -s class_stats.gd -- [window]
 
-const WARRIOR := 1
-const ARCHER := 2
-const MAGE := 3
+const ClassList := preload("res://checks/common/class_list.gd")
+const WARRIOR := "warrior"
+const ARCHER := "archer"
+const MAGE := "mage"
 const DERIVED := [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
 const SHIELD_DUR := 21
 const BARRIER := 24
@@ -28,7 +29,7 @@ const HIDDEN := {
 	WARRIOR: [BARRIER],
 	ARCHER: [SHIELD_DUR, BARRIER],
 	MAGE: [SHIELD_DUR],
-	0: [],
+	"": [],
 }
 const HEADER := "Что дают основные характеристики:"
 const STR_FULL := "Сила — урон ближнего боя, прочность щита"
@@ -91,11 +92,11 @@ func set_canvas(size: Vector2i) -> void:
 		root.size = size
 	await frames(3)
 
-func class_name_of(heroClass: int) -> String:
-	return {WARRIOR: "воин", ARCHER: "лучник", MAGE: "маг", 0: "без класса"}[heroClass]
+func class_name_of(heroClass: String) -> String:
+	return {WARRIOR: "воин", ARCHER: "лучник", MAGE: "маг", "": "без класса"}[heroClass]
 
 # Текст столбца «что дают», которого ждём от класса: по скрытым строкам.
-func expected_effects(heroClass: int) -> String:
+func expected_effects(heroClass: String) -> String:
 	var hidden: Array = HIDDEN[heroClass]
 	var lines := [HEADER,
 		STR_NO_SHIELD if hidden.has(SHIELD_DUR) else STR_FULL,
@@ -105,7 +106,7 @@ func expected_effects(heroClass: int) -> String:
 	return "\n".join(lines)
 
 # Список «Производные» и столбец «что дают» экрана характеристик: одни и те же проверки при любом классе.
-func check_stats_screen(tag: String, stats: Control, heroClass: int) -> void:
+func check_stats_screen(tag: String, stats: Control, heroClass: String) -> void:
 	var hidden: Array = HIDDEN[heroClass]
 	var shown_count := 0
 	for d in DERIVED:
@@ -152,9 +153,9 @@ func stats_layout_problem(camp: Control) -> String:
 	return ""
 
 # Всё про один класс в лагере: экран характеристик, панель снаряжения, вёрстка на двух холстах.
-func check_camp_class(camp: Control, heroClass: int) -> void:
+func check_camp_class(camp: Control, heroClass: String) -> void:
 	var tag := class_name_of(heroClass)
-	ok(probe_class() == heroClass, "%s: класс профиля %d" % [tag, probe_class()])
+	ok(probe_class() == heroClass, "%s: класс профиля %s" % [tag, probe_class()])
 	var tabs: TabContainer = camp.get_node("Layout/Tabs")
 	tabs.current_tab = STATS_TAB
 	await frames(2)
@@ -174,12 +175,12 @@ func check_camp_class(camp: Control, heroClass: int) -> void:
 	await frames(2)
 
 var class_probe
-func probe_class() -> int:
+func probe_class() -> String:
 	return class_probe.Class(session)
 
 # Смена класса, как игрок: выбор в списке (Select сигнала не шлёт — шлём сами), затем «Сменить».
-func change_class(camp: Control, heroClass: int) -> void:
-	var index: int = camp.ClassSelect.get_item_index(heroClass)
+func change_class(camp: Control, heroClass: String) -> void:
+	var index: int = ClassList.index_of(camp.ClassSelect, heroClass)
 	camp.ClassSelect.select(index)
 	camp.ClassSelect.item_selected.emit(index)
 	await frames(1)
@@ -207,12 +208,11 @@ func run() -> void:
 	for def in rules.Classes:
 		var want := []
 		for d in DERIVED:
-			if not HIDDEN[def.Class].has(d): want.append(d)
+			if not HIDDEN[def.Id].has(d): want.append(d)
 		var got: Array = Array(probe.ShownDerived(def))
-		ok(got == want, "%s (%s): правило показывает %s" % [def.Id, class_name_of(def.Class), got])
+		ok(got == want, "%s (%s): правило показывает %s" % [def.Id, class_name_of(def.Id), got])
 	var custom: Resource = load("res://shared/HeroClassDef.cs").new()
 	custom.Id = "test_paladin"
-	custom.Class = ARCHER
 	custom.HasShieldSlot = true
 	custom.SecondaryMove = load("res://data/moves/barrier.tres")
 	ok(Array(probe.ShownDerived(custom)) == DERIVED, "новый класс со слотом щита и барьером: видны все производные, обе прочности")
@@ -247,12 +247,12 @@ func run() -> void:
 	lone.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(lone)
 	await frames(2)
-	ok(probe.SetupClassless(lone, rules) == 0, "профиль без классов: класс None")
+	ok(probe.SetupClassless(lone, rules) == "", "профиль без классов: Id класса пуст")
 	await frames(2)
-	check_stats_screen(class_name_of(0), lone, 0)
+	check_stats_screen(class_name_of(""), lone, "")
 
 	print("== Основная, все связи которой классу не нужны")
-	ok(probe.SetupArcherWithStrengthOnlyForShield(lone, rules) == ARCHER, "лучник, у которого Сила растит только прочность щита")
+	ok(probe.SetupWithStrengthOnlyForShield(lone, rules, ARCHER) == ARCHER, "лучник, у которого Сила растит только прочность щита")
 	await frames(2)
 	ok(lone.EffectsHintText == HEADER + "\nСила — этому классу ничего не даёт",
 		"столбец: строка Силы есть и говорит, что классу она ничего не даёт: «%s»" % lone.EffectsHintText.replace("\n", " | "))

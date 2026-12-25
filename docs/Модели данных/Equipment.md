@@ -11,7 +11,7 @@ public sealed class Equipment
 {
     public Equipment(StatBlock stats);
 
-    public HeroClass Class { get; }
+    public string Class { get; }
     public bool HasShieldSlot { get; }
     public EquipSlot ActiveWeapon { get; }
     public ItemInstance? ActiveWeaponItem { get; }
@@ -21,7 +21,7 @@ public sealed class Equipment
     public EquipSlot? SlotOf(ItemInstance item);
     public EquipRefusal CheckEquip(ItemInstance item, EquipSlot slot);
     public bool CanEquip(ItemInstance item, EquipSlot slot);
-    public static EquipRefusal ClassRefusal(ItemInstance item, HeroClass heroClass, bool hasShieldSlot);
+    public static EquipRefusal ClassRefusal(ItemInstance item, string heroClass, bool hasShieldSlot);
     public bool TryEquip(ItemInstance item, EquipSlot slot, out ItemInstance? previous);
     public ItemInstance? Unequip(EquipSlot slot);
     public void SetActiveWeapon(EquipSlot slot);
@@ -37,7 +37,7 @@ public sealed class Equipment
 
 | Член | Смысл |
 |---|---|
-| `Class` | класс героя ([[HeroClass]], шаг 13); `None` — класс не задан, проверки класса нет |
+| `Class` | класс героя ([[HeroClassId]], шаг 13); `None` — класс не задан, проверки класса нет |
 | `HasShieldSlot` | есть ли у класса слот щита; по умолчанию `true` |
 | `ActiveWeapon` | какое место для оружия в руках, вначале `Weapon1` |
 | `ActiveWeaponItem` | предмет в активном месте; `null` — руки пусты |

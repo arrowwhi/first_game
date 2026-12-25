@@ -21,14 +21,14 @@ namespace Game.DevTools;
 /// Core: экран зовёт его методы и по событию <see cref="Changed"/> перерисовывает виджеты.
 /// <para>
 /// Списки — те же явные ресурсы-списки, что у игры (CLAUDE.md, «Данные», правило 5): предметы — базы, бонусы
-/// наборов и бонусы именных, именные из <c>item_database.tres</c>; способности — <c>ability_pool.tres</c>.
+/// наборов и бонусы именных, именные из <c>item_database.tres</c>; способности — <c>ability_pool.tres</c>; классы героя — <c>Classes</c> из <c>profile_rules.tres</c>.
 /// У врагов списка нет: они берутся из папки <c>data/enemies/</c>, как в проверке полноты карты добычи
 /// (<see cref="ItemDataCheck"/>), а в каких волнах враг стоит — из уровня (<see cref="BalanceSnapshot.WaveEnemies"/>).
 /// </para>
 /// <para>
 /// Запись (<see cref="Save"/>): проверка всего графа (<see cref="AdminValidator"/>) → <see cref="ResourceSaver"/>
 /// в тот же файл → у врагов и способностей обновление закешированного экземпляра (<c>CacheMode.Replace</c>: новые
-/// числа попадают в тот же объект, который держат сцены и списки игры; предметы — после перезапуска, см.
+/// числа попадают в тот же объект, который держат сцены и списки игры; предметы и классы — после перезапуска, см.
 /// <see cref="RefreshesCache"/>) → перезапись снимка баланса (<see cref="BalanceSnapshot"/>).
 /// </para>
 /// </summary>
@@ -40,6 +40,7 @@ public sealed class AdminData
     /// <summary>Названия фильтра вида на вкладках; пункт 0 — «все».</summary>
     public static readonly string[] ItemKinds = ["Все", "Базы", "Бонусы", "Именные"];
     public static readonly string[] AbilityKinds = ["Все", "Применяемые", "Пассивные", "Способности оружия", "Усиления"];
+    public static readonly string[] ClassKinds = ["Все", "Со щитом", "Без щита"];
 
     private readonly AdminValidator _validator = new();
     private readonly List<AdminEntry> _entries = new();
@@ -123,6 +124,9 @@ public sealed class AdminData
                 AddEnemy(enemy);
         }
 
+        foreach (HeroClassDef def in ProfileRules.Classes.Where(d => d != null))
+            AddClass(def);
+
         foreach (AdminEntry entry in _entries)
             RefreshNotes(entry);
     }
@@ -136,7 +140,7 @@ public sealed class AdminData
             throw new InvalidOperationException($"Строка «{field.Label}» не правится.");
         AdminFields.Apply(field, value);
         entry.Dirty = true;
-        RefreshNotes(entry);
+        RefreshNotesAfter(entry);
         Changed?.Invoke(entry);
     }
 
@@ -148,7 +152,7 @@ public sealed class AdminData
             throw new InvalidOperationException($"{entry.Path} не загрузился.");
         AdminFields.CopyValues(disk, entry.Resource);
         entry.Dirty = false;
-        RefreshNotes(entry);
+        RefreshNotesAfter(entry);
         Changed?.Invoke(entry);
     }
 
@@ -173,7 +177,7 @@ public sealed class AdminData
 
         ulong started = Time.GetTicksMsec();
         List<string> errors = _validator.Validate(this, entries.Select(e => e.Resource),
-            itemsChanged: entries.Any(e => e.Tab == AdminTab.Items),
+            itemsChanged: entries.Any(e => e.Tab is AdminTab.Items or AdminTab.Classes),
             abilitiesChanged: entries.Any(e => e.Tab == AdminTab.Abilities));
         if (errors.Count > 0)
             return errors;
@@ -365,9 +369,13 @@ public sealed class AdminData
     /// <see cref="ItemDatabaseDef"/>, таблицы врагов в <see cref="LootTableMapDef"/>). Обновлённый наполовину,
     /// кеш дал бы смесь: магазин выдал бы предмет с новым разбросом бонуса, а справочник проверял бы его по старому.
     /// Поэтому до перезапуска игра целиком работает на старых предметах, после — на новых.
+    /// Классы героя и список классов — тоже нет: правила профиля (<c>ProfileRules</c>) <c>Session</c> строит один раз
+    /// при запуске, а меню и лагерь читают список из ресурса. Новый класс появился бы в меню, а новая игра за него
+    /// не началась бы.
     /// </summary>
     public static bool RefreshesCache(Resource resource) =>
-        resource is not (ItemDatabaseDef or ItemBaseDef or AffixDef or NamedItemDef or LootTableMapDef);
+        resource is not (ItemDatabaseDef or ItemBaseDef or AffixDef or NamedItemDef or LootTableMapDef
+            or HeroClassDef or ProfileRulesDef);
 
     // Игра держит загруженный ресурс в кеше, и все, кто его загрузил, видят один объект (CLAUDE.md, «Данные», 3).
     // CacheMode.Replace читает файл заново в тот же объект: следующий заход возьмёт новые числа. Если ресурса
@@ -441,7 +449,8 @@ public sealed class AdminData
     /// <summary>
     /// Копия ресурса под новым Id рядом с исходным файлом. Подресурсы копируются глубоко, ссылки на другие файлы
     /// остаются ссылками. Копия регистрируется в своём списке (базы, наборы бонусов исходного, именные, набор
-    /// способностей, карта добычи с таблицей исходного врага) и пишется вместе с ним. Сам враг в волны не попадает.
+    /// способностей, карта добычи с таблицей исходного врага, классы правил профиля) и пишется вместе с ним. Сам враг
+    /// в волны не попадает. У копии класса стартовые предметы пусты: предметы исходного принадлежат другому классу.
     /// </summary>
     /// <returns>Новая строка списка или текст ошибки (тогда на диске ничего не изменилось).</returns>
     public (AdminEntry? Copy, List<string> Errors) CreateCopy(AdminEntry source, string newId)
@@ -454,6 +463,13 @@ public sealed class AdminData
         // Duplicate(true) копирует подресурсы без файла, а ресурсы с файлом (ссылки) оставляет общими.
         var copy = (Resource)source.Resource.Duplicate(true);
         copy.Set("Id", newId);
+        if (copy is HeroClassDef heroClass)
+        {
+            heroClass.StartingWeapon1 = "";
+            heroClass.StartingWeapon2 = "";
+            heroClass.StartingShield = "";
+        }
+
         _graph.Adopt(copy, path);
 
         (Resource list, string listPath, Action undo) = Register(source, copy, newId);
@@ -488,9 +504,10 @@ public sealed class AdminData
         {
             AdminTab.Items => AddItem(copy),
             AdminTab.Abilities => AddAbility((AbilityDef)copy),
+            AdminTab.Classes => AddClass((HeroClassDef)copy),
             _ => AddEnemy((EnemyDef)copy),
         };
-        RefreshNotes(entry);
+        RefreshNotesAfter(entry);
         WriteSnapshot();
         GD.Print($"Админка: копия {path} с проверкой и снимком — {Time.GetTicksMsec() - started} мс.");
         Changed?.Invoke(entry);
@@ -526,6 +543,9 @@ public sealed class AdminData
             case AbilityDef:
                 Pool.Abilities.Add((AbilityDef)copy);
                 return (Pool, Pool.ResourcePath, () => Pool.Abilities.Remove((AbilityDef)copy));
+            case HeroClassDef:
+                ProfileRules.Classes.Add((HeroClassDef)copy);
+                return (ProfileRules, ProfileRules.ResourcePath, () => ProfileRules.Classes.Remove((HeroClassDef)copy));
             case EnemyDef enemy:
                 var row = new LootTableEntryDef { EnemyId = newId, Table = TableOf(enemy) };
                 LootMap.Entries.Add(row);
@@ -667,6 +687,24 @@ public sealed class AdminData
         return entry;
     }
 
+    private AdminEntry AddClass(HeroClassDef def)
+    {
+        var entry = new AdminEntry(AdminTab.Classes, def, def.HasShieldSlot ? 1 : 2, "класс героя");
+        _entries.Add(entry);
+        return entry;
+    }
+
+    // Пометки изменённого ресурса; пометки классов зависят и от баз предметов (чьё оружие), поэтому после правки
+    // предмета или класса пересчитываются у всех классов.
+    private void RefreshNotesAfter(AdminEntry entry)
+    {
+        RefreshNotes(entry);
+        if (entry.Tab is not (AdminTab.Items or AdminTab.Classes))
+            return;
+        foreach (AdminEntry heroClass in EntriesOf(AdminTab.Classes))
+            RefreshNotes(heroClass);
+    }
+
     // Пометки о месте в игре: стоит ли враг в волнах, может ли предмет выпасть, предлагается ли способность.
     private void RefreshNotes(AdminEntry entry)
     {
@@ -691,11 +729,50 @@ public sealed class AdminData
                 else if (!LootMap.Entries.Any(e => e?.Table is { NamedChance: > 0f }) && LootMap.DefaultTable is not { NamedChance: > 0f })
                     entry.Notes.Add("Ни в одной таблице добычи нет шанса именного: он нигде не выпадает.");
                 break;
+            case HeroClassDef heroClass:
+                if (string.IsNullOrWhiteSpace(heroClass.StartingWeapon1) && string.IsNullOrWhiteSpace(heroClass.StartingWeapon2))
+                    entry.Notes.Add("У класса нет стартового оружия: новая игра за него начнётся с пустыми руками.");
+                if (!Database.Bases.Any(b => b != null && b.Slot == ItemSlot.Weapon && b.HeroClass == heroClass.Id))
+                    entry.Notes.Add("Нет ни одной базы оружия этого класса. Скопируйте базу на вкладке «Предметы», поставьте копии этот класс и выберите её здесь.");
+                break;
             case AbilityDef ability when !Pool.Abilities.Contains(ability):
                 entry.Notes.Add("Способности нет в наборе ability_pool: в заходе её не предложат.");
                 break;
         }
     }
+
+    // ---------- Выбор по Id ----------
+
+    /// <summary>
+    /// Пункты выбора для строкового поля, в котором лежит Id другого ресурса: класс базы предмета, стартовые оружие
+    /// и щит класса (только базы этого класса). <c>null</c> — поле обычное. Текущее значение, которого в списке нет,
+    /// остаётся отдельным пунктом: карточка не прячет неверные данные.
+    /// </summary>
+    public IReadOnlyList<(string Label, string Value)>? ChoicesFor(Resource resource, string property)
+    {
+        IEnumerable<(string, string)>? options = (resource, property) switch
+        {
+            (ItemBaseDef, nameof(ItemBaseDef.HeroClass)) => ProfileRules.Classes.Where(c => c != null)
+                .Select(c => ($"{c.Title} — {c.Id}", c.Id)),
+            (HeroClassDef c, nameof(HeroClassDef.StartingWeapon1) or nameof(HeroClassDef.StartingWeapon2)) =>
+                BasesOf(c, ItemSlot.Weapon),
+            (HeroClassDef c, nameof(HeroClassDef.StartingShield)) => BasesOf(c, ItemSlot.Shield),
+            _ => null,
+        };
+        if (options == null)
+            return null;
+
+        var choices = new List<(string Label, string Value)> { ("нет", "") };
+        choices.AddRange(options);
+        string current = resource.Get(property).AsString();
+        if (choices.All(c => c.Value != current))
+            choices.Add(($"{current} — нет в списке", current));
+        return choices;
+    }
+
+    private IEnumerable<(string, string)> BasesOf(HeroClassDef heroClass, ItemSlot slot) => Database.Bases
+        .Where(b => b != null && b.Slot == slot && b.HeroClass == heroClass.Id)
+        .Select(b => ($"{(string.IsNullOrEmpty(b.DisplayName) ? b.Id : b.DisplayName)} — {b.Id}", b.Id));
 
     // ---------- Вспомогательное ----------
 

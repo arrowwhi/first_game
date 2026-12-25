@@ -8,7 +8,7 @@ namespace Game.Items;
 /// <summary>
 /// Названия баз, бонусов и именных предметов для виджетов из ресурсов предметов: <see cref="ItemBaseDef.DisplayName"/>,
 /// <see cref="AffixDef.DisplayName"/> и <see cref="NamedItemDef.DisplayName"/> по Id, названия классов героя —
-/// <see cref="HeroClassDef.DisplayName"/> по номеру класса, значки предметов — <see cref="ItemDatabaseDef.IconFor"/>. Бонусы — из всех наборов и
+/// <see cref="HeroClassDef.DisplayName"/> по Id класса, значки предметов — <see cref="ItemDatabaseDef.IconFor"/>. Бонусы — из всех наборов и
 /// у именных предметов (у них бывают бонусы вне наборов). Реализует <see cref="IItemTextSource"/> из общего слоя: виджеты
 /// в shared/ui ресурсов предметов не видят, а экран создаёт этот объект и передаёт его в подсказку через Setup.
 /// Таблицы названий собираются один раз в конструкторе, значки ищет сама база данных; ресурс только читается.
@@ -20,11 +20,11 @@ public sealed class ItemDatabaseTexts : IItemTextSource
     private readonly Dictionary<string, string> _baseNames = new();
     private readonly Dictionary<string, string> _affixNames = new();
     private readonly Dictionary<string, string> _namedNames = new();
-    private readonly Dictionary<HeroClass, string> _classNames = new();
+    private readonly Dictionary<string, string> _classNames = new();
 
     /// <param name="database">Все базы и наборы бонусов. Пустые элементы списков пропускаются.</param>
     /// <param name="classes">
-    /// Классы героя (<c>ProfileRulesDef.Classes</c>); <c>null</c> — названий классов нет, подсказка покажет имя числа.
+    /// Классы героя (<c>ProfileRulesDef.Classes</c>); <c>null</c> — названий классов нет, подсказка покажет Id.
     /// </param>
     public ItemDatabaseTexts(ItemDatabaseDef database, IEnumerable<HeroClassDef>? classes = null)
     {
@@ -32,7 +32,7 @@ public sealed class ItemDatabaseTexts : IItemTextSource
         foreach (HeroClassDef? def in classes ?? [])
         {
             if (def != null)
-                _classNames[def.Class] = def.Title;
+                _classNames[def.Id] = def.Title;
         }
 
         foreach (ItemBaseDef? def in database.Bases)
@@ -72,7 +72,7 @@ public sealed class ItemDatabaseTexts : IItemTextSource
 
     public string? NamedName(string namedId) => _namedNames.GetValueOrDefault(namedId);
 
-    public string? ClassName(HeroClass heroClass) => _classNames.GetValueOrDefault(heroClass);
+    public string? ClassName(string heroClass) => _classNames.GetValueOrDefault(heroClass);
 
     public Texture2D? Icon(ItemInstance item) => _database.IconFor(item);
 }

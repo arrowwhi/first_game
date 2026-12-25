@@ -192,7 +192,7 @@ func run() -> void:
 	user_save_existed = FileAccess.file_exists(user_save)
 
 	print("== Стартовый набор: новая игра")
-	probe.NewGame(root, 1)  # воин (HeroClass.Warrior)
+	probe.NewGame(root, "warrior")
 	# Шаг 13: стартовый набор воина — меч и щит, второе место оружия пусто (лук — у лучника).
 	ok(probe.Item(root, W1).begins_with("sword/L1/Common[]") and probe.Item(root, W2) == "",
 		"новый профиль воина: меч уровня 1, обычный, без бонусов, второе место пусто: %s | %s" % [probe.Item(root, W1), probe.Item(root, W2)])

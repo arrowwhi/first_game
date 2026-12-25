@@ -86,7 +86,7 @@ func run() -> void:
 	db = load("res://data/items/item_database.tres")
 	var user_save := ProjectSettings.globalize_path("user://save.json")
 	var had_save := FileAccess.file_exists(user_save)
-	probe.NewGame(root, 1)  # воин (HeroClass.Warrior)
+	probe.NewGame(root, "warrior")
 	main_packed = load(MAIN)
 	var scene: Node = main_packed.instantiate()
 	scene.set("_lootSeed", 9001)

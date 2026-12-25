@@ -12,7 +12,7 @@ namespace Game.Core.Progression;
 /// и любая другая производная из <see cref="ClassBound"/> — классу, чей приём на ПКМ её читает
 /// (<see cref="HeroClassSpec.MoveStats"/>). Новый класс со щитом или барьером получает строки сам.
 /// Остальные производные работают у любого класса и видны всегда. Без класса (<c>null</c>: профиль без классов,
-/// <see cref="HeroClass.None"/>) видно всё, как до классов.
+/// <see cref="HeroClassId.None"/>) видно всё, как до классов.
 /// </para>
 /// </summary>
 public static class ClassStatRelevance

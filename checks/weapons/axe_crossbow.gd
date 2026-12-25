@@ -5,7 +5,7 @@ extends SceneTree
 #   equip    — топор надевается только воином, арбалет только лучником, чужому отказ WrongClass,
 #              в инвентаре лагеря — «Не тот класс:»;
 #   change   — смена класса: база следует за классом, разложенные очки возвращаются;
-#   save     — сохранение версии 2 и перевод версии 1 (маг по посоху) дают базу класса;
+#   save     — сохранение версии 3 и перевод версии 1 (маг по посоху) дают базу класса;
 #   run      — заход лучником с арбалетом и воином с топором: оружие и модель в руке, клип атаки, урон по врагу
 #              по формуле, характеристики героя = профиль (база класса);
 #   abilities — ability_test.tscn: широкий замах и отбрасывание с топором, пробивание, рикошет и раздвоение с арбалетом.
@@ -19,9 +19,9 @@ const EQUIPMENT := 0
 const BACKPACK := 1
 const W1 := 1
 const W2 := 2
-const WARRIOR := 1
-const ARCHER := 2
-const MAGE := 3
+const WARRIOR := "warrior"
+const ARCHER := "archer"
+const MAGE := "mage"
 const STR := 1
 const AGI := 2
 const INT := 3
@@ -124,21 +124,21 @@ func sec_stats() -> void:
 	print("== Стартовые характеристики классов")
 	var expected := {WARRIOR: [10.0, 0.0, 0.0, 0.0], ARCHER: [0.0, 10.0, 0.0, 0.0], MAGE: [0.0, 0.0, 10.0, 0.0]}
 	for cls in [WARRIOR, ARCHER, MAGE]:
-		fresh_save("stats_%d" % cls)
+		fresh_save("stats_%s" % cls)
 		session.NewGame(cls)
-		ok(bases() == expected[cls], "класс %d: базы Сила/Ловкость/Интеллект/Выносливость %s" % [cls, bases()])
+		ok(bases() == expected[cls], "класс %s: базы Сила/Ловкость/Интеллект/Выносливость %s" % [cls, bases()])
 		ok(probe.StartingPrimary(session, STR) == expected[cls][0] and probe.StartingPrimary(session, INT) == expected[cls][2],
-			"класс %d: стартовая база профиля из данных класса" % cls)
+			"класс %s: стартовая база профиля из данных класса" % cls)
 		# Производные от главной (hero_stat_rules.tres): по 0,02 силы оружия за единицу, Ловкость — 0,01 скорости атаки,
 		# Интеллект — 5 маны. Здоровье от Выносливости, у всех 100.
 		var main_power := {WARRIOR: MELEE_POWER, ARCHER: RANGED_POWER, MAGE: MAGIC_POWER}
-		ok(near(probe.Stat(session, main_power[cls]), 0.2), "класс %d: сила своего типа оружия 0,2 (%s)" % [cls, probe.Stat(session, main_power[cls])])
+		ok(near(probe.Stat(session, main_power[cls]), 0.2), "класс %s: сила своего типа оружия 0,2 (%s)" % [cls, probe.Stat(session, main_power[cls])])
 		for other in [MELEE_POWER, RANGED_POWER, MAGIC_POWER]:
 			if other != main_power[cls]:
-				ok(near(probe.Stat(session, other), 0.0), "класс %d: сила чужого типа %d — 0" % [cls, other])
-		ok(near(probe.Stat(session, MAX_HEALTH), 100.0), "класс %d: здоровье 100 (%s)" % [cls, probe.Stat(session, MAX_HEALTH)])
-		ok(near(probe.Stat(session, MAX_MANA), 100.0 if cls == MAGE else 50.0), "класс %d: мана %s" % [cls, probe.Stat(session, MAX_MANA)])
-		ok(near(probe.Stat(session, ATTACK_SPEED), 1.1 if cls == ARCHER else 1.0), "класс %d: скорость атаки %s" % [cls, probe.Stat(session, ATTACK_SPEED)])
+				ok(near(probe.Stat(session, other), 0.0), "класс %s: сила чужого типа %d — 0" % [cls, other])
+		ok(near(probe.Stat(session, MAX_HEALTH), 100.0), "класс %s: здоровье 100 (%s)" % [cls, probe.Stat(session, MAX_HEALTH)])
+		ok(near(probe.Stat(session, MAX_MANA), 100.0 if cls == MAGE else 50.0), "класс %s: мана %s" % [cls, probe.Stat(session, MAX_MANA)])
+		ok(near(probe.Stat(session, ATTACK_SPEED), 1.1 if cls == ARCHER else 1.0), "класс %s: скорость атаки %s" % [cls, probe.Stat(session, ATTACK_SPEED)])
 
 # ---------- Надеть: только свой класс ----------
 
@@ -153,9 +153,9 @@ func sec_equip() -> void:
 		fresh_save("equip")
 		session.NewGame(c[0])
 		var got: String = probe.EquipNew(session, c[1], W2)
-		ok(got == c[2], "класс %d, %s во второе место: %s" % [c[0], c[1], got])
+		ok(got == c[2], "класс %s, %s во второе место: %s" % [c[0], c[1], got])
 		var kit: String = probe.Kit(session)
-		ok(kit.contains("Weapon2=" + c[1]) == (c[2] == "None"), "класс %d: надето «%s»" % [c[0], kit])
+		ok(kit.contains("Weapon2=" + c[1]) == (c[2] == "None"), "класс %s: надето «%s»" % [c[0], kit])
 	# Топор в первое место воина: меч уходит в рюкзак.
 	fresh_save("equip")
 	session.NewGame(WARRIOR)
@@ -200,18 +200,18 @@ func sec_change() -> void:
 # ---------- Сохранение ----------
 
 func sec_save() -> void:
-	print("== Сохранение версии 2: база класса после загрузки")
-	var path := fresh_save("v2_archer")
+	print("== Сохранение версии 3: база класса после загрузки")
+	var path := fresh_save("v3_archer")
 	session.NewGame(ARCHER)
 	var points: int = probe.LevelUpAndAllocateAll(session, AGI)
 	var before := bases()
 	ok(session.Save(), "лучник с %d очками в Ловкости сохранён" % points)
 	var text := FileAccess.get_file_as_string(path)
-	ok(text.contains("\"version\": 2") and text.contains("\"class\": 2"), "файл версии 2 с классом лучника")
+	ok(text.contains("\"version\": 3") and text.contains("\"class\": \"archer\""), "файл версии 3 с классом лучника")
 	session.NewGame(WARRIOR)
 	ok(bases() == [10.0, 0.0, 0.0, 0.0], "новая игра воином перед загрузкой")
 	var loaded: String = probe.DoLoad(session)
-	ok(loaded.begins_with("ok=True") and probe.Class(session) == ARCHER, "загружено: %s, класс %d" % [loaded, probe.Class(session)])
+	ok(loaded.begins_with("ok=True") and probe.Class(session) == ARCHER, "загружено: %s, класс %s" % [loaded, probe.Class(session)])
 	ok(bases() == before and before == [0.0, 10.0 + points, 0.0, 0.0], "базы после загрузки %s = до сохранения %s" % [bases(), before])
 
 	print("== Сохранение версии 1: маг по посоху")
@@ -222,7 +222,7 @@ func sec_save() -> void:
 	session.NewGame(WARRIOR)
 	loaded = probe.DoLoad(session)
 	ok(loaded.begins_with("ok=True") and loaded.contains("ClassMissing") and probe.Class(session) == MAGE,
-		"версия 1 с посохом в руках: %s, класс %d" % [loaded, probe.Class(session)])
+		"версия 1 с посохом в руках: %s, класс %s" % [loaded, probe.Class(session)])
 	ok(bases() == [1.0, 0.0, 10.0, 0.0], "маг из версии 1: Интеллект 10 (база мага), Сила 1 — только очко, а не 10 воина: %s" % [bases()])
 
 # ---------- Заход ----------
@@ -232,10 +232,10 @@ func dealt_damage(hero: Node) -> Array:
 	hero.connect("DamageDealt", func(t, d, c): dealt.append([t, d, c]))
 	return dealt
 
-func start_run(cls: int, base_id: String) -> Node:
+func start_run(cls: String, base_id: String) -> Node:
 	fresh_save("run_%s" % base_id)
 	session.NewGame(cls)
-	ok(probe.EquipNew(session, base_id, W1) == "None", "%s надет в первое место класса %d" % [base_id, cls])
+	ok(probe.EquipNew(session, base_id, W1) == "None", "%s надет в первое место класса %s" % [base_id, cls])
 	var main: Node = await go(router.GoToRun)
 	var rc: Node = main.get_node("Run")
 	while rc.IsChoosingAbility:

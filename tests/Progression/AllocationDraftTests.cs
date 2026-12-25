@@ -320,7 +320,7 @@ public class AllocationDraftTests
     {
         ProfileRules rules = TestClasses.RulesWithBases(Stats, Levels, Difficulty, 5);
         var catalog = new Game.Core.Save.ItemCatalog([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield], []);
-        HeroProfile profile = HeroProfile.CreateNew(rules, catalog, HeroClass.Archer);
+        HeroProfile profile = HeroProfile.CreateNew(rules, catalog, ClassIds.Archer);
         profile.HeroLevel.AddExperience(100);
         var draft = new AllocationDraft(profile);
 

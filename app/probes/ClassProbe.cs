@@ -14,7 +14,7 @@ namespace Game.App;
 /// Проба сценария checks/camp/hero_classes.gd (классы героя, шаг 13): читает и готовит профиль автозагрузки
 /// <see cref="Session"/> — набор снаряжения, рюкзак, очки, файл сохранения версии 1, классы предметов добычи.
 /// GDScript не видит объектов Core (<c>HeroProfile</c>, <c>ItemInstance</c>), поэтому спрашивает их через этот класс.
-/// Классы передаются числом <see cref="HeroClass"/>: 1 — воин, 2 — лучник, 3 — маг.
+/// Классы передаются строковым Id (<c>HeroClassDef.Id</c>).
 /// Не автозагрузка и ни в одной сцене не стоит: сценарий создаёт её сам.
 /// </summary>
 public partial class ClassProbe : RefCounted
@@ -24,7 +24,7 @@ public partial class ClassProbe : RefCounted
     private static ItemBaseSpec Base(Session s, string baseId) =>
         s.Catalog.TryGetBase(baseId, out ItemBaseSpec? spec) ? spec : throw new ArgumentException($"нет базы {baseId}");
 
-    public int Class(Session s) => (int)P(s).Class;
+    public string Class(Session s) => P(s).Class;
     public bool HasShieldSlot(Session s) => P(s).Equipment.HasShieldSlot;
     public int ActiveWeapon(Session s) => (int)P(s).Equipment.ActiveWeapon;
 
@@ -39,7 +39,7 @@ public partial class ClassProbe : RefCounted
     public int BagIndexOf(Session s, string baseId) => P(s).Backpack.Items.ToList().FindIndex(i => i.Base.Id == baseId);
     public int Unspent(Session s) => P(s).HeroLevel.UnspentPoints;
     public float Strength(Session s) => P(s).Stats.Get(StatId.Strength);
-    public int SpaceNeeded(Session s, int heroClass) => P(s).ClassChangeSpaceNeeded((HeroClass)heroClass);
+    public int SpaceNeeded(Session s, string heroClass) => P(s).ClassChangeSpaceNeeded(heroClass);
 
     // Новый уровень и одно очко в Силу; возвращает свободные очки до раскладки.
     public int LevelUpAndAllocate(Session s)
@@ -97,12 +97,12 @@ public partial class ClassProbe : RefCounted
         return json;
     }
 
-    /// <summary>Пишет в <paramref name="path"/> сохранение текущего профиля (версия 2) с номером класса
-    /// <paramref name="classNumber"/>, которого может не быть в правилах.</summary>
-    public void WriteWithClass(Session s, string path, int classNumber)
+    /// <summary>Пишет в <paramref name="path"/> сохранение текущего профиля с Id класса
+    /// <paramref name="heroClass"/>, которого может не быть в правилах.</summary>
+    public void WriteWithClass(Session s, string path, string heroClass)
     {
         SaveData data = SaveMapper.Capture(P(s));
-        data.Hero!.Class = classNumber;
+        data.Hero!.Class = heroClass;
         File.WriteAllText(path, SaveSerializer.ToJson(data));
     }
 
@@ -114,7 +114,7 @@ public partial class ClassProbe : RefCounted
     }
 
     // Классы предметов на земле: «всего классовых своих» среди предметов-подборов контроллера добычи.
-    public int[] PickupClasses(LootController loot, int heroClass)
+    public int[] PickupClasses(LootController loot, string heroClass)
     {
         int total = 0, classed = 0, own = 0;
         foreach (var pickup in loot.Pickups)
@@ -122,10 +122,10 @@ public partial class ClassProbe : RefCounted
             if (!IsInstanceValid(pickup) || pickup.Item is not { } item)
                 continue;
             total++;
-            if (item.HeroClass == HeroClass.None)
+            if (item.HeroClass == HeroClassId.None)
                 continue;
             classed++;
-            if (item.HeroClass == (HeroClass)heroClass)
+            if (item.HeroClass == heroClass)
                 own++;
         }
         return [total, classed, own];
@@ -169,7 +169,7 @@ public partial class ClassProbe : RefCounted
     public int Allocated(Session s, int stat) => P(s).HeroLevel.AllocatedTo((StatId)stat);
 
     // Смена класса напрямую через профиль (лагерь проверяет hero_classes.gd); итог — имя ClassChangeResult.
-    public string ChangeClass(Session s, int heroClass) => P(s).TryChangeClass((HeroClass)heroClass, s.Catalog).ToString();
+    public string ChangeClass(Session s, string heroClass) => P(s).TryChangeClass(heroClass, s.Catalog).ToString();
 
     // Урон предмета в месте slot (число EquipSlot) с учётом уровня; 0 — места нет или в нём не оружие.
     public float SlotDamage(Session s, int slot) => P(s).Equipment.Get((EquipSlot)slot)?.Damage ?? 0f;

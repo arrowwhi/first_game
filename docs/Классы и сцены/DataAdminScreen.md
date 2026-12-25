@@ -4,7 +4,7 @@ tags: [класс, сцена, интерфейс, отладка]
 
 # DataAdminScreen
 
-Экран админки данных: вкладки «Предметы», «Способности», «Враги», карточка выбранного ресурса, превью, кнопки «Сохранить», «Отменить», «Создать копию», «Назад». Класс `Game.DevTools.DataAdminScreen : Control`, файлы `features/dev_tools/admin/DataAdminScreen.cs` и `features/dev_tools/admin/data_admin_screen.tscn`. Как работает админка целиком — [[Админка данных]].
+Экран админки данных: вкладки «Предметы», «Способности», «Враги», «Классы», карточка выбранного ресурса, превью, кнопки «Сохранить», «Отменить», «Создать копию», «Назад». Класс `Game.DevTools.DataAdminScreen : Control`, файлы `features/dev_tools/admin/DataAdminScreen.cs` и `features/dev_tools/admin/data_admin_screen.tscn`. Как работает админка целиком — [[Админка данных]].
 
 Презентер по MVP (`CLAUDE.md`, «Интерфейс»): модель — [[AdminData]], вид — сцена и виджеты из `admin/widgets/`. Виджеты только показывают и сообщают сигналами; модель меняет этот скрипт, а по её событию `AdminData.Changed` перерисовывает список, заголовок, превью и кнопки.
 
@@ -17,10 +17,10 @@ DataAdminScreen (Control, тема ui_theme.tres)
 ├─ Background (ColorRect)
 ├─ Margin → Box (VBoxContainer)
 │  ├─ Header: Title «Админка данных», WriteHint (почему запись выключена), Back «Назад»
-│  ├─ ApplyNotice (Label): когда подействует записанное — после перезапуска (предметы, добыча)
+│  ├─ ApplyNotice (Label): когда подействует записанное — после перезапуска (предметы, добыча, классы)
 │  │  и/или со следующего захода (враги, способности); копится до выхода из админки
 │  ├─ Split (HSplitContainer)
-│  │  ├─ Tabs (TabContainer): Items, Abilities, Enemies — три AdminList
+│  │  ├─ Tabs (TabContainer): Items, Abilities, Enemies, Classes — четыре AdminList
 │  │  └─ Right: EntryTitle, EntryInfo (вид · путь · «изменено»), Notes (пометки),
 │  │     Actions: Save, Revert, Copy; Body (HSplitContainer):
 │  │       CardScroll → Card (AdminCard)
@@ -41,7 +41,7 @@ DataAdminScreen (Control, тема ui_theme.tres)
 
 ## Для проверок скриптом
 
-`ApplyNoticeText`, `EntryIds(tab)`, `Select(tab, id)`, `FieldDescriptions()`, `EditField(property, value)`, `IsDirty`, `NotesOf`, `ResourceOf`, `SaveAll()`, `Resave(tab, id)`, `ResaveAll()`, `RequestCopy(id)`, `StatusText`, `CanWrite`, кнопки и виджеты. Номер вкладки: 0 — предметы, 1 — способности, 2 — враги (`AdminTab`).
+`ApplyNoticeText`, `EntryIds(tab)`, `Select(tab, id)`, `FieldDescriptions()`, `EditField(property, value)`, `IsDirty`, `NotesOf`, `ResourceOf`, `SaveAll()`, `Resave(tab, id)`, `ResaveAll()`, `RequestCopy(id)`, `StatusText`, `CanWrite`, кнопки и виджеты. Номер вкладки: 0 — предметы, 1 — способности, 2 — враги, 3 — классы (`AdminTab`).
 
 ## Связи
 

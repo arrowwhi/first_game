@@ -16,7 +16,7 @@ namespace Game.Core.Items;
 /// Правило класса (DESIGN.md, 6.6): в места для оружия встаёт только оружие класса героя (<see cref="Class"/>),
 /// в место щита — только щит этого класса и только у класса со слотом щита (<see cref="HasShieldSlot"/>).
 /// Броня и амулет без класса, их надевает любой. Класс задаёт профиль героя (<c>HeroProfile</c>); экипировка,
-/// созданная отдельно, без класса (<see cref="HeroClass.None"/>): тогда проверки класса нет и слот щита есть.
+/// созданная отдельно, без класса (<see cref="HeroClassId.None"/>): тогда проверки класса нет и слот щита есть.
 /// </para>
 /// Отказ (неподходящее место, предмет уже надет, чужой класс) возвращается как <c>false</c> и ничего не меняет;
 /// причину отдаёт <see cref="CheckEquip"/>. Исключения — только на ошибки вызова: <c>null</c>, число вне перечисления.
@@ -49,10 +49,10 @@ public sealed class Equipment
     public event Action<bool>? ShieldActiveChanged;
 
     /// <summary>
-    /// Класс героя: чьё оружие и щит принимают места. <see cref="HeroClass.None"/> — класс не задан, проверки класса нет.
+    /// Id класса героя: чьё оружие и щит принимают места. <see cref="HeroClassId.None"/> — класс не задан, проверки класса нет.
     /// Меняет только профиль героя через <see cref="SetClass"/>.
     /// </summary>
-    public HeroClass Class { get; private set; } = HeroClass.None;
+    public string Class { get; private set; } = HeroClassId.None;
 
     /// <summary>Есть ли у класса героя слот щита. Без класса — есть.</summary>
     public bool HasShieldSlot { get; private set; } = true;
@@ -125,15 +125,15 @@ public sealed class Equipment
 
     /// <summary>
     /// Подходит ли предмет классу: <see cref="EquipRefusal.NoShieldSlot"/>, <see cref="EquipRefusal.WrongClass"/>
-    /// или <see cref="EquipRefusal.None"/>. Место и «уже надет» не проверяются. Класс <see cref="HeroClass.None"/>
+    /// или <see cref="EquipRefusal.None"/>. Место и «уже надет» не проверяются. Класс <see cref="HeroClassId.None"/>
     /// принимает всё; предмет без класса (броня, амулет) подходит любому классу.
     /// </summary>
-    public static EquipRefusal ClassRefusal(ItemInstance item, HeroClass heroClass, bool hasShieldSlot)
+    public static EquipRefusal ClassRefusal(ItemInstance item, string heroClass, bool hasShieldSlot)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (item.Slot == ItemSlot.Shield && !hasShieldSlot)
             return EquipRefusal.NoShieldSlot;
-        if (heroClass != HeroClass.None && item.HeroClass != HeroClass.None && item.HeroClass != heroClass)
+        if (heroClass != HeroClassId.None && item.HeroClass != HeroClassId.None && item.HeroClass != heroClass)
             return EquipRefusal.WrongClass;
         return EquipRefusal.None;
     }
@@ -142,13 +142,12 @@ public sealed class Equipment
     /// Меняет класс экипировки. Содержимое мест не трогает: вызывающий (<c>HeroProfile</c>) заранее снимает всё,
     /// что новому классу не подходит. Модификаторы не меняются: предметы те же.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Класс вне перечисления.</exception>
+    /// <exception cref="ArgumentNullException">Класс равен <c>null</c>.</exception>
     /// <exception cref="InvalidOperationException">В местах лежит то, что новый класс не принимает: ничего не изменилось.</exception>
     // internal — только для профиля героя: снаружи сборки класс экипировки не меняют (как friend в C++).
-    internal void SetClass(HeroClass heroClass, bool hasShieldSlot)
+    internal void SetClass(string heroClass, bool hasShieldSlot)
     {
-        if (!Enum.IsDefined(heroClass))
-            throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Неизвестный класс героя.");
+        ArgumentNullException.ThrowIfNull(heroClass);
         foreach (EquipSlot slot in Enum.GetValues<EquipSlot>())
         {
             if (_items[Index(slot)] is { } item && ClassRefusal(item, heroClass, hasShieldSlot) != EquipRefusal.None)

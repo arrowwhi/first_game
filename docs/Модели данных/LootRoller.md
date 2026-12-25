@@ -12,8 +12,8 @@ public static class LootRoller
     public static LootDrop Roll(LootTableSpec table, Random rng);
     public static LootDrop Roll(LootTableSpec table, IReadOnlyDictionary<Rarity, float> rarityFloor, Random rng);
     public static ItemBaseSpec PickBase(IReadOnlyList<ItemBaseSpec> bases, Random rng);
-    public static ItemBaseSpec PickBase(IReadOnlyList<ItemBaseSpec> bases, HeroClass heroClass, float ownClassChance, Random rng);
-    public static int PickBaseIndex(IReadOnlyList<ItemBaseSpec> bases, HeroClass heroClass, float ownClassChance, Random rng);
+    public static ItemBaseSpec PickBase(IReadOnlyList<ItemBaseSpec> bases, string heroClass, float ownClassChance, Random rng);
+    public static int PickBaseIndex(IReadOnlyList<ItemBaseSpec> bases, string heroClass, float ownClassChance, Random rng);
     public static NamedItemSpec PickNamed(IReadOnlyList<NamedItemSpec> named, Random rng);
 }
 ```
@@ -43,7 +43,7 @@ public static class LootRoller
 
 ## PickBase с классом (шаг 13)
 
-«Чаще своё» ([[Классы героя]]). Сначала база выбирается равновероятно, как выше. Если у неё есть класс ([[HeroClass]]), второй бросок `NextDouble() < ownClassChance` выбирает группу: классовые базы своего класса или чужих; внутри группы — снова равновероятно. Пустая группа заменяется другой. Доля классовых баз против брони и амулета не меняется, меняется только состав внутри классовых: при шансе 0,7 и трёх классах своих среди классовых 70%. С `HeroClass.None` второго броска нет: результат и расход генератора те же, что у `PickBase(bases, rng)`. Проверки: те же, что у `PickBase`, плюс класс внутри перечисления и шанс в [0, 1] (`ArgumentOutOfRangeException`). `PickBaseIndex` отдаёт номер базы в списке: он нужен магазину, где наборы бонусов идут по номеру базы ([[Shop]], [[ShopStockSource]]). Вызывают [[LootController]] (класс и шанс от [[Main]]) и `Shop.Restock`.
+«Чаще своё» ([[Классы героя]]). Сначала база выбирается равновероятно, как выше. Если у неё есть класс ([[HeroClassId]]), второй бросок `NextDouble() < ownClassChance` выбирает группу: классовые базы своего класса или чужих; внутри группы — снова равновероятно. Пустая группа заменяется другой. Доля классовых баз против брони и амулета не меняется, меняется только состав внутри классовых: при шансе 0,7 и трёх классах своих среди классовых 70%. С `HeroClassId.None` второго броска нет: результат и расход генератора те же, что у `PickBase(bases, rng)`. Проверки: те же, что у `PickBase`, плюс класс внутри перечисления и шанс в [0, 1] (`ArgumentOutOfRangeException`). `PickBaseIndex` отдаёт номер базы в списке: он нужен магазину, где наборы бонусов идут по номеру базы ([[Shop]], [[ShopStockSource]]). Вызывают [[LootController]] (класс и шанс от [[Main]]) и `Shop.Restock`.
 
 ## PickNamed
 

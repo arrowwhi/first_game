@@ -347,7 +347,7 @@ public partial class InventoryScreen : Control
 
     // Смена класса меняет, что можно надеть, и слот щита: перерисовать всё. Само действие пришло извне (лагерь),
     // поэтому сигналов наружу нет: сохраняет тот, кто сменил класс.
-    private void OnClassChanged(HeroClass heroClass)
+    private void OnClassChanged(string heroClass)
     {
         if (!_inAction)
             RefreshAll();
@@ -619,7 +619,7 @@ public partial class InventoryScreen : Control
         }
         // Слот щита у класса без щита виден, но выключен: тень и курсор запрета, предметы в него не бросаются.
         _shieldCell.Disabled = profile is not null && !profile.Equipment.HasShieldSlot;
-        _tooltip.HeroClass = profile?.Class ?? HeroClass.None;
+        _tooltip.HeroClass = profile?.Class ?? HeroClassId.None;
 
         Backpack? backpack = profile?.Backpack;
         if (backpack is not null)

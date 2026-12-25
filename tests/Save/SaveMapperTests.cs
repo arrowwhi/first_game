@@ -140,7 +140,7 @@ public class SaveMapperTests
     public void RoundTrip_CreateNew_StartingItemsAndShopStock_NoWarnings()
     {
         ProfileRules rules = ClassRules;
-        HeroProfile original = HeroProfile.CreateNew(rules, Catalog, HeroClass.Warrior);
+        HeroProfile original = HeroProfile.CreateNew(rules, Catalog, ClassIds.Warrior);
         original.RestockShop(StockSource(), new Random(7));
         Assert.NotEmpty(original.Shop!.Stock);
 
@@ -155,8 +155,8 @@ public class SaveMapperTests
         foreach (EquipSlot slot in new[] { EquipSlot.Weapon1, EquipSlot.Weapon2, EquipSlot.Shield })
             AssertSameItem(original.Equipment.Get(slot), loaded.Equipment.Get(slot));
         Assert.True(loaded.Equipment.IsShieldActive);
-        Assert.Equal(HeroClass.Warrior, loaded.Class);
-        Assert.Equal([HeroClass.Warrior], loaded.StartingKitsGiven);
+        Assert.Equal(ClassIds.Warrior, loaded.Class);
+        Assert.Equal([ClassIds.Warrior], loaded.StartingKitsGiven);
         Assert.Equal(original.Shop.Stock.Count, loaded.Shop!.Stock.Count);
         for (int i = 0; i < original.Shop.Stock.Count; i++)
             AssertSameItem(original.Shop.Stock[i], loaded.Shop.Stock[i]);

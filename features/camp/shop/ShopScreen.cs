@@ -344,7 +344,7 @@ public partial class ShopScreen : Control
 
     // Класс влияет на подсветку чужих предметов в подсказке. Ассортимент при смене класса не обновляется:
     // класс берётся на момент обновления (DESIGN.md, 6.6), а обновление — после захода.
-    private void OnClassChanged(HeroClass heroClass) => Refresh();
+    private void OnClassChanged(string heroClass) => Refresh();
 
     private void OnCellDoubleClicked(Variant address)
     {

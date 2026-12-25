@@ -11,14 +11,14 @@ public sealed class HeroProfile
 {
     public HeroProfile(ProfileRules rules);
     public HeroProfile(ProfileRules rules, HeroLevel heroLevel, Wallet wallet, DifficultyTiers tiers,
-        IEnumerable<ItemInstance>? shopStock = null, HeroClass? heroClass = null,
-        IEnumerable<HeroClass>? startingKitsGiven = null, int endlessBest = 0);
-    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog, HeroClass heroClass);
+        IEnumerable<ItemInstance>? shopStock = null, string? heroClass = null,
+        IEnumerable<string>? startingKitsGiven = null, int endlessBest = 0);
+    public static HeroProfile CreateNew(ProfileRules rules, IItemCatalog catalog, string heroClass);
 
     public ProfileRules Rules { get; }
-    public HeroClass Class { get; }
-    public IReadOnlyCollection<HeroClass> StartingKitsGiven { get; }
-    public event Action<HeroClass>? ClassChanged;
+    public string Class { get; }
+    public IReadOnlyCollection<string> StartingKitsGiven { get; }
+    public event Action<string>? ClassChanged;
     public StatBlock Stats { get; }
     public HeroLevel HeroLevel { get; }
     public Equipment Equipment { get; }
@@ -30,16 +30,16 @@ public sealed class HeroProfile
 
     public bool RecordEndlessDepth(int roomsCleared);
     public void RestockShop(ShopStockSource source, Random rng);
-    public int ClassChangeSpaceNeeded(HeroClass target);
-    public ClassChangeResult TryChangeClass(HeroClass target, IItemCatalog catalog);
+    public int ClassChangeSpaceNeeded(string target);
+    public ClassChangeResult TryChangeClass(string target, IItemCatalog catalog);
 }
 ```
 
 | Член | Смысл |
 |---|---|
 | `Rules` | правила профиля, [[ProfileRules]] |
-| `Class` | класс героя ([[HeroClass]], шаг 13); хранится в `Equipment.Class`. У правил без классов — `None` |
-| `StartingKitsGiven` | классы, которым стартовый набор уже выдан: второй раз набор не выдаётся |
+| `Class` | класс героя ([[HeroClassId]], шаг 13); хранится в `Equipment.Class`. У правил без классов — `None` |
+| `StartingKitsGiven` | классы, которым стартовый набор уже выдан: второй раз набор не выдаётся; класс с пустым набором сюда не попадает |
 | `ClassChanged` | класс сменён (`TryChangeClass`); приходит один раз в конце смены |
 | `ClassChangeSpaceNeeded(target)` | сколько свободных ячеек рюкзака нужно для смены класса; 0 — для текущего и неизвестного класса |
 | `TryChangeClass(target, catalog)` | сменить класс одной операцией ([[ClassChangeResult]], [[Классы героя]]) |

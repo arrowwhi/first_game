@@ -191,7 +191,7 @@ func run() -> void:
 	var a := fresh_dir("a")
 	var a_path := a + "/save.json"
 	ok(use_save(a_path).begins_with("ok=False missing=True"), "файла нет")
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	var menu: Node = await go(router.GoToMainMenu)
 	ok(menu != null and menu.name == "MainMenu", "открыто главное меню")
 	ok(router.ChangeCount == 1 and scene_changes == 1, "одна смена сцены (%d, %d)" % [router.ChangeCount, scene_changes])
@@ -375,7 +375,7 @@ func run() -> void:
 	ok(menu.MessageText == "", "сообщения нет")
 	await shot("08_menu_with_save")
 	# Профиль в памяти затираем: «Продолжить» должна взять всё из файла, как после перезапуска игры.
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	ok(probe.Describe(session).begins_with("lvl=1 exp=0"), "в памяти пустой профиль")
 	changes = router.ChangeCount
 	menu_btn(menu, "Continue").pressed.emit()
@@ -460,7 +460,7 @@ func run() -> void:
 	print("== 11. Файл новой версии")
 	var c := fresh_dir("c")
 	var c_path := c + "/save.json"
-	var v99 := json_keep.replace("\"version\": 2", "\"version\": 99")
+	var v99 := json_keep.replace("\"version\": 3", "\"version\": 99")
 	ok(v99 != json_keep, "собран файл версии 99")
 	write(c_path, v99)
 	var mtime := FileAccess.get_modified_time(c_path)
@@ -507,7 +507,7 @@ func run() -> void:
 	var f := fresh_dir("f")
 	var f_path := f + "/save.json"
 	use_save(f_path)
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	session.ShopRestockDue = false
 	camp = await go(router.GoToCamp)
 	var shop: Control = camp.get_node("Layout/Tabs/ShopScreen")
@@ -678,7 +678,7 @@ func cycle10() -> void:
 	var g := fresh_dir("g")
 	var g_path := g + "/save.json"
 	ok(use_save(g_path).begins_with("ok=False missing=True"), "файла нет")
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	var menu: Node = await go(router.GoToMainMenu)
 	menu_btn(menu, "NewGame").pressed.emit()
 	var camp: Node = await go(func(): pick_class(menu))
@@ -759,7 +759,7 @@ func cycle10() -> void:
 	# ---- «Перезапуск»: профиль в памяти затёрт, файл читается заново ----
 	var saved_desc: String = probe.Describe(session)
 	menu = await go(camp_btn(camp, "Menu").pressed.emit)
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	ok(probe.Describe(session) != saved_desc, "профиль в памяти затёрт")
 	ok(menu_btn(menu, "Continue").visible, "«Продолжить» видна")
 	camp = await go(menu_btn(menu, "Continue").pressed.emit)
@@ -805,7 +805,7 @@ func direct_run() -> void:
 	var h := fresh_dir("h")
 	var h_path := h + "/save.json"
 	ok(use_save(h_path).begins_with("ok=False missing=True"), "файла нет")
-	session.NewGame(1)  # воин: класс по умолчанию (HeroClass.Warrior)
+	session.NewGame("warrior")  # воин: класс по умолчанию
 	change_scene_to_file("res://app/main.tscn")
 	await frames(5)
 	var main: Node = current_scene

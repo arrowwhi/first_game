@@ -69,15 +69,14 @@ public partial class BalanceKitProbe : RefCounted
         if (kit.ValueKind != JsonValueKind.Object)
             throw new ArgumentException($"набора «{kitName}» нет в {kitsPath}");
 
-        // Класс героя по сборке набора (шаг 13): чужое для класса оружие и щит экипировка не примет.
-        string build = kit.GetProperty("build").GetString()!;
-        HeroClass heroClass = build switch
-        {
-            "Melee" => HeroClass.Warrior,
-            "Bow" => HeroClass.Archer,
-            "Staff" => HeroClass.Mage,
-            _ => throw new ArgumentException($"сборка «{build}» набора «{kitName}» не задаёт класс героя"),
-        };
+        // Класс героя — класс базы оружия в первом месте (шаг 13): чужое для класса оружие и щит экипировка не примет.
+        string weaponId = kit.GetProperty("items").EnumerateArray()
+            .Where(i => i.GetProperty("slot").GetString() == nameof(EquipSlot.Weapon1))
+            .Select(i => i.GetProperty("baseId").GetString()!)
+            .FirstOrDefault() ?? throw new ArgumentException($"в наборе «{kitName}» нет оружия: класс героя не определить");
+        if (!session.Catalog.TryGetBase(weaponId, out ItemBaseSpec? weapon))
+            throw new ArgumentException($"базы «{weaponId}» набора «{kitName}» нет в справочнике");
+        string heroClass = weapon.HeroClass;
         session.NewGame(heroClass);
         HeroProfile profile = session.Profile;
 

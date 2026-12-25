@@ -310,7 +310,7 @@ public partial class StatsScreen : Control
 
     // Смена класса вернула все разложенные очки (DESIGN.md, 6.6): прежний черновик считался от другой раскладки,
     // поэтому он пересоздаётся пустым, как при новом профиле.
-    private void OnClassChanged(HeroClass heroClass)
+    private void OnClassChanged(string heroClass)
     {
         if (_profile is not null)
             Setup(_profile);

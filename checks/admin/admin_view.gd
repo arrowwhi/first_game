@@ -12,6 +12,7 @@ extends SceneTree
 const ITEMS := 0
 const ABILITIES := 1
 const ENEMIES := 2
+const CLASSES := 3
 
 var checks := 0
 var fails := 0
@@ -56,7 +57,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = checks_tmp() + "/save.json"
-	session.NewGame(1)
+	session.NewGame("warrior")
 
 	# ---------- Вход из меню и выход ----------
 	router.GoToMainMenu()
@@ -202,6 +203,34 @@ func run() -> void:
 	await frames(2)
 	ok(a.ResourceOf(ENEMIES, "elite_warrior").IsElite, "у elite_warrior флаг элиты включён")
 
+	# ---------- Классы героя ----------
+	var profile_rules: Resource = load("res://data/progression/profile_rules.tres")
+	var want_classes := []
+	for c in profile_rules.Classes: want_classes.append(c.Id)
+	ok(Array(a.EntryIds(CLASSES)) == want_classes and want_classes.size() > 0, "классы: весь список Classes по порядку (%s)" % [want_classes])
+	for c in profile_rules.Classes:
+		a.Select(CLASSES, c.Id)
+		await frames(2)
+		ok(a.EnemyPreview.visible and a.EnemyPreview.ModelName == "Model_" + c.Id and a.EnemyPreview.PlayingClip != "",
+			"превью класса %s: модель %s, клип %s" % [c.Id, a.EnemyPreview.ModelName, a.EnemyPreview.PlayingClip])
+		ok(a.NotesOf(CLASSES, c.Id) == "", "у класса %s пометок нет: %s" % [c.Id, a.NotesOf(CLASSES, c.Id)])
+	a.Select(CLASSES, "warrior")
+	await frames(2)
+	var class_rows := {}
+	for r in a.FieldDescriptions():
+		var p: PackedStringArray = r.split("|")
+		if not class_rows.has(p[0]): class_rows[p[0]] = p
+	for prop in ["DisplayName", "HasShieldSlot", "BaseStrength", "BaseAgility", "BaseIntelligence", "BaseEndurance"]:
+		ok(class_rows.has(prop) and class_rows[prop][3] == "True" and class_rows[prop][1] != prop, "класс: поле %s правится и подписано" % prop)
+	for prop in ["StartingWeapon1", "StartingWeapon2", "StartingShield"]:
+		ok(class_rows.has(prop) and class_rows[prop][2] == "8" and class_rows[prop][3] == "True", "класс: %s — выбор из списка" % prop)
+	ok(class_rows["Id"][3] == "False" and class_rows["SecondaryMove"][3] == "False" and class_rows["Model"][3] == "False",
+		"класс: Id, приём и модель только читаются")
+	a.Select(ITEMS, "sword")
+	await frames(1)
+	ok(Array(a.FieldDescriptions()).any(func(r): return r.begins_with("HeroClass|") and r.split("|")[2] == "8" and r.split("|")[3] == "True"),
+		"класс базы предмета — выбор из списка")
+
 	# ---------- Поиск и фильтр ----------
 	a.Select(ITEMS, "sword")
 	await frames(1)
@@ -224,7 +253,7 @@ func run() -> void:
 	list.KindFilter.item_selected.emit(0)
 
 	# ---------- Размеры ----------
-	for tab in [ITEMS, ABILITIES, ENEMIES]:
+	for tab in [ITEMS, ABILITIES, ENEMIES, CLASSES]:
 		a.Select(tab, a.EntryIds(tab)[0])
 		await frames(2)
 		var need: Vector2 = a.get_node("Margin").get_combined_minimum_size()

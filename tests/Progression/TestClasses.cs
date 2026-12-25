@@ -11,16 +11,16 @@ namespace Game.Core.Tests.Progression;
 /// </summary>
 internal static class TestClasses
 {
-    public static readonly HeroClassSpec Warrior = new(HeroClass.Warrior, hasShieldSlot: true,
+    public static readonly HeroClassSpec Warrior = new(ClassIds.Warrior, hasShieldSlot: true,
     [
         new StartingItem(EquipSlot.Weapon1, TestItems.Sword.Id, Rarity.Common, 1),
         new StartingItem(EquipSlot.Shield, TestItems.Shield.Id, Rarity.Common, 1),
     ]);
 
-    public static readonly HeroClassSpec Archer = new(HeroClass.Archer, hasShieldSlot: false,
+    public static readonly HeroClassSpec Archer = new(ClassIds.Archer, hasShieldSlot: false,
         [new StartingItem(EquipSlot.Weapon1, TestItems.Bow.Id, Rarity.Common, 1)]);
 
-    public static readonly HeroClassSpec Mage = new(HeroClass.Mage, hasShieldSlot: false,
+    public static readonly HeroClassSpec Mage = new(ClassIds.Mage, hasShieldSlot: false,
         [new StartingItem(EquipSlot.Weapon1, TestItems.Staff.Id, Rarity.Common, 1)]);
 
     public static readonly HeroClassSpec[] All = [Warrior, Archer, Mage];
@@ -31,9 +31,9 @@ internal static class TestClasses
     /// </summary>
     public static readonly HeroClassSpec[] WithBases =
     [
-        new(HeroClass.Warrior, true, Warrior.StartingItems, new Dictionary<StatId, float> { [StatId.Strength] = 10f }),
-        new(HeroClass.Archer, false, Archer.StartingItems, new Dictionary<StatId, float> { [StatId.Agility] = 10f }),
-        new(HeroClass.Mage, false, Mage.StartingItems, new Dictionary<StatId, float> { [StatId.Intelligence] = 10f }),
+        new(ClassIds.Warrior, true, Warrior.StartingItems, new Dictionary<StatId, float> { [StatId.Strength] = 10f }),
+        new(ClassIds.Archer, false, Archer.StartingItems, new Dictionary<StatId, float> { [StatId.Agility] = 10f }),
+        new(ClassIds.Mage, false, Mage.StartingItems, new Dictionary<StatId, float> { [StatId.Intelligence] = 10f }),
     ];
 
     /// <summary>Доля своего класса, как в данных игры.</summary>
@@ -47,7 +47,7 @@ internal static class TestClasses
         int backpackCapacity,
         ShopRules? shop = null,
         PriceRules? prices = null) =>
-        new(stats, levels, difficulty, backpackCapacity, All, HeroClass.Warrior, OwnChance, shop, prices);
+        new(stats, levels, difficulty, backpackCapacity, All, ClassIds.Warrior, OwnChance, shop, prices);
 
     /// <summary>Правила с тремя классами со своей стартовой базой (<see cref="WithBases"/>), воин по умолчанию.</summary>
     public static ProfileRules RulesWithBases(
@@ -57,5 +57,5 @@ internal static class TestClasses
         int backpackCapacity,
         ShopRules? shop = null,
         PriceRules? prices = null) =>
-        new(stats, levels, difficulty, backpackCapacity, WithBases, HeroClass.Warrior, OwnChance, shop, prices);
+        new(stats, levels, difficulty, backpackCapacity, WithBases, ClassIds.Warrior, OwnChance, shop, prices);
 }

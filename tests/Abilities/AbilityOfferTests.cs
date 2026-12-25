@@ -330,7 +330,7 @@ public class AbilityOfferTests
             new DifficultyRules([new TierSpec(1, 1, new Dictionary<Rarity, float> { [Rarity.Common] = 1f })]),
             backpackCapacity: 5);
         var catalog = new ItemCatalog([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield], []);
-        HeroProfile archer = HeroProfile.CreateNew(rules, catalog, HeroClass.Archer);
+        HeroProfile archer = HeroProfile.CreateNew(rules, catalog, ClassIds.Archer);
         // Меч в рюкзаке лучника не надеть: в местах для оружия только лук.
         Assert.False(archer.Equipment.CanEquip(TestItems.Make(TestItems.Sword), EquipSlot.Weapon2));
         WeaponType[] weapons = new[] { EquipSlot.Weapon1, EquipSlot.Weapon2 }

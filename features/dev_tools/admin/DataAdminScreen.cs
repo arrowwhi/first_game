@@ -11,7 +11,7 @@ using Godot;
 namespace Game.DevTools;
 
 /// <summary>
-/// Админка данных: просмотр и правка предметов, способностей и врагов прямо в файлах <c>.tres</c>. Открывается
+/// Админка данных: просмотр и правка предметов, способностей, врагов и классов героя прямо в файлах <c>.tres</c>. Открывается
 /// из главного меню кнопкой «Админка», которая есть только в отладочной сборке (<c>OS.IsDebugBuild()</c>);
 /// сцену грузит и показывает автозагрузка <c>SceneRouter</c>, путь к сцене знает только она. Назад в меню —
 /// «Назад» или Esc: экран шлёт <see cref="MenuRequested"/>, роутер переходит.
@@ -32,6 +32,7 @@ public partial class DataAdminScreen : Control
     [Export] private AdminList _itemsList = null!;
     [Export] private AdminList _abilitiesList = null!;
     [Export] private AdminList _enemiesList = null!;
+    [Export] private AdminList _classesList = null!;
     [Export] private AdminCard _card = null!;
     [Export] private Label _entryTitle = null!;
     [Export] private Label _entryInfo = null!;
@@ -69,9 +70,11 @@ public partial class DataAdminScreen : Control
     private AdminEntry? _cardEntry;
     private bool _leaveArmed;
     // Что уже записано за этот вход в админку: ресурсы, которые игра подхватит только после перезапуска
-    // (предметы, карта добычи), и те, что действуют со следующего захода (враги, способности).
+    // (предметы, карта добычи, классы героя), и те, что действуют со следующего захода (враги, способности).
     private bool _restartPending;
     private bool _nextRunPending;
+
+    private static readonly AdminTab[] Tabs = [AdminTab.Items, AdminTab.Abilities, AdminTab.Enemies, AdminTab.Classes];
 
     private AdminTab CurrentTab => (AdminTab)_tabs.CurrentTab;
 
@@ -179,6 +182,7 @@ public partial class DataAdminScreen : Control
         _itemsList.SetKinds(AdminData.ItemKinds);
         _abilitiesList.SetKinds(AdminData.AbilityKinds);
         _enemiesList.SetKinds(_data.EnemyKinds);
+        _classesList.SetKinds(AdminData.ClassKinds);
         for (int i = 0; i < _tabTitles.Length && i < _tabs.GetTabCount(); i++)
             _tabs.SetTabTitle(i, _tabTitles[i]);
 
@@ -186,6 +190,7 @@ public partial class DataAdminScreen : Control
         _itemsList.RowSelected += key => OnRowSelected(AdminTab.Items, key);
         _abilitiesList.RowSelected += key => OnRowSelected(AdminTab.Abilities, key);
         _enemiesList.RowSelected += key => OnRowSelected(AdminTab.Enemies, key);
+        _classesList.RowSelected += key => OnRowSelected(AdminTab.Classes, key);
         _tabs.TabChanged += _ => OnTabChanged();
         _card.FieldEdited += OnFieldEdited;
         _saveButton.Pressed += () => SaveAll();
@@ -203,7 +208,7 @@ public partial class DataAdminScreen : Control
         _writeHint.Text = _data.WriteBlockedReason;
         _writeHint.Visible = !_data.CanWrite;
 
-        foreach (AdminTab tab in new[] { AdminTab.Items, AdminTab.Abilities, AdminTab.Enemies })
+        foreach (AdminTab tab in Tabs)
             _selected[tab] = _data.EntriesOf(tab).FirstOrDefault();
         RefreshLists();
         ShowSelected();
@@ -286,8 +291,8 @@ public partial class DataAdminScreen : Control
         _selected[copy.Tab] = copy;
         RefreshLists();
         ShowSelected();
-        // Копия предмета пишет item_database, копия врага — loot_map (кеш не обновляется), копия способности —
-        // ability_pool (обновляется).
+        // Копия предмета пишет item_database, врага — loot_map, класса — profile_rules (кеш не обновляется), копия
+        // способности — ability_pool (обновляется).
         MarkApplied(restart: copy.Tab != AdminTab.Abilities, nextRun: copy.Tab == AdminTab.Abilities);
         SetStatus($"Создана копия {copy.Path}, она записана в свой список.{SnapshotSuffix()}", OkColor);
         ListFor(CurrentTab).FocusSearch();
@@ -338,7 +343,7 @@ public partial class DataAdminScreen : Control
 
         _leaveArmed = false;
         // Записи Core предметов игра строит при запуске (справочник Session, списки базы): новые числа предметов
-        // в заходе — после перезапуска. Враги и способности читаются из ресурсов и меняются со следующего захода.
+        // в заходе — после перезапуска. Классы — тоже: правила профиля Session строит при запуске. Враги и способности читаются из ресурсов и меняются со следующего захода.
         MarkApplied(restart: entries.Any(e => !AdminData.RefreshesCache(e.Resource)),
             nextRun: entries.Any(e => AdminData.RefreshesCache(e.Resource)));
         SetStatus(_savedText + SnapshotSuffix(), _data.SnapshotProblem == "" ? OkColor : ErrorColor);
@@ -364,7 +369,7 @@ public partial class DataAdminScreen : Control
 
     private void RefreshLists()
     {
-        foreach (AdminTab tab in new[] { AdminTab.Items, AdminTab.Abilities, AdminTab.Enemies })
+        foreach (AdminTab tab in Tabs)
         {
             var rows = _data.EntriesOf(tab).Select(e => new AdminRow(
                 e.Key,
@@ -400,6 +405,7 @@ public partial class DataAdminScreen : Control
     private List<AdminField> BuildFields(AdminEntry entry)
     {
         List<AdminField> fields = AdminFields.Build(entry.Resource, editable: true);
+        AdminFields.UseChoices(fields, property => _data.ChoicesFor(entry.Resource, property));
         if (entry.Resource is EnemyDef enemy && _data.TableOf(enemy) is { } table)
         {
             string source = _data.HasLootRow(enemy) ? "строка карты добычи" : "таблица по умолчанию";
@@ -440,7 +446,8 @@ public partial class DataAdminScreen : Control
         AdminEntry? entry = Selected;
         _itemPreview.Visible = entry?.Tab == AdminTab.Items;
         _abilityCard.Visible = entry?.Tab == AdminTab.Abilities;
-        _enemyPreview.Visible = entry?.Tab == AdminTab.Enemies;
+        // Модель класса показывает то же превью, что и врага.
+        _enemyPreview.Visible = entry?.Tab is AdminTab.Enemies or AdminTab.Classes;
         _previewTitle.Visible = entry != null;
         switch (entry?.Resource)
         {
@@ -451,6 +458,9 @@ public partial class DataAdminScreen : Control
                 return;
             case EnemyDef:
                 ShowEnemyModel(entry);
+                return;
+            case HeroClassDef heroClass:
+                ShowClassModel(entry, heroClass);
                 return;
             default:
                 (ItemInstance? item, string problem) = _data.PreviewItem(entry, _itemPreview.Level);
@@ -487,6 +497,17 @@ public partial class DataAdminScreen : Control
         _enemyPreview.ShowModel(model, model == null ? $"{scene.ResourcePath}: нет узла Model." : $"{caption} · {scene.ResourcePath.GetFile()}");
     }
 
+    // Модель класса — сцена-обёртка из данных класса, без героя: вынимать из неё нечего.
+    private void ShowClassModel(AdminEntry entry, HeroClassDef heroClass)
+    {
+        if (_enemyPreview.ModelName == ModelNameFor(entry))
+            return;
+        Node3D? model = heroClass.Model?.Instantiate<Node3D>();
+        if (model != null)
+            model.Name = ModelNameFor(entry);
+        _enemyPreview.ShowModel(model, model == null ? "Модель не задана." : $"{entry.Id} · {heroClass.Model!.ResourcePath.GetFile()}");
+    }
+
     private static string ModelNameFor(AdminEntry entry) => "Model_" + entry.Id;
 
     private void UpdateButtons()
@@ -511,6 +532,7 @@ public partial class DataAdminScreen : Control
     {
         AdminTab.Items => _itemsList,
         AdminTab.Abilities => _abilitiesList,
+        AdminTab.Classes => _classesList,
         _ => _enemiesList,
     };
 }

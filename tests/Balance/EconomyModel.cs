@@ -171,6 +171,15 @@ internal sealed class HeroModel
     // Класс сборки: его стартовая база основных (шаг 13) и стартовый набор.
     private readonly HeroClassSpec _heroClass;
 
+    // Чем играет класс: сборка расчёта — одно оружие одного класса из снимка.
+    private static string ClassOf(Build build) => build switch
+    {
+        Build.Melee => ClassIds.Warrior,
+        Build.Bow => ClassIds.Archer,
+        Build.Staff => ClassIds.Mage,
+        _ => throw new ArgumentOutOfRangeException(nameof(build), build, "Сборка без класса."),
+    };
+
     public HeroModel(BalanceData data, Build build)
     {
         _data = data;
@@ -181,10 +190,9 @@ internal sealed class HeroModel
         foreach (EquipSlot slot in SlotOrder)
             _equipped[slot] = null;
 
-        // Герой одного класса (DESIGN.md, 6.6, шаг 13): стартовый набор — набор класса сборки (Melee — воин, Bow —
-        // лучник, Staff — маг; числа совпадают с HeroClass). Fits оставлен: оружие чужого типа и щит не мечнику
+        // Герой одного класса (DESIGN.md, 6.6, шаг 13): стартовый набор — набор класса сборки (ClassOf). Fits оставлен: оружие чужого типа и щит не мечнику
         // в набор не попадают ни в какое место.
-        HeroClassSpec heroClass = data.Profile.FindClass((HeroClass)(int)Build)
+        HeroClassSpec heroClass = data.Profile.FindClass(ClassOf(build))
             ?? throw new InvalidDataException($"В снимке нет класса для сборки {Build}.");
         _heroClass = heroClass;
         foreach (StartingItem start in heroClass.StartingItems)

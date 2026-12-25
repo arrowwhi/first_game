@@ -10,10 +10,10 @@ extends SceneTree
 #   item_data_check.tscn и export_balance_data.gd --check в копии проекта — данные и снимок согласованы.
 # Рабочая копия репозитория не меняется. Настоящий user://save.json не трогается: путь файла профиля подменяется.
 
+const ProjectCopy := preload("res://checks/common/project_copy.gd")
 const ITEMS := 0
 const ABILITIES := 1
 const ENEMIES := 2
-const PHASE_LIMIT := 400  # секунд на один процесс внутри
 
 var checks := 0
 var fails := 0
@@ -64,54 +64,25 @@ func run() -> void:
 
 # ---------- Внешний запуск: копия проекта и фазы ----------
 
-# Команда идёт через файл скрипта: строку из аргумента «bash -c» Godot на macOS передаёт дальше так, что кавычки
-# и переменные в ней теряются.
-func sh(cmd: String) -> Array:
-	var path := checks_tmp().path_join("cmd.sh")
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string(cmd + "\n")
-	f.close()
-	var out := []
-	var code := OS.execute("bash", [path], out, true)
-	return [code, "".join(out)]
-
-# Запуск Godot в копии проекта с пределом времени (perl alarm: в macOS нет timeout). Вывод — в журнал раннера,
-# строки PASS/FAIL засчитываются здесь же, строку ИТОГ внутреннего процесса раннер не видит.
-func inner(proj: String, title: String, args: String) -> int:
-	var godot := OS.get_executable_path()
-	var cmd := "cd '%s' && perl -e 'alarm shift; exec @ARGV' %d '%s' --headless --path . --fixed-fps 60 %s 2>&1" % [
-		proj, PHASE_LIMIT, godot, args]
-	print("--- ", title)
-	var r := sh(cmd)
-	var passed := 0
-	var failed := 0
-	for line in String(r[1]).split("\n"):
-		if line.begins_with("ИТОГ:"):
-			print("  (внутри) ", line)
-			continue
-		print(line)
-		if line.begins_with("PASS "): passed += 1
-		elif line.begins_with("FAIL "): failed += 1
-	checks += passed
-	fails += failed
-	ok(r[0] == 0, "%s: код выхода %d (внутри PASS %d, FAIL %d)" % [title, r[0], passed, failed])
-	return r[0]
+func inner(copy: RefCounted, title: String, args: String) -> void:
+	var r: Array = copy.run_inside(title, args)
+	checks += r[1]
+	fails += r[2]
+	ok(r[0] == 0, "%s: код выхода %d (внутри PASS %d, FAIL %d)" % [title, r[0], r[1], r[2]])
 
 func outer() -> void:
-	var root_dir := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	var proj := checks_tmp().path_join("proj")
-	var status_before: String = sh("cd '%s' && git status --porcelain -- data tests" % root_dir)[1]
-	var r := sh("rm -rf '%s' && mkdir -p '%s' && cd '%s' && shopt -s dotglob && for f in *; do case \"$f\" in .git|build|.claude) continue;; esac; cp -cR \"$f\" '%s/' || exit 1; done" % [proj, proj, root_dir, proj])
-	ok(r[0] == 0 and FileAccess.file_exists(proj + "/project.godot"), "копия проекта в CHECKS_TMP: " + str(r[1]).strip_edges())
-	if r[0] != 0:
+	var copy := ProjectCopy.new(checks_tmp())
+	var status_before: String = copy.data_status()
+	var problem: String = copy.make()
+	ok(problem == "", "копия проекта в CHECKS_TMP: " + problem)
+	if problem != "":
 		return
 	var script := "res://checks/admin/admin_edit.gd"
-	inner(proj, "фаза edit", "-s %s -- --phase=edit" % script)
-	inner(proj, "фаза verify", "-s %s -- --phase=verify" % script)
-	inner(proj, "item_data_check.tscn в копии", "res://features/items/item_data_check.tscn")
-	inner(proj, "снимок баланса в копии (--check)", "-s res://checks/balance/export_balance_data.gd -- --check")
-	var status_after: String = sh("cd '%s' && git status --porcelain -- data tests" % root_dir)[1]
-	ok(status_after == status_before, "данные и снимок рабочей копии не изменились (git status)")
+	inner(copy, "фаза edit", "-s %s -- --phase=edit" % script)
+	inner(copy, "фаза verify", "-s %s -- --phase=verify" % script)
+	inner(copy, "item_data_check.tscn в копии", "res://features/items/item_data_check.tscn")
+	inner(copy, "снимок баланса в копии (--check)", "-s res://checks/balance/export_balance_data.gd -- --check")
+	ok(copy.data_status() == status_before, "данные и снимок рабочей копии не изменились (git status)")
 
 # ---------- Фаза edit ----------
 
@@ -128,7 +99,7 @@ func phase_edit() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = checks_tmp() + "/edit_save.json"
-	session.NewGame(1)  # воин: в экипировке меч и щит
+	session.NewGame("warrior")  # воин: в экипировке меч и щит
 
 	# Кешированные экземпляры — как у игры, которая уже загрузила врага и базу.
 	var minion_path := "res://data/enemies/skeleton_minion.tres"
@@ -297,7 +268,7 @@ func phase_edit() -> void:
 	print("ADMIN: запись меча кнопкой — %d мс" % (Time.get_ticks_msec() - save_start))
 	ok(not a.IsDirty(ITEMS, "sword") and a.StatusText.begins_with("Записано"), "правка роста меча записана: " + a.StatusText.left(120))
 	notice = a.ApplyNoticeText
-	ok(notice.contains("Изменения предметов и добычи вступят в силу после перезапуска игры"),
+	ok(notice.contains("Изменения предметов, добычи и классов вступят в силу после перезапуска игры"),
 		"после записи предмета видно: предметы — после перезапуска (%s)" % notice)
 	a.Select(ENEMIES, "skeleton_warrior")
 	a.Select(ABILITIES, "heal")
@@ -373,7 +344,7 @@ func diff_lines(a: String, b: String) -> int:
 func phase_verify() -> void:
 	var session: Node = root.get_node("Session")
 	session.SavePath = checks_tmp() + "/verify_save.json"
-	session.NewGame(1)
+	session.NewGame("warrior")
 	var a: Control = await open_admin()
 	ok(a.name == "DataAdminScreen", "админка открыта после перезапуска")
 	ok(a.EntryIds(ENEMIES).has("skeleton_minion_admin"), "копия врага пережила перезапуск")

@@ -6,6 +6,7 @@ extends SceneTree
 const ITEMS := 0
 const ABILITIES := 1
 const ENEMIES := 2
+const CLASSES := 3
 
 var checks := 0
 var fails := 0
@@ -69,7 +70,7 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var session: Node = root.get_node("Session")
 	session.SavePath = checks_tmp("admin_window_save") + "/save.json"
-	session.NewGame(1)
+	session.NewGame("warrior")
 	root.size = Vector2i(w, h)
 	await frames(10)
 	print("== Окно %dx%d, холст %s" % [w, h, root.get_visible_rect().size])
@@ -88,6 +89,9 @@ func run() -> void:
 	a.Select(ENEMIES, "skeleton_boss")
 	await frames(30)
 	await shot("admin_enemies_%dx%d" % [w, h], a)
+	a.Select(CLASSES, "warrior")
+	await frames(30)
+	await shot("admin_classes_%dx%d" % [w, h], a)
 	a.CopyButton.pressed.emit()
 	await shot("admin_copy_%dx%d" % [w, h], a)
 	print("ИТОГ: проверок %d, провалов %d" % [checks, fails])

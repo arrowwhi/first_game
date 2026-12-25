@@ -9,9 +9,9 @@ tags: [модель]
 ```csharp
 public sealed class HeroClassSpec
 {
-    public HeroClassSpec(HeroClass heroClass, bool hasShieldSlot, IEnumerable<StartingItem> startingItems,
+    public HeroClassSpec(string heroClass, bool hasShieldSlot, IEnumerable<StartingItem> startingItems,
         IReadOnlyDictionary<StatId, float>? basePrimaries = null, IEnumerable<StatId>? moveStats = null);
-    public HeroClass Class { get; }
+    public string Class { get; }
     public bool HasShieldSlot { get; }
     public IReadOnlyList<StartingItem> StartingItems { get; }
     public IReadOnlyDictionary<StatId, float>? BasePrimaries { get; }
@@ -24,7 +24,7 @@ public sealed class HeroClassSpec
 - `MoveStats` — производные, которые читает приём класса на ПКМ: у мага (барьер) `BarrierCapacity`, у воина и лучника пусто (прочность щита идёт от слота щита). Приходят из `HeroMoveDef.UsedStats` через [[HeroClassDef]]; повторы убираются, основная или число вне [[StatId]] — `ArgumentOutOfRangeException`. По ним и по `HasShieldSlot` лагерь решает, какие производные показывать: [[ClassStatRelevance]].
 - `StartingPrimary(p, levels)` — база основной `p` по правилам класса: своя, а без неё — `levels.StartingPrimary(p)`; не основная — `ArgumentException`. Профиль берёт её через `HeroProfile.StartingPrimary` ([[HeroProfile]], [[Классы героя]]).
 
-- Проверки конструктора: класс определён и не `None` ([[HeroClass]]); стартовые предметы ([[StartingItem]]) только в местах `Weapon1`, `Weapon2`, `Shield`, без повторов мест; `Shield` — только при `HasShieldSlot`; ключи `basePrimaries` — только основные (`ArgumentException`), значения конечные и не меньше нуля (`ArgumentOutOfRangeException`).
+- Проверки конструктора: Id класса не пустой ([[HeroClassId]]); стартовые предметы ([[StartingItem]]) только в местах `Weapon1`, `Weapon2`, `Shield`, без повторов мест; `Shield` — только при `HasShieldSlot`; ключи `basePrimaries` — только основные (`ArgumentException`), значения конечные и не меньше нуля (`ArgumentOutOfRangeException`).
 - Подходит ли база предмета классу, конструктор не знает (баз у него нет): это проверяют `HeroProfile.CreateNew` и `TryChangeClass` по справочнику ([[IItemCatalog]]), а для данных игры — [[ItemDataCheck]].
 - Набор выдаётся классу один раз за профиль: `HeroProfile.StartingKitsGiven` ([[HeroProfile]]).
 

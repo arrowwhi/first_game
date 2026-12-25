@@ -4,7 +4,7 @@ namespace Game.Core.Items;
 /// Бросок добычи по таблице (DESIGN.md, 8) и выбор базы для выпавшего предмета.
 /// Случайность идёт только через переданный <see cref="Random"/>: при одном зерне и одной таблице результат один и тот же.
 /// Самого предмета здесь не строится: его собирает вызывающий через <see cref="ItemGenerator.Generate"/>
-/// с базой из <see cref="PickBase(IReadOnlyList{ItemBaseSpec}, HeroClass, float, Random)"/>, редкостью из <see cref="LootDrop.ItemRarity"/> и уровнем, равным ступени сложности.
+/// с базой из <see cref="PickBase(IReadOnlyList{ItemBaseSpec}, string, float, Random)"/>, редкостью из <see cref="LootDrop.ItemRarity"/> и уровнем, равным ступени сложности.
 /// Ступень поднимает редкость «полом» — перегрузка <see cref="Roll(LootTableSpec, IReadOnlyDictionary{Rarity, float}, Random)"/>.
 /// </summary>
 public static class LootRoller
@@ -119,8 +119,8 @@ public static class LootRoller
     /// </summary>
     /// <exception cref="ArgumentNullException">Список, его элемент или <paramref name="rng"/> равны <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Список пуст.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Класс вне перечисления или шанс вне [0, 1].</exception>
-    public static ItemBaseSpec PickBase(IReadOnlyList<ItemBaseSpec> bases, HeroClass heroClass, float ownClassChance, Random rng) =>
+    /// <exception cref="ArgumentOutOfRangeException">Шанс вне [0, 1].</exception>
+    public static ItemBaseSpec PickBase(IReadOnlyList<ItemBaseSpec> bases, string heroClass, float ownClassChance, Random rng) =>
         bases[PickBaseIndex(bases, heroClass, ownClassChance, rng)];
 
     /// <summary>
@@ -132,18 +132,18 @@ public static class LootRoller
     /// Поэтому доля классовых предметов против брони та же, что без класса, а среди классовых своих
     /// <paramref name="ownClassChance"/>.
     /// <para>
-    /// Класс <see cref="HeroClass.None"/> — без предпочтения: один бросок, ровно как прежний <c>PickBase</c>
+    /// Класс <see cref="HeroClassId.None"/> — без предпочтения: один бросок, ровно как прежний <c>PickBase</c>
     /// при том же зерне. Номер нужен магазину: набор бонусов у него хранится по номеру базы.
     /// </para>
     /// </summary>
     /// <param name="bases">Из чего выбирать. Не пустой, без <c>null</c>.</param>
-    /// <param name="heroClass">Класс героя на момент выпадения.</param>
+    /// <param name="heroClass">Id класса героя на момент выпадения.</param>
     /// <param name="ownClassChance">Доля своего класса среди классовых предметов, в [0, 1]. В данных 0,7.</param>
     /// <param name="rng">Источник случайности.</param>
     /// <exception cref="ArgumentNullException">Список, его элемент или <paramref name="rng"/> равны <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Список пуст.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Класс вне перечисления или шанс вне [0, 1].</exception>
-    public static int PickBaseIndex(IReadOnlyList<ItemBaseSpec> bases, HeroClass heroClass, float ownClassChance, Random rng)
+    /// <exception cref="ArgumentOutOfRangeException">Шанс вне [0, 1].</exception>
+    public static int PickBaseIndex(IReadOnlyList<ItemBaseSpec> bases, string heroClass, float ownClassChance, Random rng)
     {
         ArgumentNullException.ThrowIfNull(bases);
         ArgumentNullException.ThrowIfNull(rng);
@@ -151,13 +151,12 @@ public static class LootRoller
             throw new ArgumentException("Не из чего выбирать: список баз пуст.", nameof(bases));
         if (bases.Any(b => b is null))
             throw new ArgumentNullException(nameof(bases), "В списке баз есть пустой элемент.");
-        if (!Enum.IsDefined(heroClass))
-            throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Неизвестный класс героя.");
+        ArgumentNullException.ThrowIfNull(heroClass);
         if (!(ownClassChance >= 0f && ownClassChance <= 1f))
             throw new ArgumentOutOfRangeException(nameof(ownClassChance), ownClassChance, "Шанс своего класса должен быть в [0, 1].");
 
         int first = rng.Next(bases.Count);
-        if (heroClass == HeroClass.None || bases[first].HeroClass == HeroClass.None)
+        if (heroClass == HeroClassId.None || bases[first].HeroClass == HeroClassId.None)
             return first;
 
         // Номера своих и чужих классовых баз по порядку списка: порядок задаёт данные, результат при зерне устойчив.
@@ -165,8 +164,8 @@ public static class LootRoller
         var foreign = new List<int>();
         for (int i = 0; i < bases.Count; i++)
         {
-            HeroClass baseClass = bases[i].HeroClass;
-            if (baseClass == HeroClass.None)
+            string baseClass = bases[i].HeroClass;
+            if (baseClass == HeroClassId.None)
                 continue;
             (baseClass == heroClass ? own : foreign).Add(i);
         }

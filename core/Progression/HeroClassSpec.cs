@@ -26,7 +26,7 @@ public sealed class HeroClassSpec
 
     private readonly StatId[] _moveStats;
 
-    /// <param name="heroClass">Класс. Не <see cref="HeroClass.None"/>.</param>
+    /// <param name="heroClass">Id класса, у ресурса равен имени файла. Не пустой (<see cref="HeroClassId.None"/> — не класс).</param>
     /// <param name="hasShieldSlot">Есть ли у класса слот щита (у воина есть).</param>
     /// <param name="startingItems">Стартовый набор; места не повторяются. Может быть пустым.</param>
     /// <param name="basePrimaries">
@@ -38,25 +38,24 @@ public sealed class HeroClassSpec
     /// убираются. <c>null</c> — приём своих характеристик не читает.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Класс вне перечисления или <see cref="HeroClass.None"/>; значение базы отрицательное или не конечное;
+    /// Значение базы отрицательное или не конечное;
     /// характеристика приёма вне перечисления или основная.
     /// </exception>
-    /// <exception cref="ArgumentNullException">Список или его элемент равен <c>null</c>.</exception>
+    /// <exception cref="ArgumentNullException">Id класса, список или его элемент равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// Два предмета в одном месте, предмет не в месте для оружия и не в месте щита, щит у класса без слота щита
+    /// Пустой Id класса, два предмета в одном месте, предмет не в месте для оружия и не в месте щита, щит у класса без слота щита
     /// или ключ базы не основная характеристика.
     /// </exception>
     // База и характеристики приёма — необязательные параметры в конце: прежние вызовы (класс, щит, набор)
     // компилируются как были.
     public HeroClassSpec(
-        HeroClass heroClass,
+        string heroClass,
         bool hasShieldSlot,
         IEnumerable<StartingItem> startingItems,
         IReadOnlyDictionary<StatId, float>? basePrimaries = null,
         IEnumerable<StatId>? moveStats = null)
     {
-        if (!Enum.IsDefined(heroClass) || heroClass == HeroClass.None)
-            throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Класс героя должен быть одним из классов, не None.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(heroClass);
         ArgumentNullException.ThrowIfNull(startingItems);
 
         // Своя копия: запись не меняется, даже если вызывающий потом поправит свой список.
@@ -104,7 +103,8 @@ public sealed class HeroClassSpec
         HasShieldSlot = hasShieldSlot;
     }
 
-    public HeroClass Class { get; }
+    /// <summary>Id класса (<c>HeroClassDef.Id</c>).</summary>
+    public string Class { get; }
 
     /// <summary>Есть ли слот щита. Без него щит не надеть (<see cref="EquipRefusal.NoShieldSlot"/>).</summary>
     public bool HasShieldSlot { get; }

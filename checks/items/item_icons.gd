@@ -265,7 +265,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = dir.path_join("save.json")
-	session.NewGame(1)  # воин
+	session.NewGame("warrior")  # воин
 	probe.Fill(session, db)
 	ok(probe.BagCount(session) == 17, "в рюкзаке 11 баз и 6 именных, есть %d" % probe.BagCount(session))
 	router.GoToMainMenu()

@@ -52,7 +52,7 @@ public sealed class ProfileRules
         Shop = shop;
         Prices = prices;
         Classes = Array.Empty<HeroClassSpec>();
-        DefaultClass = HeroClass.None;
+        DefaultClass = HeroClassId.None;
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class ProfileRules
         DifficultyRules difficulty,
         int backpackCapacity,
         IEnumerable<HeroClassSpec> classes,
-        HeroClass defaultClass,
+        string defaultClass,
         float ownClassItemChance,
         ShopRules? shop = null,
         PriceRules? prices = null)
@@ -94,7 +94,7 @@ public sealed class ProfileRules
         HeroClassSpec[] list = classes.ToArray();
         if (list.Length == 0)
             throw new ArgumentException("Список классов пуст.", nameof(classes));
-        var seen = new HashSet<HeroClass>();
+        var seen = new HashSet<string>();
         foreach (HeroClassSpec spec in list)
         {
             if (spec is null)
@@ -122,8 +122,8 @@ public sealed class ProfileRules
     /// <summary>Классы героя в порядке данных. Пустой список — правила без классов (см. <see cref="HasClasses"/>).</summary>
     public IReadOnlyList<HeroClassSpec> Classes { get; }
 
-    /// <summary>Класс по умолчанию; <see cref="HeroClass.None"/> у правил без классов.</summary>
-    public HeroClass DefaultClass { get; }
+    /// <summary>Id класса по умолчанию; <see cref="HeroClassId.None"/> у правил без классов.</summary>
+    public string DefaultClass { get; }
 
     /// <summary>Доля своего класса среди классовых предметов добычи и магазина; 0 у правил без классов.</summary>
     public float OwnClassItemChance { get; }
@@ -134,8 +134,8 @@ public sealed class ProfileRules
     /// </summary>
     public bool HasClasses => Classes.Count > 0;
 
-    /// <summary>Класс из списка по номеру; <c>null</c> — такого класса в правилах нет.</summary>
-    public HeroClassSpec? FindClass(HeroClass heroClass) => Classes.FirstOrDefault(c => c.Class == heroClass);
+    /// <summary>Класс из списка по Id; <c>null</c> — такого класса в правилах нет.</summary>
+    public HeroClassSpec? FindClass(string heroClass) => Classes.FirstOrDefault(c => c.Class == heroClass);
 
     /// <summary>Правила магазина; <c>null</c> — магазина нет.</summary>
     public ShopRules? Shop { get; }

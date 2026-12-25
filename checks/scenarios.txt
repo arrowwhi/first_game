@@ -119,6 +119,7 @@ audio/exit_after_fade                 audio/exit_after_fade.gd                  
 
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
+admin/admin_classes                   admin/admin_classes.gd                     60      -
 
 # Шаг 14: комнаты. room_contract — контракт каждой комнаты набора игры и постоянной заглушки room_stub.tscn;
 # room_boss — бой с боссом в комнате набора игры: босс и призванные доходят до героя.

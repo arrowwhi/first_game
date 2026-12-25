@@ -157,7 +157,7 @@ func run() -> void:
 	var session: Node = root.get_node("Session")
 	var router: Node = root.get_node("SceneRouter")
 	session.SavePath = dir + "/save.json"
-	session.NewGame(1)  # воин
+	session.NewGame("warrior")  # воин
 	router.GoToMainMenu()
 	await frames(10)
 	router.GoToCamp()

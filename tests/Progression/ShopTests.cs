@@ -589,11 +589,11 @@ public class ShopTests
         int own = 0;
         for (int i = 0; i < 300; i++)
         {
-            shop.Restock(1, CommonOnlyFloor, source, rng, HeroClass.Archer, 0.7f);
-            foreach (ItemInstance item in shop.Stock.Where(item => item.HeroClass != HeroClass.None))
+            shop.Restock(1, CommonOnlyFloor, source, rng, ClassIds.Archer, 0.7f);
+            foreach (ItemInstance item in shop.Stock.Where(item => item.HeroClass != HeroClassId.None))
             {
                 classed++;
-                if (item.HeroClass == HeroClass.Archer)
+                if (item.HeroClass == ClassIds.Archer)
                     own++;
             }
         }
@@ -609,10 +609,10 @@ public class ShopTests
         var byClass = new Shop(Rules, Prices);
 
         plain.Restock(1, CommonOnlyFloor, source, new Random(Seed));
-        byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), HeroClass.None, 0.7f);
+        byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), HeroClassId.None, 0.7f);
 
         Assert.Equal(plain.Stock.Select(Print), byClass.Stock.Select(Print));
-        Assert.Throws<ArgumentOutOfRangeException>(() => byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), (HeroClass)9, 0.7f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), HeroClass.Mage, -0.1f));
+        Assert.Throws<ArgumentNullException>(() => byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), null!, 0.7f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => byClass.Restock(1, CommonOnlyFloor, source, new Random(Seed), ClassIds.Mage, -0.1f));
     }
 }

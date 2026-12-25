@@ -163,12 +163,12 @@ public class HeroStatsMirrorTests
     {
         ProfileRules rules = TestClasses.RulesWithBases(Stats, Levels, Difficulty, 5);
         var catalog = new Game.Core.Save.ItemCatalog([TestItems.Sword, TestItems.Bow, TestItems.Staff, TestItems.Shield], []);
-        HeroProfile profile = HeroProfile.CreateNew(rules, catalog, HeroClass.Warrior);
+        HeroProfile profile = HeroProfile.CreateNew(rules, catalog, ClassIds.Warrior);
         var hero = new StatBlock(Stats);
         using var mirror = new HeroStatsMirror(profile, hero);
         Assert.Equal(10f, hero.Get(StatId.Strength));
 
-        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(HeroClass.Archer, catalog));
+        Assert.Equal(ClassChangeResult.Changed, profile.TryChangeClass(ClassIds.Archer, catalog));
 
         AssertSame(profile.Stats, hero);
         Assert.Equal(0f, hero.Get(StatId.Strength));

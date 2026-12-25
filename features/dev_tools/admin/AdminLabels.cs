@@ -56,6 +56,16 @@ public static class AdminLabels
         ["ChestAffixes"] = "Бонусы нагрудника",
         ["BootsAffixes"] = "Бонусы сапог",
         ["AmuletAffixes"] = "Бонусы амулета",
+        // Классы героя
+        ["HasShieldSlot"] = "Слот щита",
+        ["StartingWeapon1"] = "Стартовое оружие 1",
+        ["StartingWeapon2"] = "Стартовое оружие 2",
+        ["StartingShield"] = "Стартовый щит",
+        ["SecondaryMove"] = "Приём на ПКМ",
+        ["BaseStrength"] = "Стартовая Сила",
+        ["BaseAgility"] = "Стартовая Ловкость",
+        ["BaseIntelligence"] = "Стартовый Интеллект",
+        ["BaseEndurance"] = "Стартовая Выносливость",
         // Оружие и щит
         ["Type"] = "Тип оружия",
         ["AttackSpeed"] = "Скорость атаки, ударов/с",
@@ -196,7 +206,7 @@ public static class AdminLabels
         ["Melee"] = "ближний бой", ["Ranged"] = "дальнобойное", ["Magic"] = "магическое",
         ["Passive"] = "пассивная", ["Active"] = "применяемая", ["Upgrade"] = "усиление",
         ["Flat"] = "прибавка", ["Percent"] = "процент",
-        ["None"] = "нет", ["Warrior"] = "воин", ["Archer"] = "лучник", ["Mage"] = "маг",
+        ["None"] = "нет",
         ["Strength"] = "Сила", ["Agility"] = "Ловкость", ["Intelligence"] = "Интеллект", ["Endurance"] = "Выносливость",
     };
 
