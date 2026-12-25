@@ -260,6 +260,8 @@
 - Заготовки для линий: `HudRoot.SetupRooms(RoomFlowController)`, `HudRoot.SetupRecord(int)`, `LootController.SetLootTier(int itemLevel, TierSpec)`, `LootController.CollectRemaining()`, `Hero.SetInputLocked(bool)`, `FollowCamera.SnapToTarget()` — с минимальным телом и вызовом из `Main`, чтобы работа линий была видна в игре сразу.
 - `data/levels/endless/endless.tres` с черновыми числами, `data/rooms/` с набором из заглушки, `app/main_endless.tscn` (тот же `Main`, уровень по умолчанию — бесконечный), он же в списке сцен раннера; раздел `rooms/` в `checks/scenarios.txt`.
 
+**Сделано.** 14.0b — PR №115: бесконечный режим проходится на комнате-заглушке от первой комнаты до смерти героя (`godot-mono --path . res://app/main_endless.tscn`), уровень на арене работает как раньше. Заготовки героя, добычи и камеры из линии 14.F1 — PR №112, их вызовы подключены в `Main` и потоке комнат. Попутно изменён запасной выбор точки появления (и на арене): если дальних свободных точек нет, враг встаёт на самую дальнюю от героя из ближних, а не на случайную.
+
 ### Фаза 3 (пять линий параллельно, файлы не пересекаются)
 
 | Линия | Что делает | Свои файлы |
