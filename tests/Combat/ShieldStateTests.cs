@@ -349,4 +349,34 @@ public class ShieldStateTests
         Assert.Throws<ArgumentOutOfRangeException>(() => shield.Tick(-0.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => shield.Tick(float.NaN));
     }
+
+    [Fact]
+    public void Restore_UpToMax_AlsoRaised()
+    {
+        ShieldState shield = Raised();
+        shield.Absorb(30f);
+        int events = 0;
+        shield.DurabilityChanged += (_, _) => events++;
+
+        Assert.Equal(10f, shield.Restore(10f));
+        Assert.Equal(30f, shield.Durability);
+        Assert.True(shield.IsRaised);
+        Assert.Equal(20f, shield.Restore(100f));
+        Assert.Equal(0f, shield.Restore(5f));
+        Assert.Equal(50f, shield.Durability);
+        Assert.Equal(2, events);
+    }
+
+    [Fact]
+    public void Restore_DoesNotMendBroken_AndRejectsBadNumbers()
+    {
+        ShieldState shield = Raised();
+        shield.Absorb(60f);
+
+        Assert.Equal(0f, shield.Restore(40f));
+        Assert.True(shield.IsBroken);
+        Assert.Equal(0f, shield.Durability);
+        Assert.Throws<ArgumentOutOfRangeException>(() => shield.Restore(-1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shield.Restore(float.NaN));
+    }
 }

@@ -155,4 +155,18 @@ public class DamageCalculatorTests
 
         Assert.Equal(1f, rules.CritMultiplier);
     }
+
+    [Fact]
+    public void Calculate_AlwaysCritical_CritsAtZeroChance_AndTakesOneRoll()
+    {
+        var rng = new Random(Seed);
+        var expected = new Random(Seed);
+
+        DamageResult result = DamageCalculator.Calculate(10f, WeaponType.Melee, Block(), Block(), Rules, rng, alwaysCritical: true);
+        expected.NextDouble();
+
+        Assert.True(result.IsCritical);
+        Assert.Equal(20f, result.Amount, 4);
+        Assert.Equal(expected.NextDouble(), rng.NextDouble());
+    }
 }

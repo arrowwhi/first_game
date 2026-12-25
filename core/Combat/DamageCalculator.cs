@@ -12,11 +12,12 @@ public static class DamageCalculator
     /// <summary>
     /// Порядок расчёта:
     /// 1) урон оружия × (1 + Power нужного типа у атакующего);
-    /// 2) критический удар: rng.NextDouble() &lt; CritChance → × CritMultiplier;
+    /// 2) критический удар: rng.NextDouble() &lt; CritChance или <paramref name="alwaysCritical"/> → × CritMultiplier;
     /// 3) итоговый множитель атакующего: × (1 + DamageBonus), не меньше нуля; при DamageBonus = 0 урон не меняется;
     /// 4) броня цели: × ArmorConstant / (ArmorConstant + Armor), отрицательная броня считается нулём;
     /// 5) итог не меньше нуля.
     /// </summary>
+    /// <param name="alwaysCritical">Удар критический при любом шансе («На краю»).</param>
     /// <remarks>Из <paramref name="rng"/> берётся ровно одно число на каждый вызов, даже при шансе 0 или 1.</remarks>
     public static DamageResult Calculate(
         float weaponDamage,
@@ -24,11 +25,12 @@ public static class DamageCalculator
         StatBlock attacker,
         StatBlock target,
         CombatRules rules,
-        Random rng)
+        Random rng,
+        bool alwaysCritical = false)
     {
         float amount = weaponDamage * (1f + attacker.Get(PowerStat(weaponType)));
 
-        bool isCritical = rng.NextDouble() < attacker.Get(StatId.CritChance);
+        bool isCritical = rng.NextDouble() < attacker.Get(StatId.CritChance) || alwaysCritical;
         if (isCritical)
             amount *= rules.CritMultiplier;
 

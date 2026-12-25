@@ -140,6 +140,27 @@ public sealed class ShieldState
     }
 
     /// <summary>
+    /// Возвращает прочность сразу, без ожидания (талант «Кровавый щит»): не выше максимума, на поднятом щите тоже.
+    /// Пробитый щит не чинит: пробитие кончается только по времени. Отсчёт до обычного восстановления не трогает.
+    /// </summary>
+    /// <returns>Сколько прочности вернулось на деле.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Число отрицательное или не конечное.</exception>
+    public float Restore(float amount)
+    {
+        if (!float.IsFinite(amount) || amount < 0f)
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, "Прочность должна быть конечной и не меньше нуля.");
+        if (IsBroken)
+            return 0f;
+
+        float restored = MathF.Min(amount, MaxDurability - Durability);
+        if (restored <= 0f)
+            return 0f;
+        Durability += restored;
+        DurabilityChanged?.Invoke(Durability, MaxDurability);
+        return restored;
+    }
+
+    /// <summary>
     /// Продвигает время: отсчёт пробития и восстановление прочности.
     /// Восстановление считает точно и внутри одного шага: задержка кончилась на середине шага — растёт только остаток.
     /// </summary>
