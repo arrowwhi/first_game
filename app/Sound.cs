@@ -51,11 +51,14 @@ public partial class Sound : Node, ISoundSink
     /// <summary>Метаданные кнопки: щелчок и наведение для неё не звучат.</summary>
     public const string NoUiSoundMeta = "no_ui_sound";
 
-    // Выход из игры: самое долгое ожидание, пока поток звука уберёт остановленные звуки, и шаг опроса, мс.
+    // Выход из игры: самое долгое ожидание, пока поток звука уберёт остановленные звуки, мс, и шаг опроса, мкс.
     private const int ExitDrainMaxMsec = 300;
-    private const int ExitDrainStepMsec = 1;
-    // Запас на округление при сравнении двух чтений часов, с (часы микросекундные, double округляет меньше).
-    private const double MixClockSlackSec = 0.0001;
+    private const int ExitDrainStepUsec = 500;
+    // Плеер, остановленный раньше выхода не больше чем на столько, мс, мог ещё не уйти с аудиосервера:
+    // HasStreamPlayback у него уже false, а его звук снимается только на ближайшем шаге смешивания.
+    private const int ExitRecentStopMsec = 1000;
+    // Внутренний буфер аудиосервера Godot, кадров: один шаг смешивания (AudioServer::init, buffer_size = 512).
+    private const int ServerMixBufferFrames = 512;
 
     /// <summary>Звук начал играть (или сменилась музыка). Для проверок скриптом.</summary>
     [Signal] public delegate void PlayedEventHandler(StringName id);
@@ -124,6 +127,10 @@ public partial class Sound : Node, ISoundSink
     private StringName? _currentMusic;
     private float _duckDb;
 
+    // Когда автозагрузка последний раз остановила звучавший плеер (Time.GetTicksUsec); false — ещё ни разу.
+    private bool _stoppedAny;
+    private ulong _lastStopUsec;
+
     /// <summary>Id текущего фонового трека; пусто — музыки нет.</summary>
     public StringName CurrentMusic => _currentMusic ?? new StringName();
 
@@ -159,7 +166,9 @@ public partial class Sound : Node, ISoundSink
         // на следующем шаге смешивания в потоке звука. Удаление автозагрузки идёт перед самым закрытием аудиосервера:
         // шаг смешивания может не успеть, и звук с его файлом останутся неосвобождёнными («ObjectDB instances were
         // leaked», «resources still in use»; проверено на меню с музыкой). Поэтому все плееры останавливаются здесь
-        // (Stop работает и вне дерева), и главный поток ждёт, пока поток звука не начнёт смешивание после Stop.
+        // (Stop работает и вне дерева), и главный поток ждёт шага смешивания после Stop. Ждать нужно, если звучал
+        // хоть один плеер или недавно остановлен звучавший (конец затухания музыки, смена трека): его звук мог ещё
+        // остаться на сервере. Если звука не было, выход не ждёт.
         bool hadPlayback = false;
         foreach (Node child in GetChildren())
         {
@@ -174,37 +183,70 @@ public partial class Sound : Node, ISoundSink
                 player3D.Stop();
             }
         }
-        if (hadPlayback)
+        bool recentStop = _stoppedAny && Time.GetTicksUsec() - _lastStopUsec < ExitRecentStopMsec * 1000UL;
+        if (hadPlayback || recentStop)
             WaitForMixAfterStop();
     }
 
-    // Ждёт, пока поток звука начнёт смешивание после остановки плееров: на первом же его шаге аудиосервер убирает
-    // остановленные звуки из своего списка. Признак — время последнего смешивания: драйвер отмечает его в начале
-    // каждого вызова, до шагов смешивания, и AudioServer.GetTimeSinceLastMix отдаёт время с этой отметки. Если оно
-    // меньше времени с остановки, вызов начался после Stop, и звуки уже сняты (вызов драйвера — не меньше одного
-    // внутреннего буфера сервера, 512 кадров, а значит хотя бы один шаг). Фиксированная пауза не годится: драйвер
-    // Dummy (без окна и в оконных проверках) смешивает раз в ~0,1 с, под нагрузкой реже, и прежних 100 мс не хватало.
-    // Ждать приходится до следующего вызова драйвера: с Dummy в среднем ~50 мс, с настоящим выводом звука драйвер
-    // зовётся чаще, и ждать меньше. Предел ExitDrainMaxMsec — если поток звука стоит, выход не зависает.
+    // Останавливает плеер музыки во время игры и, если он звучал, запоминает время: см. ExitRecentStopMsec.
+    private void StopMusicPlayer(AudioStreamPlayer player)
+    {
+        if (player.HasStreamPlayback())
+        {
+            _stoppedAny = true;
+            _lastStopUsec = Time.GetTicksUsec();
+        }
+        player.Stop();
+    }
+
+    // Ждёт, пока аудиосервер не сделает шаг смешивания после остановки плееров: на этом шаге он убирает остановленные
+    // звуки из своего списка. Шаг (_mix_step) идёт внутри вызова драйвера (_driver_process), когда кончился остаток
+    // прошлого шага; остатка не больше одного буфера сервера, 512 кадров. Значит, шаг точно был, когда вызовы драйвера,
+    // начавшиеся после Stop, запросили больше 512 кадров. Свежее время смешивания одно этого не гарантирует: вызов
+    // короче буфера (WASAPI с периодом 480 кадров, малая audio/driver/output_latency) может уйти на остаток.
+    // Как считается. Драйвер отмечает время в начале каждого вызова; AudioServer.GetTimeSinceLastMix растёт, пока
+    // нового вызова нет, и падает, когда он начался, — так виден каждый новый вызов. Его длину в кадрах даёт
+    // GetTimeToNextMix: оно равно «длина вызова − время с его начала». Оба чтения берут замок драйвера, а драйвер
+    // держит его весь вызов, поэтому увиденный вызов уже закончен. Ошибки идут только в сторону недосчёта (вызов
+    // между двумя опросами пропущен, длина чуть занижена), то есть ждём дольше, но не меньше нужного.
+    // Фиксированная пауза не годится: драйвер Dummy (без окна и в оконных проверках) делает вызов в 4096 кадров раз
+    // в ~0,1 с, под нагрузкой реже, и прежних 100 мс не хватало. С Dummy ждать приходится до его следующего вызова,
+    // в среднем ~50 мс; с CoreAudio по умолчанию (вызовы по 512 кадров) — два вызова, ~20 мс. Предел ExitDrainMaxMsec —
+    // если поток звука стоит, выход не зависает.
     private static void WaitForMixAfterStop()
     {
         ulong stopUsec = Time.GetTicksUsec();
+        double mixRate = AudioServer.GetMixRate();
+        double prevSinceMix = AudioServer.GetTimeSinceLastMix();
+        double frames = 0;
+        int calls = 0;
         while (true)
         {
-            // Сначала время с остановки, потом время с последнего смешивания: часы читаются дважды, и при таком
-            // порядке «смешивание началось после Stop» не может показаться раньше, чем это правда.
-            double sinceStop = (Time.GetTicksUsec() - stopUsec) / 1e6;
-            double sinceMix = AudioServer.GetTimeSinceLastMix();
-            bool mixed = sinceMix + MixClockSlackSec < sinceStop;
-            if (mixed || sinceStop * 1000.0 >= ExitDrainMaxMsec)
+            double waitedMsec = (Time.GetTicksUsec() - stopUsec) / 1000.0;
+            bool mixed = frames > ServerMixBufferFrames;
+            if (mixed || waitedMsec >= ExitDrainMaxMsec)
             {
                 // Только с --verbose: время выхода видно в журнале, без него журнал не засоряется.
                 // $"…{x:F1}…" — интерполированная строка, как std::format("…{:.1f}…", x) в C++.
                 if (OS.IsStdOutVerbose())
-                    GD.Print($"Sound: выход, ждали смешивания {sinceStop * 1000.0:F1} мс, {(mixed ? "дождались" : "предел")}");
+                    GD.Print($"Sound: выход, ждали смешивания {waitedMsec:F1} мс, вызовов драйвера {calls}, " +
+                             $"кадров {frames:F0}, {(mixed ? "дождались" : "предел")}");
                 return;
             }
-            OS.DelayMsec(ExitDrainStepMsec);
+            OS.DelayUsec(ExitDrainStepUsec);
+
+            // Время с начала вызова, остаток вызова и снова время: если второе чтение не меньше первого, между ними
+            // нового вызова не было, и остаток относится к тому же вызову.
+            double sinceMix = AudioServer.GetTimeSinceLastMix();
+            double toNextMix = AudioServer.GetTimeToNextMix();
+            double sinceMixAgain = AudioServer.GetTimeSinceLastMix();
+            if (sinceMix < prevSinceMix)
+            {
+                calls++;
+                if (sinceMixAgain >= sinceMix)
+                    frames += (toNextMix + sinceMix) * mixRate;
+            }
+            prevSinceMix = sinceMixAgain;
         }
     }
 
@@ -223,7 +265,7 @@ public partial class Sound : Node, ISoundSink
         {
             _musicGain[i] = Mathf.MoveToward(_musicGain[i], _musicTarget[i], fadeStep);
             if (_musicGain[i] <= 0f && _musicTarget[i] <= 0f && _musicPlayers[i].Playing)
-                _musicPlayers[i].Stop();
+                StopMusicPlayer(_musicPlayers[i]);
         }
         ApplyMusicVolumes();
     }
@@ -364,7 +406,7 @@ public partial class Sound : Node, ISoundSink
         _musicTarget[_musicActive] = 0f;
         int next = 1 - _musicActive;
         AudioStreamPlayer player = _musicPlayers[next];
-        player.Stop();
+        StopMusicPlayer(player);
         player.Stream = def.Streams[0];
         _musicBaseDb[next] = def.VolumeDb;
         _musicGain[next] = 0f;
