@@ -36,6 +36,13 @@ namespace Game.Camp;
 /// всё это; лагерь читает её сам при входе и после настроек.
 /// </para>
 /// <para>
+/// Шаг 14 (DESIGN.md, 3.1): список режимов захода в верхней строке — «Бесконечные комнаты» (по умолчанию) и арена.
+/// Список ступеней виден и действует только у арены; у бесконечного режима ступень растёт с глубиной, а на месте
+/// ступеней стоит рекорд (<see cref="HeroProfile.EndlessBest"/>). Выбор режима и ступени арены держит
+/// <see cref="Session"/>, пока профиль не заменён (новая игра, загрузка — в том числе «Продолжить» в меню); строка
+/// подсказки о ступенях — своя у каждого режима.
+/// </para>
+/// <para>
 /// Кнопка «Настройки» открывает тот же экран настроек (<see cref="SettingsScreen"/>), что в меню и в паузе, поверх
 /// лагеря. Пока он открыт, содержимое лагеря скрыто: Tab ходит только по настройкам, Enter не нажмёт кнопку лагеря.
 /// Esc или «Назад» закрывают экран (настройки пишутся в файл, если менялись), фокус возвращается на «Настройки».
@@ -43,8 +50,11 @@ namespace Game.Camp;
 /// </summary>
 public partial class CampScreen : Control
 {
-    /// <summary>Уровень, на который ведёт «В заход». Уровень пока один.</summary>
+    /// <summary>Уровень режима «Арена»: на него ведёт «В заход», когда выбрана арена. У него есть ступени.</summary>
     [Export] private LevelDef _level = null!;
+
+    /// <summary>Уровень режима «Бесконечные комнаты» (шаг 14): ступень не выбирается, заход идёт со ступени 1.</summary>
+    [Export] private LevelDef _endlessLevel = null!;
 
     /// <summary>Названия баз и бонусов для подсказки предметов.</summary>
     [Export] private ItemDatabaseDef _itemDatabase = null!;
@@ -74,6 +84,10 @@ public partial class CampScreen : Control
     /// <summary>Продажа и обновление магазина: {0} — доля цены продажи в процентах.</summary>
     [Export] private Label _shopHint = null!;
     [Export] private Label _campHint = null!;
+    /// <summary>Список режимов захода (шаг 14): id пункта — число <see cref="RunMode"/>.</summary>
+    [Export] private OptionButton _modeSelect = null!;
+    /// <summary>Рекорд бесконечного режима; виден только при нём, у арены на этом месте ступени.</summary>
+    [Export] private Label _recordLabel = null!;
 
     // Тексты. Значения записаны в camp_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -92,6 +106,26 @@ public partial class CampScreen : Control
     [Export] private string _classSameText = "";
     /// <summary>Отказ смены: класса нет в правилах профиля; {0} — что выбрано.</summary>
     [Export] private string _classUnknownFormat = "";
+    /// <summary>Пункты списка режимов (шаг 14).</summary>
+    [Export] private string _endlessModeText = "";
+    [Export] private string _arenaModeText = "";
+    /// <summary>
+    /// Рекорд бесконечного режима: {0} — число комнат. Три формы по числу (<see cref="RussianPlural"/>):
+    /// «1 комната», «2 комнаты», «5 комнат».
+    /// </summary>
+    [Export] private string _recordOneFormat = "";
+    [Export] private string _recordFewFormat = "";
+    [Export] private string _recordManyFormat = "";
+    /// <summary>Строка о классе и режиме под вкладками: у бесконечного режима и у арены своя.</summary>
+    [Export] private string _campHintEndlessText = "";
+    [Export] private string _campHintArenaText = "";
+
+    /// <summary>Режим захода в списке режимов; число — id пункта списка.</summary>
+    public enum RunMode
+    {
+        Endless = 0,
+        Arena = 1,
+    }
 
     private Session _session = null!;
     private SceneRouter _router = null!;
@@ -139,6 +173,21 @@ public partial class CampScreen : Control
     /// <summary>Видны ли подсказки под вкладками. Для проверок скриптом.</summary>
     public bool AreHintsVisible => _hints.Visible;
 
+    /// <summary>Список режимов захода: id пункта — число <see cref="RunMode"/>. Для проверок скриптом.</summary>
+    public OptionButton ModeSelect => _modeSelect;
+
+    /// <summary>Выбранный режим захода: число <see cref="RunMode"/>. Для проверок скриптом.</summary>
+    public int SelectedMode => _modeSelect.GetSelectedId();
+
+    /// <summary>Виден ли список ступеней (только у арены). Для проверок скриптом.</summary>
+    public bool IsTierSelectVisible => _tierSelect.Visible;
+
+    /// <summary>Ступень, выбранная в списке ступеней арены. Для проверок скриптом.</summary>
+    public int SelectedArenaTier => _tierSelect.GetSelectedId();
+
+    /// <summary>Строка рекорда бесконечного режима; пусто, если она скрыта (выбрана арена). Для проверок скриптом.</summary>
+    public string RecordText => _recordLabel.Visible ? _recordLabel.Text : "";
+
     /// <summary>Видимые строки подсказок через перевод строки; пусто — подсказки скрыты. Для проверок скриптом.</summary>
     public string HintsText
     {
@@ -182,6 +231,7 @@ public partial class CampScreen : Control
         _stats.AllocationApplied += OnAllocationApplied;
         _tabs.TabChanged += OnTabChanged;
         _tierSelect.ItemSelected += OnTierSelected;
+        _modeSelect.ItemSelected += OnModeSelected;
         _runButton.Pressed += OnRunPressed;
         _menuButton.Pressed += OnMenuPressed;
         _classSelect.ItemSelected += OnClassSelected;
@@ -194,6 +244,7 @@ public partial class CampScreen : Control
         _currentTab = _tabs.CurrentTab;
         _classConfirmPanel.Visible = false;
         FillTiers(profile);
+        FillModes(profile);
         FillClasses(profile);
         FillHints(profile);
         UpdateHints();
@@ -239,8 +290,8 @@ public partial class CampScreen : Control
         => MathF.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)
             .Replace('.', ',');
 
-    // Список открытых ступеней уровня. Выбранной становится прежний выбор, если он был на этом уровне,
-    // иначе высшая открытая ступень.
+    // Список открытых ступеней арены. Выбранной становится прежний выбор ступени арены (Session помнит его, пока
+    // профиль не заменён), иначе высшая открытая ступень. В Session выбор ставит режим (ApplyMode), а не список.
     private void FillTiers(HeroProfile profile)
     {
         int highest = profile.Tiers.HighestUnlocked(_level.Id);
@@ -252,20 +303,64 @@ public partial class CampScreen : Control
                 Multiplier(spec.EnemyDamageMultiplier), Multiplier(spec.ExperienceMultiplier), Multiplier(spec.GoldMultiplier)), tier);
         }
 
-        int wanted = _session.SelectedLevelId == _level.Id && profile.Tiers.IsUnlocked(_level.Id, _session.SelectedTier)
-            ? _session.SelectedTier
-            : highest;
-        // Select не шлёт ItemSelected: выбор в Session ставим сами.
+        int last = _session.LastSelectedTier(_level.Id);
+        int wanted = profile.Tiers.IsUnlocked(_level.Id, last) ? last : highest;
+        // Select не шлёт ItemSelected: выбор в Session ставит режим.
         _tierSelect.Select(_tierSelect.GetItemIndex(wanted));
-        SelectTier(wanted);
+        UpdateTierTooltip();
     }
 
-    private void OnTierSelected(long index) => SelectTier(_tierSelect.GetItemId((int)index));
+    // Список ступеней узкий, и выбранный пункт обрезается «…»: полный текст — во всплывающей подсказке.
+    private void UpdateTierTooltip() =>
+        _tierSelect.TooltipText = _tierSelect.Selected >= 0 ? _tierSelect.GetItemText(_tierSelect.Selected) : "";
+
+    // Скрытый список (бесконечный режим) выбор не меняет, даже если пункт выбрали скриптом.
+    private void OnTierSelected(long index)
+    {
+        UpdateTierTooltip();
+        if (SelectedMode == (int)RunMode.Arena)
+            SelectTier(_tierSelect.GetItemId((int)index));
+    }
 
     private void SelectTier(int tier)
     {
         if (!_session.TrySelectRun(_level.Id, tier))
             GD.PushError($"{Name}: ступень {tier} уровня {_level.Id} не открыта, выбор не изменён.");
+    }
+
+    // ---------- Режим захода (шаг 14) ----------
+
+    // Режимы и рекорд. Выбран прежний режим: арена, если в Session выбрана она, иначе — первый вход в лагерь,
+    // новая игра или загрузка профиля (они сбрасывают выбор) или уровень не из лагеря — бесконечный режим
+    // (DESIGN.md, 3.1).
+    private void FillModes(HeroProfile profile)
+    {
+        _modeSelect.Clear();
+        _modeSelect.AddItem(_endlessModeText, (int)RunMode.Endless);
+        _modeSelect.AddItem(_arenaModeText, (int)RunMode.Arena);
+        int best = profile.EndlessBest;
+        _recordLabel.Text = string.Format(RussianPlural.Choose(best, _recordOneFormat, _recordFewFormat, _recordManyFormat), best);
+
+        RunMode mode = _session.SelectedLevelId == _level.Id ? RunMode.Arena : RunMode.Endless;
+        // Select не шлёт ItemSelected: режим применяем сами.
+        _modeSelect.Select(_modeSelect.GetItemIndex((int)mode));
+        ApplyMode(mode);
+    }
+
+    private void OnModeSelected(long index) => ApplyMode((RunMode)_modeSelect.GetItemId((int)index));
+
+    // Арена: видны ступени, в Session — арена с выбранной в списке ступенью. Бесконечный режим: вместо ступеней
+    // рекорд, в Session — бесконечный уровень со ступенью 1 (она открыта всегда; дальше ступень растёт с глубиной).
+    private void ApplyMode(RunMode mode)
+    {
+        bool arena = mode == RunMode.Arena;
+        _tierSelect.Visible = arena;
+        _recordLabel.Visible = !arena;
+        _campHint.Text = arena ? _campHintArenaText : _campHintEndlessText;
+        if (arena)
+            SelectTier(_tierSelect.GetSelectedId());
+        else if (!_session.TrySelectRun(_endlessLevel.Id, 1))
+            GD.PushError($"{Name}: бесконечный уровень {_endlessLevel.Id} не выбран, выбор не изменён.");
     }
 
     // Классы в порядке данных; выбран текущий класс героя.
@@ -407,7 +502,7 @@ public partial class CampScreen : Control
             _shopHint.Text = string.Format(_shopHint.Text, Mathf.RoundToInt(shop.Prices.SellFraction * 100f));
     }
 
-    // Видна строка текущей вкладки и общая строка о классе и ступени; галочка в настройках прячет все.
+    // Видна строка текущей вкладки и общая строка о классе и режиме; галочка в настройках прячет все.
     private void UpdateHints()
     {
         _hints.Visible = GameSettings.ControlHints;

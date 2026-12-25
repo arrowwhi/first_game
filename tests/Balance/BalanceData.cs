@@ -7,8 +7,18 @@ using Game.Core.Stats;
 
 namespace Game.Core.Tests.Balance;
 
-/// <summary>Враг уровня: Id, таблица добычи и числа для справки (здоровье на ступени 1, урон удара).</summary>
-internal sealed record BalanceEnemy(string Id, string LootTable, bool IsBoss, float MaxHealth, float Armor, float AttackDamage);
+/// <summary>
+/// Враг уровня: Id, таблица добычи и числа для справки (здоровье на ступени 1, урон удара, замах и перезарядка удара).
+/// </summary>
+internal sealed record BalanceEnemy(string Id, string LootTable, bool IsBoss, float MaxHealth, float Armor, float AttackDamage,
+    float AttackWindup, float AttackCooldown)
+{
+    /// <summary>
+    /// Грубый урон в секунду по герою на ступени 1: удар раз в «замах + перезарядка». Рывки, площадные удары и призыв
+    /// не учтены: это мера давления врага для сравнения комнат, а не точный урон.
+    /// </summary>
+    public float Pressure => AttackDamage / MathF.Max(0.1f, AttackWindup + AttackCooldown);
+}
 
 /// <summary>Таблица добычи: запись Core и опыт за убийство (опыт в запись Core не входит).</summary>
 internal sealed record BalanceLootTable(string Id, int Experience, LootTableSpec Spec);
@@ -52,6 +62,15 @@ internal sealed class BalanceData
     public required float HealthPotionFraction { get; init; }
 
     public required ItemCatalog Catalog { get; init; }
+
+    /// <summary>Числа бесконечного режима (раздел <c>endless</c> снимка, версия 4, шаг 14).</summary>
+    public required EndlessRulesSpec EndlessSpec { get; init; }
+
+    /// <summary>Правила бесконечного режима Core на ступенях профиля: тот же объект, что строит заход.</summary>
+    public EndlessRules Endless => new(EndlessSpec, Profile.Difficulty);
+
+    /// <summary>Доля максимума здоровья, восстановленная после зачищенной комнаты (уровень бесконечного режима).</summary>
+    public required float EndlessIntermissionHealFraction { get; init; }
 
     public ShopStockSource ShopSource => new(Bases, b => Pools[b.Id]);
 
@@ -155,7 +174,7 @@ internal sealed class BalanceData
         foreach (JsonElement e in root.GetProperty("enemies").EnumerateArray())
         {
             enemies[S(e, "id")] = new BalanceEnemy(S(e, "id"), S(e, "lootTable"), e.GetProperty("isBoss").GetBoolean(),
-                F(e, "maxHealth"), F(e, "armor"), F(e, "attackDamage"));
+                F(e, "maxHealth"), F(e, "armor"), F(e, "attackDamage"), F(e, "attackWindup"), F(e, "attackCooldown"));
         }
 
         JsonElement level = root.GetProperty("level");
@@ -163,6 +182,16 @@ internal sealed class BalanceData
             .Select(w => (IReadOnlyList<(string, int)>)w.GetProperty("enemies").EnumerateObject()
                 .Select(p => (p.Name, p.Value.GetInt32())).ToList())
             .ToList();
+
+        // Бесконечный режим (версия 4): те же конструкторы записей, что у EndlessRulesDef.ToSpec.
+        JsonElement en = root.GetProperty("endless");
+        var endlessEnemies = en.GetProperty("enemies").EnumerateArray()
+            .Select(e => new EndlessEnemySpec(S(e, "id"), I(e, "cost"), I(e, "minDepth"), E<EndlessEnemyRole>(e, "role")))
+            .ToList();
+        var endless = new EndlessRulesSpec(endlessEnemies, I(en, "firstRoomBudget"), I(en, "budgetPerRoom"),
+            I(en, "maxEnemiesPerRoom"), I(en, "bossPeriod"), I(en, "eliteFromDepth"), I(en, "roomsPerTier"),
+            F(en, "healthGrowthPastLastTier"), F(en, "damageGrowthPastLastTier"), F(en, "groupDelay"), F(en, "spawnInterval"),
+            en.GetProperty("exitCountWeights").EnumerateArray().Select(w => w.GetSingle()).ToList());
 
         return new BalanceData
         {
@@ -178,6 +207,8 @@ internal sealed class BalanceData
             IntermissionHealFraction = F(level, "intermissionHealFraction"),
             HealthPotionFraction = F(root.GetProperty("pickups"), "healthPotionFraction"),
             Catalog = new ItemCatalog(bases, affixes.Values, named),
+            EndlessSpec = endless,
+            EndlessIntermissionHealFraction = F(en, "intermissionHealFraction"),
         };
     }
 

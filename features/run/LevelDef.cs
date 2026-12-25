@@ -1,3 +1,4 @@
+using Game.Arenas;
 using Godot;
 using Godot.Collections;
 
@@ -6,6 +7,9 @@ namespace Game.Run;
 /// <summary>
 /// Уровень: волны подряд, по DESIGN.md их десять. Экземпляры лежат в data/levels/&lt;уровень&gt;/.
 /// Победа в заходе — пройдена последняя волна списка. Во время игры только читается.
+/// Шаг 14: источник волн — ровно один: список <see cref="Waves"/> (арена, 10 волн) либо правила бесконечного режима
+/// <see cref="Endless"/> (волна на каждую комнату, победы нет). Геометрия — арена <see cref="Arena"/> либо набор
+/// комнат <see cref="Rooms"/>.
 /// </summary>
 [GlobalClass]
 public partial class LevelDef : Resource
@@ -19,6 +23,18 @@ public partial class LevelDef : Resource
     /// нельзя потребовать корень определённого класса, проверяет его Main при постановке.
     /// </summary>
     [Export] public PackedScene? Arena { get; set; }
+
+    /// <summary>
+    /// Набор комнат (шаг 14): если задан, уровень идёт цепочкой комнат через <c>RoomFlowController</c>, а не на арене.
+    /// Тогда <see cref="Arena"/> не нужна. Пока комнаты бывают только у бесконечного режима (<see cref="Endless"/>).
+    /// </summary>
+    [Export] public RoomPoolDef? Rooms { get; set; }
+
+    /// <summary>
+    /// Правила бесконечного режима (шаг 14): если заданы, волны строятся по глубине из них, а список
+    /// <see cref="Waves"/> должен быть пуст. Победы нет, заход кончается смертью.
+    /// </summary>
+    [Export] public EndlessRulesDef? Endless { get; set; }
 
     /// <summary>Волны по порядку. Явный список, а не сканирование папки: порядок и состав видны в одном файле.</summary>
     [Export] public Array<WaveDef> Waves { get; set; } = new();

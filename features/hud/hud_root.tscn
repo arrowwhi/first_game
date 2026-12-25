@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/barrier_bar.tscn" id="11_barrier_bar"]
 [ext_resource type="PackedScene" path="res://features/hud/controls_tip.tscn" id="12_controls_tip"]
 [ext_resource type="PackedScene" path="res://features/hud/enemy_health_bars.tscn" id="13_enemy_bars"]
+[ext_resource type="Script" path="res://features/hud/ScreenFade.cs" id="14_fade"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -59,6 +60,19 @@ script = ExtResource("1_hud")
 
 [node name="EnemyHealthBars" parent="." instance=ExtResource("13_enemy_bars")]
 unique_name_in_owner = true
+
+[node name="ScreenFade" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+script = ExtResource("14_fade")
 
 [node name="HealthBar" type="ProgressBar" parent="."]
 unique_name_in_owner = true
@@ -217,6 +231,17 @@ theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 20
 text = "Ступень {0}"
 
+[node name="RecordLabel" type="Label" parent="WaveCounter/WaveRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(0.78, 0.84, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+text = "Рекорд: {0}"
+
 [node name="EnemiesLabel" type="Label" parent="WaveCounter"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -250,6 +275,46 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_arrows")
+
+[node name="ExitArrows" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_arrows")
+_shape = 1
+_markOnScreen = true
+_targetHeight = 1.5
+_topMargin = 160.0
+_color = Color(0.35, 0.95, 0.55, 0.95)
+
+[node name="DoorsHint" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -150.0
+offset_right = 200.0
+offset_bottom = -110.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.35, 0.95, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "Двери открыты"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="IntermissionPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -375,6 +440,17 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 24
 text = "Волна {0} из {1}"
+horizontal_alignment = 1
+
+[node name="NewRecordLabel" type="Label" parent="OutcomePanel/Center/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+text = "Новый рекорд!"
 horizontal_alignment = 1
 
 [node name="RestartButton" type="Button" parent="OutcomePanel/Center/Content"]

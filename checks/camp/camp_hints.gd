@@ -1,9 +1,11 @@
 extends SceneTree
 # Подсказки вкладок лагеря и кнопка «Настройки» в лагере (DESIGN.md, 11).
-#   подсказки — под вкладками строка текущей вкладки и общая строка о классе и ступени, доля цены продажи из
+#   подсказки — под вкладками строка текущей вкладки и общая строка о классе и режиме захода (своя у бесконечного
+#               режима — он выбран по умолчанию — и у арены, со ступенями только у арены), доля цены продажи из
 #               price_rules.tres; что даёт каждая основная — в столбце экрана характеристик, из правил профиля;
 #   вёрстка   — на холстах 1152×648 и 1152×864 содержимое каждой вкладки (минимальный размер её Margin) влезает
-#               в отведённую область, подсказки на вкладки не заходят; вдвое длиннее подсказка характеристик —
+#               в отведённую область, подсказки на вкладки не заходят (и с подсказкой арены); вдвое длиннее
+#               подсказка характеристик —
 #               вёрстка держится; подсказка лагеря в 12 раз длиннее — проверка это ловит;
 #   Esc       — пока настройки закрыты, лагерь на Esc не отвечает, как раньше;
 #   настройки — «Настройки» открывает экран поверх лагеря, лагерь скрыт, Tab и Shift+Tab не уводят фокус за экран;
@@ -165,19 +167,19 @@ func run() -> void:
 
 	print("== Подсказки вкладок")
 	var tabs: TabContainer = camp.get_node("Layout/Tabs")
-	var camp_line := "Следующая ступень сложности открывается победой"
+	var camp_line := "В бесконечном режиме враги сильнее с каждой комнатой"
 	ok(camp.AreHintsVisible and tabs.current_tab == 0, "подсказки видны, вкладка «Снаряжение»")
 	var t: String = camp.HintsText
 	print("  снаряжение: ", t.replace("\n", " | "))
 	ok(t.contains("другого класса не надеваются") and t.contains("сравнит его с надетым") and t.contains(camp_line)
-		and t.split("\n").size() == 2, "снаряжение: чужой класс, сравнение и строка о классе и ступени")
+		and t.split("\n").size() == 2, "снаряжение: чужой класс, сравнение и строка о классе и режиме")
 	await shot("camp_hints_inventory")
 	tabs.current_tab = 1
 	await frames(2)
 	t = camp.HintsText
 	print("  характеристики: ", t.replace("\n", " | "))
 	ok(t.contains("«Применить»") and t.contains(camp_line) and t.split("\n").size() == 2,
-		"характеристики: подтверждение очков и строка о классе и ступени")
+		"характеристики: подтверждение очков и строка о классе и режиме")
 	var stats: Control = camp.get_node("Layout/Tabs/StatsScreen")
 	var effects: String = stats.EffectsHintText
 	print("  столбец характеристик: ", effects.replace("\n", " | "))
@@ -213,6 +215,19 @@ func run() -> void:
 		ok(problems.is_empty(), "холст %s: содержимое каждой вкладки влезает, подсказки на вкладки не заходят %s"
 			% [size, problems])
 	await set_canvas(Vector2i(1152, 648))
+	# У арены своя строка о ступенях: с ней вёрстка тоже держится, и в ней нет слов о бесконечном режиме.
+	var modes: OptionButton = camp.ModeSelect
+	modes.select(modes.get_item_index(1))
+	modes.item_selected.emit(modes.get_item_index(1))
+	await frames(2)
+	t = camp.HintsText
+	print("  арена: ", t.replace("\n", " | "))
+	problems = await layout_problems(camp)
+	ok(problems.is_empty() and t.contains("Следующая ступень арены открывается победой") and not t.contains(camp_line),
+		"«Арена»: строка о ступенях арены, содержимое вкладок влезает %s" % [problems])
+	modes.select(modes.get_item_index(0))
+	modes.item_selected.emit(modes.get_item_index(0))
+	await frames(2)
 	# Подсказка о характеристиках собирается из данных и может вырасти: вдвое длиннее — вёрстка держится.
 	# Втрое уже не влезает: столбец выше панели «Производные» (её минимум и задаёт высоту вкладки).
 	var effects_label: Label = stats.get("_effectsHint")

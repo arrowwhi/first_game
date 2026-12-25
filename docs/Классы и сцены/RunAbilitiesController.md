@@ -33,7 +33,7 @@ tags: [класс]
 | `AbilityDef? GetSlotDef(int slot)` | что в слоте |
 | `float GetCooldownLeft(int slot)`, `float GetCooldownFraction(int slot)` | остаток перезарядки, с, и его доля (1 — только что применена) |
 | `float GetManaCost(int slot)`, `bool HasManaFor(int slot)` | цена слота (`ActiveAbilityEffect.ManaCost`, с усилениями) и хватает ли маны |
-| `bool TryUseSlot(int slot)` | применить способность слота: тот же путь, что клавиша |
+| `bool TryUseSlot(int slot)` | применить способность слота: тот же путь, что клавиша. При заблокированном вводе героя (`Hero.IsInputLocked`, шаг 14: переход между комнатами, [[Переход между комнатами]]) — `false`, мана и перезарядка не тратятся |
 | `bool Enabled` | можно ли применять по Q/E |
 | `bool IsSetUp` | `Setup` прошёл |
 

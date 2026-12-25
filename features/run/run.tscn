@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://features/run/spawn_marker.tscn" id="4_marker"]
 [ext_resource type="Script" path="res://features/abilities/RunAbilitiesController.cs" id="5_abilities"]
 [ext_resource type="Resource" path="res://data/abilities/ability_pool.tres" id="6_pool"]
+[ext_resource type="Script" path="res://features/run/RoomFlowController.cs" id="7_room_flow"]
 
 [node name="Run" type="Node" node_paths=PackedStringArray("_spawner", "_abilities")]
 script = ExtResource("1_run")
@@ -20,3 +21,6 @@ _markerScene = ExtResource("4_marker")
 [node name="Abilities" type="Node" parent="."]
 script = ExtResource("5_abilities")
 _pool = ExtResource("6_pool")
+
+[node name="RoomFlow" type="Node" parent="."]
+script = ExtResource("7_room_flow")

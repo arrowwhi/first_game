@@ -44,8 +44,14 @@ func run() -> void:
 	rules = load("res://data/progression/profile_rules.tres")
 	db = load("res://data/items/item_database.tres")
 
-	# Лагерь новой игры: открыта ступень 1, подпись из правил.
+	# Лагерь новой игры: открыта ступень 1, подпись из правил. Шаг 14: по умолчанию выбран бесконечный режим,
+	# ступени есть только у арены — выбираем её, дальше лагерь сам держит этот выбор.
 	var camp = await go(router.GoToCamp)
+	ok(camp.SelectedMode == 0 and not camp.IsTierSelectVisible, "лагерь новой игры: бесконечный режим, ступеней не видно")
+	var modes: OptionButton = camp.ModeSelect
+	modes.select(modes.get_item_index(1))
+	modes.item_selected.emit(modes.get_item_index(1))
+	ok(camp.IsTierSelectVisible and session.SelectedLevelId == "level_01", "выбрана «Арена»: ступени видны")
 	var opt: OptionButton = camp.get("_tierSelect")
 	ok(camp.TierCount == 1 and opt.get_item_text(0) == "Ступень 1: враги ×1 здоровья, ×1 урона, опыт ×1, золото ×1", "лагерь: 1 ступень, «%s»" % opt.get_item_text(0))
 	ok(session.SelectedTier == 1, "выбрана ступень 1")

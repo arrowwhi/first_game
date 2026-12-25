@@ -72,6 +72,27 @@ public sealed class EconomyReport
         for (int i = 0; i < 200; i++)
             Assert.True(model.Run(1, fullRun, rng).Items.Count >= 3);
 
+        // Бесконечный режим (шаг 14): правила верны, первую комнату есть чем заполнить, бюджет растёт, сложность по глубине
+        // не убывает, в комнате босса есть босс, а все враги правил есть в разделе enemies (для расчёта здоровья и добычи).
+        EndlessRules endless = data.Endless;
+        Assert.Empty(endless.Validate());
+        Assert.Contains(data.EndlessSpec.Enemies, e => e is { Role: EndlessEnemyRole.Regular, MinDepth: 1 });
+        Assert.All(data.EndlessSpec.Enemies, e => Assert.True(data.Enemies.ContainsKey(e.EnemyId), $"враг {e.EnemyId} не в разделе enemies"));
+        for (int depth = 1; depth < 60; depth++)
+        {
+            Assert.True(endless.BudgetAt(depth + 1) > endless.BudgetAt(depth), $"бюджет не растёт на глубине {depth}");
+            Assert.True(endless.TierAt(depth + 1).EnemyHealthMultiplier >= endless.TierAt(depth).EnemyHealthMultiplier);
+            Assert.True(endless.TierAt(depth + 1).EnemyDamageMultiplier >= endless.TierAt(depth).EnemyDamageMultiplier);
+        }
+
+        Assert.Equal(1f, endless.TierAt(1).EnemyHealthMultiplier);
+        if (data.EndlessSpec.BossPeriod > 0)
+        {
+            EncounterSpec bossRoom = endless.EncounterAt(data.EndlessSpec.BossPeriod, new Random(Seed));
+            Assert.True(bossRoom.IsBoss);
+            Assert.Contains(bossRoom.Groups, g => data.Enemies[g.EnemyId].IsBoss);
+        }
+
         // Стартовый герой собирается для всех трёх сборок, у каждой в руках её оружие.
         foreach (Build build in Enum.GetValues<Build>())
         {
@@ -97,6 +118,7 @@ public sealed class EconomyReport
         LevelTable(model, sb);
         double tier1ItemsPerRun = ShopTable(model, sb);
         JsonObject kits = GearTable(model, sb);
+        EndlessTables(model, sb, kits["kits"]!.AsArray());
 
         string text = sb.ToString();
         _output.WriteLine(text);
@@ -352,7 +374,9 @@ public sealed class EconomyReport
         }
 
         sb.AppendLine();
-        sb.AppendLine("Наборы для бота (`kits.json`): стартовый и герой с медианной оценкой после 3, 5 и 8 заходов каждой сборки.");
+        ClimbTable(model, sb, kits);
+        sb.AppendLine("Наборы для бота (`kits.json`): стартовый и герой с медианной оценкой после 3, 5 и 8 заходов каждой сборки; "
+            + "герой с медианной оценкой после победы на ступенях 3 и 5 в сценарии подъёма (`*_t3`, `*_t5`).");
         sb.AppendLine();
         foreach (JsonNode? k in kits)
         {
@@ -371,7 +395,258 @@ public sealed class EconomyReport
         };
     }
 
-    private static JsonObject Kit(HeroModel hero, Build build, int runs)
+    /// <summary>
+    /// Сценарий подъёма по ступеням (шаг 14, наборы «одет под ступень T» для бесконечного режима): ступень 1 — сценарий
+    /// «В5, В8, победа» (<see cref="WavesClearedInRun"/>), на каждой следующей ступени t — поражение на волне 8, затем
+    /// победа. Победа открывает ступень t + 1, по ней магазин выбирает уровень и пол редкости товаров. Набор `*_tT` —
+    /// герой с медианной оценкой сразу после победы на ступени T.
+    /// </summary>
+    internal static IEnumerable<(int Tier, int WavesCleared)> ClimbRuns(int maxTier)
+    {
+        for (int run = 1; run <= 3; run++)
+            yield return (1, WavesClearedInRun(run));
+        for (int tier = 2; tier <= maxTier; tier++)
+        {
+            yield return (tier, 7);
+            yield return (tier, 10);
+        }
+    }
+
+    private static void ClimbTable(EconomyModel model, StringBuilder sb, JsonArray kits)
+    {
+        BalanceData d = model.Data;
+        int full = d.Waves.Count;
+        int maxTier = model.Tiers.MaxTier;
+        sb.AppendLine("## Подъём по ступеням (наборы `*_t3`, `*_t5`)");
+        sb.AppendLine();
+        sb.AppendLine("Ступень 1 — сценарий «В5, В8, победа», на каждой следующей — поражение на В8, затем победа; победа открывает "
+            + "следующую ступень (магазин — по высшей открытой). Те же правила героя, что выше. Строка — сразу после победы на ступени.");
+        sb.AppendLine();
+        sb.AppendLine("| Сборка | Ступень | Заходов | Уровень | Урон оружия | Здоровье | Броня | Атака × | Запас × | Оценка × (p10–p90) |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
+        foreach (Build build in Enum.GetValues<Build>())
+        {
+            var start = new HeroModel(d, build);
+            StatBlock s0 = start.Stats();
+            double off0 = start.Offense(start.Equipped, s0), tough0 = start.Toughness(s0);
+            var snapshots = Enumerable.Range(1, maxTier).ToDictionary(t => t, _ => new List<JsonObject>());
+            var runsAt = new Dictionary<int, int>();
+            for (int seed = 0; seed < GearSeeds; seed++)
+            {
+                // Своё зерно: наборы n3/n5/n8 выше от этого расчёта не меняются.
+                var rng = new Random(Seed * 37 + seed * 11 + (int)build);
+                var hero = new HeroModel(d, build);
+                int run = 0;
+                foreach ((int tier, int waves) in ClimbRuns(maxTier))
+                {
+                    run++;
+                    if (waves == full)
+                        hero.ShopTier = Math.Min(tier + 1, maxTier);
+                    hero.TakeRun(model.Run(tier, waves, rng), rng);
+                    if (waves == full)
+                    {
+                        snapshots[tier].Add(Kit(hero, build, run, $"t{tier}"));
+                        runsAt[tier] = run;
+                    }
+                }
+            }
+
+            for (int tier = 1; tier <= maxTier; tier++)
+            {
+                List<JsonObject> list = snapshots[tier];
+                double Mean(string key) => list.Average(k => D(k["stats"]![key]!));
+                var scores = list.Select(k => D(k["stats"]!["offense"]!) * D(k["stats"]!["toughness"]!)).OrderBy(x => x).ToList();
+                double p10 = scores[(int)(0.1 * (scores.Count - 1))] / (off0 * tough0);
+                double p90 = scores[(int)(0.9 * (scores.Count - 1))] / (off0 * tough0);
+                sb.AppendLine($"| {build} | {tier} | {runsAt[tier]} | {N(Mean("level"), 1)} | {N(Mean("weaponDamage"), 1)} | "
+                    + $"{N(Mean("maxHealth"), 0)} | {N(Mean("armor"), 1)} | {N(Mean("offense") / off0, 2)} | "
+                    + $"{N(Mean("toughness") / tough0, 2)} | {N(scores.Average() / (off0 * tough0), 2)} ({N(p10, 2)}–{N(p90, 2)}) |");
+                if (tier is 3 or 5)
+                {
+                    double median = scores[scores.Count / 2];
+                    int index = list.FindIndex(k => Math.Abs(D(k["stats"]!["offense"]!) * D(k["stats"]!["toughness"]!) - median) < 1e-6 * median);
+                    kits.Add(list[Math.Max(index, 0)].DeepClone());
+                }
+            }
+        }
+
+        sb.AppendLine();
+    }
+
+    // ---------- Бесконечный режим (шаг 14) ----------
+
+    private const int EndlessSeeds = 500;
+    private static readonly int[] EndlessDepths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 20, 24, 25, 28, 30, 35, 40];
+    private static readonly int[] EndlessCheckpoints = [5, 10, 20, 30];
+    private const int EndlessMaxDepth = 60;
+
+    /// <summary>
+    /// Доля урона «здоровье комнаты × давление / атака» (см. <see cref="EndlessSurvival"/>), которая доходит до героя,
+    /// по сборке. Подобрана по замеру бота <c>combat_bot.gd --mode=endless</c> на правилах до правки (README,
+    /// раздел «Бесконечный режим»): сумма измеренного урона по комнатам без босса, делённая на сумму расчётного,
+    /// у всех наборов сборки. Внутри сборки у наборов она одна и та же с точностью до 1,5 раза. У мечника (стиль
+    /// stand) она в 15–20 раз больше, чем у лука и посоха (kite): он стоит в толпе.
+    /// </summary>
+    private static double EndlessLoadFactor(Build build) => build switch
+    {
+        Build.Melee => 0.43,
+        Build.Bow => 0.025,
+        _ => 0.02,
+    };
+
+    /// <summary>
+    /// Во сколько раз комната босса тяжелее расчёта по давлению: площадные удары, рывки и призыв в давление не входят.
+    /// По тому же замеру — у лука и посоха около двух (урон комнат босса, делённый на расчётный, к тому же отношению
+    /// обычных комнат).
+    /// </summary>
+    private const double EndlessBossRoomFactor = 2;
+
+    private static string ShortName(string enemyId) => enemyId switch
+    {
+        "skeleton_minion" => "мл",
+        "skeleton_warrior" => "вн",
+        "skeleton_archer" => "лк",
+        "skeleton_mage" => "мг",
+        "elite_warrior" => "эл",
+        "skeleton_boss" => "бс",
+        _ => enemyId,
+    };
+
+    /// <summary>Средняя комната глубины по <see cref="EndlessSeeds"/> зёрнам.</summary>
+    private sealed record EndlessRoomMean(int Depth, int Tier, float HealthMul, float DamageMul, int Budget, double Count,
+        IReadOnlyDictionary<string, double> Enemies, double Health, double Pressure, double Experience, double Gold,
+        double Items, double Potions, int ItemLevel, bool IsBoss);
+
+    private static List<EndlessRoomMean> EndlessMeans(EconomyModel model, EndlessRules rules)
+    {
+        var means = new List<EndlessRoomMean>();
+        for (int depth = 1; depth <= EndlessMaxDepth; depth++)
+        {
+            var encounterRng = new Random(Seed + depth);
+            var lootRng = new Random(Seed * 3 + depth);
+            var enemies = new Dictionary<string, double>(StringComparer.Ordinal);
+            double count = 0, health = 0, pressure = 0, xp = 0, gold = 0, items = 0, potions = 0;
+            for (int i = 0; i < EndlessSeeds; i++)
+            {
+                EndlessRoomReward r = model.EndlessRoom(rules, depth, encounterRng, lootRng);
+                foreach ((string id, int n) in r.Enemies)
+                    enemies[id] = enemies.GetValueOrDefault(id) + n;
+                count += r.Count;
+                health += r.EnemyHealth;
+                pressure += r.EnemyPressure;
+                xp += r.Experience;
+                gold += r.Gold;
+                items += r.Items.Count;
+                potions += r.HealthPotions;
+            }
+
+            TierSpec tier = rules.TierAt(depth);
+            means.Add(new EndlessRoomMean(depth, rules.TierNumberAt(depth), tier.EnemyHealthMultiplier, tier.EnemyDamageMultiplier,
+                rules.BudgetAt(depth), count / EndlessSeeds, enemies.ToDictionary(p => p.Key, p => p.Value / EndlessSeeds),
+                health / EndlessSeeds, pressure / EndlessSeeds, xp / EndlessSeeds, gold / EndlessSeeds, items / EndlessSeeds,
+                potions / EndlessSeeds, rules.ItemLevelAt(depth), rules.IsBossRoom(depth)));
+        }
+
+        return means;
+    }
+
+    /// <summary>
+    /// Оценка глубины смерти набора без движка. Нагрузка комнаты в долях запаса героя —
+    /// <c>k × здоровье врагов × давление врагов / (атака × запас)</c>: здоровье / атака — время боя, давление × время —
+    /// урон, запас (здоровье с бронёй) — сколько герой выдерживает. Коэффициент <c>k</c> (<see cref="EndlessLoadFactor"/>)
+    /// подобран по боту. Между комнатами запас пополняется на долю восстановления уровня и на зелья комнаты
+    /// (каждое — доля зелья, все подобраны, не выше полного). Возвращает глубину смерти или 0 — дожил до предела.
+    /// </summary>
+    private static int EndlessSurvival(IReadOnlyList<EndlessRoomMean> means, double offense, double toughness, double k,
+        double heal, double potionFraction)
+    {
+        double pool = 1;
+        foreach (EndlessRoomMean room in means)
+        {
+            double boss = room.IsBoss ? EndlessBossRoomFactor : 1;
+            pool -= boss * k * room.Health * room.Pressure / (offense * toughness);
+            if (pool <= 0)
+                return room.Depth;
+            pool = Math.Min(1, pool + heal + room.Potions * potionFraction);
+        }
+
+        return 0;
+    }
+
+    private static void EndlessTables(EconomyModel model, StringBuilder sb, JsonArray kits)
+    {
+        BalanceData d = model.Data;
+        EndlessRules rules = d.Endless;
+        EndlessRulesSpec spec = d.EndlessSpec;
+        List<EndlessRoomMean> means = EndlessMeans(model, rules);
+
+        sb.AppendLine("## Бесконечный режим: комната по глубине");
+        sb.AppendLine();
+        sb.AppendLine($"Правила `{d.EndlessSpec.Enemies.Count}` врагов: " + string.Join(", ", spec.Enemies.Select(e =>
+            $"{ShortName(e.EnemyId)} — цена {e.Cost}, с глубины {e.MinDepth}, {e.Role}")) + ". "
+            + $"Бюджет {spec.FirstRoomBudget} + {spec.BudgetPerRoom} за комнату, потолок {spec.MaxEnemiesPerRoom} врагов, босс каждые "
+            + $"{spec.BossPeriod}, элита с глубины {spec.EliteFromDepth}, {spec.RoomsPerTier} комнат на ступень, за последней ступенью "
+            + $"здоровье × {N(spec.HealthGrowthPastLastTier, 3)}, урон × {N(spec.DamageGrowthPastLastTier, 3)} за комнату.");
+        sb.AppendLine();
+        sb.AppendLine($"Среднее по {EndlessSeeds} зёрнам состава (`EndlessRules.EncounterAt`). Здоровье и давление врагов — с множителями "
+            + "глубины; давление — урон удара / (замах + перезарядка), без рывков, площадных ударов и призыва. Опыт и золото — по "
+            + "ступени глубины, как в игре; призванные боссом — без добычи.");
+        sb.AppendLine();
+        sb.AppendLine("| Глубина | Ступень | Здоровье × | Урон × | Бюджет | Врагов | Состав | Здоровье врагов | Давление, урон/с | Опыт | Золото | Предметов (ур.) | Зелий |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (int depth in EndlessDepths)
+        {
+            EndlessRoomMean m = means[depth - 1];
+            string comp = string.Join(" ", m.Enemies.OrderBy(p => spec.Enemies.ToList().FindIndex(e => e.EnemyId == p.Key))
+                .Select(p => $"{ShortName(p.Key)} {N(p.Value, 1)}"));
+            sb.AppendLine($"| {depth}{(m.IsBoss ? " (босс)" : "")} | {m.Tier} | "
+                + $"{N(m.HealthMul, 2)} | {N(m.DamageMul, 2)} | {m.Budget} | {N(m.Count, 1)} | {comp} | {N(m.Health, 0)} | {N(m.Pressure, 1)} | "
+                + $"{N(m.Experience, 0)} | {N(m.Gold, 0)} | {N(m.Items, 2)} ({m.ItemLevel}) | {N(m.Potions, 2)} |");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### Накоплено к глубине");
+        sb.AppendLine();
+        sb.AppendLine($"Пройдены комнаты 1…N, всё выпавшее подобрано. Для сравнения: полный заход арены на ступени 1 — опыт "
+            + $"{model.Experience(1, d.Waves.Count)}, на ступени 5 — {model.Experience(5, d.Waves.Count)}. Уровень — нового героя с уровня 1.");
+        sb.AppendLine();
+        sb.AppendLine("| Глубина | Опыт | Уровень нового героя | Золото | Предметов | Зелий |");
+        sb.AppendLine("|---|---|---|---|---|---|");
+        foreach (int depth in EndlessCheckpoints)
+        {
+            var upTo = means.Take(depth).ToList();
+            var level = new HeroLevel(d.Profile.Levels);
+            level.AddExperience((int)Math.Round(upTo.Sum(m => m.Experience)));
+            sb.AppendLine($"| {depth} | {N(upTo.Sum(m => m.Experience), 0)} | {level.Level} | {N(upTo.Sum(m => m.Gold), 0)} | "
+                + $"{N(upTo.Sum(m => m.Items), 1)} | {N(upTo.Sum(m => m.Potions), 1)} |");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### Оценка глубины смерти наборов");
+        sb.AppendLine();
+        sb.AppendLine("Нагрузка комнаты в долях запаса героя — k × здоровье врагов × давление / (атака × запас): атака и запас — те же, "
+            + $"что в оценке экипировки. Между комнатами + {N(d.EndlessIntermissionHealFraction, 2)} запаса и зелья комнаты по "
+            + $"{N(d.HealthPotionFraction, 2)}. k по сборке (меч / лук / посох) — {N(EndlessLoadFactor(Build.Melee), 2)} / "
+            + $"{N(EndlessLoadFactor(Build.Bow), 3)} / {N(EndlessLoadFactor(Build.Staff), 3)}, подобран по боту; комната босса — "
+            + $"× {N(EndlessBossRoomFactor, 1)}. "
+            + $"Дополнительные жизни не учтены. «—» — дожил до глубины {EndlessMaxDepth}.");
+        sb.AppendLine();
+        sb.AppendLine("| Набор | Атака | Запас | Глубина смерти (оценка) |");
+        sb.AppendLine("|---|---|---|---|");
+        foreach (JsonNode? node in kits)
+        {
+            JsonObject kit = node!.AsObject();
+            Build build = Enum.Parse<Build>(kit["build"]!.GetValue<string>());
+            double offense = D(kit["stats"]!["offense"]!), toughness = D(kit["stats"]!["toughness"]!);
+            int death = EndlessSurvival(means, offense, toughness, EndlessLoadFactor(build), d.EndlessIntermissionHealFraction,
+                d.HealthPotionFraction);
+            sb.AppendLine($"| `{kit["name"]}` | {N(offense, 1)} | {N(toughness, 0)} | {(death == 0 ? "—" : death.ToString(Ru))} |");
+        }
+
+        sb.AppendLine();
+    }
+
+    private static JsonObject Kit(HeroModel hero, Build build, int runs, string? suffix = null)
     {
         StatBlock st = hero.Stats();
         var allocation = new JsonObject();
@@ -410,7 +685,7 @@ public sealed class EconomyReport
         };
         return new JsonObject
         {
-            ["name"] = $"{weapon}_{(runs == 0 ? "start" : "n" + runs)}",
+            ["name"] = $"{weapon}_{suffix ?? (runs == 0 ? "start" : "n" + runs)}",
             ["build"] = build.ToString(),
             ["runs"] = runs,
             ["heroLevel"] = hero.Level.Level,

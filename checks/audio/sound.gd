@@ -520,6 +520,9 @@ func run() -> void:
 	ok(req_since(m_run, "wave_start") == 9 and wave_starts == 10, "начала волн 2–10: %d запросов" % req_since(m_run, "wave_start"))
 	ok(req_since(m_run, "wave_cleared") == 9, "зачистки волн 1–9: %d (последняя — победа)" % req_since(m_run, "wave_cleared"))
 	ok(req_since(m_run, "victory") == 1, "победа: один запрос victory")
+	# Шаг 14: на арене комнат нет, слушатель боя потока комнат не получает (RunSounds.Setup с null).
+	var room_sounds := req_since(m_run, "doors_open") + req_since(m_run, "doors_close") + req_since(m_run, "room_transition")
+	ok(room_sounds == 0, "на арене звуков комнат нет (%d)" % room_sounds)
 	if not pause_done:
 		for i in PAUSE_CHECKS:
 			ok(false, "пауза не проверена: босс не появился (%d)" % (i + 1))

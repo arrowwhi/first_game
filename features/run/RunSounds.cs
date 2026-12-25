@@ -23,10 +23,24 @@ namespace Game.Run;
 /// стоят вместе с миром. Ход захода (волна, победа, поражение, выбор способности, новый уровень) — звуки интерфейса
 /// (<see cref="ISoundSink.Play"/>).
 /// </para>
+/// <para>
+/// Шаг 14: в бесконечном режиме слушает и поток комнат (<see cref="RoomFlowController"/>): шаг в дверь (начало
+/// перехода, <see cref="RoomFlowController.FadeRequested"/> в черноту), новая комната (<see cref="RoomFlowController.RoomEntered"/>)
+/// и открытые выходы (<see cref="RoomFlowController.ExitsOpened"/>). Звук выходов идёт с задержкой
+/// <see cref="_exitsOpenedSoundDelay"/>: без выбора способности выходы открываются в кадре зачистки, с выбором — в кадре
+/// выбора, и без задержки он лёг бы на звук зачистки или выбора.
+/// </para>
 /// </summary>
 public partial class RunSounds : Node
 {
+    /// <summary>
+    /// Через сколько секунд после открытия выходов звучат двери. Звук зачистки (0,95 с) к 0,6 с тише своего пика
+    /// на 12 дБ, звук выбора способности (0,55 с) уже кончился. На паузе отсчёт стоит.
+    /// </summary>
+    [Export] private float _exitsOpenedSoundDelay = 0.6f;
+
     private RunController? _run;
+    private RoomFlowController? _rooms;
     private LootController? _loot;
     private Hero? _hero;
     private HeroLevel? _heroLevel;
@@ -38,6 +52,10 @@ public partial class RunSounds : Node
     private RunAbilitiesController? _boundAbilities;
     private Shield? _boundShield;
     private HurtboxComponent? _boundHeroHurtbox;
+    private RoomFlowController? _boundRooms;
+
+    // Сколько секунд осталось до звука открытых выходов; меньше нуля — звук не ждёт.
+    private double _doorsOpenIn = -1;
 
     // Золото, о котором уже прозвучала монета: GoldChanged приходит и при Setup добычи (с нулём), без подбора.
     private int _lastGold;
@@ -47,18 +65,42 @@ public partial class RunSounds : Node
 
     /// <summary>
     /// Подключает слушатель к заходу. Звать до <see cref="RunController.StartRun"/>: первые сигналы волны 1 приходят
-    /// внутри него. Повторный вызов отключает прежние модели.
+    /// внутри него. Повторный вызов отключает прежние модели. <paramref name="rooms"/> — поток комнат бесконечного
+    /// режима; на арене, где комнат нет, null.
     /// </summary>
-    public void Setup(RunController run, LootController loot, Hero hero, HeroLevel heroLevel, ISoundSink sink)
+    public void Setup(RunController run, RoomFlowController? rooms, LootController loot, Hero hero, HeroLevel heroLevel,
+        ISoundSink sink)
     {
         Unbind();
         _run = run;
+        _rooms = rooms;
         _loot = loot;
         _hero = hero;
         _heroLevel = heroLevel;
         _sink = sink;
         if (IsInsideTree())
             Bind();
+    }
+
+    public override void _Ready()
+    {
+        // Отсчёт до звука дверей включает _Process только на время ожидания.
+        SetProcess(false);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_doorsOpenIn < 0)
+        {
+            SetProcess(false);
+            return;
+        }
+        _doorsOpenIn -= delta;
+        if (_doorsOpenIn > 0)
+            return;
+        CancelDoorsOpen();
+        if (_bound)
+            _sink?.Play(SoundIds.DoorsOpen);
     }
 
     public override void _EnterTree()
@@ -125,6 +167,15 @@ public partial class RunSounds : Node
         // Уровень героя — объект Core профиля, живёт в автозагрузке дольше захода: отписка в Unbind обязательна.
         _heroLevel.LeveledUp += OnLeveledUp;
 
+        // Поток комнат есть только в бесконечном режиме.
+        if (_rooms != null && IsInstanceValid(_rooms))
+        {
+            _boundRooms = _rooms;
+            _boundRooms.ExitsOpened += OnExitsOpened;
+            _boundRooms.FadeRequested += OnRoomFadeRequested;
+            _boundRooms.RoomEntered += OnRoomEntered;
+        }
+
         // Подключение посреди волны: враги, появившиеся раньше, тоже получают звук рывка.
         foreach (Node3D enemy in _run.AliveEnemies)
         {
@@ -184,7 +235,15 @@ public partial class RunSounds : Node
         }
         if (_heroLevel != null)
             _heroLevel.LeveledUp -= OnLeveledUp;
+        if (_boundRooms != null && IsInstanceValid(_boundRooms))
+        {
+            _boundRooms.ExitsOpened -= OnExitsOpened;
+            _boundRooms.FadeRequested -= OnRoomFadeRequested;
+            _boundRooms.RoomEntered -= OnRoomEntered;
+        }
+        CancelDoorsOpen();
 
+        _boundRooms = null;
         _boundEvents = null;
         _boundAbilities = null;
         _boundShield = null;
@@ -209,20 +268,54 @@ public partial class RunSounds : Node
 
     private void OnWaveStarted(int wave, int totalWaves) => _sink?.Play(SoundIds.WaveStart);
 
-    // Последняя волна звучит победой, а не зачисткой: RunWon приходит следом.
+    // Последняя волна звучит победой, а не зачисткой: RunWon приходит следом. В бесконечном режиме (шаг 14) последней
+    // волны нет (totalWaves == 0, RunWon не приходит): зачистка звучит на каждой комнате.
     private void OnWaveCleared(int wave, int totalWaves)
     {
-        if (wave < totalWaves)
+        if (_run!.IsEndless || wave < totalWaves)
             _sink?.Play(SoundIds.WaveCleared);
     }
 
     private void OnRunWon() => _sink?.Play(SoundIds.Victory);
 
-    private void OnRunLost() => _sink?.Play(SoundIds.Defeat);
+    private void OnRunLost()
+    {
+        // Выходы могли открыться перед самой смертью: двери после поражения не звучат.
+        CancelDoorsOpen();
+        _sink?.Play(SoundIds.Defeat);
+    }
 
     private void OnAbilityTaken(string id, int times) => _sink?.Play(SoundIds.AbilityChosen);
 
     private void OnLeveledUp(int level) => _sink?.Play(SoundIds.LevelUp);
+
+    // ---------- Комнаты (шаг 14) ----------
+
+    // Выходы открылись: звук дверей — через _exitsOpenedSoundDelay, чтобы не лечь на зачистку или выбор способности.
+    private void OnExitsOpened()
+    {
+        _doorsOpenIn = Mathf.Max(_exitsOpenedSoundDelay, 0f);
+        SetProcess(true);
+    }
+
+    // В черноту поток уводит экран только в кадре входа героя в открытую дверь (RoomFlowController.BeginTransition):
+    // это и есть шаг в дверь. RoomLeaving для него поздно: он приходит после затемнения, в одном кадре с RoomEntered.
+    // Двери, которые ещё не прозвучали, уже не нужны: герой уходит.
+    private void OnRoomFadeRequested(bool toBlack, float seconds)
+    {
+        if (!toBlack)
+            return;
+        CancelDoorsOpen();
+        _sink?.Play(SoundIds.RoomTransition);
+    }
+
+    private void OnRoomEntered(int depth, int entrySide) => _sink?.Play(SoundIds.DoorsClose);
+
+    private void CancelDoorsOpen()
+    {
+        _doorsOpenIn = -1;
+        SetProcess(false);
+    }
 
     // ---------- Бой ----------
 

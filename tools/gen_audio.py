@@ -408,6 +408,38 @@ def sfx_item_move(r):
     return b
 
 
+# Комнаты бесконечного режима (шаг 14). Все три — в нижней полосе (шум с глухим фильтром, тоны не выше 160 Гц), чтобы не
+# сливаться с тональными звуками хода захода (зачистка, выбор способности, начало волны) на 350–1000 Гц.
+
+def sfx_doors_open(r):
+    # Двери открылись: каменный скрежет створок и глухой удар, когда они встали.
+    b = Buf(0.85)
+    noise(b, r, 0, 0.62, amp=0.55, attack=0.12, decay=0.0, lowpass=0.05, release=0.12)
+    for k in range(10):
+        noise(b, r, 0.04 + 0.055 * k, 0.07, amp=0.22, decay=0.03, lowpass=0.18)
+    tone(b, 0, 0.62, 68, 54, amp=0.3, kind="organ", attack=0.1, release=0.12)
+    tone(b, 0.62, 0.22, 100, 45, amp=0.6, attack=0.002, decay=0.06, curve=0.4)
+    noise(b, r, 0.62, 0.18, amp=0.4, decay=0.05, lowpass=0.12)
+    return b
+
+
+def sfx_doors_close(r):
+    # Двери за спиной закрылись: тяжёлый короткий удар и дребезг.
+    b = Buf(0.45)
+    tone(b, 0, 0.4, 110, 40, amp=0.9, attack=0.002, decay=0.09, curve=0.4)
+    noise(b, r, 0, 0.3, amp=0.6, decay=0.07, lowpass=0.12)
+    noise(b, r, 0.07, 0.12, amp=0.2, decay=0.03, lowpass=0.3)
+    return b
+
+
+def sfx_room_transition(r):
+    # Шаг в дверь: глухой порыв, который тянется под затемнением экрана.
+    b = Buf(0.5)
+    noise(b, r, 0, 0.48, amp=0.6, attack=0.22, decay=0.12, sweep=(0.03, 0.3))
+    tone(b, 0, 0.45, 160, 90, amp=0.18, attack=0.18, decay=0.15)
+    return b
+
+
 SFX = {
     "hit": sfx_hit,
     "hit_critical": sfx_hit_critical,
@@ -435,6 +467,9 @@ SFX = {
     "ability_chosen": sfx_ability_chosen,
     "wave_start": sfx_wave_start,
     "wave_cleared": sfx_wave_cleared,
+    "doors_open": sfx_doors_open,
+    "doors_close": sfx_doors_close,
+    "room_transition": sfx_room_transition,
     "victory": sfx_victory,
     "defeat": sfx_defeat,
     "ui_click": sfx_ui_click,

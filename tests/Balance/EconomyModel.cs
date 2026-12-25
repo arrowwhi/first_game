@@ -8,6 +8,17 @@ namespace Game.Core.Tests.Balance;
 /// <summary>Добыча одного захода: опыт, золото (уже с множителем ступени), предметы и зелья здоровья.</summary>
 internal sealed record RunReward(int Experience, int Gold, IReadOnlyList<ItemInstance> Items, int HealthPotions, int Kills);
 
+/// <summary>
+/// Комната бесконечного режима на глубине: состав (Id → число), опыт и золото (с множителями ступени глубины), предметы,
+/// зелья здоровья, суммарное здоровье врагов и их давление (урон в секунду по <see cref="BalanceEnemy.Pressure"/>),
+/// оба уже с множителями глубины.
+/// </summary>
+internal sealed record EndlessRoomReward(int Depth, IReadOnlyDictionary<string, int> Enemies, int Experience, int Gold,
+    IReadOnlyList<ItemInstance> Items, int HealthPotions, double EnemyHealth, double EnemyPressure, bool IsBoss)
+{
+    public int Count => Enemies.Values.Sum();
+}
+
 /// <summary>Сборка героя для расчёта силы экипировки: какое оружие в руках и в какую основную идут очки.</summary>
 internal enum Build
 {
@@ -74,6 +85,50 @@ internal sealed class EconomyModel
         }
 
         return new RunReward(experience, gold, items, potions, kills);
+    }
+
+    /// <summary>
+    /// Комната бесконечного режима на глубине <paramref name="depth"/>: состав — настоящий <see cref="EndlessRules.EncounterAt"/>
+    /// (генератор <paramref name="encounterRng"/>, как у захода), добыча и опыт — как у <c>Main</c> в бесконечном режиме:
+    /// ступень глубины <see cref="EndlessRules.TierAt"/> (пол редкости, множители опыта и золота) и уровень предметов
+    /// <see cref="EndlessRules.ItemLevelAt"/>. Все враги убиты, всё выпавшее подобрано; призванные боссом — без добычи
+    /// и опыта, как в игре, и в здоровье комнаты не входят.
+    /// </summary>
+    public EndlessRoomReward EndlessRoom(EndlessRules rules, int depth, Random encounterRng, Random lootRng)
+    {
+        EncounterSpec encounter = rules.EncounterAt(depth, encounterRng);
+        TierSpec spec = rules.TierAt(depth);
+        int itemLevel = rules.ItemLevelAt(depth);
+        int experience = 0, gold = 0, potions = 0;
+        double health = 0, pressure = 0;
+        var items = new List<ItemInstance>();
+        var enemies = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (EncounterGroup group in encounter.Groups)
+        {
+            enemies[group.EnemyId] = enemies.GetValueOrDefault(group.EnemyId) + group.Count;
+            BalanceEnemy enemy = Data.Enemies[group.EnemyId];
+            BalanceLootTable table = Data.TableFor(group.EnemyId);
+            health += group.Count * enemy.MaxHealth * encounter.HealthMultiplier;
+            pressure += group.Count * enemy.Pressure * encounter.DamageMultiplier;
+            for (int i = 0; i < group.Count; i++)
+            {
+                LootDrop drop = LootRoller.Roll(table.Spec, spec.LootRarityWeights, lootRng);
+                gold += spec.ScaleGold(drop.Gold);
+                if (drop.HealthPotion)
+                    potions++;
+                if (drop.ItemRarity is { } rarity)
+                {
+                    ItemBaseSpec itemBase = LootRoller.PickBase(Data.Bases, lootRng);
+                    items.Add(ItemGenerator.Generate(itemBase, itemLevel, rarity, Data.Pools[itemBase.Id], lootRng));
+                }
+
+                if (drop.Named)
+                    items.Add(LootRoller.PickNamed(Data.Named, lootRng).Create(itemLevel));
+                experience += spec.ScaleExperience(table.Experience);
+            }
+        }
+
+        return new EndlessRoomReward(depth, enemies, experience, gold, items, potions, health, pressure, encounter.IsBoss);
     }
 
     /// <summary>Опыт без бросков: он не случаен.</summary>

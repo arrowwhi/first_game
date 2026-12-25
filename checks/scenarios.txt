@@ -26,6 +26,17 @@ run/defeat_in_main                    run/defeat_in_main.gd                     
 run/run_and_restart                   run/run_and_restart.gd                     111     long
 run/summon_victory                    run/summon_victory.gd                      83      -
 run/combat_events_relay               run/combat_events_relay.gd                 20      -
+run/endless_rooms                     run/endless_rooms.gd                       20      -
+run/endless_flow:rooms                run/endless_flow.gd                        40      -      rooms
+run/endless_flow:death_fade           run/endless_flow.gd                        15      -      death fade
+run/endless_flow:death_leaving        run/endless_flow.gd                        15      -      death leaving
+run/endless_flow:death_entered        run/endless_flow.gd                        15      -      death entered
+run/endless_flow:death_nav            run/endless_flow.gd                        15      -      death nav
+run/endless_flow:death_fade_in        run/endless_flow.gd                        15      -      death fade_in
+run/endless_flow:pool                 run/endless_flow.gd                        10      -      pool
+run/endless_flow:boss                 run/endless_flow.gd                        30      -      boss
+run/endless_flow:many                 run/endless_flow.gd                        90      env:DOTNET_GCgen0size=0x4000 many
+run/full_path                         run/full_path.gd                           5       -
 
 abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
 abilities/ability_choice              abilities/ability_choice.gd                95      long
@@ -67,6 +78,7 @@ camp/router_cycle:camp                camp/router_cycle.gd                      
 camp/router_cycle:cycle               camp/router_cycle.gd                       20      -      cycle
 camp/router_cycle:cycle2              camp/router_cycle.gd                       19      -      cycle2
 camp/router_cycle:pause               camp/router_cycle.gd                       25      -      pause
+camp/run_mode                         camp/run_mode.gd                           40      -
 
 session/session_save_load             session/session_save_load.gd               15      -
 session/profile_in_run                session/profile_in_run.gd                  24      -
@@ -92,6 +104,8 @@ hud/ability_hit_feedback              hud/ability_hit_feedback.gd               
 hud/run_hud_spawner                   hud/run_hud_spawner.gd                     52      -
 hud/controls_tip                      hud/controls_tip.gd                        60      -
 hud/enemy_health_bars                 hud/enemy_health_bars.gd                   40      -
+hud/rooms_hud                         hud/rooms_hud.gd                           30      -
+hud/rooms_hit_feedback                hud/rooms_hit_feedback.gd                  30      -
 
 menu/pause:camp                       menu/pause.gd                              90      -      camp
 menu/pause:direct                     menu/pause.gd                              30      -      direct
@@ -99,12 +113,18 @@ menu/settings                         menu/settings.gd                          
 menu/gameplay_settings                menu/gameplay_settings.gd                  40      -
 
 audio/sound                           audio/sound.gd                             30      -
+audio/room_sounds                     audio/room_sounds.gd                       15      -
+# Сторож выхода сразу после конца затухания музыки: утечку при выходе ловит раннер по журналу (ObjectDB, ERROR).
+audio/exit_after_fade                 audio/exit_after_fade.gd                   5       -
 
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
 admin/admin_classes                   admin/admin_classes.gd                     60      -
 
-# Шаг 14: комнаты (линия 14.B — контракт комнат набора). Пока сценариев нет.
+# Шаг 14: комнаты. room_contract — контракт каждой комнаты набора игры и постоянной заглушки room_stub.tscn;
+# room_boss — бой с боссом в комнате набора игры: босс и призванные доходят до героя.
+rooms/room_contract                   rooms/room_contract.gd                     12      -
+rooms/room_boss                       rooms/room_boss.gd                         60      -
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
@@ -116,13 +136,20 @@ menu/stretch:1920x1080                menu/stretch.gd                           
 menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440
 hud/controls_tip:window               hud/controls_tip.gd                        60      window window
 hud/enemy_health_bars:window          hud/enemy_health_bars.gd                   60      window window
+hud/rooms_hud:window                  hud/rooms_hud.gd                           45      window window
 camp/camp_hints:window                camp/camp_hints.gd                         20      window window
 camp/class_stats:window               camp/class_stats.gd                        20      window window
+camp/run_mode:window                  camp/run_mode.gd                           40      window window
 player/hero_models:window             player/hero_models.gd                      30      window window
 items/item_icons:window               items/item_icons.gd                        45      window window
 admin/admin_window:1152x648           admin/admin_window.gd                      30      window 1152 648
 admin/admin_window:1280x960           admin/admin_window.gd                      30      window 1280 960
+rooms/room_shots:window               rooms/room_shots.gd                        40      window
+rooms/room_hud_shots:window           rooms/room_hud_shots.gd                    60      window
+run/full_path:window                  run/full_path.gd                           75      window window
 
 balance/balance_data                  balance/export_balance_data.gd             15      -      --check
 balance/combat_bot                    balance/combat_bot.gd                      60      -      --check --kit=bow_start --style=kite --tier=1 --seed=1
 balance/summarize_combat              balance/summarize_combat.gd                10      -
+balance/combat_bot:endless            balance/combat_bot.gd                      15      -      --mode=endless --check --kit=sword_n5 --style=stand --seed=1 --max-depth=3
+balance/summarize_endless             balance/summarize_endless.gd               10      -

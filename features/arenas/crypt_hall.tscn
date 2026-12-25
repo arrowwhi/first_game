@@ -1,0 +1,310 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/arenas/room_dungeon.tscn" id="1_dungeon"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/torch_mounted.gltf.glb" id="2_torch"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/floor_foundation_allsides.gltf.glb" id="3_tomb"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/sword_shield.gltf.glb" id="4_sword_shield"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/candle_triple.gltf.glb" id="5_candle_triple"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/candle_lit.gltf.glb" id="6_candle_lit"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/candle_melted.gltf.glb" id="7_candle_melted"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/column.gltf.glb" id="8_column"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/crates_stacked.gltf.glb" id="9_crates"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/box_large.gltf.glb" id="10_box_large"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/box_small.gltf.glb" id="11_box_small"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/barrel_small.gltf.glb" id="12_barrel"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/sword_shield_broken.gltf.glb" id="17_sword_shield_broken"]
+[ext_resource type="PackedScene" path="res://assets/third_party/kaykit_dungeon/models/candle_thin_lit.gltf.glb" id="18_candle_thin"]
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_crypt"]
+vertices = PackedVector3Array(-6.700001, 0.5, -6.450001, -6.200001, 0.5, -5.700001, -4.700001, 0.5, -5.950001, -4.700001, 0.5, -7.200001, -11.200001, 0.5, -12.200001, -11.200001, 0.5, -10.200001, -10.200001, 0.5, -6.450001, -3.4500008, 0.5, -7.700001, -3.4500008, 0.5, -12.200001, -14.200001, 0.5, -4.950001, -10.700001, 0.5, -4.950001, -11.700001, 0.5, -9.700001, -14.200001, 0.5, -9.700001, -2.2000008, 0.5, -6.450001, 2.2999992, 0.5, -6.450001, 2.2999992, 0.5, -7.200001, -2.7000008, 0.5, -7.700001, 3.5499992, 0.5, -7.700001, 3.5499992, 0.5, -12.200001, 4.799999, 0.5, -5.950001, 6.299999, 0.5, -5.700001, 6.799999, 0.5, -6.450001, 4.799999, 0.5, -7.200001, 10.299999, 0.5, -6.450001, 11.049999, 0.5, -10.450001, 11.049999, 0.5, -12.200001, 10.799999, 0.5, -4.950001, 14.049999, 0.5, -4.950001, 14.049999, 0.5, -9.950001, 11.549999, 0.5, -9.950001, 4.299999, 0.5, -5.200001, 6.299999, 0.5, -3.9500008, -4.200001, 0.5, -5.200001, -6.200001, 0.5, -3.9500008, -2.7000008, 0.5, -1.2000008, -2.2000008, 0.5, 0.049999237, 2.2999992, 0.5, 0.049999237, 2.7999992, 0.5, -1.2000008, 2.7999992, 0.5, -5.200001, -2.7000008, 0.5, -5.200001, 7.049999, 0.5, -3.4500008, 4.299999, 0.5, -1.2000008, -6.950001, 0.5, -3.4500008, -4.200001, 0.5, -1.2000008, -4.700001, 0.5, -0.45000076, 4.799999, 0.5, -0.45000076, -14.200001, 0.5, 5.049999, -10.700001, 0.5, 5.049999, -10.200001, 0.5, 3.5499992, -10.200001, 0.5, -3.4500008, -6.950001, 0.5, 3.5499992, -4.700001, 0.5, 0.54999924, 10.299999, 0.5, 3.5499992, 10.799999, 0.5, 5.049999, 14.049999, 0.5, 5.049999, 10.299999, 0.5, -3.4500008, 4.799999, 0.5, 0.54999924, 7.049999, 0.5, 3.5499992, -6.200001, 0.5, 5.799999, -4.700001, 0.5, 6.049999, -4.200001, 0.5, 5.299999, -6.200001, 0.5, 4.049999, -2.2000008, 0.5, 6.549999, 2.2999992, 0.5, 6.549999, 2.2999992, 0.5, 5.799999, -2.7000008, 0.5, 5.299999, -2.7000008, 0.5, 1.2999992, -4.200001, 0.5, 1.2999992, 3.0499992, 0.5, 5.299999, 3.0499992, 0.5, 1.2999992, 2.2999992, 0.5, 0.79999924, 4.299999, 0.5, 1.2999992, 6.299999, 0.5, 4.049999, 6.799999, 0.5, 6.549999, 4.799999, 0.5, 7.299999, 3.5499992, 0.5, 7.799999, 10.299999, 0.5, 6.549999, 11.799999, 0.5, 9.799999, 14.049999, 0.5, 9.799999, 4.299999, 0.5, 5.299999, 11.299999, 0.5, 10.299999, 11.299999, 0.5, 12.049999, 3.5499992, 0.5, 12.049999, 6.299999, 0.5, 6.049999, 4.799999, 0.5, 5.799999, -6.700001, 0.5, 6.549999, -4.700001, 0.5, 7.299999, -10.200001, 0.5, 6.549999, -11.200001, 0.5, 10.549999, -11.200001, 0.5, 12.049999, -3.4500008, 0.5, 12.049999, -3.4500008, 0.5, 7.799999, -14.200001, 0.5, 10.049999, -11.700001, 0.5, 10.049999, -2.7000008, 0.5, 7.799999, 2.2999992, 0.5, 7.299999)
+polygons = [PackedInt32Array(1, 0, 2), PackedInt32Array(2, 0, 3), PackedInt32Array(5, 4, 6), PackedInt32Array(6, 4, 0), PackedInt32Array(0, 4, 7), PackedInt32Array(7, 4, 8), PackedInt32Array(7, 3, 0), PackedInt32Array(10, 9, 6), PackedInt32Array(6, 9, 11), PackedInt32Array(11, 9, 12), PackedInt32Array(6, 11, 5), PackedInt32Array(15, 14, 13), PackedInt32Array(16, 7, 8), PackedInt32Array(13, 16, 15), PackedInt32Array(15, 16, 17), PackedInt32Array(17, 16, 18), PackedInt32Array(18, 16, 8), PackedInt32Array(20, 19, 21), PackedInt32Array(21, 19, 22), PackedInt32Array(24, 23, 25), PackedInt32Array(25, 23, 21), PackedInt32Array(25, 21, 17), PackedInt32Array(25, 17, 18), PackedInt32Array(17, 21, 22), PackedInt32Array(26, 23, 27), PackedInt32Array(27, 23, 29), PackedInt32Array(27, 29, 28), PackedInt32Array(24, 29, 23), PackedInt32Array(19, 20, 30), PackedInt32Array(30, 20, 31), PackedInt32Array(2, 32, 1), PackedInt32Array(1, 32, 33), PackedInt32Array(36, 35, 34), PackedInt32Array(39, 13, 34), PackedInt32Array(34, 13, 38), PackedInt32Array(34, 38, 37), PackedInt32Array(34, 37, 36), PackedInt32Array(31, 40, 30), PackedInt32Array(30, 40, 38), PackedInt32Array(38, 40, 41), PackedInt32Array(38, 41, 37), PackedInt32Array(33, 32, 42), PackedInt32Array(42, 32, 39), PackedInt32Array(42, 39, 43), PackedInt32Array(43, 39, 34), PackedInt32Array(43, 44, 42), PackedInt32Array(40, 45, 41), PackedInt32Array(13, 14, 38), PackedInt32Array(47, 46, 48), PackedInt32Array(10, 49, 9), PackedInt32Array(51, 50, 44), PackedInt32Array(44, 50, 48), PackedInt32Array(49, 42, 44), PackedInt32Array(44, 48, 49), PackedInt32Array(49, 48, 46), PackedInt32Array(49, 46, 9), PackedInt32Array(54, 53, 52), PackedInt32Array(55, 26, 27), PackedInt32Array(45, 40, 56), PackedInt32Array(56, 40, 55), PackedInt32Array(52, 57, 56), PackedInt32Array(56, 55, 52), PackedInt32Array(52, 55, 27), PackedInt32Array(52, 27, 54), PackedInt32Array(59, 58, 60), PackedInt32Array(60, 58, 61), PackedInt32Array(64, 63, 62), PackedInt32Array(61, 50, 60), PackedInt32Array(60, 50, 65), PackedInt32Array(65, 50, 67), PackedInt32Array(65, 67, 66), PackedInt32Array(50, 51, 67), PackedInt32Array(68, 64, 69), PackedInt32Array(69, 64, 70), PackedInt32Array(35, 36, 70), PackedInt32Array(66, 35, 65), PackedInt32Array(65, 35, 62), PackedInt32Array(62, 35, 70), PackedInt32Array(62, 70, 64), PackedInt32Array(72, 71, 57), PackedInt32Array(57, 71, 56), PackedInt32Array(75, 74, 73), PackedInt32Array(53, 54, 76), PackedInt32Array(76, 54, 77), PackedInt32Array(77, 54, 78), PackedInt32Array(79, 68, 72), PackedInt32Array(72, 68, 71), PackedInt32Array(71, 68, 69), PackedInt32Array(76, 77, 80), PackedInt32Array(80, 81, 76), PackedInt32Array(76, 81, 73), PackedInt32Array(73, 81, 75), PackedInt32Array(75, 81, 82), PackedInt32Array(84, 79, 83), PackedInt32Array(83, 79, 72), PackedInt32Array(83, 73, 84), PackedInt32Array(84, 73, 74), PackedInt32Array(58, 59, 85), PackedInt32Array(85, 59, 86), PackedInt32Array(88, 87, 89), PackedInt32Array(89, 87, 85), PackedInt32Array(89, 85, 91), PackedInt32Array(89, 91, 90), PackedInt32Array(91, 85, 86), PackedInt32Array(47, 87, 46), PackedInt32Array(46, 87, 93), PackedInt32Array(46, 93, 92), PackedInt32Array(88, 93, 87), PackedInt32Array(90, 91, 94), PackedInt32Array(62, 63, 95), PackedInt32Array(75, 82, 95), PackedInt32Array(95, 82, 62), PackedInt32Array(62, 82, 94), PackedInt32Array(94, 82, 90)]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+geometry_source_geometry_mode = 1
+geometry_source_group_name = &"room_nav_source"
+agent_height = 2.5
+agent_radius = 0.75
+region_min_size = 8.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1"]
+size = Vector3(2.6, 2.5, 1.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_2"]
+size = Vector3(0.9, 2.5, 0.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3"]
+size = Vector3(2.8, 2.5, 2.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4"]
+size = Vector3(3, 2.5, 2.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_5"]
+size = Vector3(2.8, 2.5, 2.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6"]
+size = Vector3(2.8, 2.5, 2.3)
+
+[node name="CryptHall" instance=ExtResource("1_dungeon")]
+
+[node name="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_crypt")
+
+[node name="Torches" type="Node3D" parent="Decorations"]
+
+[node name="TorchWest10" parent="Decorations/Torches" instance=ExtResource("2_torch")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 2.9, -13)
+
+[node name="TorchWest5" parent="Decorations/Torches" instance=ExtResource("2_torch")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.9, -13)
+
+[node name="TorchEast5" parent="Decorations/Torches" instance=ExtResource("2_torch")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 2.9, -13)
+
+[node name="TorchEast10" parent="Decorations/Torches" instance=ExtResource("2_torch")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 2.9, -13)
+
+[node name="LightWest" type="OmniLight3D" parent="Decorations/Torches"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 3.2, -11.6)
+light_color = Color(1, 0.62, 0.32, 1)
+light_energy = 2.2
+omni_range = 11.0
+
+[node name="LightEast" type="OmniLight3D" parent="Decorations/Torches"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 3.2, -11.6)
+light_color = Color(1, 0.62, 0.32, 1)
+light_energy = 2.2
+omni_range = 11.0
+
+[node name="Tombs" type="Node3D" parent="Decorations"]
+
+[node name="TombNorthWest" type="StaticBody3D" parent="Decorations/Tombs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, -5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Tombs/TombNorthWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_1")
+
+[node name="Model" parent="Decorations/Tombs/TombNorthWest" instance=ExtResource("3_tomb")]
+transform = Transform3D(1.1, 0, 0, 0, 0.5, 0, 0, 0, 0.55, 0, 0, 0)
+
+[node name="Lid" parent="Decorations/Tombs/TombNorthWest" instance=ExtResource("4_sword_shield")]
+transform = Transform3D(0.7, 0, 0, 0, 0, 0.7, 0, -0.7, 0, 0, 1.08, 0)
+
+[node name="CandleLeft" parent="Decorations/Tombs/TombNorthWest" instance=ExtResource("7_candle_melted")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, -0.98, 1, 0.32)
+
+[node name="CandleRight" parent="Decorations/Tombs/TombNorthWest" instance=ExtResource("5_candle_triple")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, 0.98, 1, -0.3)
+
+[node name="TombNorthEast" type="StaticBody3D" parent="Decorations/Tombs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0, -5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Tombs/TombNorthEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_1")
+
+[node name="Model" parent="Decorations/Tombs/TombNorthEast" instance=ExtResource("3_tomb")]
+transform = Transform3D(1.1, 0, 0, 0, 0.5, 0, 0, 0, 0.55, 0, 0, 0)
+
+[node name="Lid" parent="Decorations/Tombs/TombNorthEast" instance=ExtResource("17_sword_shield_broken")]
+transform = Transform3D(0.7, 0, 0, 0, 0, 0.7, 0, -0.7, 0, 0, 1.08, 0)
+
+[node name="CandleLeft" parent="Decorations/Tombs/TombNorthEast" instance=ExtResource("7_candle_melted")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, -0.98, 1, 0.32)
+
+[node name="CandleRight" parent="Decorations/Tombs/TombNorthEast" instance=ExtResource("5_candle_triple")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, 0.98, 1, -0.3)
+
+[node name="TombSouthWest" type="StaticBody3D" parent="Decorations/Tombs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, 5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Tombs/TombSouthWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_1")
+
+[node name="Model" parent="Decorations/Tombs/TombSouthWest" instance=ExtResource("3_tomb")]
+transform = Transform3D(1.1, 0, 0, 0, 0.5, 0, 0, 0, 0.55, 0, 0, 0)
+
+[node name="Lid" parent="Decorations/Tombs/TombSouthWest" instance=ExtResource("17_sword_shield_broken")]
+transform = Transform3D(0.7, 0, 0, 0, 0, 0.7, 0, -0.7, 0, 0, 1.08, 0)
+
+[node name="CandleLeft" parent="Decorations/Tombs/TombSouthWest" instance=ExtResource("7_candle_melted")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, -0.98, 1, 0.32)
+
+[node name="CandleRight" parent="Decorations/Tombs/TombSouthWest" instance=ExtResource("5_candle_triple")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, 0.98, 1, -0.3)
+
+[node name="TombSouthEast" type="StaticBody3D" parent="Decorations/Tombs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0, 5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Tombs/TombSouthEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_1")
+
+[node name="Model" parent="Decorations/Tombs/TombSouthEast" instance=ExtResource("3_tomb")]
+transform = Transform3D(1.1, 0, 0, 0, 0.5, 0, 0, 0, 0.55, 0, 0, 0)
+
+[node name="Lid" parent="Decorations/Tombs/TombSouthEast" instance=ExtResource("4_sword_shield")]
+transform = Transform3D(0.7, 0, 0, 0, 0, 0.7, 0, -0.7, 0, 0, 1.08, 0)
+
+[node name="CandleLeft" parent="Decorations/Tombs/TombSouthEast" instance=ExtResource("7_candle_melted")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, -0.98, 1, 0.32)
+
+[node name="CandleRight" parent="Decorations/Tombs/TombSouthEast" instance=ExtResource("5_candle_triple")]
+transform = Transform3D(0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45, 0.98, 1, -0.3)
+
+[node name="Columns" type="Node3D" parent="Decorations"]
+
+[node name="ColumnNorthWest" type="StaticBody3D" parent="Decorations/Columns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, -6.5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Columns/ColumnNorthWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_2")
+
+[node name="Model" parent="Decorations/Columns/ColumnNorthWest" instance=ExtResource("8_column")]
+
+[node name="ColumnNorthEast" type="StaticBody3D" parent="Decorations/Columns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, -6.5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Columns/ColumnNorthEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_2")
+
+[node name="Model" parent="Decorations/Columns/ColumnNorthEast" instance=ExtResource("8_column")]
+
+[node name="ColumnWest" type="StaticBody3D" parent="Decorations/Columns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 0)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Columns/ColumnWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_2")
+
+[node name="Model" parent="Decorations/Columns/ColumnWest" instance=ExtResource("8_column")]
+
+[node name="ColumnEast" type="StaticBody3D" parent="Decorations/Columns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 0)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Columns/ColumnEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_2")
+
+[node name="Model" parent="Decorations/Columns/ColumnEast" instance=ExtResource("8_column")]
+
+[node name="ColumnSouthWest" type="StaticBody3D" parent="Decorations/Columns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 6.5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Columns/ColumnSouthWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_2")
+
+[node name="Model" parent="Decorations/Columns/ColumnSouthWest" instance=ExtResource("8_column")]
+
+[node name="ColumnSouthEast" type="StaticBody3D" parent="Decorations/Columns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 6.5)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Columns/ColumnSouthEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_2")
+
+[node name="Model" parent="Decorations/Columns/ColumnSouthEast" instance=ExtResource("8_column")]
+
+[node name="Corners" type="Node3D" parent="Decorations"]
+
+[node name="CratesNorthWest" type="StaticBody3D" parent="Decorations/Corners"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.6, 0, -11.75)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Corners/CratesNorthWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_3")
+
+[node name="Model" parent="Decorations/Corners/CratesNorthWest" instance=ExtResource("9_crates")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.15, 0, 0)
+
+[node name="BoxesNorthEast" type="StaticBody3D" parent="Decorations/Corners"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0, -11.9)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Corners/BoxesNorthEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_4")
+
+[node name="Model" parent="Decorations/Corners/BoxesNorthEast" instance=ExtResource("10_box_large")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0, -0.25)
+
+[node name="Model2" parent="Decorations/Corners/BoxesNorthEast" instance=ExtResource("11_box_small")]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -0.85, 0, -0.45)
+
+[node name="Model3" parent="Decorations/Corners/BoxesNorthEast" instance=ExtResource("12_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0, 0.6)
+
+[node name="BarrelsSouthWest" type="StaticBody3D" parent="Decorations/Corners"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.6, 0, 11.9)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Corners/BarrelsSouthWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_5")
+
+[node name="Model" parent="Decorations/Corners/BarrelsSouthWest" instance=ExtResource("12_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0, 0.35)
+
+[node name="Model2" parent="Decorations/Corners/BarrelsSouthWest" instance=ExtResource("12_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, 0.45)
+
+[node name="Model3" parent="Decorations/Corners/BarrelsSouthWest" instance=ExtResource("11_box_small")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.5, 0, -0.6)
+
+[node name="BoxesSouthEast" type="StaticBody3D" parent="Decorations/Corners"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 0, 11.85)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Decorations/Corners/BoxesSouthEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("BoxShape3D_6")
+
+[node name="Model" parent="Decorations/Corners/BoxesSouthEast" instance=ExtResource("10_box_large")]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, 0.4, 0, 0.3)
+
+[node name="Model2" parent="Decorations/Corners/BoxesSouthEast" instance=ExtResource("11_box_small")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 0, 0.5)
+
+[node name="Floor" type="Node3D" parent="Decorations"]
+
+[node name="CandleNorth1" parent="Decorations/Floor" instance=ExtResource("6_candle_lit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -12.4)
+
+[node name="CandleNorth2" parent="Decorations/Floor" instance=ExtResource("18_candle_thin")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, -12)
+
+[node name="CandleNorth3" parent="Decorations/Floor" instance=ExtResource("6_candle_lit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -12.4)
+
+[node name="CandleNorth4" parent="Decorations/Floor" instance=ExtResource("18_candle_thin")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0, -12)
+
+[node name="CandleWest1" parent="Decorations/Floor" instance=ExtResource("5_candle_triple")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.6, 0, -5)
+
+[node name="CandleEast1" parent="Decorations/Floor" instance=ExtResource("5_candle_triple")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.6, 0, 5)
+
+[node name="CandleWest2" parent="Decorations/Floor" instance=ExtResource("7_candle_melted")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.65, 0, 5.5)
+
+[node name="CandleEast2" parent="Decorations/Floor" instance=ExtResource("7_candle_melted")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.65, 0, -5.5)
+
+[node name="FallenShield" parent="Decorations/Floor" instance=ExtResource("17_sword_shield_broken")]
+transform = Transform3D(0.906308, -0.422618, 0, 0, 0, 1, -0.422618, -0.906308, 0, -6, 0.09, 11)

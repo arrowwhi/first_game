@@ -23,6 +23,11 @@ namespace Game.DevTools;
 /// <c>tests/Balance/balance_data.json</c>. Расчёт в <c>tests/Balance/</c> читает этот файл и собирает из него те же
 /// записи Core, поэтому у данных один источник — <c>.tres</c>.
 /// <para>
+/// Шаг 14: в снимке и правила бесконечного режима (раздел <c>endless</c>, версия 4): уровень <c>endless.tres</c> и его
+/// <see cref="EndlessRulesDef"/>, Id врагов — из сцен. Враги правил в разделе <c>enemies</c> есть: все они стоят
+/// и в волнах уровня арены.
+/// </para>
+/// <para>
 /// Общий код двух мест: пробы <see cref="BalanceDataProbe"/> (сценарий <c>checks/balance/export_balance_data.gd</c>:
 /// запись и сверка) и админки данных (<see cref="DataAdminScreen"/>: после записи <c>.tres</c> она перезаписывает
 /// снимок, чтобы сверка в <c>checks/run.sh</c> не падала). Ресурсы берутся функцией <c>load</c>: проба читает кеш
@@ -39,6 +44,9 @@ public sealed class BalanceSnapshot
     public const string ItemDatabasePath = "res://data/items/item_database.tres";
     public const string LootMapPath = "res://data/loot/loot_map.tres";
     public const string LevelPath = "res://data/levels/level_01/level_01.tres";
+    // Уровень бесконечного режима (шаг 14): его правила (EndlessRulesDef) и восстановление между комнатами.
+    // В список sources не входит, чтобы прежние поля снимка не менялись: путь записан в разделе endless.
+    public const string EndlessLevelPath = "res://data/levels/endless/endless.tres";
     private const string CombatRulesPath = "res://data/stats/combat_rules.tres";
     private const string HeroPath = "res://data/heroes/hero.tres";
     private const string HeroShieldPath = "res://data/shields/hero_shield.tres";
@@ -106,6 +114,7 @@ public sealed class BalanceSnapshot
         var heroDef = Load<HeroDef>(HeroPath);
         var shieldDef = Load<ShieldDef>(HeroShieldPath);
         var pickupRules = Load<PickupRulesDef>(PickupRulesPath);
+        var endlessLevel = Load<LevelDef>(EndlessLevelPath);
 
         ProfileRules profile = profileDef.ToSpec();
         CombatRules combat = combatDef.ToSpec();
@@ -168,6 +177,9 @@ public sealed class BalanceSnapshot
             ["lootTables"] = LootTablesJson(lootMap),
             ["enemies"] = EnemiesJson(level, lootMap),
             ["level"] = LevelJson(level),
+            // Правила бесконечного режима (версия 4 снимка, шаг 14): враги с ценой, глубиной и ролью, бюджет,
+            // потолок врагов, период босса, элита, длина ступени, рост за последней ступенью, расписание групп.
+            ["endless"] = EndlessJson(endlessLevel, profile.Difficulty),
         };
 
         var options = new JsonSerializerOptions { WriteIndented = true };
@@ -461,6 +473,44 @@ public sealed class BalanceSnapshot
             ["intermissionHealFraction"] = level.IntermissionHealFraction,
             ["maxAliveSummoned"] = level.MaxAliveSummoned,
             ["waves"] = waves,
+        };
+    }
+
+    // Числа берутся из записи Core (ToSpec): Id врагов — из сцен, как у захода. Ошибки правил
+    // (EndlessRulesDef.FindErrors) — исключение: неверный снимок расчёту не нужен.
+    private static JsonObject EndlessJson(LevelDef level, DifficultyRules difficulty)
+    {
+        EndlessRulesDef rules = level.Endless
+            ?? throw new InvalidOperationException($"у уровня {level.Id} не заданы правила бесконечного режима (Endless)");
+        IReadOnlyList<string> errors = rules.FindErrors(difficulty);
+        if (errors.Count > 0)
+            throw new InvalidOperationException(string.Join(" ", errors));
+
+        EndlessRulesSpec spec = rules.ToSpec();
+        return new JsonObject
+        {
+            ["source"] = EndlessLevelPath,
+            ["levelId"] = level.Id,
+            ["rulesId"] = rules.Id,
+            ["intermissionHealFraction"] = level.IntermissionHealFraction,
+            ["enemies"] = new JsonArray(spec.Enemies.Select(e => (JsonNode)new JsonObject
+            {
+                ["id"] = e.EnemyId,
+                ["cost"] = e.Cost,
+                ["minDepth"] = e.MinDepth,
+                ["role"] = e.Role.ToString(),
+            }).ToArray()),
+            ["firstRoomBudget"] = spec.FirstRoomBudget,
+            ["budgetPerRoom"] = spec.BudgetPerRoom,
+            ["maxEnemiesPerRoom"] = spec.MaxEnemiesPerRoom,
+            ["bossPeriod"] = spec.BossPeriod,
+            ["eliteFromDepth"] = spec.EliteFromDepth,
+            ["roomsPerTier"] = spec.RoomsPerTier,
+            ["healthGrowthPastLastTier"] = spec.HealthGrowthPastLastTier,
+            ["damageGrowthPastLastTier"] = spec.DamageGrowthPastLastTier,
+            ["groupDelay"] = spec.GroupDelay,
+            ["spawnInterval"] = spec.SpawnInterval,
+            ["exitCountWeights"] = new JsonArray(spec.ExitCountWeights.Select(w => (JsonNode)w).ToArray()),
         };
     }
 

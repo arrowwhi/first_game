@@ -978,5 +978,64 @@
         }
       }
     ]
+  },
+  "endless": {
+    "source": "res://data/levels/endless/endless.tres",
+    "levelId": "endless",
+    "rulesId": "endless_rules",
+    "intermissionHealFraction": 0.3,
+    "enemies": [
+      {
+        "id": "skeleton_minion",
+        "cost": 1,
+        "minDepth": 1,
+        "role": "Regular"
+      },
+      {
+        "id": "skeleton_warrior",
+        "cost": 2,
+        "minDepth": 2,
+        "role": "Regular"
+      },
+      {
+        "id": "skeleton_archer",
+        "cost": 2,
+        "minDepth": 3,
+        "role": "Regular"
+      },
+      {
+        "id": "skeleton_mage",
+        "cost": 3,
+        "minDepth": 4,
+        "role": "Regular"
+      },
+      {
+        "id": "elite_warrior",
+        "cost": 6,
+        "minDepth": 1,
+        "role": "Elite"
+      },
+      {
+        "id": "skeleton_boss",
+        "cost": 60,
+        "minDepth": 1,
+        "role": "Boss"
+      }
+    ],
+    "firstRoomBudget": 4,
+    "budgetPerRoom": 2,
+    "maxEnemiesPerRoom": 14,
+    "bossPeriod": 10,
+    "eliteFromDepth": 8,
+    "roomsPerTier": 9,
+    "healthGrowthPastLastTier": 1.05,
+    "damageGrowthPastLastTier": 1.04,
+    "groupDelay": 2,
+    "spawnInterval": 0.6,
+    "exitCountWeights": [
+      1,
+      2,
+      1
+    ]
   }
 }

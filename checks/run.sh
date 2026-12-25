@@ -35,7 +35,7 @@ PROBLEM_RE='^(ERROR|WARNING|SCRIPT ERROR|SCRIPT WARNING|USER ERROR|USER WARNING)
 
 # Главные сцены захода: каждая запускается без окна, как сцены *_test.tscn, и гоняется --gc раз
 # с DOTNET_GCgen0size=0x4000. Список через пробел; новая главная сцена — одно слово здесь.
-MAIN_SCENES="res://app/main.tscn"
+MAIN_SCENES="res://app/main.tscn res://app/main_endless.tscn"
 
 usage() {
 	cat <<'EOF'
@@ -48,7 +48,8 @@ usage() {
   4. параллельно: стартовая сцена проекта (меню), главные сцены и все *_test.tscn, *_sandbox.tscn,
      *_check.tscn с --quit-after 300; каждая главная сцена N раз с DOTNET_GCgen0size=0x4000 (нет «leak»,
      «ERROR», «libc++»); все сценарии из checks/scenarios.txt через -s с --fixed-fps 60.
-Главные сцены перечислены одним списком MAIN_SCENES в начале раннера (сейчас res://app/main.tscn).
+Главные сцены перечислены одним списком MAIN_SCENES в начале раннера (сейчас res://app/main.tscn
+и res://app/main_endless.tscn).
 Каждый Godot запускается с HOME=<папка прогона>/home/<запуск>: user:// (сохранение, настройки, журналы)
 уезжает туда, настоящий каталог пользователя игра не читает и не пишет. dotnet build и test идут с настоящим
 HOME. Запуск, записавший user://save.json или user://settings.cfg в своём HOME, — провал.

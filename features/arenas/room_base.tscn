@@ -1,0 +1,116 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/arenas/Room.cs" id="1_room"]
+[ext_resource type="PackedScene" path="res://features/arenas/room_door.tscn" id="2_door"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_room"]
+
+[sub_resource type="Sky" id="Sky_room"]
+sky_material = SubResource("ProceduralSkyMaterial_room")
+
+[sub_resource type="Environment" id="Environment_room"]
+background_mode = 2
+sky = SubResource("Sky_room")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_base"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+agent_height = 2.5
+agent_radius = 0.75
+region_min_size = 8.0
+
+[node name="RoomBase" type="Node3D" node_paths=PackedStringArray("_doorNorth", "_doorEast", "_doorSouth", "_doorWest", "_entryNorth", "_entryEast", "_entrySouth", "_entryWest", "_spawnPoints")]
+script = ExtResource("1_room")
+_doorNorth = NodePath("NavigationRegion3D/Doors/DoorNorth")
+_doorEast = NodePath("NavigationRegion3D/Doors/DoorEast")
+_doorSouth = NodePath("NavigationRegion3D/Doors/DoorSouth")
+_doorWest = NodePath("NavigationRegion3D/Doors/DoorWest")
+_entryNorth = NodePath("EntryPoints/EntryNorth")
+_entryEast = NodePath("EntryPoints/EntryEast")
+_entrySouth = NodePath("EntryPoints/EntrySouth")
+_entryWest = NodePath("EntryPoints/EntryWest")
+_spawnPoints = NodePath("SpawnPoints")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_room")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_base")
+
+[node name="Geometry" type="Node3D" parent="NavigationRegion3D"]
+
+[node name="Doors" type="Node3D" parent="NavigationRegion3D"]
+
+[node name="DoorNorth" parent="NavigationRegion3D/Doors" instance=ExtResource("2_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -13.5)
+
+[node name="DoorEast" parent="NavigationRegion3D/Doors" instance=ExtResource("2_door")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15.5, 0, 0)
+
+[node name="DoorSouth" parent="NavigationRegion3D/Doors" instance=ExtResource("2_door")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 13.5)
+Low = true
+
+[node name="DoorWest" parent="NavigationRegion3D/Doors" instance=ExtResource("2_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -15.5, 0, 0)
+
+[node name="EntryPoints" type="Node3D" parent="."]
+
+[node name="EntryNorth" type="Marker3D" parent="EntryPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)
+
+[node name="EntryEast" type="Marker3D" parent="EntryPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 0)
+
+[node name="EntrySouth" type="Marker3D" parent="EntryPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
+
+[node name="EntryWest" type="Marker3D" parent="EntryPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 0)
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="Spawn01" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -9)
+
+[node name="Spawn02" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -9)
+
+[node name="Spawn03" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -9)
+
+[node name="Spawn04" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -9)
+
+[node name="Spawn05" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 9)
+
+[node name="Spawn06" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 9)
+
+[node name="Spawn07" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 9)
+
+[node name="Spawn08" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 9)
+
+[node name="Spawn09" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 0)
+
+[node name="Spawn10" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 0)
+
+[node name="Spawn11" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
+
+[node name="Spawn12" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
+
+[node name="Decorations" type="Node3D" parent="."]
