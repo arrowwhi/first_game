@@ -25,4 +25,4 @@ godot-mono --path . features/dev_tools/moves_test.tscn
 
 Клавиши сцены — `Key.*` в `_UnhandledInput`, а не действия ввода игры. Посох создаётся сценой (`magic_weapon.tscn` с `meteor_staff.tres`, маска цели — зона героя); `Staff` открыт для проверок.
 
-Сценарии `checks/player/dodge_roll.gd` и `checks/player/barrier.gd` ([[Перекат]], [[Барьер]]) идут в этой сцене.
+Сценарии `checks/player/dodge_roll.gd`, `checks/player/barrier.gd` ([[Перекат]], [[Барьер]]) и `checks/player/input_lock.gd` ([[Блокировка управления]]) идут в этой сцене.

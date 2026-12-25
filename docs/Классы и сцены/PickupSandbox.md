@@ -35,3 +35,4 @@ tags: [класс, сцена, тест]
 ## Связи
 
 - Проверяет: [[LootController]], [[Pickup]]. Механизмы: [[Добыча с монстров]], [[Временные усиления]].
+- Сценарии в этой сцене (шаг 14): `checks/items/loot_tier_switch.gd`, `checks/items/collect_remaining.gd`, `checks/player/camera_snap.gd` ([[FollowCamera]]).

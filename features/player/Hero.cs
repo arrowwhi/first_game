@@ -28,6 +28,8 @@ namespace Game.Player;
 /// Выстрел снарядом любого оружия герой пересылает сигналом ShotFired — для способностей «при выстреле».
 /// Дополнительные жизни (шаг 8): смертельный удар при запасе жизней не убивает — герой воскресает на месте (Revived).
 /// Модель (узел Model, <see cref="HeroModel"/>) своя у каждого класса: её ставит <see cref="SetupModel"/>, в hero.tscn — рыцарь.
+/// Шаг 14: <see cref="SetInputLocked"/> на время перехода между комнатами отключает управление (бег, атаку, ПКМ, смену
+/// оружия, прицел); гравитация, смерть и воскрешение работают как обычно.
 /// </summary>
 public partial class Hero : CharacterBody3D
 {
@@ -154,6 +156,9 @@ public partial class Hero : CharacterBody3D
     // по удержанию. Снимается в ближайшем физическом кадре, сработал приём или отказал (перезарядка, нет маны).
     private bool _movePressed;
 
+    // Шаг 14: управление заблокировано (переход между комнатами), см. SetInputLocked.
+    private bool _inputLocked;
+
     /// <summary>Здоровье героя: для полоски HP и всего, что слушает HealthChanged и Died.</summary>
     // Свойство только для чтения через =>: снаружи можно взять компонент, но не подменить ссылку.
     public HealthComponent Health => _health;
@@ -162,6 +167,12 @@ public partial class Hero : CharacterBody3D
     public StatsComponent Stats => _stats;
 
     public bool IsDead => _isDead;
+
+    /// <summary>
+    /// Управление героем заблокировано (<see cref="SetInputLocked"/>): бег, атака, приём на ПКМ, смена оружия и прицел
+    /// не работают. Способности Q/E читает не герой: их контроллер сам смотрит на это свойство.
+    /// </summary>
+    public bool IsInputLocked => _inputLocked;
 
     /// <summary>Оружие в руках героя (из слота ActiveSlot), только для чтения ссылки. null — оба слота пусты.</summary>
     // Свойство называется так же, как его тип: в C# это допустимо (в C++ пришлось бы писать class Weapon).
@@ -272,6 +283,9 @@ public partial class Hero : CharacterBody3D
     // и удара не даёт. Input.IsActionPressed видит кнопку мыши зажатой в любом случае.
     public override void _UnhandledInput(InputEvent @event)
     {
+        // Нажатия во время блокировки не запоминаются: после снятия нужна новая (см. SetInputLocked).
+        if (_inputLocked)
+            return;
         if (@event.IsActionPressed(InputActions.Attack))
             _attackHeld = true;
         if (@event.IsActionPressed(InputActions.Block))
@@ -308,14 +322,14 @@ public partial class Hero : CharacterBody3D
 
     /// <summary>
     /// Начинает атаку текущим оружием по последнему прицелу. Тот же путь, что и ЛКМ. Возвращает false, если атака
-    /// не начата (герой мёртв, поднят щит, оружия нет, оружие отказало).
+    /// не начата (герой мёртв, управление заблокировано, поднят щит, оружия нет, оружие отказало).
     /// Без прицела (курсор в мёртвой зоне или ещё ни разу не попал на плоскость) — WeaponAim.None: точка прицела
     /// впереди героя на дальности оружия, точка пола под ногами.
     /// </summary>
     public bool TryAttack()
     {
         // С поднятым щитом атаковать нельзя (DESIGN.md, 5), во время переката тоже (DESIGN.md, 6.6).
-        if (_isDead || _shield.IsRaised || _dodgeRoll.IsRolling || _weapon == null)
+        if (_isDead || _inputLocked || _shield.IsRaised || _dodgeRoll.IsRolling || _weapon == null)
             return false;
 
         WeaponAim aim = _aim.HasAim
@@ -328,7 +342,8 @@ public partial class Hero : CharacterBody3D
     /// Прицел по экранной точке: луч камеры через неё пересекается с плоскостью прицела (_aimPlaneHeight над ногами)
     /// и с полом на высоте ног. Герой поворачивается к первой точке; обе запоминаются для оружия.
     /// Курсор ближе мёртвой зоны (по точке на плоскости прицела) прицел сбрасывает: HasAim = false.
-    /// Во время атаки (Weapon.IsBusy) и после смерти ничего не делает: атака идёт туда, куда герой смотрел при нажатии.
+    /// Во время атаки (Weapon.IsBusy), после смерти и при заблокированном управлении ничего не делает: атака идёт туда,
+    /// куда герой смотрел при нажатии.
     /// </summary>
     public void AimAtScreenPoint(Vector2 screenPoint)
     {
@@ -372,7 +387,7 @@ public partial class Hero : CharacterBody3D
 
     // ?. и == true: null у оружия значит «не занято» (bool? в C# — как std::optional<bool>).
     // Во время переката герой смотрит туда, куда катится: прицел вернётся после рывка.
-    private bool CanAim() => !_isDead && _weapon?.IsBusy != true && !_dodgeRoll.IsRolling;
+    private bool CanAim() => !_isDead && !_inputLocked && _weapon?.IsBusy != true && !_dodgeRoll.IsRolling;
 
     private void SetAim(Vector3 aimPoint, Vector3 floorPoint)
     {
@@ -530,7 +545,7 @@ public partial class Hero : CharacterBody3D
     // если ПКМ всё ещё зажата, он поднимется сам, как только пробитие кончится.
     private void UpdateShield()
     {
-        bool wantRaised = _blockHeld && !_isDead && _shield.Available;
+        bool wantRaised = _blockHeld && !_isDead && !_inputLocked && _shield.Available;
         if (wantRaised && !_shield.IsRaised)
         {
             // Поднятие щита прерывает замах: удар и блок одновременно не бывают.
@@ -576,6 +591,52 @@ public partial class Hero : CharacterBody3D
 
     // Приём уже ставился (в _Ready или корнем захода): до этого _move из сцены ещё не применён к узлам.
     private bool _moveApplied;
+
+    // ---------- Блокировка управления (шаг 14) ----------
+
+    /// <summary>
+    /// Блокирует (<c>true</c>) или возвращает (<c>false</c>) управление героем: на время перехода между комнатами.
+    /// Повторный вызов с тем же значением ничего не делает.
+    /// <para>
+    /// При блокировке: идущий замах прерывается (как при поднятии щита), рывок переката обрывается (маска тела прежняя,
+    /// перезарядка идёт), поднятый щит опускается в ближайшем физическом кадре, барьер остаётся и гаснет по своим
+    /// правилам (время или предел). Пока заблокировано, герой не бежит (скорость по X и Z — ноль, гравитация как
+    /// обычно), не атакует (<see cref="TryAttack"/> → false), не поднимает щит, не катится, не поднимает барьер, не меняет
+    /// оружие и не поворачивается за прицелом. Смерть и воскрешение идут как обычно и блокировку не снимают.
+    /// </para>
+    /// <para>
+    /// Запомненные нажатия атаки и ПКМ сбрасываются, а нажатия во время блокировки не запоминаются. После снятия бег
+    /// сразу идёт по зажатым клавишам (их опрашивают каждый кадр), а атака, ПКМ и смена оружия — только по новому
+    /// нажатию: кнопка, зажатая во время блокировки, не бьёт и щит не поднимает, пока её не отпустят и не нажмут.
+    /// </para>
+    /// </summary>
+    public void SetInputLocked(bool locked)
+    {
+        if (locked == _inputLocked)
+            return;
+        _inputLocked = locked;
+        _attackHeld = false;
+        _blockHeld = false;
+        _movePressed = false;
+        if (!locked)
+            return;
+
+        // Как при смерти, но без выключения оружия: рывок обрывается, замах прерывается, горизонтальная скорость — ноль.
+        if (_dodgeRoll.IsRolling)
+        {
+            _dodgeRoll.Cancel();
+            _animationTree.Set(DodgeRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
+        }
+        if (_weapon?.IsBusy == true)
+        {
+            _weapon.Cancel();
+            _animationTree.Set(AttackRequestParam, (int)AnimationNodeOneShot.OneShotRequest.Abort);
+        }
+        Vector3 velocity = Velocity;
+        velocity.X = 0f;
+        velocity.Z = 0f;
+        Velocity = velocity;
+    }
 
     // ---------- Модель героя ----------
 
@@ -654,7 +715,7 @@ public partial class Hero : CharacterBody3D
         if (!_movePressed)
             return;
         _movePressed = false;
-        if (_isDead)
+        if (_isDead || _inputLocked)
             return;
 
         if (_dodgeRoll.Available)
@@ -707,8 +768,8 @@ public partial class Hero : CharacterBody3D
     {
         // GetVector нормирует длину до 1, поэтому по диагонали герой не быстрее.
         // Камера не вращается: «вверх по экрану» — это всегда мировая −Z.
-        // Мёртвый герой ввод не читает, но гравитация на него действует.
-        Vector2 input = _isDead
+        // Мёртвый герой ввод не читает, но гравитация на него действует. Так же при заблокированном управлении.
+        Vector2 input = _isDead || _inputLocked
             ? Vector2.Zero
             : Input.GetVector(InputActions.MoveLeft, InputActions.MoveRight, InputActions.MoveUp, InputActions.MoveDown);
 
