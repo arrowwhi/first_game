@@ -4,13 +4,13 @@ tags: [класс, звук]
 
 # RunSounds
 
-Слушатель боя захода для звука (шаг 12): подписан на сигналы захода, героя, щита, добычи, способностей и событий боя и просит звук у [[ISoundSink]]. Класс `Game.Run.RunSounds : Node`, файл `features/run/RunSounds.cs`, своей сцены нет. Узел `RunSounds` — ребёнок корня `app/main.tscn` ([[Дерево главной сцены]]). Как устроен звук целиком — [[Звук]].
+Слушатель боя захода для звука (шаг 12): подписан на сигналы захода, героя, щита, добычи, способностей, событий боя и потока комнат (шаг 14) и просит звук у [[ISoundSink]]. Класс `Game.Run.RunSounds : Node`, файл `features/run/RunSounds.cs`, своей сцены нет. Узел `RunSounds` — ребёнок корня `app/main.tscn` ([[Дерево главной сцены]]). Как устроен звук целиком — [[Звук]].
 
 Ничего не решает и ничего не меняет: переводит событие в Id ([[SoundIds]]) и место. Автозагрузку [[Sound]] фича `run/` видеть не может (правило 6 зависимостей), поэтому получает её интерфейсом от [[Main]].
 
 ## Подключение
 
-`Setup(RunController run, LootController loot, Hero hero, HeroLevel heroLevel, ISoundSink sink)` зовёт [[Main]] в `SetupSound`, до `StartRun`: первые сигналы волны 1 приходят внутри него. Повторный вызов отключает прежние модели. Подписки ставятся при входе в дерево и снимаются в `_ExitTree`; `HeroLevel` — объект Core профиля, он живёт в [[Session]] дольше захода, поэтому отписка обязательна.
+`Setup(RunController run, RoomFlowController? rooms, LootController loot, Hero hero, HeroLevel heroLevel, ISoundSink sink)` зовёт [[Main]] в `SetupSound`, до `StartRun`: первые сигналы волны 1 приходят внутри него. `rooms` — поток комнат бесконечного режима ([[RoomFlowController]]); на арене, где комнат нет, `null`, и звуков комнат нет. Повторный вызов отключает прежние модели. Подписки ставятся при входе в дерево и снимаются в `_ExitTree`; `HeroLevel` — объект Core профиля, он живёт в [[Session]] дольше захода, поэтому отписка обязательна.
 
 При подключении посреди волны живые враги тоже получают подписку на рывок.
 
@@ -37,12 +37,21 @@ tags: [класс, звук]
 | `LootController.GoldChanged` (золото выросло) | `coin` | мир, у героя |
 | `LootController.HealthPotionPicked`, `ManaPotionPicked` | `potion` | мир |
 | `LootController.BuffStarted`, `ItemPicked` (значок в сигнале звук не использует) | `buff`, `item_pickup` | мир |
+| `RoomFlowController.ExitsOpened` (шаг 14) | `doors_open` через `_exitsOpenedSoundDelay` | интерфейс |
+| `RoomFlowController.FadeRequested(true, …)` — шаг в открытую дверь | `room_transition` | интерфейс |
+| `RoomFlowController.RoomEntered` | `doors_close` | интерфейс |
 
 Урон, поглощённый щитом, звучит блоком, а не уроном героя. `GoldChanged` приходит и при подключении добычи (с нулём): монета звучит только когда сумма выросла.
+
+Звук открытых выходов ждёт `_exitsOpenedSoundDelay` секунд (`[Export]`, 0,6 с): выходы открываются в кадре выбора способности, а без выбора — в кадре зачистки, и без задержки `doors_open` лёг бы на `ability_chosen` или `wave_cleared`. Отсчёт идёт в `_Process` (включён только на время ожидания), на паузе стоит. Ожидающий звук снимают шаг в дверь, `RunLost` и отключение (`_ExitTree`, повторный `Setup`). Шаг в дверь — `FadeRequested` в черноту, а не `RoomLeaving`: тот приходит после затемнения, в кадре смены комнаты вместе с `RoomEntered`. Почему так и замеры — [[Звук]], раздел «Комнаты бесконечного режима».
+
+| `[Export]` | По умолчанию | Что |
+|---|---|---|
+| `_exitsOpenedSoundDelay` | 0,6 | через сколько секунд после открытия выходов звучат двери |
 
 Рывок: по `EnemySpawned` слушатель ищет среди состояний врага [[DashState]] и подключает `DashStarted` к своему методу через `Callable` (движок рвёт связь сам при удалении врага или слушателя).
 
 ## Связи
 
 - Механизм: [[Звук]]. Куда просит: [[ISoundSink]] (реализация — [[Sound]]).
-- Подключает: [[Main]]. Слушает: [[RunController]], [[RunCombatEvents]], [[Hero]], [[Shield]], [[LootController]], [[HeroLevel]], [[DashState]].
+- Подключает: [[Main]]. Слушает: [[RunController]], [[RunCombatEvents]], [[Hero]], [[Shield]], [[LootController]], [[HeroLevel]], [[DashState]], [[RoomFlowController]].
