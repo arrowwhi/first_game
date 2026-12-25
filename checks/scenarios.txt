@@ -27,6 +27,15 @@ run/run_and_restart                   run/run_and_restart.gd                    
 run/summon_victory                    run/summon_victory.gd                      83      -
 run/combat_events_relay               run/combat_events_relay.gd                 20      -
 run/endless_rooms                     run/endless_rooms.gd                       20      -
+run/endless_flow:rooms                run/endless_flow.gd                        40      -      rooms
+run/endless_flow:death_fade           run/endless_flow.gd                        15      -      death fade
+run/endless_flow:death_leaving        run/endless_flow.gd                        15      -      death leaving
+run/endless_flow:death_entered        run/endless_flow.gd                        15      -      death entered
+run/endless_flow:death_nav            run/endless_flow.gd                        15      -      death nav
+run/endless_flow:death_fade_in        run/endless_flow.gd                        15      -      death fade_in
+run/endless_flow:pool                 run/endless_flow.gd                        10      -      pool
+run/endless_flow:boss                 run/endless_flow.gd                        30      -      boss
+run/endless_flow:many                 run/endless_flow.gd                        90      env:DOTNET_GCgen0size=0x4000 many
 
 abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
 abilities/ability_choice              abilities/ability_choice.gd                95      long

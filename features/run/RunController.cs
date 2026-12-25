@@ -248,6 +248,12 @@ public partial class RunController : Node
     public LevelDef Level => _level;
 
     /// <summary>
+    /// Шаг 14: родитель созданных врагов (поле _enemiesRoot). Его детей — трупы и призванных прошлой комнаты — убирает
+    /// поток комнат при смене комнаты. null — не задан (о нём сообщит StartRun).
+    /// </summary>
+    public Node3D? EnemiesRoot => _enemiesRoot;
+
+    /// <summary>
     /// Ступень сложности захода, с 1. Задаёт SetupTier; по умолчанию 1. В бесконечном режиме — номер ступени
     /// глубины текущей волны (EndlessRules.TierNumberAt), меняется перед каждой волной.
     /// </summary>
