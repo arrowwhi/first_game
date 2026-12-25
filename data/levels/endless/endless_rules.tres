@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="EndlessRulesDef" format=3]
+
+[ext_resource type="Script" path="res://features/run/EndlessRulesDef.cs" id="1_rules"]
+[ext_resource type="Script" path="res://features/run/EndlessEnemyDef.cs" id="2_enemy"]
+[ext_resource type="PackedScene" path="res://features/enemies/skeleton_minion/skeleton_minion.tscn" id="3_minion"]
+[ext_resource type="PackedScene" path="res://features/enemies/warrior/skeleton_warrior.tscn" id="4_warrior"]
+[ext_resource type="PackedScene" path="res://features/enemies/archer/skeleton_archer.tscn" id="5_archer"]
+[ext_resource type="PackedScene" path="res://features/enemies/mage/skeleton_mage.tscn" id="6_mage"]
+[ext_resource type="PackedScene" path="res://features/enemies/elite/elite_warrior.tscn" id="7_elite"]
+[ext_resource type="PackedScene" path="res://features/enemies/boss/skeleton_boss.tscn" id="8_boss"]
+
+[sub_resource type="Resource" id="Resource_minion"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("3_minion")
+Cost = 1
+MinDepth = 1
+Role = 1
+
+[sub_resource type="Resource" id="Resource_warrior"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("4_warrior")
+Cost = 2
+MinDepth = 2
+Role = 1
+
+[sub_resource type="Resource" id="Resource_archer"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("5_archer")
+Cost = 2
+MinDepth = 3
+Role = 1
+
+[sub_resource type="Resource" id="Resource_mage"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("6_mage")
+Cost = 3
+MinDepth = 4
+Role = 1
+
+[sub_resource type="Resource" id="Resource_elite"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("7_elite")
+Cost = 6
+MinDepth = 1
+Role = 2
+
+[sub_resource type="Resource" id="Resource_boss"]
+script = ExtResource("2_enemy")
+EnemyScene = ExtResource("8_boss")
+Cost = 12
+MinDepth = 1
+Role = 3
+
+[resource]
+script = ExtResource("1_rules")
+Id = "endless_rules"
+Enemies = Array[ExtResource("2_enemy")]([SubResource("Resource_minion"), SubResource("Resource_warrior"), SubResource("Resource_archer"), SubResource("Resource_mage"), SubResource("Resource_elite"), SubResource("Resource_boss")])
+FirstRoomBudget = 4
+BudgetPerRoom = 2
+MaxEnemiesPerRoom = 14
+BossPeriod = 10
+EliteFromDepth = 5
+RoomsPerTier = 6
+HealthGrowthPastLastTier = 1.05
+DamageGrowthPastLastTier = 1.04
+GroupDelay = 2.0
+SpawnInterval = 0.6
+ExitCountWeights = Array[float]([1.0, 2.0, 1.0])

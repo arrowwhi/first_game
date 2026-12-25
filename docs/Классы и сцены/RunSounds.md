@@ -19,7 +19,7 @@ tags: [класс, звук]
 | Сигнал | Звук | Вид |
 |---|---|---|
 | `RunController.WaveStarted` | `wave_start` | интерфейс |
-| `RunController.WaveCleared` (кроме последней волны) | `wave_cleared` | интерфейс |
+| `RunController.WaveCleared` (кроме последней волны; в бесконечном режиме — каждая, последней нет) | `wave_cleared` | интерфейс |
 | `RunController.RunWon`, `RunLost` | `victory`, `defeat` | интерфейс |
 | `RunAbilitiesController.AbilityTaken` | `ability_chosen` | интерфейс |
 | `HeroLevel.LeveledUp` (событие C#) | `level_up` | интерфейс |

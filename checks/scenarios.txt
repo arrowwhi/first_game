@@ -26,6 +26,16 @@ run/defeat_in_main                    run/defeat_in_main.gd                     
 run/run_and_restart                   run/run_and_restart.gd                     111     long
 run/summon_victory                    run/summon_victory.gd                      83      -
 run/combat_events_relay               run/combat_events_relay.gd                 20      -
+run/endless_rooms                     run/endless_rooms.gd                       20      -
+run/endless_flow:rooms                run/endless_flow.gd                        40      -      rooms
+run/endless_flow:death_fade           run/endless_flow.gd                        15      -      death fade
+run/endless_flow:death_leaving        run/endless_flow.gd                        15      -      death leaving
+run/endless_flow:death_entered        run/endless_flow.gd                        15      -      death entered
+run/endless_flow:death_nav            run/endless_flow.gd                        15      -      death nav
+run/endless_flow:death_fade_in        run/endless_flow.gd                        15      -      death fade_in
+run/endless_flow:pool                 run/endless_flow.gd                        10      -      pool
+run/endless_flow:boss                 run/endless_flow.gd                        30      -      boss
+run/endless_flow:many                 run/endless_flow.gd                        90      env:DOTNET_GCgen0size=0x4000 many
 
 abilities/mana_and_first_abilities    abilities/mana_and_first_abilities.gd      36      -
 abilities/ability_choice              abilities/ability_choice.gd                95      long
@@ -92,6 +102,7 @@ hud/ability_hit_feedback              hud/ability_hit_feedback.gd               
 hud/run_hud_spawner                   hud/run_hud_spawner.gd                     52      -
 hud/controls_tip                      hud/controls_tip.gd                        60      -
 hud/enemy_health_bars                 hud/enemy_health_bars.gd                   40      -
+hud/rooms_hud                         hud/rooms_hud.gd                           30      -
 
 menu/pause:camp                       menu/pause.gd                              90      -      camp
 menu/pause:direct                     menu/pause.gd                              30      -      direct
@@ -103,7 +114,8 @@ audio/sound                           audio/sound.gd                            
 admin/admin_view                      admin/admin_view.gd                        40      -
 admin/admin_edit                      admin/admin_edit.gd                        240     long
 
-# Шаг 14: комнаты (линия 14.B — контракт комнат набора). Пока сценариев нет.
+# Шаг 14: комнаты. room_contract — контракт постоянной заглушки room_stub.tscn (линия 14.B добавит контракт комнат набора).
+rooms/room_contract                   rooms/room_contract.gd                     10      -
 
 # Только с --window: настоящее окно поверх работы пользователя.
 menu/pause:window                     menu/pause.gd                              90      window camp window
@@ -115,6 +127,7 @@ menu/stretch:1920x1080                menu/stretch.gd                           
 menu/stretch:2560x1440                menu/stretch.gd                            60      window 2560 1440
 hud/controls_tip:window               hud/controls_tip.gd                        60      window window
 hud/enemy_health_bars:window          hud/enemy_health_bars.gd                   60      window window
+hud/rooms_hud:window                  hud/rooms_hud.gd                           45      window window
 camp/camp_hints:window                camp/camp_hints.gd                         20      window window
 camp/class_stats:window               camp/class_stats.gd                        20      window window
 player/hero_models:window             player/hero_models.gd                      30      window window

@@ -15,7 +15,7 @@ tags: [класс, сцена]
 
 В `_Ready` (дети к этому моменту уже готовы):
 
-0. Ставит уровень и арену (`SetupLevel`, шаг 14), см. «Уровень и арена» ниже: до всего остального, потому что герою нужна точка старта, а заходу — уровень и точки появления.
+0. Берёт профиль (`ResolveProfile`, подробно в пункте 1) и ставит уровень и арену или первую комнату (`SetupLevel`, шаг 14), см. «Уровень и арена» и «Бесконечный режим» ниже: до всего остального, потому что герою нужна точка старта, а заходу — уровень и точки появления. Профиль нужен раньше уровня: правила ступеней бесконечного режима — из него.
 1. Ставит героя в точку старта арены (там же, в `SetupLevel`: `_hero.GlobalPosition = arena.HeroStart.GlobalPosition`) и даёт его оружию узел мира для снарядов: `_hero.ProjectileParent = _projectilesRoot` ([[Слоты оружия]]).
    Берёт профиль (`ResolveProfile`: `Session.Profile`, без автозагрузки — `HeroProfile.CreateNew` по `_defaultProfileRules` с классом по умолчанию `DefaultClass`) и ищет данные его класса (`Session.FindClass`, без автозагрузки — `_defaultProfileRules.FindClass`), ставит герою модель класса `_hero.SetupModel(класс?.Model)` ([[Модель героя]]: до связки, чтобы оружие профиля сразу село в руку новой модели) и подключает героя к профилю: `_profileBinder.Setup(_hero, profile, _itemDatabase)` ([[HeroProfileBinder]], [[Герой на профиле]]). До HUD и панели: связка меняет оружие и щит героя. Сразу за связкой ставит герою приём на ПКМ того же класса: `_hero.SetupMove(класс?.SecondaryMove)` ([[Приёмы на ПКМ]]). Класса нет в правилах — ошибка в журнале, приёма нет, модель остаётся из сцены героя (рыцарь).
    Передаёт заходу ступень сложности (`SetupTier`, шаг 11, см. ниже). До HUD: он показывает номер ступени при подключении к заходу.
@@ -23,7 +23,7 @@ tags: [класс, сцена]
 3. Подключает HUD к заходу: `_hud.SetupRun(_run)` (вместе с ним — экран выбора способности [[AbilityChoiceScreen]]), к мане героя: `_hud.SetupMana(_hero.Mana)` ([[ManaBar]]) и к способностям захода: `_hud.SetupAbilities(_run.Abilities)` ([[AbilitySlotsBar]]), если они есть, и включает кнопку «В лагерь» на панели исхода: `_hud.SetCampAvailable(true)`.
    Подключает отладочную панель (`SetupDebugPanel`): в собранном приложении (`!OS.IsDebugBuild()`) удаляет её узел и больше ничего не делает ([[Сборка приложения]]), иначе подключает к характеристикам героя: `_debugPanel.Setup(_hero.Stats, _hero)`. Строка «Последний удар» панели слушает `Hero.DamageDealt` — удары любого оружия героя. Затем `_debugPanel.SetupProfile(profile, _itemDatabase)` (окно «Предметы профиля») и `_hud.SetupProgress(profile.HeroLevel)` (сообщение о новом уровне).
 4. Подписывается на `HudRoot.RestartRequested`, `HudRoot.CampRequested`, `RunController.RunWon` (отметка пройденной ступени). На `RunLost` `Main` сам не подписан с шага 7: заморозки врагов больше нет, добычу по `RunLost` переносит подписка из `SetupLoot`.
-5. Подключает добычу (`SetupLoot`, шаг 9), см. ниже.
+5. Подключает добычу (`SetupLoot`, шаг 9), затем бесконечный режим (`SetupEndlessRun`, шаг 14), см. ниже.
 6. Подключает паузу (`SetupPause`, шаг 12), см. ниже.
 7. Подключает звук (`SetupSound`, шаг 12), см. ниже.
 8. Запускает заход: `_run.StartRun()`. Последним, потому что первые сигналы приходят прямо внутри этого вызова: перерыв перед волной 1 с выбором применяемой способности ([[Выбор способности]]).
@@ -50,6 +50,24 @@ tags: [класс, сцена]
 4. `_run.SetSpawnPoints(arena.SpawnPoints)` и герой в `arena.HeroStart`. Узлы арены `Main` берёт у её скрипта, а не по имени (`GetNode`).
 
 Арена — обычный ребёнок `Stage`: при перезапуске сцены она пересоздаётся вместе со всем деревом.
+
+### Бесконечный режим (шаг 14)
+
+У уровня с набором комнат (`LevelDef.Rooms`, [[LevelDef]]) арены нет. `SetupLevel` вместо неё:
+
+1. Зерно — `_endlessSeed` или случайное (0). Заходу — правила ступеней профиля и зерно + 1: `_run.SetupEndless(profile.Tiers.Rules, seed + 1)` (состав комнат, [[RunController]]).
+2. Потоку комнат — заход, герой, `Stage`, набор и зерно: `_roomFlow.Setup(_run, _hero, _stage, pool, seed)` (выбор комнат и дверей, [[RoomFlowController]]). Он ставит первую комнату, героя на её точку входа и отдаёт заходу точки появления.
+
+HUD получает поток (`SetupRooms`, если он настроен) и рекорд профиля (`SetupRecord(profile.EndlessBest)`). Ступень захода не выбирается: `SetupTier` берёт ступень глубины 1, а `SetupEndlessRun` подписывается:
+
+| Сигнал | Что делает `Main` |
+|---|---|
+| `RunController.WaveStarted(wave, …)` | ступень глубины `wave` — для опыта (`_tier`) и добычи: `_loot.SetLootTier(rules.ItemLevelAt(wave), rules.TierAt(wave))` ([[LootController]], [[Сложность по глубине]]) |
+| `RunController.WaveCleared(wave, …)` | рекорд в профиль: `profile.RecordEndlessDepth(wave)` ([[HeroProfile]]); на диск его пишет лагерь |
+| `RoomFlowController.RoomLeaving` | лежащие золото и предметы подбираются: `_loot.CollectRemaining()`. Добыча последнего врага к этому кадру уже лежит, даже если выходы открылись в кадре его смерти (выбора способности нет): зона двери включается отложенно и ловит героя не раньше следующего кадра физики |
+| `RoomFlowController.RoomEntered` | камера над героем без доезда: `_camera.SnapToTarget()` ([[FollowCamera]]); тот же кадр физики, что перенос героя |
+
+Отписка — в `_ExitTree`. Механизм целиком — [[Переход между комнатами]].
 
 ### Добыча захода (шаг 9)
 
@@ -109,7 +127,9 @@ tags: [класс, сцена]
 | `_run` | `Run` | заход ([[RunController]]) |
 | `_projectilesRoot` | `Projectiles` | куда оружие героя кладёт стрелы, снаряды и удары по площади |
 | `_stage` | `Stage` | куда ставится арена уровня (шаг 14) |
-| `_levels` | `[level_01.tres]` | уровни, из которых выбирает лагерь (`Session.SelectedLevelId`, шаг 14) |
+| `_levels` | `[level_01.tres, endless.tres, endless_stub.tres]` | уровни, из которых выбирает лагерь (`Session.SelectedLevelId`, шаг 14); `endless_stub` — для сценариев |
+| `_roomFlow` | `Run/RoomFlow` | поток комнат бесконечного режима ([[RoomFlowController]], шаг 14) |
+| `_endlessSeed` | 0 | зерно бесконечного режима; 0 — случайное (шаг 14) |
 | `_defaultLevel` | `data/levels/level_01/level_01.tres` | уровень сцены по умолчанию: без выбора или с Id не из списка ([[LevelDef]]) |
 | `_debugPanel` | `DebugPanel` | отладочная панель ([[DebugPanel]]) |
 | `_loot` | `LootController` | добыча захода ([[LootController]]) |
@@ -127,13 +147,13 @@ tags: [класс, сцена]
 
 ## Дочерние узлы
 
-- `Stage` (`Node3D`) — сюда `Main` ставит арену уровня (у `level_01` — [[Arena01]] с навигационной сеткой, точками появления и `HeroStart`).
+- `Stage` (`Node3D`) — сюда `Main` ставит арену уровня (у `level_01` — [[Arena01]] с навигационной сеткой, точками появления и `HeroStart`), а в бесконечном режиме [[RoomFlowController]] ставит и меняет комнаты ([[Room]]).
 - [[Hero]].
 - `Enemies` (`Node3D`) — сюда [[WaveSpawner]] добавляет врагов.
 - `Projectiles` (`Node3D`) — сюда оружие героя кладёт снаряды и удары по площади: они не двигаются вместе с героем и переживают смену оружия.
 - `Pickups` (`Node3D`) — сюда [[LootController]] кладёт монеты, зелья, усиления и предметы.
 - [[FollowCamera]] с целью `_target = ../Hero`.
-- `Run` — экземпляр `run.tscn` ([[RunController]] с дочерним [[WaveSpawner]]), поля в [[Заход в главной сцене]].
+- `Run` — экземпляр `run.tscn` ([[RunController]] с дочерними [[WaveSpawner]] и [[RoomFlowController]]), поля в [[Заход в главной сцене]].
 - [[HudRoot]].
 - [[DebugPanel]] — отладочная панель характеристик (F3 или `` ` ``), над HUD, скрыта. В собранном приложении `Main` её удаляет.
 - [[LootController]] — экземпляр `features/items/loot_controller.tscn`, добыча захода.
@@ -142,6 +162,8 @@ tags: [класс, сцена]
 - [[RunSounds]] (`Node`) — слушатель боя для звука (шаг 12).
 
 Схема: [[Дерево главной сцены]].
+
+`app/main_endless.tscn` (шаг 14) наследует `main.tscn` и меняет только `_defaultLevel` на `data/levels/endless/endless.tres`: прямой запуск этой сцены идёт в бесконечный режим. Скрипта своего нет (правило 1 имён). Раннер проверок открывает её вместе с `main.tscn` (`MAIN_SCENES`, [[Проверочные сценарии]]).
 
 ## Что изменится
 
