@@ -79,7 +79,7 @@ tags: [класс]
 | `AliveEnemies` | `IReadOnlyList<Node3D>` | враги для стрелок интерфейса, см. ниже |
 | `Abilities` | `RunAbilitiesController?` | способности захода ([[RunAbilitiesController]]); `null` — выборов нет |
 | `Talents` | `RunTalents?` | таланты захода ([[RunTalents]]); `null` — у класса нет дерева. Менять только методами ниже |
-| `CanSpendTalents` | `bool` | можно тратить очки талантов: перерыв, выбор способностей закончен |
+| `CanSpendTalents` | `bool` | можно тратить очки талантов: перерыв, выбор способностей закончен, герой не в переходе между комнатами (запрет на время перехода ставит [[RoomFlowController]] методом `SetTalentSpendingBlocked`) |
 | `CombatEvents` | `RunCombatEvents` | события боя захода ([[RunCombatEvents]]) |
 | `IsChoosingAbility` | `bool` | идёт выбор: есть варианты, ждём `ChooseAbility` |
 | `ChoiceKind` | `AbilityChoiceKind` | какой выбор идёт ([[AbilityChoiceKind]]) |

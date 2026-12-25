@@ -139,6 +139,8 @@ func bind_scene() -> void:
 	talents = hud.RunTalents
 	view = talents.View
 	died_experience = 0
+	swings = 0
+	hero.Weapon.AttackStarted.connect(func(): swings += 1)
 	rc.EnemyDied.connect(func(id, _at): died_experience += loot.ExperienceFor(id))
 	hero.Health.SetMaxHealth(1000000.0)
 	hero.Health.Restore()
@@ -180,6 +182,20 @@ func clear_wave() -> void:
 	await pframes()
 
 # Очки захода без лишних убийств: тот же вход, что зовёт Main на смерти врага.
+var swings := 0
+
+# Щелчок ЛКМ в точке холста, мимо кнопок.
+func click_at(point: Vector2) -> void:
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = Mouse.to_window(root, point)
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await process_frame
+	await pframes()
+
 func give_points(n: int) -> void:
 	rc.AddTalentExperience(n * STEP)
 	await pframes()
@@ -313,6 +329,10 @@ func check_warrior() -> void:
 	same(talents.OpenButton.text, "Таланты (6)", "число на кнопке растёт сразу")
 	var permanent: String = probe.DescribeCurrent(session)
 	probe.WatchRanks(rc)
+	await click_at(Vector2(300, 300))
+	ok(swings == 1, "контроль: щелчок по полю без панели даёт взмах (%d)" % swings)
+	await wait_until(func(): return not hero.Weapon.IsBusy, 120)
+	swings = 0
 	await click(talents.OpenButton)
 	ok(talents.IsOpen and talents.FreeText == "Очки захода: 6" and talents.ProgressText.begins_with("Вложено за заход: 0 из 6"),
 		"щелчок открыл панель: «%s», «%s»" % [talents.FreeText, talents.ProgressText])
@@ -327,6 +347,9 @@ func check_warrior() -> void:
 	ok(view.DetailsStatus == "Закрыт: сначала возьмите «Пир» или «Густая кровь».", "отказ: " + view.DetailsStatus)
 	await buy("bloodthirst")
 	same(view.NodeButton("bloodthirst").RankText, "1+2 / 3 · взят", "взят полностью")
+	for point in [Vector2(300, 300), Vector2(8, 640), Vector2(700, 60), Vector2(1000, 500)]:
+		await click_at(point)
+	ok(talents.IsOpen and swings == 0, "щелчки по панели и её фону не дают взмаха (%d)" % swings)
 	await buy("bloodthirst")
 	same(view.DetailsStatus, "Взят полностью.", "сверх предела не купить")
 	await buy("feast")
@@ -392,6 +415,8 @@ func check_end_and_restart() -> void:
 	ok(rc.State == LOST and not talents.IsOpen and not talents.OpenButton.visible and hud.get_node("%OutcomePanel").visible, "поражение закрыло панель")
 	await give_points(3)
 	same(probe.DescribeRun(rc), before, "после исхода очков больше не дают")
+	ok(not rc.CanSpendTalents and not rc.TryBuyTalent("thick_blood") and not rc.ChooseTalentBranch("mage_fire")
+		and probe.DescribeRun(rc) == before, "после исхода контроллер покупку и выбор стихии отклоняет")
 	await click(hud.get_node("%RestartButton"))
 	await frames(8)
 	bind_scene()
@@ -461,6 +486,10 @@ func check_rooms() -> void:
 	await wait_until(func(): return flow.IsTransitioning, 60)
 	await pframes(1)
 	ok(flow.IsTransitioning and not talents.IsOpen and not talents.Open(), "герой ушёл в дверь: панель закрылась и не открывается")
+	await give_points(1)
+	var in_door: String = probe.DescribeRun(rc)
+	ok(not rc.CanSpendTalents and not rc.TryBuyTalent("brittleness") and probe.DescribeRun(rc) == in_door,
+		"и контроллер покупку в переходе отклоняет: " + in_door)
 	await wait_until(func(): return flow.Depth == 2 and rc.State == RUNNING, 240)
 	await give_points(1)
 	await clear_wave()

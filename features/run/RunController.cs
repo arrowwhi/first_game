@@ -293,8 +293,20 @@ public partial class RunController : Node
     /// </summary>
     public RunTalents? Talents { get; private set; }
 
-    /// <summary>Можно ли сейчас тратить очки талантов: перерыв, выбор способностей закончен.</summary>
-    public bool CanSpendTalents => Talents != null && State == RunState.Intermission && !IsChoosingAbility;
+    /// <summary>
+    /// Можно ли сейчас тратить очки талантов: перерыв, выбор способностей закончен, герой не ушёл в дверь
+    /// (поток комнат на время перехода зовёт <see cref="SetTalentSpendingBlocked"/>).
+    /// </summary>
+    public bool CanSpendTalents =>
+        Talents != null && State == RunState.Intermission && !IsChoosingAbility && !_talentSpendingBlocked;
+
+    private bool _talentSpendingBlocked;
+
+    /// <summary>
+    /// Запрет тратить очки талантов на время перехода между комнатами: состояние захода при этом остаётся перерывом.
+    /// Зовёт поток комнат в начале и в конце перехода.
+    /// </summary>
+    public void SetTalentSpendingBlocked(bool blocked) => _talentSpendingBlocked = blocked;
 
     /// <summary>События боя захода («при выстреле», «при убийстве»). Живут столько же, сколько контроллер.</summary>
     public RunCombatEvents CombatEvents => _combatEvents;
