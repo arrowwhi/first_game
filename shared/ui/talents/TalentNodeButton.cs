@@ -1,8 +1,7 @@
 using Game.Core.Talents;
-using Game.Shared;
 using Godot;
 
-namespace Game.Camp;
+namespace Game.Shared;
 
 /// <summary>Как выглядит узел дерева талантов. Числа читают проверки скриптом.</summary>
 public enum TalentNodeLook
@@ -21,9 +20,9 @@ public enum TalentNodeLook
 }
 
 /// <summary>
-/// Узел дерева талантов на вкладке «Таланты»: название, «ранг / максимум» и цена ранга. Это вид (CLAUDE.md,
+/// Узел дерева талантов: название, «ранг / максимум» и цена ранга. Это вид (CLAUDE.md,
 /// «Интерфейс»): показывает то, что задала колонка ветки (<see cref="TalentBranchPanel"/>), и сообщает о нажатии
-/// и наведении обычными сигналами кнопки. Недоступный узел кнопкой остаётся: по щелчку и наведению экран пишет причину.
+/// и наведении обычными сигналами кнопки. Недоступный узел кнопкой остаётся: по щелчку и наведению описание пишет причину.
 /// <para>Цвета и рамки — варианты темы <c>Talent&lt;вид&gt;</c> в ui_theme.tres, по одному на <see cref="TalentNodeLook"/>.</para>
 /// </summary>
 public partial class TalentNodeButton : Button
@@ -32,13 +31,16 @@ public partial class TalentNodeButton : Button
     [Export] private Label _rankLabel = null!;
 
     [ExportGroup("Тексты")]
-    /// <summary>{0} — взято рангов, {1} — всего, {2} — цена ранга в очках.</summary>
+    /// <summary>{0} — взято рангов (у захода — «постоянные+временные»), {1} — всего, {2} — цена ранга в очках.</summary>
     [Export] private string _rankFormat = "";
 
     /// <summary>Узел взят полностью: {0} — взято рангов, {1} — всего.</summary>
     [Export] private string _maxedFormat = "";
 
-    /// <summary>Id узла: адрес для экрана, сам виджет его не толкует.</summary>
+    /// <summary>Чем подставить взятые ранги, когда среди них есть временные: {0} — постоянные, {1} — временные.</summary>
+    [Export] private string _runRankFormat = "";
+
+    /// <summary>Id узла: адрес для дерева, сам виджет его не толкует.</summary>
     public string NodeId { get; private set; } = "";
 
     /// <summary>Вид узла: число <see cref="TalentNodeLook"/>. Для проверок скриптом.</summary>
@@ -58,9 +60,10 @@ public partial class TalentNodeButton : Button
 
     /// <summary>Ранг и вид узла. Кнопка уже в дереве: цвета подписей берутся из темы.</summary>
     /// <param name="node">Узел: число рангов и цена.</param>
-    /// <param name="rank">Взято рангов.</param>
+    /// <param name="rank">Взято рангов всего.</param>
+    /// <param name="runRank">Сколько из них временных, очками захода; в лагере 0.</param>
     /// <param name="refusal">Можно ли купить следующий ранг.</param>
-    public void ShowState(TalentNodeSpec node, int rank, TalentRefusal refusal)
+    public void ShowState(TalentNodeSpec node, int rank, int runRank, TalentRefusal refusal)
     {
         TalentNodeLook look = refusal switch
         {
@@ -71,7 +74,8 @@ public partial class TalentNodeButton : Button
         };
         Look = (int)look;
         ThemeTypeVariation = $"Talent{look}";
-        _rankLabel.Text = string.Format(look == TalentNodeLook.Maxed ? _maxedFormat : _rankFormat, rank, node.Ranks, node.RankCost);
+        string taken = runRank > 0 ? string.Format(_runRankFormat, rank - runRank, runRank) : rank.ToString();
+        _rankLabel.Text = string.Format(look == TalentNodeLook.Maxed ? _maxedFormat : _rankFormat, taken, node.Ranks, node.RankCost);
         // Подписи — дети кнопки и цвета её варианта темы сами не наследуют.
         Color font = GetThemeColor("font_color");
         _nameLabel.AddThemeColorOverride("font_color", font);

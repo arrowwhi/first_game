@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://features/camp/talents/TalentBranchPanel.cs" id="1_branch"]
+[ext_resource type="Script" path="res://shared/ui/talents/TalentBranchPanel.cs" id="1_branch"]
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="2_panel"]
-[ext_resource type="PackedScene" path="res://features/camp/talents/talent_node_button.tscn" id="3_node"]
+[ext_resource type="PackedScene" path="res://shared/ui/talents/talent_node_button.tscn" id="3_node"]
 
 [node name="TalentBranchPanel" type="MarginContainer" node_paths=PackedStringArray("_panel", "_links", "_tiers", "_middle", "_root", "_middleA", "_middleB", "_keystone")]
 size_flags_horizontal = 3

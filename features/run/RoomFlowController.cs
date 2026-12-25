@@ -348,6 +348,7 @@ public partial class RoomFlowController : Node
     {
         Phase = TransitionPhase.None;
         IsTransitioning = false;
+        _run?.SetTalentSpendingBlocked(false);
         _transitionExit = 0;
         _phaseTime = 0;
     }
@@ -369,6 +370,7 @@ public partial class RoomFlowController : Node
     private void BeginTransition(int exitSide)
     {
         IsTransitioning = true;
+        _run!.SetTalentSpendingBlocked(true);
         Phase = TransitionPhase.FadingOut;
         _transitionExit = exitSide;
         _phaseTime = 0;

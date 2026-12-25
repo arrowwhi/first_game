@@ -18,6 +18,7 @@
 [ext_resource type="PackedScene" path="res://features/hud/controls_tip.tscn" id="12_controls_tip"]
 [ext_resource type="PackedScene" path="res://features/hud/enemy_health_bars.tscn" id="13_enemy_bars"]
 [ext_resource type="Script" path="res://features/hud/ScreenFade.cs" id="14_fade"]
+[ext_resource type="PackedScene" path="res://features/hud/talents/run_talents_screen.tscn" id="15_run_talents"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.1, 0.08, 0.08, 0.8)
@@ -368,6 +369,9 @@ offset_top = -152.0
 offset_right = 352.0
 offset_bottom = -72.0
 grow_vertical = 0
+
+[node name="RunTalentsScreen" parent="." instance=ExtResource("15_run_talents")]
+unique_name_in_owner = true
 
 [node name="OutcomePanel" type="Control" parent="."]
 unique_name_in_owner = true

@@ -2,14 +2,15 @@ using System.Collections.Generic;
 using System.Linq;
 using Game.Core.Progression;
 using Game.Core.Talents;
+using Game.Run;
 using Game.Shared;
 using Godot;
 
 namespace Game.App;
 
 /// <summary>
-/// Проба сценариев checks/session/talents.gd и checks/camp/talents_camp.gd: деревья талантов классов из правил <see cref="Session"/> и раскладки её
-/// профиля. GDScript не видит объектов Core (<c>TalentTreeSpec</c>, <c>TalentLoadout</c>), поэтому спрашивает их
+/// Проба сценариев checks/session/talents.gd, checks/camp/talents_camp.gd и checks/run/run_talents.gd: деревья талантов классов из правил <see cref="Session"/> и раскладки её
+/// профиля, таланты захода (<see cref="RunController.Talents"/>) и ранги, какими их видят эффекты способностей. GDScript не видит объектов Core (<c>TalentTreeSpec</c>, <c>TalentLoadout</c>), поэтому спрашивает их
 /// через этот класс. Классы, ветки и узлы передаются строковыми Id.
 /// Не автозагрузка и ни в одной сцене не стоит: сценарий создаёт её сам.
 /// </summary>
@@ -125,4 +126,29 @@ public partial class TalentProbe : RefCounted
     public bool Load(Session s) => s.Load().IsSuccess;
 
     public string LoadWarnings(Session s) => string.Join(",", s.LastLoadWarnings.Select(w => w.Kind));
+
+    // ---------- Заход ----------
+
+    /// <summary>
+    /// Таланты захода одной строкой: «exp=360 free=1 branch=mage_ice frost=0+1», у узла «постоянные+временные» ранги;
+    /// только узлы с временным рангом. Пусто — талантов у захода нет.
+    /// </summary>
+    public string DescribeRun(RunController run) => run.Talents is not { } talents
+        ? ""
+        : $"exp={talents.Experience} free={talents.FreePoints} branch={talents.ChosenBranch}" + string.Concat(talents.Ranks
+            .OrderBy(pair => pair.Key, System.StringComparer.Ordinal)
+            .Select(pair => $" {pair.Key}={talents.PermanentRank(pair.Key)}+{pair.Value}"));
+
+    /// <summary>Итоговый ранг узла там, где его читают эффекты: через контекст способностей захода.</summary>
+    public int EffectRank(RunController run, string node) => run.Abilities!.Context!.Talents!.Rank(node);
+
+    /// <summary>Что услышали эффекты после <see cref="WatchRanks"/>: «узел=ранг» через пробел.</summary>
+    public string RankLog { get; private set; } = "";
+
+    /// <summary>Подписывается на смену рангов через контекст способностей, как подписался бы эффект узла.</summary>
+    public void WatchRanks(RunController run)
+    {
+        RankLog = "";
+        run.Abilities!.Context!.Talents!.RankChanged += (node, rank) => RankLog = $"{RankLog} {node}={rank}".Trim();
+    }
 }

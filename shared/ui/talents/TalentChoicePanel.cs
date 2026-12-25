@@ -1,13 +1,12 @@
 using System.Collections.Generic;
-using Game.Shared;
 using Godot;
 
-namespace Game.Camp;
+namespace Game.Shared;
 
 /// <summary>
-/// Колонка выбора ветки на вкладке «Таланты»: стоит на месте стихийной ветки мага, пока стихия не выбрана или игрок
+/// Колонка выбора ветки дерева талантов: стоит на месте стихийной ветки мага, пока стихия не выбрана или игрок
 /// её меняет. Это вид (CLAUDE.md, «Интерфейс»): кнопка на каждую ветку группы, о щелчке и наведении сообщает
-/// сигналами с Id ветки. Выбирает экран (<see cref="TalentsScreen"/>).
+/// сигналами с Id ветки. Стоит внутри <see cref="TalentTreeView"/>.
 /// </summary>
 public partial class TalentChoicePanel : MarginContainer
 {
@@ -32,7 +31,7 @@ public partial class TalentChoicePanel : MarginContainer
     /// <summary>Кнопка ветки; <c>null</c> — такой нет. Для проверок скриптом.</summary>
     public Button? BranchButton(string branchId) => _buttons.GetValueOrDefault(branchId);
 
-    /// <summary>Ветки на выбор. Зовётся один раз, для нового выбора экран создаёт новую колонку.</summary>
+    /// <summary>Ветки на выбор. Зовётся один раз, для нового выбора создаётся новая колонка.</summary>
     public void Setup(IEnumerable<TalentBranchDef> branches)
     {
         foreach (TalentBranchDef branch in branches)

@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://features/camp/talents/TalentChoicePanel.cs" id="1_choice"]
+[ext_resource type="Script" path="res://shared/ui/talents/TalentChoicePanel.cs" id="1_choice"]
 [ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="2_panel"]
 
 [node name="TalentChoicePanel" type="MarginContainer" node_paths=PackedStringArray("_message", "_buttonBox")]

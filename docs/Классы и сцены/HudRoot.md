@@ -45,6 +45,8 @@ HudRoot (CanvasLayer, process_mode = Always)
 ├─ %AbilityChoiceScreen (AbilityChoiceScreen)  весь экран, скрыт
 ├─ %ControlsTip (ControlsTip)          внизу слева над слотами оружия (левый край 72, низ 72 px от края холста),
 │                                      ~291 × 80 px, скрыта; над затемнением выбора способности
+├─ %RunTalentsScreen (RunTalentsScreen)  весь экран: кнопка «Таланты (N)», панель дерева и сообщение об очке;
+│                                      над выбором способности, под панелью исхода
 ├─ %OutcomePanel (Control)             весь экран, скрыта
 │  ├─ Dim (ColorRect)                  затемнение, чёрный с прозрачностью 0,6
 │  └─ Center (CenterContainer)
@@ -84,6 +86,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 | кнопка «В лагерь» | `[Export] _campAvailable` (по умолчанию `false`) | `SetCampAvailable(bool)` (так [[Main]]) |
 | добыча захода | `[Export] _loot` | `SetupLoot(LootController loot)` (так [[Main]]) |
 | уровень героя | — | `SetupProgress(HeroLevel heroLevel)` (так [[Main]]; объект Core из профиля) |
+| таланты захода | — | `SetupTalents(TalentTreeDef? tree)` (так [[Main]]) — названия узлов; сами очки приходят с заходом (`SetupRun`). Всё показывает [[RunTalentsScreen]] |
 | поток комнат | — | `SetupRooms(RoomFlowController flow)` (шаг 14, так [[Main]] на бесконечном уровне): подписка на `ExitsOpened`, `RoomLeaving`, `RoomEntered`, `FadeRequested`; номер комнаты — `Depth`, пройдено — `RoomsCleared`. Можно звать в любом состоянии потока: открытые выходы HUD прочитает сам |
 | рекорд бесконечного режима | — | `SetupRecord(int best)` (шаг 14, так [[Main]]): рекорд профиля на начало захода — для строки «Рекорд: M» и панели исхода; открытую панель исхода перерисовывает |
 | отклик на попадание | тот же `_weaponsOwner` | тот же `SetupWeapons(Hero hero)`: передаёт героя в `HitFeedback.SetupHero`; враги — по `EnemySpawned` захода |
@@ -180,6 +183,7 @@ HudRoot (CanvasLayer, process_mode = Always)
 ## Связи
 
 - Модели — [[HealthComponent]], [[RunController]] (и босс через [[BossHealthBar]]), [[Shield]] (через [[ShieldBar]]), [[DodgeRoll]] и [[Barrier]] (через [[DodgeRollBar]] и [[BarrierBar]]), [[Hero]] (через [[WeaponSlotsBar]]), [[ManaComponent]] (через [[ManaBar]]), [[RunAbilitiesController]] (через [[AbilitySlotsBar]]), [[LootController]] (через [[GoldCounter]], [[LootToast]], [[BuffIcons]]), [[HeroLevel]] (через [[LootToast]]).
+- Таланты захода — [[RunTalentsScreen]]; после закрытия панели HUD возвращает фокус «Дальше».
 - Экран выбора способности — [[AbilityChoiceScreen]] с карточками [[AbilityCard]].
 - Виджет стрелок — [[OffscreenArrows]] (на врагов и к выходам комнаты).
 - Затемнение перехода — [[ScreenFade]], [[Затемнение перехода]]; поток комнат — [[RoomFlowController]].

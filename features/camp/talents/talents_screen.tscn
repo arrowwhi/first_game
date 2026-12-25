@@ -2,11 +2,10 @@
 
 [ext_resource type="Script" path="res://features/camp/talents/TalentsScreen.cs" id="1_screen"]
 [ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
-[ext_resource type="PackedScene" path="res://features/camp/talents/talent_branch_panel.tscn" id="3_branch"]
-[ext_resource type="PackedScene" path="res://features/camp/talents/talent_choice_panel.tscn" id="4_choice"]
-[ext_resource type="PackedScene" path="res://shared/ui/titled_panel.tscn" id="5_panel"]
+[ext_resource type="PackedScene" path="res://shared/ui/talents/talent_tree_view.tscn" id="3_view"]
+[ext_resource type="PackedScene" path="res://shared/ui/talents/talent_effects_note.tscn" id="4_note"]
 
-[node name="TalentsScreen" type="Control" node_paths=PackedStringArray("_content", "_stub", "_freeLabel", "_spentLabel", "_changeButton", "_resetButton", "_columns", "_detailsTitle", "_detailsPlace", "_detailsText", "_detailsStatus")]
+[node name="TalentsScreen" type="Control" node_paths=PackedStringArray("_content", "_stub", "_freeLabel", "_spentLabel", "_changeButton", "_resetButton", "_view")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -16,47 +15,17 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_screen")
-_branchScene = ExtResource("3_branch")
-_choiceScene = ExtResource("4_choice")
 _content = NodePath("Margin/Content")
 _stub = NodePath("Margin/Stub")
 _freeLabel = NodePath("Margin/Content/Header/Free")
 _spentLabel = NodePath("Margin/Content/Header/Spent")
 _changeButton = NodePath("Margin/Content/Header/Change")
 _resetButton = NodePath("Margin/Content/Header/Reset")
-_columns = NodePath("Margin/Content/Body/Columns")
-_detailsTitle = NodePath("Margin/Content/Body/Details/Box/Title")
-_detailsPlace = NodePath("Margin/Content/Body/Details/Box/Place")
-_detailsText = NodePath("Margin/Content/Body/Details/Box/Text")
-_detailsStatus = NodePath("Margin/Content/Body/Details/Box/Status")
+_view = NodePath("Margin/Content/Body")
 _freeFormat = "Свободные очки: {0}"
 _spentFormat = "Вложено: {0} из {1}"
 _changeText = "Сменить стихию"
 _keepText = "Не менять стихию"
-_chooseText = "Выберите стихию: здесь появится её ветка. Сменить стихию потом можно бесплатно."
-_changeFormat = "Сейчас: {0}. Очки её ветки вернутся: {1}. Остальные ветки не изменятся."
-_emptyDetailsTitle = "Описание"
-_emptyDetailsText = "Наведите мышь на талант, чтобы прочитать о нём. Щелчок покупает один ранг."
-_placeFormat = "{0}, {1}
-Ранг {2} из {3}, цена ранга: {4}"
-_rootTierText = "корень ветки"
-_middleTierText = "второй ярус"
-_keystoneTierText = "ключевой талант"
-_buyFormat = "Щёлкните, чтобы взять ранг. Цена в очках: {0}."
-_branchFormat = "«{0}». {1}
-
-Дальше в ветке: {2}."
-_branchPlaceText = "Стихия"
-_branchPickText = "Щёлкните, чтобы выбрать."
-_branchCurrentText = "Выбрана сейчас."
-_unknownNodeText = "Такого таланта нет в дереве класса."
-_branchNotChosenText = "Сначала выберите стихию."
-_otherBranchText = "Выбрана другая стихия."
-_maxRankText = "Взят полностью."
-_rootRequiredFormat = "Закрыт: сначала возьмите «{0}»."
-_middleRequiredFormat = "Закрыт: сначала возьмите «{0}» или «{1}»."
-_branchPointsFormat = "Закрыт: в ветке «{0}» нужно вложить очков: {1}, сейчас {2}."
-_notEnoughFormat = "Не хватает очков: цена {0}, свободно {1}."
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -103,55 +72,11 @@ focus_mode = 0
 disabled = true
 text = "Сбросить"
 
-[node name="Body" type="HBoxContainer" parent="Margin/Content"]
+[node name="Body" parent="Margin/Content" instance=ExtResource("3_view")]
 layout_mode = 2
-size_flags_vertical = 3
-mouse_filter = 2
-theme_override_constants/separation = 12
 
-[node name="Columns" type="HBoxContainer" parent="Margin/Content/Body"]
+[node name="EffectsNote" parent="Margin/Content" instance=ExtResource("4_note")]
 layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-theme_override_constants/separation = 12
-
-[node name="Details" parent="Margin/Content/Body" instance=ExtResource("5_panel")]
-custom_minimum_size = Vector2(264, 0)
-layout_mode = 2
-Title = ""
-
-[node name="Box" type="VBoxContainer" parent="Margin/Content/Body/Details"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="Title" type="Label" parent="Margin/Content/Body/Details/Box"]
-layout_mode = 2
-theme_type_variation = &"TooltipTitle"
-text = "Описание"
-autowrap_mode = 2
-
-[node name="Place" type="Label" parent="Margin/Content/Body/Details/Box"]
-layout_mode = 2
-theme_type_variation = &"DimLabel"
-autowrap_mode = 2
-
-[node name="Text" type="Label" parent="Margin/Content/Body/Details/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-autowrap_mode = 2
-
-[node name="Status" type="Label" parent="Margin/Content/Body/Details/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-autowrap_mode = 2
-
-[node name="EffectsNote" type="Label" parent="Margin/Content"]
-layout_mode = 2
-theme_type_variation = &"DimLabel"
-theme_override_colors/font_color = Color(1, 0.8, 0.3, 1)
-text = "Таланты пока не действуют в бою: раскладка сохраняется, а эффекты появятся в одном из следующих обновлений."
-autowrap_mode = 2
 
 [node name="Stub" type="Label" parent="Margin"]
 visible = false
