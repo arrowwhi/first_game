@@ -349,8 +349,9 @@ public partial class RunSounds : Node
             PlayAt(id, IsInstanceValid(projectile) ? projectile.GlobalPosition : HeroPosition());
     }
 
-    // Удар по площади посоха поставлен: звук у героя, который его вызвал.
-    private void OnStrikePlaced(Weapon weapon, AreaStrike strike) => PlayAt(SoundIds.MagicCast, HeroPosition());
+    // Удар по площади поставлен: звук у героя, который его вызвал. Круговой удар воина звучит как способность.
+    private void OnStrikePlaced(Weapon weapon, AreaStrike strike) =>
+        PlayAt(TypeOf(weapon) == WeaponType.Melee ? SoundIds.AbilityCast : SoundIds.MagicCast, HeroPosition());
 
     private void OnBlocked(float absorbed, Vector3 sourcePosition, StatsComponent? attacker, WeaponType? weaponType) =>
         PlayAt(SoundIds.ShieldBlock, HeroPosition());

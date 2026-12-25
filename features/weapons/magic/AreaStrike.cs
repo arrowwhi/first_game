@@ -107,6 +107,7 @@ public partial class AreaStrike : Node3D
         _hitbox.AttackerStats = launch.AttackerStats;
         if (launch.CritRandom != null)
             _hitbox.SetCritRandom(launch.CritRandom);
+        _hitbox.AlwaysCritical = launch.AlwaysCritical;
         _hitbox.CollisionMask = launch.TargetHurtboxMask;
 
         SetPhysicsProcess(true);

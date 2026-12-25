@@ -17,8 +17,8 @@ public readonly record struct AreaStrikeLaunch
     /// <summary>Радиус удара, м.</summary>
     public required float Radius { get; init; }
 
-    /// <summary>От установки до урона, с. Всё это время видно предупреждение.</summary>
-    public required float Delay { get; init; }
+    /// <summary>От установки до урона, с; 0 — сразу. Всё это время видно предупреждение.</summary>
+    public float Delay { get; init; }
 
     /// <summary>Урон оружия до усиления характеристикой, крита и брони.</summary>
     public required float Damage { get; init; }
@@ -34,4 +34,7 @@ public readonly record struct AreaStrikeLaunch
 
     /// <summary>Генератор крита оружия. null — у удара свой.</summary>
     public System.Random? CritRandom { get; init; }
+
+    /// <summary>Каждое попадание критическое при любом шансе.</summary>
+    public bool AlwaysCritical { get; init; }
 }

@@ -186,6 +186,12 @@ public partial class Shield : Node3D, IHitGuard
     }
 
     /// <summary>
+    /// Возвращает прочность сразу (талант «Кровавый щит»), не выше максимума. Пробитый и не надетый щит не чинит.
+    /// Возвращает, сколько прочности вернулось на деле.
+    /// </summary>
+    public float RestoreDurability(float amount) => amount > 0f ? _state?.Restore(amount) ?? 0f : 0f;
+
+    /// <summary>
     /// Перехват удара для HurtboxComponent: поднятый, не пробитый, доступный щит принимает удар из сектора спереди.
     /// Урон сверх остатка прочности проходит в здоровье (черновик, см. ShieldState.Absorb).
     /// </summary>

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Game.Abilities;
 using Game.Core.Progression;
 using Game.Core.Talents;
 using Game.Run;
@@ -151,4 +152,16 @@ public partial class TalentProbe : RefCounted
         RankLog = "";
         run.Abilities!.Context!.Talents!.RankChanged += (node, rank) => RankLog = $"{RankLog} {node}={rank}".Trim();
     }
+
+    /// <summary>Эффект узла в заходе: «тип ранг», с «выкл», если не действует; пусто — эффекта у узла нет.</summary>
+    public string EffectState(RunController run, string node) => run.Abilities!.GetTalentEffect(node) is not { } effect
+        ? ""
+        : $"{effect.GetType().Name} {effect.Rank}{(effect.IsActive ? "" : " выкл")}";
+
+    /// <summary>Сколько взмахов насчитал «Круговой удар» к следующему круговому.</summary>
+    public int SwingCount(RunController run) => ((CircularStrikeTalentEffect)run.Abilities!.GetTalentEffect("circular_strike")!).SwingCount;
+
+    /// <summary>Узлы класса без эффекта, через запятую.</summary>
+    public string NodesWithoutEffect(Session s, string heroClass) => string.Join(",",
+        s.FindClass(heroClass)!.Talents!.Branches.SelectMany(b => b.Nodes).Where(n => n.Effect == null).Select(n => n.Id));
 }

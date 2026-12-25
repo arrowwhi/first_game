@@ -136,7 +136,7 @@ public partial class Main : Node3D
         SetupTier();
 
         // Очки талантов захода поверх постоянной раскладки класса — до HUD: он подписывается на них вместе с заходом.
-        _run.SetupTalents(_profile.Talents);
+        _run.SetupTalents(_profile.Talents, heroClass?.Talents);
         _hud.SetupTalents(heroClass?.Talents);
 
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.

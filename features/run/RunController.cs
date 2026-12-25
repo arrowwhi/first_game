@@ -186,6 +186,9 @@ public partial class RunController : Node
     // «удар по площади поставлен», «при блоке»). Подключается вместе с подпиской на Hero.ShotFired.
     private readonly HeroCombatRelay _combatRelay = new();
 
+    // Ресурс дерева талантов класса: эффекты его узлов создаёт контроллер способностей.
+    private TalentTreeDef? _talentTree;
+
     // Очередь выборов текущего перерыва и варианты текущего выбора. Queue — очередь, как std::queue.
     private readonly Queue<AbilityChoiceKind> _pendingChoices = new();
     private IReadOnlyList<AbilityDef> _currentChoice = System.Array.Empty<AbilityDef>();
@@ -390,10 +393,11 @@ public partial class RunController : Node
     }
 
     /// <summary>
-    /// Начинает очки талантов захода поверх постоянной раскладки класса; null — у класса дерева нет. Звать до StartRun
+    /// Начинает очки талантов захода поверх постоянной раскладки класса; null — у класса дерева нет.
+    /// <paramref name="tree"/> — ресурс того же дерева: по нему узлы получают эффекты в бою. Звать до StartRun
     /// и до подключения HUD: после старта вызов пишет ошибку и ничего не делает.
     /// </summary>
-    public void SetupTalents(TalentLoadout? permanent)
+    public void SetupTalents(TalentLoadout? permanent, TalentTreeDef? tree)
     {
         if (State != RunState.NotStarted)
         {
@@ -402,6 +406,7 @@ public partial class RunController : Node
         }
 
         Talents = permanent == null ? null : new RunTalents(permanent);
+        _talentTree = tree;
     }
 
     /// <summary>
@@ -579,7 +584,7 @@ public partial class RunController : Node
         _spawner.MaxAliveSummoned = _level.MaxAliveSummoned;
         _spawner.SetDifficulty(EnemyHealthMultiplier, EnemyDamageMultiplier);
         // Способности до первого сигнала: перерыв перед волной 1 уже строит предложение.
-        _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random(), Talents);
+        _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random(), Talents, _talentTree);
 
         if (QueueChoices(1))
         {

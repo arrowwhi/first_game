@@ -42,6 +42,8 @@ public partial class TalentsScreen : Control
     [Export] private Button _changeButton = null!;
     [Export] private Button _resetButton = null!;
     [Export] private TalentTreeView _view = null!;
+    /// <summary>Пометка «пока не действуют в бою»: видна, пока в дереве есть узлы без эффекта.</summary>
+    [Export] private Control _effectsNote = null!;
 
     // Тексты. Значения записаны в talents_screen.tscn; {0} — подстановка string.Format.
     [ExportGroup("Тексты")]
@@ -137,6 +139,7 @@ public partial class TalentsScreen : Control
         _tree = _loadout is null ? null : _classes.FirstOrDefault(def => def?.Id == _profile!.Class)?.Talents;
         _changing = false;
         _view.Setup(_tree);
+        _effectsNote.Visible = _tree?.HasNodesWithoutEffect ?? false;
     }
 
     // Профиль живёт в Session дольше экрана: подписки Core снимаются в _ExitTree, иначе события профиля

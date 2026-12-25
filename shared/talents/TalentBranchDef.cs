@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Game.Core.Talents;
 using Godot;
 
@@ -37,6 +38,20 @@ public partial class TalentBranchDef : Resource
 
     /// <summary>Имя для интерфейса: <see cref="DisplayName"/>, а если оно пустое — <see cref="Id"/>.</summary>
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
+
+    /// <summary>Заданные узлы ветки в порядке ярусов.</summary>
+    // yield return — ленивая последовательность: узлы выдаются по одному при обходе, как генератор.
+    public IEnumerable<TalentNodeDef> Nodes
+    {
+        get
+        {
+            foreach (TalentNodeDef? node in new[] { Root, MiddleA, MiddleB, Keystone })
+            {
+                if (node != null)
+                    yield return node;
+            }
+        }
+    }
 
     /// <summary>Запись для Core.</summary>
     /// <exception cref="InvalidOperationException">Не задан один из узлов.</exception>

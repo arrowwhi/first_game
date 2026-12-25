@@ -2,6 +2,13 @@
 
 [ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
 [ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+[ext_resource type="Script" path="res://features/abilities/talents/common/LifestealTalentDef.cs" id="3_lifesteal"]
+[ext_resource type="Script" path="res://features/abilities/talents/common/KillHealTalentDef.cs" id="4_kill"]
+[ext_resource type="Script" path="res://features/abilities/talents/common/HealingTalentDef.cs" id="5_healing"]
+[ext_resource type="Script" path="res://features/abilities/talents/warrior/OverhealShieldTalentDef.cs" id="6_shield"]
+
+[sub_resource type="Resource" id="bloodthirst_effect"]
+script = ExtResource("3_lifesteal")
 
 [sub_resource type="Resource" id="bloodthirst"]
 script = ExtResource("2_node")
@@ -14,6 +21,10 @@ RankCost = 1
 Values = Dictionary[String, PackedFloat32Array]({
 "heal": PackedFloat32Array(0.02, 0.04, 0.06)
 })
+Effect = SubResource("bloodthirst_effect")
+
+[sub_resource type="Resource" id="feast_effect"]
+script = ExtResource("4_kill")
 
 [sub_resource type="Resource" id="feast"]
 script = ExtResource("2_node")
@@ -26,6 +37,10 @@ RankCost = 2
 Values = Dictionary[String, PackedFloat32Array]({
 "heal": PackedFloat32Array(0.04)
 })
+Effect = SubResource("feast_effect")
+
+[sub_resource type="Resource" id="thick_blood_effect"]
+script = ExtResource("5_healing")
 
 [sub_resource type="Resource" id="thick_blood"]
 script = ExtResource("2_node")
@@ -38,6 +53,10 @@ RankCost = 1
 Values = Dictionary[String, PackedFloat32Array]({
 "healing": PackedFloat32Array(0.15, 0.3)
 })
+Effect = SubResource("thick_blood_effect")
+
+[sub_resource type="Resource" id="blood_shield_effect"]
+script = ExtResource("6_shield")
 
 [sub_resource type="Resource" id="blood_shield"]
 script = ExtResource("2_node")
@@ -47,6 +66,7 @@ Description = "Лечение сверх полного здоровья вос�
 Tier = 3
 Ranks = 1
 RankCost = 3
+Effect = SubResource("blood_shield_effect")
 
 [resource]
 script = ExtResource("1_def")

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Game.Core.Talents;
 using Godot;
 
@@ -21,6 +22,9 @@ public partial class TalentTreeDef : Resource
 
     /// <summary>Ветки в порядке показа.</summary>
     [Export] public Godot.Collections.Array<TalentBranchDef> Branches { get; set; } = new();
+
+    /// <summary>Есть ли узлы, которые в бою ничего не делают: тогда лагерь и панель захода показывают пометку.</summary>
+    public bool HasNodesWithoutEffect => Branches.Any(branch => branch != null && branch.Nodes.Any(node => node.Effect == null));
 
     /// <summary>Запись для Core.</summary>
     /// <param name="heroClass">Id класса, которому принадлежит дерево.</param>

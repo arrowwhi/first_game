@@ -23,8 +23,20 @@ public partial class HealthComponent : Node
     /// </summary>
     [Signal] public delegate void HealedEventHandler(float amount);
 
+    /// <summary>
+    /// Лечение (<see cref="Heal"/>) не поместилось в запас: amount — сколько вышло сверх полного здоровья, уже с
+    /// множителем <see cref="HealingFactor"/>. Приходит и при полном здоровье, после Healed, если он был.
+    /// </summary>
+    [Signal] public delegate void HealOverflowedEventHandler(float amount);
+
     // Свойство с { get; set; } — пара геттер/сеттер, которую компилятор пишет сам (в C++ — поле плюс два метода).
     [Export] public float MaxHealth { get; set; } = 100f;
+
+    /// <summary>
+    /// Во сколько раз больше лечит любое лечение (<see cref="Heal"/>): 1,3 — на 30 % больше. Restore и рост максимума
+    /// не лечение. Ставит талант «Густая кровь».
+    /// </summary>
+    public float HealingFactor { get; set; } = 1f;
 
     // float? — float, который может быть «пустым», как std::optional<float> в C++.
     // Пусто до первого изменения: тогда здоровье считается полным, даже если _Ready ещё не вызван.
@@ -68,17 +80,22 @@ public partial class HealthComponent : Node
     /// <summary>Лечит не выше MaxHealth. Мёртвого не лечит: для этого есть Restore.</summary>
     public void Heal(float amount)
     {
+        amount *= HealingFactor;
         if (amount <= 0f || IsDead)
             return;
 
         float healed = Mathf.Min(Current + amount, MaxHealth);
-        if (healed == Current)
-            return;
-
         float amountHealed = healed - Current;
-        _current = healed;
-        EmitSignalHealthChanged(Current, MaxHealth);
-        EmitSignalHealed(amountHealed);
+        // Считаем до сигналов: их обработчик может снова изменить здоровье.
+        float overflow = amount - Mathf.Max(amountHealed, 0f);
+        if (amountHealed != 0f)
+        {
+            _current = healed;
+            EmitSignalHealthChanged(Current, MaxHealth);
+            EmitSignalHealed(amountHealed);
+        }
+        if (healed >= MaxHealth && overflow > 0f)
+            EmitSignalHealOverflowed(overflow);
     }
 
     /// <summary>
