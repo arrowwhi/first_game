@@ -64,7 +64,7 @@ RoomBase (Node3D, Room.cs)
 - конфигурации с 2, 3 и 4 дверями (вход с юга, запада, востока): состояния и вид всех гнёзд до и после `OpenExits`, заслонки и зоны только у выходов, `GetOpenExits` — двери выходов;
 - три состояния двери, зона у закрытой и открытой двери, герой в зоне при открытии, внешний упор проёма, неверные стороны `Configure` (допуск `room_contract.allow`).
 
-Снимки: `checks/rooms/room_shots.gd` (только `checks/run.sh --window`). Поток комнат — `checks/run/endless_rooms.gd` ([[RoomFlowController]]).
+Снимки: `checks/rooms/room_shots.gd` (только `checks/run.sh --window`). Поток комнат — `checks/run/endless_rooms.gd` ([[RoomFlowController]]); комнаты с 2, 3 и 4 дверями в настоящем заходе — `checks/run/full_path.gd` (снимки с ключом `window`, [[Комнаты]]).
 
 ## Связи
 
