@@ -4,9 +4,10 @@ namespace Game.Hud;
 
 /// <summary>
 /// Короткое сообщение о добыче: значок и «Подобран: название (редкость)» (у именного — «(Именной)»), «Рюкзак полон»
-/// или «Новый уровень N: +K очков». Висит <c>_showTime</c> секунд,
+/// «Новый уровень N: +K очков» или «Очки талантов: +K» (у талантов свой экземпляр, в <see cref="RunTalentsScreen"/>:
+/// уровень и очко часто приходят с одного убийства). Висит <c>_showTime</c> секунд,
 /// новое сообщение заменяет прежнее и заново заводит время. Виджет только показывает: что и когда показать,
-/// решает презентер <see cref="HudRoot"/>.
+/// решает презентер: <see cref="HudRoot"/> или <see cref="RunTalentsScreen"/>.
 /// </summary>
 public partial class LootToast : PanelContainer
 {
@@ -47,6 +48,11 @@ public partial class LootToast : PanelContainer
     [Export] private string _levelUpFormat = "Новый уровень {0}: +{1} очков";
 
     [Export] private Color _levelUpColor = new(1f, 0.85f, 0.3f);
+
+    /// <summary>Шаблон новых временных очков талантов: {0} — сколько пришло, {1} — сколько свободно.</summary>
+    [Export] private string _talentPointsFormat = "Очки талантов: +{0}, свободно {1}";
+
+    [Export] private Color _talentPointsColor = new(0.55f, 1f, 0.55f);
 
     /// <summary>Сколько секунд висит сообщение. Оформление, не игровое число.</summary>
     [Export] private float _showTime = 2.5f;
@@ -108,6 +114,12 @@ public partial class LootToast : PanelContainer
     public void ShowLevelUp(int level, int points)
     {
         Display(string.Format(_levelUpFormat, level, points), _levelUpColor);
+    }
+
+    /// <summary>Опыт захода дал <paramref name="gained"/> временных очков талантов, свободно <paramref name="free"/>.</summary>
+    public void ShowTalentPoints(int gained, int free)
+    {
+        Display(string.Format(_talentPointsFormat, gained, free), _talentPointsColor);
     }
 
     private void Display(string text, Color color, Texture2D? icon = null)

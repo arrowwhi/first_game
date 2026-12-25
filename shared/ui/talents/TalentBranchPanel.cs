@@ -1,15 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
 using Game.Core.Talents;
-using Game.Shared;
 using Godot;
 
-namespace Game.Camp;
+namespace Game.Shared;
 
 /// <summary>
-/// Колонка одной ветки на вкладке «Таланты»: заголовок с очками ветки, корень, два узла второго яруса, ключевой узел
-/// и линии между ними. Это вид (CLAUDE.md, «Интерфейс»): раскладку только читает, о щелчке и наведении на узел
-/// сообщает сигналами с его Id. Покупает экран (<see cref="TalentsScreen"/>).
+/// Колонка одной ветки дерева талантов (вкладка лагеря и панель захода): заголовок с очками ветки, корень, два узла второго яруса, ключевой узел
+/// и линии между ними. Это вид (CLAUDE.md, «Интерфейс»): ранги только читает, о щелчке и наведении на узел
+/// сообщает сигналами с его Id. Стоит внутри <see cref="TalentTreeView"/>.
 /// </summary>
 public partial class TalentBranchPanel : MarginContainer
 {
@@ -78,19 +77,19 @@ public partial class TalentBranchPanel : MarginContainer
         _keystone.Setup(branch.Keystone!);
     }
 
-    /// <summary>Показывает ранги и доступность узлов из раскладки. Колонка уже в дереве.</summary>
-    public void ShowState(TalentLoadout loadout)
+    /// <summary>Показывает ранги и доступность узлов из раскладки или захода. Колонка уже в дереве.</summary>
+    public void ShowState(ITalentState state)
     {
-        if (_def is null || loadout.Tree.FindBranch(_def.Id) is not { } branch)
+        if (_def is null || state.Tree.FindBranch(_def.Id) is not { } branch)
             return;
 
-        _panel.Title = string.Format(_titleFormat, _def.Title, loadout.PointsIn(branch.Id), branch.TotalCost);
+        _panel.Title = string.Format(_titleFormat, _def.Title, state.PointsIn(branch.Id), branch.TotalCost);
         // Zip — пары «кнопка, узел» по порядку ярусов: он одинаков у кнопок и у записи ветки.
         foreach ((TalentNodeButton button, TalentNodeSpec node) in Buttons.Zip(branch.Nodes))
-            button.ShowState(node, loadout.Rank(node.Id), loadout.CheckBuy(node.Id));
-        _rootTaken = loadout.Rank(branch.Root.Id) > 0;
-        _middleATaken = loadout.Rank(branch.MiddleA.Id) > 0;
-        _middleBTaken = loadout.Rank(branch.MiddleB.Id) > 0;
+            button.ShowState(node, state.Rank(node.Id), state.RunRank(node.Id), state.CheckBuy(node.Id));
+        _rootTaken = state.Rank(branch.Root.Id) > 0;
+        _middleATaken = state.Rank(branch.MiddleA.Id) > 0;
+        _middleBTaken = state.Rank(branch.MiddleB.Id) > 0;
         _links.QueueRedraw();
     }
 

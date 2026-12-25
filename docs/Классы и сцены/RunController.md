@@ -78,6 +78,8 @@ tags: [класс]
 | `EnemyHealthMultiplier`, `EnemyDamageMultiplier` | `float` | множители здоровья и урона врагов ступени; по умолчанию 1. В бесконечном режиме — множители глубины текущей волны, ставятся на её старте |
 | `AliveEnemies` | `IReadOnlyList<Node3D>` | враги для стрелок интерфейса, см. ниже |
 | `Abilities` | `RunAbilitiesController?` | способности захода ([[RunAbilitiesController]]); `null` — выборов нет |
+| `Talents` | `RunTalents?` | таланты захода ([[RunTalents]]); `null` — у класса нет дерева. Менять только методами ниже |
+| `CanSpendTalents` | `bool` | можно тратить очки талантов: перерыв, выбор способностей закончен |
 | `CombatEvents` | `RunCombatEvents` | события боя захода ([[RunCombatEvents]]) |
 | `IsChoosingAbility` | `bool` | идёт выбор: есть варианты, ждём `ChooseAbility` |
 | `ChoiceKind` | `AbilityChoiceKind` | какой выбор идёт ([[AbilityChoiceKind]]) |
@@ -97,6 +99,9 @@ tags: [класс]
 - `SetupEndlessFromData(DifficultyRulesDef difficulty, int seed)` (шаг 14) — то же со ступенями ресурсом, для сценариев GDScript ([[DifficultyRules]] им не виден). Своё имя: перегрузки из GDScript не видны.
 - `SetupRoomFlow()` (шаг 14) — включает `WavesStartedByRoomFlow`. Только до `StartRun`. Зовёт [[RoomFlowController]] в своём `Setup`.
 - `bool StartRoomWave(Node3D spawnPoints)` (шаг 14) — следующая волна от потока комнат в новой комнате: заменяет точки появления и начинает волну `CurrentWave + 1`. Только при `WavesStartedByRoomFlow`, в перерыве и не во время выбора, иначе `false`. Узел без точек — ошибка и `false`.
+- `SetupTalents(TalentLoadout? permanent)` — таланты захода поверх постоянной раскладки ([[Дерево талантов]]). Только до `StartRun` и до подключения HUD.
+- `AddTalentExperience(int experience)` — опыт до множителя ступени в очки талантов; после исхода захода не действует. Зовёт [[Main]].
+- `bool TryBuyTalent(string nodeId)`, `bool ChooseTalentBranch(string branchId)` — купить ранг за очко захода и впервые выбрать стихию мага. `false` — отказ или сейчас нельзя (`CanSpendTalents`). Зовёт [[RunTalentsScreen]].
 - `StartRun()` — только из `NotStarted`: зовёт `Setup` у способностей, затем открывает перерыв перед волной 1, если перед ней есть выбор, иначе сразу волна 1. В другом состоянии ничего не делает. Перед стартом проверяет данные и узлы (список ниже). При ошибке пишет всё найденное одной строкой в `GD.PushError`, и заход не начинается: `State` остаётся `NotStarted`, сигналов нет.
 - `StartNextWave()` — только из `Intermission` и когда выбор способности не идёт: волна `CurrentWave + 1`. Иначе ничего не делает, поэтому двойное нажатие «дальше» безопасно. Вызывает презентер интерфейса по кнопке «дальше». При `WavesStartedByRoomFlow` ничего не делает: волну начинает поток комнат.
 - `bool ChooseAbility(string id)` — ответ на выбор: берёт вариант (эффект сразу) и открывает следующий выбор или шлёт `AbilityChoicesFinished`. Вне выбора или с `id` не из вариантов — `false` и предупреждение. Вызывает [[AbilityChoiceScreen]]. Как устроена очередь — [[Выбор способности]].

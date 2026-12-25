@@ -15,7 +15,7 @@ tags: [класс]
 - Читает Q/E (`ability_1`, `ability_2`) в `_UnhandledInput` и применяет способность слота — её [[ActiveAbilityEffect]]. Общие проверки здесь: не срабатывает, если слот пуст, идёт перезарядка, эффект отказал (`CanActivate`), не хватает маны (мана не тратится), герой мёртв или заход окончен (`Enabled == false`, снимает [[RunController]] на победе и поражении). Затем тратит `ManaCost`, ставит перезарядку `Cooldown` (оба — итог с усилениями) и зовёт `Activate()`.
 - Ведёт перезарядку слотов в `_PhysicsProcess`.
 
-`Setup(Hero hero, RunCombatEvents events, Random rng)` зовёт [[RunController]] в `StartRun`, до первого выбора; там же создаётся [[AbilityContext]] — в него передаётся и `GetEffect` как поиск эффекта по Id (`FindEffect`): так усиление находит эффект своей применяемой ([[Усиления применяемых]]). Без набора или с ошибкой данных набора — ошибка в журнале, способностей нет. Ошибка данных одной способности (`AbilityDef.DataError`, например испорченный `Param` у [[ActiveUpgradeDef]]) — ошибка в журнале, набор работает.
+`Setup(Hero hero, RunCombatEvents events, Random rng, RunTalents? talents = null)` зовёт [[RunController]] в `StartRun`, до первого выбора; там же создаётся [[AbilityContext]] — в него передаётся и `GetEffect` как поиск эффекта по Id (`FindEffect`): так усиление находит эффект своей применяемой ([[Усиления применяемых]]). Без набора или с ошибкой данных набора — ошибка в журнале, способностей нет. Ошибка данных одной способности (`AbilityDef.DataError`, например испорченный `Param` у [[ActiveUpgradeDef]]) — ошибка в журнале, набор работает. Туда же идут таланты захода ([[RunTalents]]).
 
 ## Открытые члены
 
@@ -35,6 +35,7 @@ tags: [класс]
 | `float GetManaCost(int slot)`, `bool HasManaFor(int slot)` | цена слота (`ActiveAbilityEffect.ManaCost`, с усилениями) и хватает ли маны |
 | `bool TryUseSlot(int slot)` | применить способность слота: тот же путь, что клавиша. При заблокированном вводе героя (`Hero.IsInputLocked`, шаг 14: переход между комнатами, [[Переход между комнатами]]) — `false`, мана и перезарядка не тратятся |
 | `bool Enabled` | можно ли применять по Q/E |
+| `AbilityContext? Context` | контекст захода ([[AbilityContext]]); `null` — `Setup` не прошёл. Только из C# |
 | `bool IsSetUp` | `Setup` прошёл |
 
 ## Сигналы

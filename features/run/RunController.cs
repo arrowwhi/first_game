@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Game.Abilities;
 using Game.Core.Progression;
+using Game.Core.Talents;
 using Game.Enemies;
 using Game.Player;
 using Game.Shared;
@@ -68,6 +69,12 @@ namespace Game.Run;
 /// Поток комнат (шаг 14). Если заходом правит RoomFlowController, он до StartRun зовёт SetupRoomFlow: тогда
 /// WavesStartedByRoomFlow == true, внешний StartNextWave() ничего не делает (кнопки «Дальше» нет), а следующую волну
 /// начинает поток вызовом StartRoomWave с точками появления новой комнаты.
+/// </para>
+/// <para>
+/// Дерево талантов (DESIGN.md, 6.7). SetupTalents до StartRun создаёт очки захода Talents поверх постоянной раскладки
+/// профиля; без вызова их нет. Опыт захода приходит через AddTalentExperience, тратить очки и выбирать стихию мага
+/// можно только в перерыве после выбора способностей (CanSpendTalents) — методами TryBuyTalent и ChooseTalentBranch.
+/// Эффекты берут ранги из AbilityContext.Talents: это тот же объект. Новый заход — новая сцена, временное сгорает само.
 /// </para>
 /// </remarks>
 public partial class RunController : Node
@@ -280,6 +287,15 @@ public partial class RunController : Node
     /// <summary>Способности захода; null — в этом заходе их нет.</summary>
     public RunAbilitiesController? Abilities => _abilities;
 
+    /// <summary>
+    /// Дерево талантов захода: постоянные ранги, временные очки и ранги. null — SetupTalents не звали или у класса нет
+    /// дерева. Интерфейс его только читает: тратит очки через TryBuyTalent и ChooseTalentBranch.
+    /// </summary>
+    public RunTalents? Talents { get; private set; }
+
+    /// <summary>Можно ли сейчас тратить очки талантов: перерыв, выбор способностей закончен.</summary>
+    public bool CanSpendTalents => Talents != null && State == RunState.Intermission && !IsChoosingAbility;
+
     /// <summary>События боя захода («при выстреле», «при убийстве»). Живут столько же, сколько контроллер.</summary>
     public RunCombatEvents CombatEvents => _combatEvents;
 
@@ -360,6 +376,44 @@ public partial class RunController : Node
         EnemyHealthMultiplier = enemyHealthMultiplier;
         EnemyDamageMultiplier = enemyDamageMultiplier;
     }
+
+    /// <summary>
+    /// Начинает очки талантов захода поверх постоянной раскладки класса; null — у класса дерева нет. Звать до StartRun
+    /// и до подключения HUD: после старта вызов пишет ошибку и ничего не делает.
+    /// </summary>
+    public void SetupTalents(TalentLoadout? permanent)
+    {
+        if (State != RunState.NotStarted)
+        {
+            GD.PushError($"{Name}: SetupTalents после начала захода, таланты не изменены.");
+            return;
+        }
+
+        Talents = permanent == null ? null : new RunTalents(permanent);
+    }
+
+    /// <summary>
+    /// Опыт захода в очки талантов: <paramref name="experience"/> — до множителя ступени. После исхода захода ничего
+    /// не делает: враги ещё могут умирать, но тратить очки уже негде.
+    /// </summary>
+    public void AddTalentExperience(int experience)
+    {
+        if (State is RunState.WaveInProgress or RunState.Intermission)
+            Talents?.AddExperience(experience);
+    }
+
+    /// <summary>
+    /// Покупает ранг узла за временное очко. false — отказ, ничего не изменилось: правила узла (причину даёт
+    /// Talents.CheckBuy) или сейчас не время (CanSpendTalents). Вызывает презентер панели талантов.
+    /// </summary>
+    public bool TryBuyTalent(string nodeId) =>
+        CanSpendTalents && Talents!.TryBuy(nodeId) == TalentRefusal.None;
+
+    /// <summary>
+    /// Первый выбор стихии мага в заходе, он остаётся и после захода. false — уже выбрана (сменить можно только в лагере)
+    /// или сейчас не время (CanSpendTalents).
+    /// </summary>
+    public bool ChooseTalentBranch(string branchId) => CanSpendTalents && Talents!.TryChooseBranch(branchId);
 
     /// <summary>
     /// Задаёт уровень захода вместо уровня из сцены (поле _level). Звать до StartRun: после старта уровень не меняется,
@@ -513,7 +567,7 @@ public partial class RunController : Node
         _spawner.MaxAliveSummoned = _level.MaxAliveSummoned;
         _spawner.SetDifficulty(EnemyHealthMultiplier, EnemyDamageMultiplier);
         // Способности до первого сигнала: перерыв перед волной 1 уже строит предложение.
-        _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random());
+        _abilities?.Setup(_hero, _combatEvents, _abilitySeed != 0 ? new System.Random(_abilitySeed) : new System.Random(), Talents);
 
         if (QueueChoices(1))
         {

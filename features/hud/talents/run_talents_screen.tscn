@@ -1,0 +1,132 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/hud/talents/RunTalentsScreen.cs" id="1_screen"]
+[ext_resource type="Theme" path="res://shared/ui/ui_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://features/hud/loot_toast.tscn" id="3_toast"]
+[ext_resource type="PackedScene" path="res://shared/ui/talents/talent_tree_view.tscn" id="4_view"]
+[ext_resource type="PackedScene" path="res://shared/ui/talents/talent_effects_note.tscn" id="5_note"]
+
+[node name="RunTalentsScreen" type="Control" node_paths=PackedStringArray("_openButton", "_toast", "_window", "_freeLabel", "_progressLabel", "_closeButton", "_view")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_screen")
+_openButton = NodePath("OpenButton")
+_toast = NodePath("Toast")
+_window = NodePath("Window")
+_freeLabel = NodePath("Window/Margin/Content/Header/Free")
+_progressLabel = NodePath("Window/Margin/Content/Header/Progress")
+_closeButton = NodePath("Window/Margin/Content/Header/Close")
+_view = NodePath("Window/Margin/Content/Tree")
+_openFormat = "Таланты ({0})"
+_freeFormat = "Очки захода: {0}"
+_progressFormat = "Вложено за заход: {0} из {1} · опыт до следующего очка: {2} из {3}"
+
+[node name="OpenButton" type="Button" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = 206.0
+offset_top = -156.0
+offset_right = 396.0
+offset_bottom = -108.0
+grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+theme = ExtResource("2_theme")
+theme_type_variation = &"TalentAvailable"
+theme_override_font_sizes/font_size = 20
+text = "Таланты (1)"
+
+[node name="Toast" parent="." instance=ExtResource("3_toast")]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 138.0
+offset_right = -20.0
+offset_bottom = 178.0
+grow_horizontal = 0
+_showTime = 4.0
+
+[node name="Window" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Dim" type="ColorRect" parent="Window"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.07, 0.97)
+
+[node name="Margin" type="MarginContainer" parent="Window"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Content" type="VBoxContainer" parent="Window/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Window/Margin/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="Free" type="Label" parent="Window/Margin/Content/Header"]
+layout_mode = 2
+theme_type_variation = &"TooltipTitle"
+text = "Очки захода: 0"
+
+[node name="Progress" type="Label" parent="Window/Margin/Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+text = "Вложено за заход: 0 из 0"
+
+[node name="Close" type="Button" parent="Window/Margin/Content/Header"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+text = "Готово (Enter)"
+
+[node name="BurnNote" type="Label" parent="Window/Margin/Content"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Очки захода действуют поверх постоянных и сгорят с его концом. Вернуть их нельзя."
+autowrap_mode = 2
+
+[node name="Tree" parent="Window/Margin/Content" instance=ExtResource("4_view")]
+layout_mode = 2
+_chooseText = "Выберите стихию: здесь появится её ветка. Выбор останется и после захода, сменить его можно только в лагере."
+_emptyDetailsText = "Наведите мышь на талант, чтобы прочитать о нём. Щелчок покупает один ранг за очки захода."
+
+[node name="EffectsNote" parent="Window/Margin/Content" instance=ExtResource("5_note")]
+layout_mode = 2
+text = "Таланты пока не действуют в бою: эффекты появятся в одном из следующих обновлений."

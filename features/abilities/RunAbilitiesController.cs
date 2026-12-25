@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Core.Abilities;
 using Game.Core.Combat;
+using Game.Core.Talents;
 using Game.Player;
 using Game.Shared;
 using Game.Weapons;
@@ -83,15 +84,22 @@ public partial class RunAbilitiesController : Node
     /// <summary>Setup прошёл: есть герой и набор.</summary>
     public bool IsSetUp => _hero != null && _poolSpec != null;
 
+    /// <summary>
+    /// Контекст захода, который получают эффекты; null — Setup не прошёл. Нужен проверкам и эффектам узлов дерева
+    /// талантов (ранги — <see cref="AbilityContext.Talents"/>).
+    /// </summary>
+    public AbilityContext? Context => _context;
+
     /// <summary>Набор способностей захода (ресурс). null — не задан.</summary>
     public AbilityPoolDef? Pool => _pool;
 
     /// <summary>
-    /// Подключает героя, события боя захода и генератор предложений. Звать один раз, до старта захода.
+    /// Подключает героя, события боя захода, генератор предложений и дерево талантов захода (null — его нет).
+    /// Звать один раз, до старта захода.
     /// Ошибка данных набора (повтор Id, неверный вид) — ошибка в журнале, способности не работают.
     /// </summary>
     // Random — System.Random с зерном (CLAUDE.md, «Слои и сборки», п. 6): его создаёт и передаёт заход.
-    public void Setup(Hero hero, RunCombatEvents events, Random rng)
+    public void Setup(Hero hero, RunCombatEvents events, Random rng, RunTalents? talents = null)
     {
         if (IsSetUp)
         {
@@ -127,7 +135,7 @@ public partial class RunAbilitiesController : Node
         _hero = hero;
         _rng = rng;
         // Поиск эффекта по Id — тот же GetEffect: усиление находит эффект своей применяемой, не зная контроллера.
-        _context = new AbilityContext(hero, events, rng, this, GetEffect);
+        _context = new AbilityContext(hero, events, rng, this, GetEffect, talents);
     }
 
     public override void _EnterTree()

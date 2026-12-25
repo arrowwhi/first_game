@@ -41,6 +41,8 @@ namespace Game.Hud;
 /// Затемнение лежит над миром и полосками здоровья врагов, но под остальным HUD: номер комнаты, здоровье и золото видны
 /// и на чёрном экране. Панель исхода выше затемнения, меню паузы — на своём слое 5 над всем HUD. Исход захода снимает
 /// затемнение сразу и не даёт затемнить экран под панелью исхода.
+/// Дерево талантов захода (RunTalentsScreen, свой презентер): HUD передаёт ему заход, поток комнат и ресурс дерева,
+/// а после закрытия панели возвращает фокус кнопке «Дальше».
 /// </summary>
 public partial class HudRoot : CanvasLayer
 {
@@ -109,6 +111,13 @@ public partial class HudRoot : CanvasLayer
     private ManaComponent? _mana;
     private RunAbilitiesController? _abilities;
     private ExtraLivesCounter _extraLives = null!;
+
+    // Таланты захода: кнопка, панель дерева и сообщение о новом очке. Сам слушает заход.
+    private RunTalentsScreen _runTalents = null!;
+    private TalentTreeDef? _talentTree;
+
+    /// <summary>Таланты захода: кнопка и панель. Для проверок скриптом.</summary>
+    public RunTalentsScreen RunTalents => _runTalents;
 
     // Шаг 7: полоска босса сама слушает здоровье босса и сама отписывается, HUD только передаёт его.
     private BossHealthBar _bossHealthBar = null!;
@@ -328,6 +337,17 @@ public partial class HudRoot : CanvasLayer
             _abilitySlotsBar.Setup(abilities);
     }
 
+    /// <summary>
+    /// Ресурс дерева талантов класса героя: названия и описания узлов для панели захода; null — дерева нет. Сами очки
+    /// и ранги панель берёт у захода (SetupRun). Можно вызывать и до добавления в дерево, и после.
+    /// </summary>
+    public void SetupTalents(TalentTreeDef? tree)
+    {
+        _talentTree = tree;
+        if (IsNodeReady())
+            _runTalents.SetupTree(tree);
+    }
+
     public override void _Ready()
     {
         // % — поиск по уникальному имени внутри этой сцены, не зависит от того, где узел лежит в дереве.
@@ -376,6 +396,10 @@ public partial class HudRoot : CanvasLayer
             _abilitySlotsBar.Setup(_abilities);
         _abilityChoiceScreen = GetNode<AbilityChoiceScreen>("%AbilityChoiceScreen");
         _bossHealthBar = GetNode<BossHealthBar>("%BossHealthBar");
+        _runTalents = GetNode<RunTalentsScreen>("%RunTalentsScreen");
+        _runTalents.SetupTree(_talentTree);
+        // Экран — дочерний узел: отписка не нужна.
+        _runTalents.Closed += OnTalentsClosed;
 
         _intermissionPanel = GetNode<Control>("%IntermissionPanel");
         _intermissionLabel = GetNode<Label>("%IntermissionLabel");
@@ -565,6 +589,7 @@ public partial class HudRoot : CanvasLayer
         _boundRun.AbilityChoicesFinished += OnAbilityChoicesFinished;
         _boundRun.EnemySpawned += OnEnemySpawned;
         _abilityChoiceScreen.Setup(run);
+        _runTalents.SetupRun(run);
         // Ступень за заход не меняется: подпись ставится один раз при подключении.
         _tierLabel.Text = string.Format(_tierFormat, run.Tier);
         // Шаг 14: у бесконечного режима ступень меняется с глубиной; подписи ступени пока нет.
@@ -828,6 +853,7 @@ public partial class HudRoot : CanvasLayer
         _boundFlow.RoomLeaving += OnRoomLeaving;
         _boundFlow.RoomEntered += OnRoomEntered;
         _boundFlow.FadeRequested += OnFadeRequested;
+        _runTalents.SetupRooms(flow);
 
         // Подключение посреди захода: номер комнаты из потока, выходы — если уже открыты и заход ждёт героя у двери.
         if (_waveCounter.Visible && _boundRun != null)
@@ -983,6 +1009,13 @@ public partial class HudRoot : CanvasLayer
     }
 
     // ---------- Кнопки ----------
+
+    // Панель талантов забирала фокус: Enter снова начинает волну, если перерыв ещё идёт.
+    private void OnTalentsClosed()
+    {
+        if (_intermissionPanel.Visible)
+            Focus(_nextWaveButton);
+    }
 
     private static void Focus(Button button)
     {

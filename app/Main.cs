@@ -44,6 +44,8 @@ namespace Game.App;
 /// (HeroProfile.RecordEndlessDepth; на диск его пишет лагерь, как всё остальное). При выходе героя через дверь лежащая
 /// добыча подбирается сама (LootController.CollectRemaining), после переноса героя камера встаёт на него без доезда
 /// (FollowCamera.SnapToTarget). Уровень без комнат идёт на арене, как раньше.
+/// Дерево талантов (DESIGN.md, 6.7): отдаёт заходу постоянную раскладку класса из профиля (RunController.SetupTalents),
+/// HUD — названия узлов (HeroClassDef.Talents), а опыт за убийство до множителя ступени — ещё и в очки захода.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -132,6 +134,10 @@ public partial class Main : Node3D
         _hero.SetupMove(heroClass?.SecondaryMove);
         // Ступень — до HUD: он показывает её номер при подключении к заходу.
         SetupTier();
+
+        // Очки талантов захода поверх постоянной раскладки класса — до HUD: он подписывается на них вместе с заходом.
+        _run.SetupTalents(_profile.Talents);
+        _hud.SetupTalents(heroClass?.Talents);
 
         // Порядок важен: подписчики до StartRun, потому что первые сигналы волны 1 приходят внутри него.
         _hud.Setup(_hero.Health);
@@ -461,7 +467,10 @@ public partial class Main : Node3D
     // Новый уровень покажет HUD по событию HeroLevel.LeveledUp; очки раскладываются в лагере.
     private void AddExperience(string enemyId, Vector3 position)
     {
-        int experience = _tier.ScaleExperience(_loot.ExperienceFor(enemyId));
+        int runExperience = _loot.ExperienceFor(enemyId);
+        // Временные очки талантов — от опыта до множителя ступени: на высокой ступени их столько же (DESIGN.md, 6.7).
+        _run.AddTalentExperience(runExperience);
+        int experience = _tier.ScaleExperience(runExperience);
         if (experience > 0)
             _profile.HeroLevel.AddExperience(experience);
     }

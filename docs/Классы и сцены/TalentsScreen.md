@@ -9,7 +9,7 @@ tags: [класс, сцена, интерфейс]
 Экран построен по MVP (`CLAUDE.md`, «Интерфейс»):
 
 - **модель** — раскладка класса `HeroProfile.Talents` ([[TalentLoadout]]); названия и описания узлов — из ресурсов класса ([[HeroClassDef]] → [[TalentTreeDef]]);
-- **вид** — колонки веток `TalentBranchPanel` с кнопками узлов `TalentNodeButton` и колонка выбора стихии `TalentChoicePanel`, все в `features/camp/talents/`;
+- **вид** — дерево [[TalentTreeView]] из `shared/ui/talents/`, общее с панелью захода [[RunTalentsScreen]]; узел сцены `Body`;
 - **презентер** — `TalentsScreen`.
 
 ## Что на экране
@@ -58,7 +58,7 @@ public void Setup(HeroProfile profile, IReadOnlyList<HeroClassDef> classes);
 
 ## Для проверок скриптом
 
-`HasTree`, `FreeText`, `SpentText`, `ColumnIds` (Id колонок, у выбора — пустая строка), `BranchTitle(ветка)`, `NodeButton(узел)` (`Look`, `NameText`, `RankText`), `ChoicePanel` (`BranchIds`, `BranchButton`, `MessageText`), `ChangeButton`, `ResetButton`, `DetailsText`, `DetailsStatus`.
+`HasTree`, `FreeText`, `SpentText`, `ChangeButton`, `ResetButton` и `View` — дерево [[TalentTreeView]] с колонками, узлами и описанием.
 
 Сценарии: `checks/camp/talents_screen.gd` — тестовая сцена, все виды и отказы, стихии, заглушка; `checks/camp/talents_camp.gd` — лагерь, файл сохранения, загрузка, вёрстка, снимки с ключом `window`.
 

@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://features/camp/talents/TalentNodeButton.cs" id="1_button"]
+[ext_resource type="Script" path="res://shared/ui/talents/TalentNodeButton.cs" id="1_button"]
 
 [node name="TalentNodeButton" type="Button" node_paths=PackedStringArray("_nameLabel", "_rankLabel")]
 custom_minimum_size = Vector2(118, 78)
@@ -11,6 +11,7 @@ _nameLabel = NodePath("Box/Name")
 _rankLabel = NodePath("Box/Rank")
 _rankFormat = "{0} / {1} · цена {2}"
 _maxedFormat = "{0} / {1} · взят"
+_runRankFormat = "{0}+{1}"
 
 [node name="Box" type="VBoxContainer" parent="."]
 layout_mode = 1

@@ -72,7 +72,7 @@ func click(c: Control) -> void:
 	await frames(3)
 
 func buy(node: String) -> void:
-	await click(screen.NodeButton(node))
+	await click(screen.View.NodeButton(node))
 
 func shot(name: String) -> void:
 	if not window:
@@ -93,8 +93,8 @@ func shot(name: String) -> void:
 func check_link(from: String, to: String) -> void:
 	if not window:
 		return
-	var a: Rect2 = screen.NodeButton(from).get_global_rect()
-	var b: Rect2 = screen.NodeButton(to).get_global_rect()
+	var a: Rect2 = screen.View.NodeButton(from).get_global_rect()
+	var b: Rect2 = screen.View.NodeButton(to).get_global_rect()
 	var middle := (Vector2(a.get_center().x, a.end.y) + Vector2(b.get_center().x, b.position.y)) / 2.0
 	var color := root.get_texture().get_image().get_pixelv(Vector2i(Mouse.to_window(root, middle)))
 	ok(color.r > 0.8 and color.g > 0.6 and color.b < 0.5, "линия %s — %s на месте, цвет %s" % [from, to, color])
@@ -187,8 +187,8 @@ func run() -> void:
 	f = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(written)
 	f.close()
-	ok(screen.DetailsStatus.begins_with("Не хватает очков") and untouched,
-		"отказ: «%s», файл не изменился" % screen.DetailsStatus)
+	ok(screen.View.DetailsStatus.begins_with("Не хватает очков") and untouched,
+		"отказ: «%s», файл не изменился" % screen.View.DetailsStatus)
 	var note: Label = screen.get_node("Margin/Content/EffectsNote")
 	ok(note.is_visible_in_tree() and note.text.contains("пока не действуют") and note.get_line_count() == 1,
 		"пометка об эффектах одной строкой: " + note.text)
@@ -201,29 +201,29 @@ func run() -> void:
 	var warrior := {"ranks": {"blood_shield": 1, "bloodthirst": 3, "circular_strike": 2, "feast": 1}}
 	same(saved_talents(), {"warrior": warrior}, "раскладка в файле сразу после щелчков")
 	same(camp.StatusText, "", "строка состояния пуста")
-	await hover(screen.NodeButton("circular_strike"))
+	await hover(screen.View.NodeButton("circular_strike"))
 	await check_layout("воин, самое длинное описание")
-	await hover(screen.NodeButton("circular_strike"))
+	await hover(screen.View.NodeButton("circular_strike"))
 	await shot("warrior")
 	check_link("bloodthirst", "feast")
 
 	print("== Маг: выбор стихии")
 	await change_class("mage")
-	same(Array(screen.ColumnIds), ["", "mage_sorcerer", "mage_overload"], "после смены класса вкладка мага, стихия не выбрана")
+	same(Array(screen.View.ColumnIds), ["", "mage_sorcerer", "mage_overload"], "после смены класса вкладка мага, стихия не выбрана")
 	same(screen.FreeText, "Свободные очки: 11", "у мага свои очки")
-	await hover(screen.ChoicePanel.BranchButton("mage_fire"))
+	await hover(screen.View.ChoicePanel.BranchButton("mage_fire"))
 	await check_layout("маг, выбор стихии")
-	await hover(screen.ChoicePanel.BranchButton("mage_fire"))
+	await hover(screen.View.ChoicePanel.BranchButton("mage_fire"))
 	await shot("mage_choice")
-	await click(screen.ChoicePanel.BranchButton("mage_ice"))
+	await click(screen.View.ChoicePanel.BranchButton("mage_ice"))
 	same(saved_talents(), {"mage": {"branch": "mage_ice", "ranks": {}}, "warrior": warrior}, "стихия в файле, раскладка воина цела")
 	for node in ["frost", "brittleness", "brittleness", "ice_barrier", "deep_freeze", "recoil"]:
 		await buy(node)
 	var mage := {"branch": "mage_ice", "ranks": {"brittleness": 2, "deep_freeze": 1, "frost": 1, "ice_barrier": 1, "recoil": 1}}
 	same(saved_talents(), {"mage": mage, "warrior": warrior}, "раскладка мага в файле")
-	await hover(screen.NodeButton("deep_freeze"))
+	await hover(screen.View.NodeButton("deep_freeze"))
 	await check_layout("маг, ветка льда")
-	await hover(screen.NodeButton("deep_freeze"))
+	await hover(screen.View.NodeButton("deep_freeze"))
 	await shot("mage_ice")
 	await click(screen.ChangeButton)
 	await check_layout("маг, смена стихии")
@@ -233,18 +233,18 @@ func run() -> void:
 	print("== Загрузка")
 	ok(probe.Load(session) and probe.LoadWarnings(session) == "", "файл загружен без предупреждений")
 	await open_talents()
-	same([screen.ColumnIds[0], screen.FreeText, screen.SpentText, screen.BranchTitle("mage_ice")],
+	same([screen.View.ColumnIds[0], screen.FreeText, screen.SpentText, screen.View.BranchTitle("mage_ice")],
 		["mage_ice", "Свободные очки: 1", "Вложено: 10 из 11", "Лёд: 9 из 10"], "после загрузки вкладка показывает ту же раскладку")
-	same(screen.NodeButton("brittleness").RankText, "2 / 3 · цена 1", "ранг узла после загрузки")
+	same(screen.View.NodeButton("brittleness").RankText, "2 / 3 · цена 1", "ранг узла после загрузки")
 	await click(screen.ChangeButton)
-	await click(screen.ChoicePanel.BranchButton("mage_lightning"))
+	await click(screen.View.ChoicePanel.BranchButton("mage_lightning"))
 	same(saved_talents()["mage"], {"branch": "mage_lightning", "ranks": {"recoil": 1}}, "смена стихии в файле: очки льда вернулись")
 	await change_class("warrior")
-	same([screen.ColumnIds[0], screen.SpentText], ["warrior_blood", "Вложено: 10 из 11"], "воин: прежняя раскладка на экране")
+	same([screen.View.ColumnIds[0], screen.SpentText], ["warrior_blood", "Вложено: 10 из 11"], "воин: прежняя раскладка на экране")
 	await click(screen.ResetButton)
 	same(saved_talents().keys(), ["mage"], "сброс в файле: пустая раскладка воина не пишется")
 	await change_class("archer")
-	await hover(screen.NodeButton("second_skin"))
+	await hover(screen.View.NodeButton("second_skin"))
 	await check_layout("лучник")
 	await shot("archer")
 
