@@ -3,36 +3,45 @@ extends SceneTree
 # Шаг 14, фаза 4: полный путь бесконечного режима на настоящих данных — уровень endless, набор комнат игры
 # data/rooms/room_pool.tres («Зал склепа»), правила data/levels/endless/endless_rules.tres. Заглушки не участвуют.
 #   1. Главное меню → «Новая игра» → класс → лагерь: режим по умолчанию — «Бесконечные комнаты», рекорд 0.
-#   2. «В заход»: бот проходит ROOMS комнат и входит в следующую; на BOSS_DEPTH-й — босс. Герой бессмертен
-#      (здоровье около 1e6 восстанавливается каждый кадр), враги убиваются уроном по здоровью, после зачистки бот
-#      выбирает способность, если показана панель выбора; к открытой двери герой идёт ногами: действия ввода
-#      move_* по пути навигационной сетки комнаты, без переноса в зону двери. По пути (одной проверкой на всё):
-#        - среди ROOMS комнат есть комнаты с 2, 3 и 4 дверями, все двери — по серединам стен;
+#   2. «В заход»: бот проходит rooms комнат и входит в следующую. Глубина босса — BossPeriod правил уровня,
+#      rooms = max(MIN_ROOMS, BossPeriod + 2): комната босса и ещё одна после неё. Герой бессмертен (здоровье
+#      около 1e6 восстанавливается каждый кадр), враги убиваются уроном по здоровью, после зачистки бот выбирает
+#      способность, если показана панель выбора; к открытой двери — первой в порядке выходов (север, восток,
+#      запад) — герой идёт ногами: действия ввода move_* по пути навигационной сетки, без переноса в зону двери.
+#      По пути (одной проверкой на каждое правило):
+#        - у каждой комнаты от 2 до 4 дверей, все по серединам стен; среди rooms комнат есть 2, 3 и 4 двери;
+#        - двери каждой комнаты совпали с предсказанием пробы (то же зерно, тот же планировщик);
 #        - ступень и множители врагов по глубине не убывают;
-#        - после каждого перехода в мире нет врагов, снарядов и подборов прошлой комнаты;
+#        - перед уходом в комнатах было что убирать (трупы, подборы), после каждого перехода в мире нет врагов,
+#          снарядов и подборов прошлой комнаты (снарядов к уходу здесь нет: враги гибнут сразу; их очистку
+#          проверяет run/endless_flow);
 #        - в каждой комнате в HUD «Комната N» и строка рекорда; рекорд в профиле пишется на каждой зачистке;
-#        - босс только в комнате BOSS_DEPTH, она зачищена.
-#   3. Смерть героя в комнате ROOMS + 1: панель исхода «Пройдено комнат: 12, рекорд: 12» и «Новый рекорд!».
-#   4. «В лагерь»: «Рекорд: 12 комнат», в файле сохранения тот же рекорд, ступени арены не открылись.
+#        - боссы только в комнатах босса.
+#   3. Смерть героя в комнате rooms + 1: «Пройдено комнат: rooms, рекорд: rooms» и «Новый рекорд!».
+#   4. «В лагерь»: «Рекорд: rooms комнат», в файле сохранения тот же рекорд, ступени арены не открылись.
 #   5. Режим «Арена: 10 волн» → заход на арене как раньше: level_01, ступень 1, 10 волн, началась волна 1.
-# Зёрна цепочки комнат и состава врагов (SEED), добычи (LOOT_SEED) и выбора способностей (ABILITY_SEED) фиксированы:
-# сценарий ставит их главной сцене из обработчика SceneTree.node_added (до её _Ready), а саму сцену создаёт
+# Зерно цепочки комнат подбирается из данных: проба app/probes/RoomPathProbe.cs проходит цепочку тем же
+# планировщиком и берёт первое зерно из 1..MAX_SEED, при котором среди rooms комнат есть 2, 3 и 4 двери (бот
+# уходит через первый выход — проба тоже). Нет такого — проверка встречи 2, 3 и 4 дверей падает с понятным
+# текстом, заход идёт с зерном 1. Зёрна добычи (LOOT_SEED) и выбора способностей (ABILITY_SEED) фиксированы.
+# Все зёрна сценарий ставит главной сцене из обработчика SceneTree.node_added (до её _Ready), а саму сцену создаёт
 # SceneRouter, как в игре. Число проверок от случая не зависит; состав комнат (число и виды врагов) в проверки
 # не входит — его правит баланс.
 # С ключом window (только checks/run.sh --window) — снимки в CHECKS_TMP/full_path/shots: лагерь в бесконечном режиме,
-# первая комната с 2, 3 и 4 дверями (вид игры и высокая камера обзора), комната босса с живым боссом (вид игры, обзор,
-# камера над боссом), панель исхода с рекордом, лагерь с рекордом.
-# Пробы: app/probes/CampProbe.cs, TierProbe.cs, EndlessProbe.cs. Путь сохранения подменён на CHECKS_TMP.
+# первая комната с 2, 3 и 4 дверями (doors2_*, doors3_*, doors4_*: вид игры и высокая камера обзора; номер комнаты —
+# в журнале), первая комната босса с живым боссом (вид игры, обзор, камера над боссом), панель исхода с рекордом,
+# лагерь с рекордом.
+# Пробы: app/probes/CampProbe.cs, TierProbe.cs, EndlessProbe.cs, RoomPathProbe.cs. Путь сохранения подменён на CHECKS_TMP.
 # Запуск: HOME="$(mktemp -d)" CHECKS_TMP="$(mktemp -d)" godot-mono [--headless] --path . --fixed-fps 60 -s "$PWD/checks/run/full_path.gd" -- [window]
 
-const ROOMS := 12
-const BOSS_DEPTH := 10
-const SEED := 4242
+const MIN_ROOMS := 12
+const MAX_SEED := 1000
 const LOOT_SEED := 777
 const ABILITY_SEED := 99
 const ENDLESS := 0
 const ARENA := 1
 const ENDLESS_LEVEL := "endless"
+const ENDLESS_LEVEL_PATH := "res://data/levels/endless/endless.tres"
 const ARENA_LEVEL := "level_01"
 const POOL := "res://data/rooms/room_pool.tres"
 const ROW := "Layout/TopBar/Row"
@@ -54,6 +63,11 @@ var router: Node
 var camp_probe: RefCounted
 var tier_probe: RefCounted
 var endless_probe: RefCounted
+var path_probe: RefCounted
+var rooms := MIN_ROOMS      # сколько комнат пройти: max(MIN_ROOMS, BossPeriod + 2)
+var boss_period := 0        # BossPeriod правил уровня endless
+var room_seed := 0          # подобранное зерно цепочки комнат; 0 — не нашлось
+var predicted := []         # двери комнат 1..rooms по пробе при зерне захода
 var rules: Resource
 var db: Resource
 
@@ -70,7 +84,7 @@ var keep_alive := false
 var waves := []          # [{depth, tier, health, damage, frame}] на каждый WaveStarted
 var entered := []        # [{depth, world, frame}] — мир в кадре смены комнаты, после очистки
 var before_exit := []    # [depth, world] — мир, когда герой пошёл к двери (для журнала: что убирала смена)
-var bosses := []         # глубины, на которых появился босс
+var bosses := []         # глубины, на которых появился босс (все, включая комнату смерти)
 var boss: Node3D = null  # последний появившийся босс (для снимка)
 var run_won := 0
 var run_lost := 0
@@ -206,7 +220,7 @@ func camera_shot(name: String, target: Vector3, distance: float) -> void:
 # поэтому закрытые [Export]-поля зерна ещё можно задать.
 func _on_node_added(node: Node) -> void:
 	if node.get_parent() == root and node.name == "Main":
-		node.set("_endlessSeed", SEED)
+		node.set("_endlessSeed", room_seed if room_seed != 0 else 1)
 		node.set("_lootSeed", LOOT_SEED)
 		node.get_node("Run").set("_abilitySeed", ABILITY_SEED)
 		seeded += 1
@@ -311,16 +325,24 @@ func steer(d: Vector3) -> void:
 func door_point(side: int, inward: float) -> Vector3:
 	return flat(flow.CurrentRoom.GetDoor(side).global_position) + INWARD[side] * inward
 
-# Ближайший к герою открытый выход (по прямой).
-func nearest_exit() -> int:
-	var best := 0
-	var best_d := 1e9
-	for side in flow.CurrentRoom.Exits:
-		var d := flat(hero.global_position).distance_to(door_point(side, 0.0))
-		if d < best_d:
-			best_d = d
-			best = side
-	return best
+# Выход, через который уходит бот: первый в порядке выходов плана (север, восток, запад). Так же идёт проба
+# RoomPathProbe: от выхода зависит вход следующей комнаты, а с ним число её дверей.
+func first_exit() -> int:
+	return flow.CurrentRoom.Exits[0]
+
+# Форма слова «комната» после числа, как в лагере (RussianPlural): 1 комната, 2 комнаты, 5 комнат.
+func rooms_word(n: int) -> String:
+	if n % 100 >= 11 and n % 100 <= 14:
+		return "комнат"
+	if n % 10 == 1:
+		return "комната"
+	if n % 10 >= 2 and n % 10 <= 4:
+		return "комнаты"
+	return "комнат"
+
+# Глубина — комната босса (правило EndlessRules.IsBossRoom).
+func is_boss_depth(depth: int) -> bool:
+	return boss_period > 0 and depth % boss_period == 0
 
 # Герой идёт к открытой двери ногами: по пути сетки до точки в 2,5 м перед проёмом, дальше прямо в проём, пока поток
 # не начнёт переход. Возвращает число кадров ходьбы; -1 — не дошёл.
@@ -404,11 +426,22 @@ func run() -> void:
 	camp_probe = load("res://app/probes/CampProbe.cs").new()
 	tier_probe = load("res://app/probes/TierProbe.cs").new()
 	endless_probe = load("res://app/probes/EndlessProbe.cs").new()
+	path_probe = load("res://app/probes/RoomPathProbe.cs").new()
 	session = root.get_node("Session")
 	router = root.get_node("SceneRouter")
 	session.SavePath = save_path()
 	node_added.connect(_on_node_added)
 	var started_ms := Time.get_ticks_msec()
+
+	# Число комнат и зерно — из данных уровня: глубина босса из правил, зерно — первое, при котором проба видит
+	# среди rooms комнат 2, 3 и 4 двери.
+	var level: Resource = load(ENDLESS_LEVEL_PATH)
+	boss_period = int(level.Endless.BossPeriod)
+	rooms = maxi(MIN_ROOMS, boss_period + 2)
+	room_seed = path_probe.FindSeed(level, rooms, MAX_SEED)
+	# Без подходящего зерна заход идёт с зерном 1 — предсказание для сверки тоже по нему.
+	predicted = Array(path_probe.DoorCounts(level, room_seed if room_seed != 0 else 1, rooms))
+	print("  BossPeriod %d, комнат %d, зерно комнат %d (подобрано из 1..%d), двери по пробе: %s" % [boss_period, rooms, room_seed, MAX_SEED, predicted])
 
 	print("== 1. Главное меню → новая игра → лагерь")
 	ok(camp_probe.DoLoad(session).begins_with("ok=False missing=True"), "сохранения нет")
@@ -425,10 +458,10 @@ func run() -> void:
 		"режим по умолчанию «%s» (уровень %s), ступеней не видно, «%s»" % [modes.get_item_text(modes.selected), session.SelectedLevelId, camp.RecordText])
 	await shot("01_camp_endless")
 
-	print("== 2. Бесконечный заход: %d комнат, босс на %d-й" % [ROOMS, BOSS_DEPTH])
+	print("== 2. Бесконечный заход: зерно, %d комнат, босс каждые %d" % [rooms, boss_period])
 	var main: Node = await go(camp.get_node(ROW + "/Run").pressed.emit)
 	bind_run(main)
-	ok(main.name == "Main" and seeded == 1 and int(main.get("_endlessSeed")) == SEED
+	ok(main.name == "Main" and seeded == 1 and int(main.get("_endlessSeed")) == (room_seed if room_seed != 0 else 1)
 		and int(main.get("_lootSeed")) == LOOT_SEED and int(rc.get("_abilitySeed")) == ABILITY_SEED and rc.Level.Id == ENDLESS_LEVEL
 		and rc.IsEndless and flow.IsSetUp, "заход: уровень %s, комнаты, зерно %d" % [rc.Level.Id, int(main.get("_endlessSeed"))])
 	nav_map = hero.get_world_3d().navigation_map
@@ -460,7 +493,7 @@ func run() -> void:
 	var choice := await finish_choices()
 	choices_info.append(choice)
 	choices_ok = choices_ok and choice[0] == choice[1]
-	for depth in range(1, ROOMS + 1):
+	for depth in range(1, rooms + 1):
 		var room_start := Engine.get_physics_frames()
 		var started := await wait_until(func(): return rc.State == 1 and rc.CurrentWave == depth, 600)
 		if not started:
@@ -479,7 +512,8 @@ func run() -> void:
 		if not (wave_label.is_visible_in_tree() and wave_label.text == want_room and record_label.is_visible_in_tree() and record_label.text == want_record):
 			hud_ok = false
 			hud_bad.append("%d: «%s» %s, «%s» %s" % [depth, wave_label.text, wave_label.is_visible_in_tree(), record_label.text, record_label.is_visible_in_tree()])
-		if depth == BOSS_DEPTH and window:
+		if is_boss_depth(depth) and window and not shot_doors.has("boss"):
+			shot_doors["boss"] = true
 			# Снимок, когда босс подошёл к герою (виден и в кадре камеры игры), но не дольше 10 с после появления.
 			await wait_until(func(): return bosses.size() > 0, 60 * 20)
 			await wait_until(boss_near, 60 * 10)
@@ -503,10 +537,11 @@ func run() -> void:
 		if window and not shot_doors.has(doors):
 			shot_doors[doors] = true
 			var label: String = ["02", "03", "04"][doors - 2]
-			await shot("%s_doors%d_room%d_game" % [label, doors, depth])
-			await overview_shot("%s_doors%d_room%d_overview" % [label, doors, depth])
+			print("  снимки doors%d: комната %d" % [doors, depth])
+			await shot("%s_doors%d_game" % [label, doors])
+			await overview_shot("%s_doors%d_overview" % [label, doors])
 		before_exit.append([depth, world()])
-		var side := nearest_exit()
+		var side := first_exit()
 		var walked := await walk_to_exit(side)
 		walk_frames.append(walked)
 		all_walked = all_walked and walked >= 0
@@ -518,7 +553,7 @@ func run() -> void:
 		if not moved:
 			stuck = "комната %d: переход в комнату %d не кончился" % [depth, depth + 1]
 			break
-	await wait_until(func(): return rc.State == 1 and rc.CurrentWave == ROOMS + 1, 600)
+	await wait_until(func(): return rc.State == 1 and rc.CurrentWave == rooms + 1, 600)
 	print("  дверей по глубине: %s" % [doors_by_depth])
 	print("  кадров ходьбы к двери: %s" % [walk_frames])
 	print("  кадров на комнату: %s" % [room_frames])
@@ -530,12 +565,21 @@ func run() -> void:
 				nav_wait.append(w.frame - e.frame)
 	print("  кадров от смены комнаты до волны (ожидание навигации): %s" % [nav_wait])
 	print("  в мире, когда герой пошёл к двери: %s" % [before_exit])
-	ok(stuck == "" and flow.Depth == ROOMS + 1 and rc.CurrentWave == ROOMS + 1 and flow.RoomsCleared == ROOMS and all_walked,
+	ok(stuck == "" and flow.Depth == rooms + 1 and rc.CurrentWave == rooms + 1 and flow.RoomsCleared == rooms and all_walked,
 		"пройдено %d комнат, герой ногами вошёл в комнату %d %s" % [flow.RoomsCleared, flow.Depth, stuck])
-	ok(doors_by_depth.size() == ROOMS and doors_by_depth.has(2) and doors_by_depth.has(3) and doors_by_depth.has(4)
-		and rooms_from_pool and centered,
-		"среди %d комнат набора игры есть 2, 3 и 4 двери, все по серединам стен: %s" % [ROOMS, doors_by_depth])
-	var monotone := waves.size() == ROOMS + 1
+	var doors_in_range := doors_by_depth.size() == rooms
+	for d in doors_by_depth:
+		doors_in_range = doors_in_range and d >= 2 and d <= 4
+	ok(doors_in_range and rooms_from_pool and centered,
+		"у каждой из %d комнат набора игры от 2 до 4 дверей, все по серединам стен: %s" % [rooms, doors_by_depth])
+	if room_seed == 0:
+		ok(false, "данные не дают 2, 3 и 4 двери в первых %d комнатах ни при одном зерне из 1..%d" % [rooms, MAX_SEED])
+	else:
+		ok(doors_by_depth.has(2) and doors_by_depth.has(3) and doors_by_depth.has(4),
+			"среди %d комнат есть 2, 3 и 4 двери (зерно %d): %s" % [rooms, room_seed, doors_by_depth])
+	ok(predicted.size() == rooms and doors_by_depth == predicted,
+		"двери комнат совпали с пробой (то же зерно, тот же планировщик): заход %s, проба %s" % [doors_by_depth, predicted])
+	var monotone := waves.size() == rooms + 1
 	for i in range(1, waves.size()):
 		monotone = monotone and waves[i].tier >= waves[i - 1].tier and waves[i].health >= waves[i - 1].health - 1e-5 \
 			and waves[i].damage >= waves[i - 1].damage - 1e-5
@@ -544,19 +588,32 @@ func run() -> void:
 	for w in waves:
 		strength.append("%d:т%d/×%.2f/×%.2f" % [w.depth, w.tier, w.health, w.damage])
 	ok(growth, "ступень и множители врагов не убывают по глубине и растут: %s" % [strength])
-	var clean := entered.size() == ROOMS
+	var clean := entered.size() == rooms
 	var dirty := []
 	for e in entered:
 		var w: Dictionary = e.world
 		if w.enemies != 0 or w.projectiles != 0 or w.pickups != 0 or w.stray != 0:
 			clean = false
 			dirty.append(e)
+	# Иначе чистота после перехода ничего не значит: перед уходом в мире должны лежать трупы или подборы.
+	# Снарядов к уходу здесь нет (враги гибнут от урона сразу) — их очистку проверяет run/endless_flow.
+	var had_litter := 0
+	for b in before_exit:
+		if b[1].enemies + b[1].pickups > 0:
+			had_litter += 1
+	ok(had_litter > 0, "перед уходом было что убирать (трупы или подборы) в %d из %d комнат" % [had_litter, before_exit.size()])
 	ok(clean, "после каждого из %d переходов в мире нет врагов, снарядов и подборов прошлой комнаты %s" % [entered.size(), dirty])
-	ok(hud_ok and waves.size() == ROOMS + 1, "в каждой комнате в HUD «Комната N» и «Рекорд: M» %s" % [hud_bad])
+	ok(hud_ok and waves.size() == rooms + 1, "в каждой комнате в HUD «Комната N» и «Рекорд: M» %s" % [hud_bad])
 	ok(record_ok, "каждая комната зачищена, рекорд в профиле — на каждой зачистке %s" % [record_bad])
-	ok(choices_ok and choices_info.size() == ROOMS + 1, "каждый выбор способности — с панелью на экране")
+	ok(choices_ok and choices_info.size() == rooms + 1, "каждый выбор способности — с панелью на экране")
 	ok(exits_ok, "после зачистки и выбора открыты все выходы каждой комнаты")
-	ok(bosses == [BOSS_DEPTH], "босс появился только в комнате %d: %s" % [BOSS_DEPTH, bosses])
+	# Комнаты босса среди пройденных (комната смерти rooms + 1 не в счёт: там бой не доводится до конца).
+	var want_bosses := []
+	for d in range(1, rooms + 1):
+		if is_boss_depth(d):
+			want_bosses.append(d)
+	var got_bosses := bosses.filter(func(d): return d <= rooms)
+	ok(got_bosses == want_bosses, "боссы появились ровно в комнатах босса (BossPeriod %d) %s: %s" % [boss_period, want_bosses, got_bosses])
 
 	print("== 3. Смерть героя")
 	keep_alive = false
@@ -571,17 +628,17 @@ func run() -> void:
 	var outcome_text: String = hud.get_node("%OutcomeWaveLabel").text
 	var new_record: Label = hud.get_node("%NewRecordLabel")
 	ok(rc.State == 4 and run_lost == 1 and run_won == 0 and hud.get_node("%OutcomePanel").visible
-		and hud.get_node("%DefeatTitle").visible and outcome_text == "Пройдено комнат: %d, рекорд: %d" % [ROOMS, ROOMS],
+		and hud.get_node("%DefeatTitle").visible and outcome_text == "Пройдено комнат: %d, рекорд: %d" % [rooms, rooms],
 		"заход кончен смертью, панель исхода: «%s»" % outcome_text)
 	ok(new_record.is_visible_in_tree() and new_record.text == "Новый рекорд!", "на панели «%s» (видна: %s)" % [new_record.text, new_record.is_visible_in_tree()])
-	ok(endless_probe.EndlessBest(session) == ROOMS, "рекорд в профиле: %d" % endless_probe.EndlessBest(session))
+	ok(endless_probe.EndlessBest(session) == rooms, "рекорд в профиле: %d" % endless_probe.EndlessBest(session))
 	await shot("06_outcome_record")
 
 	print("== 4. Лагерь после захода")
 	camp = await go(hud.get_node("%CampButton").pressed.emit)
-	ok(camp.name == "CampScreen" and camp.SelectedMode == ENDLESS and camp.RecordText == "Рекорд: %d комнат" % ROOMS,
+	ok(camp.name == "CampScreen" and camp.SelectedMode == ENDLESS and camp.RecordText == "Рекорд: %d %s" % [rooms, rooms_word(rooms)],
 		"лагерь: режим тот же, «%s»" % camp.RecordText)
-	ok(file_best() == ROOMS, "рекорд в файле сохранения: %d" % file_best())
+	ok(file_best() == rooms, "рекорд в файле сохранения: %d" % file_best())
 	ok(tier_probe.Highest(session) == 1 and file_highest() == 1 and camp.TierCount == 1,
 		"ступени арены не открылись: в профиле %d, в файле %d, в списке %d" % [tier_probe.Highest(session), file_highest(), camp.TierCount])
 	await shot("07_camp_record")
