@@ -26,6 +26,7 @@ extends SceneTree
 # в замахе — сначала щит, из круга со щитом, когда до удара остаётся чуть больше времени на выход; рывок элиты
 # и босса (DashState) — за 0,3 с до конца замаха и весь бросок: --dash=block (по умолчанию) — щит лицом к врагу,
 # --dash=side — шаг вбок с линии броска (щит пробит — шаг вбок; вбок некуда — щит или отход). Замер выбрал block.
+# Герой в ещё не ударившем круге — сначала выход из круга, рывок ждёт. Другие значения --dash — ошибка.
 # Застревание: если 8 с нет урона по врагам и убийств, бот 3 с идёт прямо к ближайшему врагу и бьёт его.
 # Волна дольше 240 с — оставшиеся враги добиваются и пишутся в timeout_left (тайм-аут — признак сбоя бота).
 # Способности: случайный выбор из предложенных (зерно --seed). Применяемые: огненный шар — враг ближе 15 м,
@@ -52,8 +53,9 @@ extends SceneTree
 # здоровье врагов (вместе с призванными боссом: EnemySpawned приходит и о них); итог — глубина смерти (death_depth,
 # 0 — не умер) и число зачищенных комнат. Ещё пишется урон по источнику и его состоянию (dmg_by_state:
 # «elite_warrior:DashState», «снаряд:area» — удар по площади, «снаряд:arrow» — стрела) и по положению щита в момент
-# удара (dmg_by_guard: raised — прошёл сквозь поднятый, broken — щит пробит, down — опущен); у spacing — счётчики
-# ответов (spacing). Набор --kit — любой из kits.json; --tier в этом режиме не действует.
+# удара (dmg_by_guard: area — удар по площади, щит его не принимает; break — удар, который сам пробил поднятый щит
+# (урон сверх прочности); broken — щит уже пробит; raised — щит поднят, удар сбоку или сзади; down — щит опущен);
+# у spacing — счётчики ответов (spacing). Набор --kit — любой из kits.json; --tier в этом режиме не действует.
 #   HOME=/tmp/endless_home_1 godot-mono --headless --path . --fixed-fps 60 -s res://checks/balance/combat_bot.gd -- \
 #     --mode=endless --kit=bow_start --style=kite --seed=1 --max-depth=40 --out=/путь/result.jsonl
 # С ключом --check (--mode=endless --max-depth=3): сценарий раннера — три комнаты подряд с переходами через двери.
@@ -193,6 +195,10 @@ func _initialize() -> void:
 			"time-limit": time_limit = float(kv[1])
 			"dash": dash_mode = kv[1]
 	check_mode = OS.get_cmdline_user_args().has("--check")
+	if dash_mode != "block" and dash_mode != "side":
+		push_error("--dash=%s: допустимы только block и side" % dash_mode)
+		quit(2)
+		return
 	if kit.begins_with("bow"):
 		weapon_kind = "bow"
 	elif kit.begins_with("staff"):
@@ -324,9 +330,9 @@ func nearest(list: Array) -> Node3D:
 func _on_hit(dealt: float, absorbed: float, _crit: bool, src: Vector3) -> void:
 	if mode == "endless":
 		var by := source_of(src)
-		var how := by + ":" + source_state(src)
+		var how := "снаряд:area" if is_area_src(src) else by + ":" + source_state(src)
 		dmg_by_state[how] = dmg_by_state.get(how, 0.0) + dealt
-		var guard := "broken" if hero.Shield.IsBroken else ("raised" if hero.Shield.IsRaised else "down")
+		var guard := guard_bucket(src, absorbed)
 		dmg_by_guard[guard] = dmg_by_guard.get(guard, 0.0) + dealt
 		r_pre += dealt + absorbed
 		r_post += dealt
@@ -363,6 +369,30 @@ func source_of(src: Vector3) -> String:
 			best_d = d
 			best = e.Def.Id
 	return best
+
+# Удар по площади врага: в точке удара стоит ударивший круг врага (AreaStrike кладёт зону в центр круга); круги
+# героя (способности) отсекаются по маске, иначе удар врага, стоящего в своём круге героя, сошёл бы за площадной.
+func is_area_src(src: Vector3) -> bool:
+	for n in current_scene.get_children():
+		if n.get("HasStruck") == null or not n.HasStruck or flat(n.global_position - src).length() >= 0.3:
+			continue
+		var hb := n.get_node_or_null("HitboxComponent")
+		if hb != null and (hb.collision_mask & layer_hero_hurtbox) != 0:
+			return true
+	return false
+
+# Положение щита в момент удара. HitResolved приходит после щита: удар, который сам пробил поднятый щит, видит его
+# уже пробитым и опущенным, поэтому он отдельно — щит что-то поглотил и теперь пробит (пробитый щит не поглощает).
+# area — удар по площади (Unblockable, щит его не принимает при любом положении), break — пробил поднятый щит,
+# broken — щит уже был пробит, raised — щит поднят, а удар сбоку или сзади, down — щит опущен.
+func guard_bucket(src: Vector3, absorbed: float) -> String:
+	if is_area_src(src):
+		return "area"
+	if absorbed > 0.0 and hero.Shield.IsBroken:
+		return "break"
+	if hero.Shield.IsBroken:
+		return "broken"
+	return "raised" if hero.Shield.IsRaised else "down"
 
 # Состояние врага-источника удара (для разбивки урона: рывок или обычный удар элиты).
 func source_state(src: Vector3) -> String:
@@ -671,7 +701,8 @@ var dash_mode := "block"
 var dash_windup_seen := {}
 # Удар по площади: id круга → кадр физики, когда бот его увидел (задержка удара отсчитывается от появления).
 var strike_seen := {}
-# Шаг в сторону: от какого врага и куда.
+# Шаг в сторону: от какого врага и куда; щит против рывка — от какого врага (для счётчика).
+var block_from := 0
 var dodge_from := 0
 var dodge_dir := Vector3.ZERO
 var layer_hero_hurtbox := 1 << 3  # Layers.HeroHurtbox
@@ -683,7 +714,7 @@ var spacing_flags := {}
 func drive_spacing(list: Array, t: Node3D, dist: float, aim_point: Vector3) -> void:
 	var strikes := hostile_strikes()
 	# Рывок элиты и босса.
-	if drive_dash_response(list, strikes):
+	if drive_dash_response(list, strikes, not inside_strike(hero.global_position, strikes, SPACING_AREA_PAD)):
 		return
 	var danger: Node3D = null
 	var crowd := 0
@@ -855,7 +886,7 @@ func dist_to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
 # Рывок элиты и босса (DashState: замах, бросок, пауза). Направление броска фиксируется в конце замаха — в точку,
 # где тогда стоит герой. Ответ — за SPACING_DASH_LEAD с до конца замаха и весь бросок, пока герой у линии броска:
 # side — шаг в сторону (бросок уходит в пустую точку), block — щит лицом к врагу. Возвращает true, если управлял.
-func drive_dash_response(list: Array, strikes: Array) -> bool:
+func drive_dash_response(list: Array, strikes: Array, may_act: bool) -> bool:
 	var now := Engine.get_physics_frames()
 	var tps := float(Engine.physics_ticks_per_second)
 	var threat: Node3D = null
@@ -889,11 +920,17 @@ func drive_dash_response(list: Array, strikes: Array) -> bool:
 					break
 	if threat == null:
 		dodge_from = 0
+		block_from = 0
+		return false
+	# Герой в ещё не ударившем круге: замах учтён (отсчёт выше), но управляет выход из круга.
+	if not may_act:
 		return false
 	if dash_mode == "block" and shield_ready():
-		if dodge_from != threat.get_instance_id():
-			dodge_from = threat.get_instance_id()
+		if block_from != threat.get_instance_id():
+			block_from = threat.get_instance_id()
 			spacing_counts["dash_block"] += 1
+		# Шаг вбок от этого рывка ещё не выбран: если щит пробьётся, направление считается заново по текущей линии.
+		dodge_from = 0
 		set_block(true)
 		hero.AimAtWorldPoint(threat.global_position)
 		steer(Vector3.ZERO)
