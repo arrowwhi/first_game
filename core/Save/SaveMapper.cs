@@ -1,6 +1,7 @@
 using Game.Core.Items;
 using Game.Core.Progression;
 using Game.Core.Stats;
+using Game.Core.Talents;
 
 namespace Game.Core.Save;
 
@@ -39,6 +40,7 @@ public static class SaveMapper
                     .ToList(),
                 Class = HeroClassId.IsNone(profile.Class) ? null : profile.Class,
                 StartingKitsGiven = profile.StartingKitsGiven.Order(StringComparer.Ordinal).ToList<string?>(),
+                Talents = CaptureTalents(profile),
             },
             Gold = profile.Wallet.Amount,
             // Ключи по порядку, чтобы одинаковый профиль давал одинаковый файл.
@@ -85,6 +87,11 @@ public static class SaveMapper
     /// рюкзака с <see cref="SaveWarningKind.ForeignItemUnequipped"/>.</item>
     /// <item>Рекорд бесконечного режима: нет поля — 0 без предупреждения; отрицательный — 0
     /// с <see cref="SaveWarningKind.EndlessBestInvalid"/>. Рекорд не стоит того, чтобы отказать во всей загрузке.</item>
+    /// <item>Таланты: нет поля — раскладки пустые без предупреждения. Класс без дерева
+    /// (<see cref="SaveWarningKind.TalentClassUnknown"/>), узел или ветка не из данных (<see cref="SaveWarningKind.TalentMissing"/>)
+    /// пропускаются; раскладка, которую правила не пускают, приводится к допустимой (<see cref="TalentLoadout.Restore"/>,
+    /// <see cref="SaveWarningKind.TalentInvalid"/>). Снятые очки остаются свободными.
+    /// У правил без классов поле не читается.</item>
     /// </list>
     /// Опыт сверх стоимости уровня не ошибка: он поднимает уровень так же, как начисление в игре.
     /// Сначала раскладывается рюкзак, затем экипировка: предметы, не вставшие на место, оказываются после рюкзачных.
@@ -165,6 +172,8 @@ public static class SaveMapper
         }
 
         RestoreEquipment(data.Equipment, profile, catalog, warnings);
+        if (rules.HasClasses)
+            RestoreTalents(heroSave.Talents, profile, warnings);
 
         return SaveResult<HeroProfile>.Success(profile, warnings);
     }
@@ -179,6 +188,69 @@ public static class SaveMapper
 
         warnings.Add(new SaveWarning(SaveWarningKind.EndlessBestInvalid, $"Рекорд бесконечного режима {best} меньше нуля: взят 0."));
         return 0;
+    }
+
+    // Классы и узлы по порядку Id, чтобы одинаковый профиль давал одинаковый файл; пустые раскладки не пишутся.
+    private static Dictionary<string, TalentsSave?> CaptureTalents(HeroProfile profile)
+    {
+        var saved = new Dictionary<string, TalentsSave?>();
+        foreach (string heroClass in profile.Rules.Classes.Select(spec => spec.Class).Order(StringComparer.Ordinal))
+        {
+            if (profile.TalentsOf(heroClass) is not { IsEmpty: false } talents)
+                continue;
+            saved[heroClass] = new TalentsSave
+            {
+                Branch = talents.ChosenBranch,
+                Ranks = talents.Ranks
+                    .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                    .ToDictionary(pair => pair.Key, pair => (int?)pair.Value),
+            };
+        }
+
+        return saved;
+    }
+
+    private static void RestoreTalents(Dictionary<string, TalentsSave?>? saved, HeroProfile profile, List<SaveWarning> warnings)
+    {
+        foreach ((string heroClass, TalentsSave? entry) in saved ?? new Dictionary<string, TalentsSave?>())
+        {
+            if (profile.TalentsOf(heroClass) is not { } talents)
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.TalentClassUnknown,
+                    $"Таланты класса «{heroClass}»: такого класса или его дерева нет в правилах, раскладка пропущена."));
+                continue;
+            }
+
+            string? branch = entry?.Branch;
+            if (branch is not null && talents.Tree.FindBranch(branch)?.ChoiceGroup is null)
+            {
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.TalentMissing,
+                    $"Таланты класса {heroClass}: ветки на выбор «{branch}» нет в дереве, выбор снят."));
+                branch = null;
+            }
+
+            var ranks = new Dictionary<string, int>();
+            foreach ((string nodeId, int? rank) in entry?.Ranks ?? new Dictionary<string, int?>())
+            {
+                if (talents.Tree.FindNode(nodeId) is null)
+                    warnings.Add(new SaveWarning(
+                        SaveWarningKind.TalentMissing,
+                        $"Таланты класса {heroClass}: узла «{nodeId}» нет в дереве, очки возвращены."));
+                else if (rank is not { } value || value < 1)
+                    warnings.Add(new SaveWarning(
+                        SaveWarningKind.TalentInvalid,
+                        $"Таланты класса {heroClass}: у узла {nodeId} нет ранга или он меньше 1, запись пропущена."));
+                else
+                    ranks[nodeId] = value;
+            }
+
+            foreach ((string nodeId, int lost) in talents.Restore(branch, ranks))
+                warnings.Add(new SaveWarning(
+                    SaveWarningKind.TalentInvalid,
+                    $"Таланты класса {heroClass}: узел {nodeId}, снято рангов {lost} — правила дерева или очки уровня их не допускают."));
+        }
     }
 
     private static SaveResult<HeroProfile> Corrupted(string message) =>

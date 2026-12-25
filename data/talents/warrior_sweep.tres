@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="circular_strike"]
+script = ExtResource("2_node")
+Id = "circular_strike"
+DisplayName = "Круговой удар"
+Description = "Каждый {every_swing}-й взмах подряд бьёт по кругу радиусом {radius} м на {damage%}% урона оружия. Счёт сбрасывается через {reset_time} с без атаки."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"every_swing": PackedFloat32Array(3),
+"radius": PackedFloat32Array(2.5),
+"damage": PackedFloat32Array(0.5, 0.75, 1),
+"reset_time": PackedFloat32Array(2)
+})
+
+[sub_resource type="Resource" id="long_arm"]
+script = ExtResource("2_node")
+Id = "long_arm"
+DisplayName = "Длинная рука"
+Description = "Радиус кругового удара +{radius%}%."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"radius": PackedFloat32Array(0.2, 0.4)
+})
+
+[sub_resource type="Resource" id="knock_down"]
+script = ExtResource("2_node")
+Id = "knock_down"
+DisplayName = "Сбить с ног"
+Description = "Круговой удар отбрасывает врагов на {distance} м."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"distance": PackedFloat32Array(1.8)
+})
+
+[sub_resource type="Resource" id="hurricane"]
+script = ExtResource("2_node")
+Id = "hurricane"
+DisplayName = "Ураган"
+Description = "Круговым становится каждый {every_swing}-й взмах."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"every_swing": PackedFloat32Array(2)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "warrior_sweep"
+DisplayName = "Размах"
+Root = SubResource("circular_strike")
+MiddleA = SubResource("long_arm")
+MiddleB = SubResource("knock_down")
+Keystone = SubResource("hurricane")

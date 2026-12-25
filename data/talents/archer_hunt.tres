@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="leech"]
+script = ExtResource("2_node")
+Id = "leech"
+DisplayName = "Пиявка"
+Description = "Попадания дальнобойного оружия лечат на {heal%}% нанесённого урона."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"heal": PackedFloat32Array(0.015, 0.03, 0.045)
+})
+
+[sub_resource type="Resource" id="prey"]
+script = ExtResource("2_node")
+Id = "prey"
+DisplayName = "Добыча"
+Description = "Убийство лечит {heal%}% запаса здоровья и сокращает перезарядку переката на {cooldown_cut} с."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"heal": PackedFloat32Array(0.03),
+"cooldown_cut": PackedFloat32Array(0.5)
+})
+
+[sub_resource type="Resource" id="finishing_off"]
+script = ExtResource("2_node")
+Id = "finishing_off"
+DisplayName = "Добивание"
+Description = "Урон по врагам ниже {health%}% здоровья +{damage%}%."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"health": PackedFloat32Array(0.4),
+"damage": PackedFloat32Array(0.1, 0.2)
+})
+
+[sub_resource type="Resource" id="second_skin"]
+script = ExtResource("2_node")
+Id = "second_skin"
+DisplayName = "Вторая кожа"
+Description = "Лечение сверх полного здоровья копится в запас до {capacity%}% здоровья: он принимает урон первым и тает за {decay_time} с без пополнения."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"capacity": PackedFloat32Array(0.2),
+"decay_time": PackedFloat32Array(8)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "archer_hunt"
+DisplayName = "Охота"
+Root = SubResource("leech")
+MiddleA = SubResource("prey")
+MiddleB = SubResource("finishing_off")
+Keystone = SubResource("second_skin")

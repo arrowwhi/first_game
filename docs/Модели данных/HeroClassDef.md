@@ -15,6 +15,7 @@ tags: [модель, ресурс]
 | `SecondaryMove` (группа «Приём на ПКМ», шаг 13) | приём на ПКМ ([[HeroMoveDef]]): ресурс из `data/moves/`; пусто — ПКМ ничего не делает. Сам приём в [[HeroClassSpec]] не входит: Core приёмов не знает, ставит его герою [[Main]] ([[Приёмы на ПКМ]]). Входят только характеристики, которые он читает (`UsedStats` → `MoveStats`) |
 | `Model` (группа «Внешний вид») | модель героя: `PackedScene` сцены-обёртки из `features/player/models/` (корень [[HeroModel]]). Ставит её герою [[Main]] (`Hero.SetupModel`, [[Модель героя]]); пусто — модель из `hero.tscn` (рыцарь). В [[HeroClassSpec]] не входит: Core моделей не знает |
 | `BaseStrength`, `BaseAgility`, `BaseIntelligence`, `BaseEndurance` | стартовая база основных до раскладки очков (группа «Стартовые характеристики», шаг 13, этап 2); по умолчанию 0 |
+| `Talents` (группа «Таланты») | дерево талантов класса ([[TalentTreeDef]], [[Дерево талантов]]); пусто — дерева нет. `ToSpec` передаёт его в [[HeroClassSpec]] (`Talents`) |
 
 `Title` — `DisplayName`, а если он пуст, то `Id`. `ToSpec(rarity, level)` собирает [[HeroClassSpec]], передаёт ему характеристики приёма (`SecondaryMove?.UsedStats` → `MoveStats`, по ним лагерь отбирает строки: [[ClassStatRelevance]]) и всегда передаёт все четыре базы (`BasePrimaries`): у класса из данных база своя, общая из [[LevelRulesDef]] ему не нужна. Отрицательная база — исключение конструктора; редкость и уровень стартовых предметов общие для всех классов и приходят из [[ProfileRulesDef]] (`StartingRarity`, `StartingItemLevel`).
 

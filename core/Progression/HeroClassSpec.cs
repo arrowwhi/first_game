@@ -1,5 +1,6 @@
 using Game.Core.Items;
 using Game.Core.Stats;
+using Game.Core.Talents;
 
 namespace Game.Core.Progression;
 
@@ -37,6 +38,7 @@ public sealed class HeroClassSpec
     /// Производные, которые читает приём класса на ПКМ (у барьера — <see cref="StatId.BarrierCapacity"/>). Повторы
     /// убираются. <c>null</c> — приём своих характеристик не читает.
     /// </param>
+    /// <param name="talents">Дерево талантов класса (DESIGN.md, 6.7); <c>null</c> — дерева нет.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Значение базы отрицательное или не конечное;
     /// характеристика приёма вне перечисления или основная.
@@ -44,7 +46,7 @@ public sealed class HeroClassSpec
     /// <exception cref="ArgumentNullException">Id класса, список или его элемент равен <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
     /// Пустой Id класса, два предмета в одном месте, предмет не в месте для оружия и не в месте щита, щит у класса без слота щита
-    /// или ключ базы не основная характеристика.
+    /// ключ базы не основная характеристика или дерево талантов другого класса.
     /// </exception>
     // База и характеристики приёма — необязательные параметры в конце: прежние вызовы (класс, щит, набор)
     // компилируются как были.
@@ -53,7 +55,8 @@ public sealed class HeroClassSpec
         bool hasShieldSlot,
         IEnumerable<StartingItem> startingItems,
         IReadOnlyDictionary<StatId, float>? basePrimaries = null,
-        IEnumerable<StatId>? moveStats = null)
+        IEnumerable<StatId>? moveStats = null,
+        TalentTreeSpec? talents = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(heroClass);
         ArgumentNullException.ThrowIfNull(startingItems);
@@ -99,8 +102,12 @@ public sealed class HeroClassSpec
                     $"Характеристика приёма класса {heroClass} должна быть производной.");
         }
 
+        if (talents is not null && talents.HeroClass != heroClass)
+            throw new ArgumentException($"Классу {heroClass} дано дерево талантов класса {talents.HeroClass}.", nameof(talents));
+
         Class = heroClass;
         HasShieldSlot = hasShieldSlot;
+        Talents = talents;
     }
 
     /// <summary>Id класса (<c>HeroClassDef.Id</c>).</summary>
@@ -116,6 +123,9 @@ public sealed class HeroClassSpec
     /// (<see cref="ClassStatRelevance"/>). Только для чтения.
     /// </summary>
     public IReadOnlyList<StatId> MoveStats => _moveStats;
+
+    /// <summary>Дерево талантов класса; <c>null</c> — дерева нет. Раскладка очков — <see cref="HeroProfile.TalentsOf"/>.</summary>
+    public TalentTreeSpec? Talents { get; }
 
     /// <summary>Стартовый набор в порядке данных. Только для чтения.</summary>
     public IReadOnlyList<StartingItem> StartingItems => _startingItems;

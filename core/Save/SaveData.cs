@@ -113,6 +113,24 @@ public sealed class HeroSave
     /// выдан классу по умолчанию: герой до классов начинал с его набором.
     /// </summary>
     public List<string?>? StartingKitsGiven { get; set; }
+
+    /// <summary>
+    /// Раскладки талантов (DESIGN.md, 6.7): Id класса → ранги и выбранная ветка. Пустых раскладок здесь нет.
+    /// Поле добавочное, версию формата не меняет: файл без него читается с пустыми раскладками, а старая сборка
+    /// лишнее поле пропускает (и теряет раскладку при записи — очки при этом остаются свободными).
+    /// </summary>
+    public Dictionary<string, TalentsSave?>? Talents { get; set; }
+}
+
+/// <summary>Раскладка талантов одного класса (<c>TalentLoadout</c>).</summary>
+public sealed class TalentsSave
+{
+    /// <summary>Id выбранной ветки группы (стихия мага); нет поля — не выбрана или выбирать не из чего.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Branch { get; set; }
+
+    /// <summary>Id узла → ранг, только взятые узлы. Свободные очки не хранятся: они считаются от уровня.</summary>
+    public Dictionary<string, int?>? Ranks { get; set; }
 }
 
 /// <summary>Сколько очков разложено в одну основную характеристику.</summary>

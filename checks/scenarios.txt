@@ -82,6 +82,7 @@ camp/run_mode                         camp/run_mode.gd                          
 
 session/session_save_load             session/session_save_load.gd               15      -
 session/profile_in_run                session/profile_in_run.gd                  24      -
+session/talents                       session/talents.gd                         5       -
 
 weapons/bow:1280x720                  weapons/bow.gd                             64      -      --size=1280x720
 weapons/bow:1920x1080                 weapons/bow.gd                             64      -      --size=1920x1080

@@ -62,6 +62,7 @@ public static class AdminLabels
         ["StartingWeapon2"] = "Стартовое оружие 2",
         ["StartingShield"] = "Стартовый щит",
         ["SecondaryMove"] = "Приём на ПКМ",
+        ["Talents"] = "Дерево талантов",
         ["BaseStrength"] = "Стартовая Сила",
         ["BaseAgility"] = "Стартовая Ловкость",
         ["BaseIntelligence"] = "Стартовый Интеллект",

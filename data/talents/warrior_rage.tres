@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="anger"]
+script = ExtResource("2_node")
+Id = "anger"
+DisplayName = "Злость"
+Description = "За каждые {health_step%}% недостающего здоровья урон ближнего боя +{damage%}%."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"health_step": PackedFloat32Array(0.1),
+"damage": PackedFloat32Array(0.01, 0.02, 0.03)
+})
+
+[sub_resource type="Resource" id="thick_skin"]
+script = ExtResource("2_node")
+Id = "thick_skin"
+DisplayName = "Толстая кожа"
+Description = "Ниже {health%}% здоровья входящий урон −{reduction%}%."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"health": PackedFloat32Array(0.5),
+"reduction": PackedFloat32Array(0.1, 0.2)
+})
+
+[sub_resource type="Resource" id="second_wind"]
+script = ExtResource("2_node")
+Id = "second_wind"
+DisplayName = "Второе дыхание"
+Description = "При падении ниже {health%}% здоровья скорость атаки +{attack_speed%}% на {duration} с, не чаще раза в {cooldown} с."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"health": PackedFloat32Array(0.3),
+"attack_speed": PackedFloat32Array(0.25),
+"duration": PackedFloat32Array(5),
+"cooldown": PackedFloat32Array(30)
+})
+
+[sub_resource type="Resource" id="on_the_edge"]
+script = ExtResource("2_node")
+Id = "on_the_edge"
+DisplayName = "На краю"
+Description = "Ниже {health%}% здоровья каждый удар ближнего боя критический."
+Tier = 3
+Ranks = 1
+RankCost = 3
+Values = Dictionary[String, PackedFloat32Array]({
+"health": PackedFloat32Array(0.35)
+})
+
+[resource]
+script = ExtResource("1_def")
+Id = "warrior_rage"
+DisplayName = "Ярость"
+Root = SubResource("anger")
+MiddleA = SubResource("thick_skin")
+MiddleB = SubResource("second_wind")
+Keystone = SubResource("on_the_edge")

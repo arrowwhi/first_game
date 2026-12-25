@@ -27,6 +27,9 @@ public sealed class HeroProfile
     public DifficultyTiers Tiers { get; }
     public Shop? Shop { get; }
     public int EndlessBest { get; }
+    public TalentLoadout? Talents { get; }
+
+    public TalentLoadout? TalentsOf(string heroClass);
 
     public bool RecordEndlessDepth(int roomsCleared);
     public void RestockShop(ShopStockSource source, Random rng);
@@ -51,6 +54,7 @@ public sealed class HeroProfile
 | `Tiers` | [[DifficultyTiers]] на `Rules.Difficulty` |
 | `Shop` | [[Shop]] на `Rules.Shop` и `Rules.Prices`; `null`, если у правил нет магазина (`ProfileRules.HasShop`) |
 | `EndlessBest` | рекорд бесконечного режима ([[EndlessRules]], шаг 14): наибольшее число комнат, пройденных за один заход; 0 у нового профиля |
+| `Talents`, `TalentsOf(класс)` | раскладка талантов текущего или любого класса ([[TalentLoadout]], [[Дерево талантов]]); `null` — у класса нет дерева. Раскладка у каждого класса своя, смена класса её не трогает |
 | `RecordEndlessDepth(roomsCleared)` | записать рекорд, если число больше текущего; `true` — рекорд стал новым. Отрицательное — `ArgumentOutOfRangeException` |
 | `RestockShop(source, rng)` | пересоздать ассортимент: `Shop.Restock` с уровнем и полом редкости высшей открытой ступени, классом героя и `Rules.OwnClassItemChance` («чаще своё») |
 

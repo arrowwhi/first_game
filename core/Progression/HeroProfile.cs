@@ -1,6 +1,7 @@
 using Game.Core.Items;
 using Game.Core.Save;
 using Game.Core.Stats;
+using Game.Core.Talents;
 
 namespace Game.Core.Progression;
 
@@ -26,6 +27,10 @@ namespace Game.Core.Progression;
 /// класс <see cref="HeroClassId.None"/> и смены класса нет.
 /// </para>
 /// <para>
+/// Таланты (DESIGN.md, 6.7): у каждого класса с деревом своя раскладка постоянных очков (<see cref="TalentsOf"/>),
+/// смена класса чужие раскладки не трогает. Очков в каждой — уровень героя минус один.
+/// </para>
+/// <para>
 /// Рекорд бесконечного режима (<see cref="EndlessBest"/>, PLAN.md, шаг 14) — наибольшее число пройденных комнат
 /// за один заход. Он только растёт: <see cref="RecordEndlessDepth"/> записывает его на каждой зачистке.
 /// </para>
@@ -34,6 +39,9 @@ public sealed class HeroProfile
 {
     // Классы, которым выдан стартовый набор. HashSet — как std::unordered_set; наружу только чтение.
     private readonly HashSet<string> _startingKitsGiven = new();
+
+    // Раскладки талантов по Id класса; класса без дерева здесь нет.
+    private readonly Dictionary<string, TalentLoadout> _talents = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Новый профиль: класс по умолчанию (<see cref="ProfileRules.DefaultClass"/>), стартовый набор не выдан,
@@ -120,6 +128,11 @@ public sealed class HeroProfile
         Wallet = wallet;
         Tiers = tiers;
         EndlessBest = endlessBest;
+        foreach (HeroClassSpec spec in rules.Classes)
+        {
+            if (spec.Talents is { } tree)
+                _talents.Add(spec.Class, new TalentLoadout(tree, heroLevel));
+        }
 
         // Класс уже в экипировке: база основных — его (из сохранения тоже, класс восстановлен до этой строки).
         ApplyLevel();
@@ -189,6 +202,18 @@ public sealed class HeroProfile
     /// По ним интерфейс решает, какие производные показывать (<see cref="ClassStatRelevance.IsShown"/>).
     /// </summary>
     public HeroClassSpec? ClassSpec => Rules.FindClass(Class);
+
+    /// <summary>
+    /// Раскладка талантов текущего класса; <c>null</c> — у класса нет дерева. После смены класса это другой объект:
+    /// подписчик берёт его заново по <see cref="ClassChanged"/>.
+    /// </summary>
+    public TalentLoadout? Talents => TalentsOf(Class);
+
+    /// <summary>
+    /// Раскладка талантов класса, не обязательно текущего; <c>null</c> — класса нет в правилах или у него нет дерева.
+    /// Объект один на всю жизнь профиля.
+    /// </summary>
+    public TalentLoadout? TalentsOf(string heroClass) => _talents.GetValueOrDefault(heroClass);
 
     /// <summary>Уровень, опыт и очки.</summary>
     // Свойство названо как его тип. C# это разрешает («Color Color»): по контексту видно, где тип, а где свойство.

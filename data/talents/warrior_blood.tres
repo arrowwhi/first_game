@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="TalentBranchDef" format=3]
+
+[ext_resource type="Script" path="res://shared/talents/TalentBranchDef.cs" id="1_def"]
+[ext_resource type="Script" path="res://shared/talents/TalentNodeDef.cs" id="2_node"]
+
+[sub_resource type="Resource" id="bloodthirst"]
+script = ExtResource("2_node")
+Id = "bloodthirst"
+DisplayName = "Жажда крови"
+Description = "Удары ближнего боя лечат на {heal%}% нанесённого урона."
+Tier = 1
+Ranks = 3
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"heal": PackedFloat32Array(0.02, 0.04, 0.06)
+})
+
+[sub_resource type="Resource" id="feast"]
+script = ExtResource("2_node")
+Id = "feast"
+DisplayName = "Пир"
+Description = "Убийство ударом ближнего боя лечит {heal%}% запаса здоровья."
+Tier = 2
+Ranks = 1
+RankCost = 2
+Values = Dictionary[String, PackedFloat32Array]({
+"heal": PackedFloat32Array(0.04)
+})
+
+[sub_resource type="Resource" id="thick_blood"]
+script = ExtResource("2_node")
+Id = "thick_blood"
+DisplayName = "Густая кровь"
+Description = "Всё получаемое лечение +{healing%}%."
+Tier = 2
+Ranks = 2
+RankCost = 1
+Values = Dictionary[String, PackedFloat32Array]({
+"healing": PackedFloat32Array(0.15, 0.3)
+})
+
+[sub_resource type="Resource" id="blood_shield"]
+script = ExtResource("2_node")
+Id = "blood_shield"
+DisplayName = "Кровавый щит"
+Description = "Лечение сверх полного здоровья восстанавливает прочность щита."
+Tier = 3
+Ranks = 1
+RankCost = 3
+
+[resource]
+script = ExtResource("1_def")
+Id = "warrior_blood"
+DisplayName = "Кровь"
+Root = SubResource("bloodthirst")
+MiddleA = SubResource("feast")
+MiddleB = SubResource("thick_blood")
+Keystone = SubResource("blood_shield")
